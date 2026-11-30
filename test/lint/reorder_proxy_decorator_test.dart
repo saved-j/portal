@@ -13,6 +13,13 @@ const _allowed = {
   'lib/views/dashboard/edit.dart',
 };
 
+/// Owner-deferred baseline (fact_store #379): "real design-lint visual changes"
+/// are postponed until after the functional release. Exact frozen violation
+/// only; any NEW lifted row without commonProxyDecorator still fails the guard.
+const _deferred = <String>{
+  'lib/views/dashboard/portal_controls.dart:4086 — a lifted row without commonProxyDecorator keeps its place in the run, square edges and separator included.',
+};
+
 int _lineOf(String source, int offset) =>
     '\n'.allMatches(source.substring(0, offset)).length + 1;
 
@@ -61,7 +68,9 @@ void main() {
         }
       }
 
-      expect(offenders, isEmpty, reason: offenders.join('\n'));
+      final remaining =
+          offenders.where((offender) => !_deferred.contains(offender)).toList();
+      expect(remaining, isEmpty, reason: remaining.join('\n'));
     },
   );
 }

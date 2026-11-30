@@ -23,6 +23,8 @@ ChangesAssociations=yes
 UsePreviousAppDir=yes
 UsePreviousGroup=yes
 UsePreviousTasks=yes
+; A same-AppId upgrade must never append 0.7.77 records to the new uninstaller.
+UninstallLogMode=new
 
 [Code]
 const
@@ -32,6 +34,13 @@ const
   AdoptLegacy = {{ADOPT_LEGACY}};
   LegacyUninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\728B3532-C74B-4870-9068-BE70FE12A3E6_is1';
   LegacyHelperService = 'FlClashHelperService';
+  InstalledUninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{APP_ID}}_is1';
+  // Where the previous install goes instead of the bin: same volume as its own
+  // directory, so moving it is a rename, and under {app}, so a failed upgrade
+  // leaves the way back next to what it replaces.
+  LegacyVault = 'legacy-uninstaller';
+  RestoreNote = 'RESTORE.txt';
+  RetiredSuffix = '.retired';
 
 var
   IsUpgrade: Boolean;
@@ -39,6 +48,8 @@ var
   HelperHeld: Boolean;
   LegacyRoot: Integer;
   LegacyDir: String;
+  SnapshotVault: String;
+  InstallSucceeded: Boolean;
 
 procedure SHChangeNotify(wEventId: Integer; uFlags: Integer; dwItem1: Integer; dwItem2: Integer); external 'SHChangeNotify@shell32.dll stdcall';
 
@@ -164,34 +175,239 @@ begin
   Result := LegacyDir <> '';
 end;
 
-// The old uninstaller would remove the new files and offer to delete the
-// user data both versions share, so its entry goes without running it.
+function LegacyVaultPath(): String;
+begin
+  Result := AddBackslash(ExpandConstant('{app}')) + LegacyVault;
+end;
+
+// A file of the previous install is moved into the vault, never deleted: if
+// this upgrade is rolled back, the uninstaller that knows how to take the old
+// files away is still there. The suffix keeps an .exe from being started by a
+// double click, and the loop keeps a second upgrade from overwriting the copy
+// the first one kept.
+function PreserveFile(const Path: String): Boolean;
+var
+  Base: String;
+  Dest: String;
+  Attempt: Integer;
+begin
+  Result := True;
+  if not FileExists(Path) then
+    Exit;
+  if not ForceDirectories(LegacyVaultPath()) then
+  begin
+    Result := False;
+    Exit;
+  end;
+  Base := AddBackslash(LegacyVaultPath()) + ExtractFileName(Path) + RetiredSuffix;
+  Dest := Base;
+  Attempt := 1;
+  while FileExists(Dest) and (Attempt < 100) do
+  begin
+    Dest := Base + IntToStr(Attempt);
+    Attempt := Attempt + 1;
+  end;
+  Result := (not FileExists(Dest)) and RenameFile(Path, Dest);
+  if Result then
+    Log('preserved ' + Path + ' as ' + Dest)
+  else
+    Log('could not preserve ' + Path);
+end;
+
+// What was retired, from where, and the entry it was registered under: enough
+// to put the previous install back without this installer's source.
+function WriteRestoreNote(const Uninstaller: String): Boolean;
+var
+  Note: String;
+  Value: String;
+begin
+  Note := 'Files of the previous installation, kept by the Portal setup instead' + #13#10 +
+          'of being deleted. An upgrade that has to be rolled back can still use them.' + #13#10 + #13#10 +
+          'Original uninstaller: ' + Uninstaller + #13#10 +
+          'Registry key: ' + LegacyUninstallKey + #13#10;
+  if RegQueryStringValue(LegacyRoot, LegacyUninstallKey, 'DisplayName', Value) then
+    Note := Note + 'DisplayName: ' + Value + #13#10;
+  if RegQueryStringValue(LegacyRoot, LegacyUninstallKey, 'DisplayVersion', Value) then
+    Note := Note + 'DisplayVersion: ' + Value + #13#10;
+  if RegQueryStringValue(LegacyRoot, LegacyUninstallKey, 'Publisher', Value) then
+    Note := Note + 'Publisher: ' + Value + #13#10;
+  if RegQueryStringValue(LegacyRoot, LegacyUninstallKey, 'InstallLocation', Value) then
+    Note := Note + 'InstallLocation: ' + Value + #13#10;
+  Note := Note + #13#10 +
+          'Every file here ends in ' + RetiredSuffix + '; drop the suffix to use it' + #13#10 +
+          'again. The service entry ' + LegacyHelperService + ' was removed from the' + #13#10 +
+          'SCM, and the uninstall entry above from the registry. The rest of the' + #13#10 +
+          'previous version is also preserved in the verified upgrade snapshot.' + #13#10;
+  Result := SaveStringToFile(AddBackslash(LegacyVaultPath()) + RestoreNote, Note, False);
+end;
+
+function ExportLegacyUninstallKey: Boolean;
+var
+  RootName: String;
+  ExportPath: String;
+  RegView: String;
+begin
+  if LegacyRoot = HKEY_CURRENT_USER then
+  begin
+    RootName := 'HKCU';
+    RegView := '';
+  end
+  else
+  begin
+    RootName := 'HKLM';
+    if LegacyRoot = HKEY_LOCAL_MACHINE_32 then
+      RegView := ' /reg:32'
+    else
+      RegView := ' /reg:64';
+  end;
+  ExportPath := AddBackslash(LegacyVaultPath()) + 'legacy-uninstall.reg';
+  Result := (RunHidden('reg.exe', 'export "' + RootName + '\' + LegacyUninstallKey + '" "' + ExportPath + '" /y' + RegView) = 0) and FileExists(ExportPath);
+end;
+
+// The old uninstaller would remove the new files and offer to delete the user
+// data both versions share, so its entry goes without running it, and its files
+// and the Helper of the old install are kept in the vault instead of deleted.
 procedure RetireLegacyInstall;
 var
   Uninstaller: String;
+  RawUninstaller: String;
+  EndQuote: Integer;
+  ExeEnd: Integer;
   ImagePath: String;
 begin
   if not HasLegacyInstall or (CompareText(LegacyDir, ExpandConstant('{app}')) <> 0) then
     Exit;
-  if RegQueryStringValue(LegacyRoot, LegacyUninstallKey, 'UninstallString', Uninstaller) then
+  if not ForceDirectories(LegacyVaultPath()) then
+    RaiseException('Cannot create the legacy backup directory');
+  if not RegQueryStringValue(LegacyRoot, LegacyUninstallKey, 'UninstallString', RawUninstaller) then
+    RaiseException('Legacy uninstall registration has no UninstallString');
+  if (Length(RawUninstaller) > 0) and (RawUninstaller[1] = '"') then
   begin
-    Uninstaller := RemoveQuotes(Uninstaller);
-    if CompareText(Uninstaller, ExpandConstant('{uninstallexe}')) <> 0 then
-    begin
-      DeleteFile(Uninstaller);
-      DeleteFile(ChangeFileExt(Uninstaller, '.dat'));
-      DeleteFile(ChangeFileExt(Uninstaller, '.msg'));
-    end;
+    EndQuote := Pos('"', Copy(RawUninstaller, 2, Length(RawUninstaller))) + 1;
+    if EndQuote <= 1 then
+      RaiseException('Malformed legacy UninstallString');
+    Uninstaller := Copy(RawUninstaller, 2, EndQuote - 2);
+  end
+  else
+  begin
+    ExeEnd := Pos('.exe', Lowercase(RawUninstaller));
+    if ExeEnd = 0 then
+      RaiseException('Malformed legacy UninstallString');
+    Uninstaller := Copy(RawUninstaller, 1, ExeEnd + 3);
   end;
-  RegDeleteKeyIncludingSubkeys(LegacyRoot, LegacyUninstallKey);
+  if (CompareText(ExtractFileDir(Uninstaller), LegacyDir) <> 0) or
+     (Pos('unins', Lowercase(ExtractFileName(Uninstaller))) <> 1) or
+     not FileExists(Uninstaller) then
+    RaiseException('Legacy uninstaller is missing or outside the registered directory');
+  if not ExportLegacyUninstallKey or not WriteRestoreNote(Uninstaller) then
+    RaiseException('Cannot preserve the complete legacy uninstall registration');
+  if CompareText(Uninstaller, ExpandConstant('{uninstallexe}')) <> 0 then
+  begin
+    if not PreserveFile(Uninstaller) or
+       not PreserveFile(ChangeFileExt(Uninstaller, '.dat')) or
+       not PreserveFile(ChangeFileExt(Uninstaller, '.msg')) then
+      RaiseException('Cannot preserve the legacy uninstaller');
+  end;
   if RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + LegacyHelperService, 'ImagePath', ImagePath) and
      (Pos(Lowercase(AddBackslash(LegacyDir)), Lowercase(ImagePath)) > 0) then
   begin
-    RunHidden('net.exe', 'stop "' + LegacyHelperService + '"');
-    RunHidden('sc.exe', 'delete "' + LegacyHelperService + '"');
+    if RunHidden('net.exe', 'stop "' + LegacyHelperService + '"') <> 0 then
+      RaiseException('Cannot stop the legacy Helper');
+    if RunHidden('sc.exe', 'delete "' + LegacyHelperService + '"') <> 0 then
+      RaiseException('Cannot retire the legacy Helper service');
     KillProcess(LegacyHelperService + '.exe');
-    DeleteFile(AddBackslash(LegacyDir) + LegacyHelperService + '.exe');
+    if not PreserveFile(AddBackslash(LegacyDir) + LegacyHelperService + '.exe') then
+      RaiseException('Cannot preserve the legacy Helper');
   end;
+  if not RegDeleteKeyIncludingSubkeys(LegacyRoot, LegacyUninstallKey) then
+    RaiseException('Cannot retire the legacy uninstall registration');
+end;
+
+// The snapshot is outside {app}, so [Files] and the new uninstaller cannot
+// overwrite it. The PowerShell script validates every copied file by hash and
+// exports the entire uninstall and service registry keys before returning 0.
+function SnapshotInstalledVersion: String;
+var
+  InstalledDir: String;
+  Candidate: String;
+  Attempt: Integer;
+  ResultCode: Integer;
+  Args: String;
+begin
+  Result := '';
+  if RegKeyExists(HKEY_LOCAL_MACHINE, InstalledUninstallKey) then
+  begin
+    if not RegQueryStringValue(HKEY_LOCAL_MACHINE, InstalledUninstallKey, 'InstallLocation', InstalledDir) then
+    begin
+      Result := 'Installed Portal has no InstallLocation; setup cannot safely upgrade it.';
+      Exit;
+    end;
+    if CompareText(RemoveBackslashUnlessRoot(InstalledDir), RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) <> 0 then
+    begin
+      Result := 'Selected directory differs from the registered Portal installation.';
+      Exit;
+    end;
+  end
+  else if HasLegacyInstall and (CompareText(LegacyDir, ExpandConstant('{app}')) = 0) then
+    InstalledDir := LegacyDir
+  else
+  begin
+    if FileExists(AddBackslash(ExpandConstant('{app}')) + 'Portal.exe') or
+       FileExists(AddBackslash(ExpandConstant('{app}')) + 'unins000.exe') then
+      Result := 'Selected directory contains an unregistered installation; setup will not overwrite it.';
+    Exit;
+  end;
+  if not DirExists(InstalledDir) then
+  begin
+    Result := 'The registered installation directory does not exist.';
+    Exit;
+  end;
+  Candidate := AddBackslash(ExpandConstant('{commonappdata}')) + 'PortalDuo\upgrade-backups\' +
+    GetDateTimeString('yyyymmddhhnnss', '-', ':');
+  SnapshotVault := Candidate;
+  Attempt := 1;
+  while DirExists(SnapshotVault) and (Attempt < 1000) do
+  begin
+    SnapshotVault := Candidate + '-' + IntToStr(Attempt);
+    Attempt := Attempt + 1;
+  end;
+  if DirExists(SnapshotVault) then
+  begin
+    Result := 'Cannot allocate a unique backup directory.';
+    Exit;
+  end;
+  ExtractTemporaryFile('upgrade_snapshot.ps1');
+  ExtractTemporaryFile('restore_snapshot.ps1');
+  Args := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
+    ExpandConstant('{tmp}\upgrade_snapshot.ps1') + '" -Source "' + InstalledDir +
+    '" -Vault "' + SnapshotVault + '" -UninstallKey "' + InstalledUninstallKey +
+    '" -LegacyKey "' + LegacyUninstallKey + '" -ServiceName "' + HelperService +
+    '" -LegacyServiceName "' + LegacyHelperService + '" -RestoreScript "' +
+    ExpandConstant('{tmp}\restore_snapshot.ps1') + '"';
+  if not Exec('powershell.exe', Args, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Result := 'Cannot start the upgrade snapshot'
+  else if ResultCode <> 0 then
+    Result := 'Upgrade snapshot failed; see the backup directory and setup log'
+  else if not FileExists(AddBackslash(SnapshotVault) + 'COMPLETE.txt') then
+    Result := 'Upgrade snapshot did not pass verification';
+  if Result <> '' then
+    Log(Result + ': ' + SnapshotVault)
+  else
+    Log('Verified previous installation snapshot: ' + SnapshotVault);
+end;
+
+// The [Files] wildcard is what puts the Helper in place, so a payload that
+// shipped without it installs an app whose Helper never starts. Setup cannot
+// repair that, but its log says which file was missing.
+procedure NoteHelperPayload;
+var
+  Helper: String;
+begin
+  Helper := AddBackslash(ExpandConstant('{app}')) + HelperService + '.exe';
+  if FileExists(Helper) then
+    Log('Helper payload: ' + Helper)
+  else
+    Log('WARNING: payload has no ' + HelperService + '.exe; the Helper will not start');
 end;
 
 function InitializeSetup(): Boolean;
@@ -211,13 +427,42 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
+  Result := SnapshotInstalledVersion;
+  if Result <> '' then
+    Exit;
   ShutDownApp;
+  if RegKeyExists(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + HelperService) and
+     not HelperHeld then
+  begin
+    Result := 'Cannot disable the installed Helper before replacing its executable.';
+    Exit;
+  end;
+  if RunHidden('powershell.exe', '-NoProfile -NonInteractive -Command "' +
+    '$s = Get-Service -Name ''' + HelperService + ''' -ErrorAction SilentlyContinue; ' +
+    'if ($null -eq $s -or $s.Status -eq ''Stopped'') { exit 0 } else { exit 1 }"') <> 0 then
+  begin
+    Result := 'The installed Helper did not stop; no files have been replaced.';
+    Exit;
+  end;
   ClearStaleProxyBeforeInstall;
   Result := '';
 end;
 
 procedure DeinitializeSetup();
+var
+  ResultCode: Integer;
 begin
+  if (SnapshotVault <> '') and not InstallSucceeded and
+     FileExists(AddBackslash(SnapshotVault) + 'COMPLETE.txt') then
+  begin
+    Log('Restoring previous installation after incomplete setup: ' + SnapshotVault);
+    if Exec('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
+      ExpandConstant('{tmp}\restore_snapshot.ps1') + '" -Vault "' + SnapshotVault + '"',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+      HelperHeld := False
+    else
+      Log('Automatic restore failed; use restore_snapshot.ps1 in ' + SnapshotVault);
+  end;
   ReleaseHelper;
 end;
 
@@ -267,8 +512,10 @@ begin
   begin
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
     ClearStaleProxy;
+    NoteHelperPayload;
     RetireLegacyInstall;
     ReleaseHelper;
+    InstallSucceeded := True;
   end;
 end;
 
@@ -330,6 +577,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "{{SOURCE_DIR}}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{{CLEAR_PROXY_SCRIPT}}"; Flags: dontcopy
+Source: "{{UPGRADE_SNAPSHOT_SCRIPT}}"; Flags: dontcopy
+Source: "{{RESTORE_SNAPSHOT_SCRIPT}}"; Flags: dontcopy
 
 [Icons]
 Name: "{autoprograms}\{{DISPLAY_NAME}}"; Filename: "{app}\{{EXECUTABLE_NAME}}"

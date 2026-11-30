@@ -70,6 +70,21 @@ class AppLocalizations {
     return Intl.message('Simple portal', name: 'global', desc: '', args: []);
   }
 
+  /// `Simple mode`
+  String get modeSimple {
+    return Intl.message('Simple mode', name: 'modeSimple', desc: '', args: []);
+  }
+
+  /// `Portal network`
+  String get modeNetwork {
+    return Intl.message(
+      'Portal network',
+      name: 'modeNetwork',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Direct`
   String get direct {
     return Intl.message('Direct', name: 'direct', desc: '', args: []);
@@ -665,6 +680,36 @@ class AppLocalizations {
     return Intl.message('Confirm', name: 'confirm', desc: '', args: []);
   }
 
+  /// `Battery use may increase significantly. Are you sure you want to test every server every 30 seconds?`
+  String get autoPingThirtyConfirm {
+    return Intl.message(
+      'Battery use may increase significantly. Are you sure you want to test every server every 30 seconds?',
+      name: 'autoPingThirtyConfirm',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `I UNDERSTAND`
+  String get autoPingThirtyAccept {
+    return Intl.message(
+      'I UNDERSTAND',
+      name: 'autoPingThirtyAccept',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `NOT NOW`
+  String get autoPingThirtyCancel {
+    return Intl.message(
+      'NOT NOW',
+      name: 'autoPingThirtyCancel',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Update`
   String get update {
     return Intl.message('Update', name: 'update', desc: '', args: []);
@@ -1015,20 +1060,20 @@ class AppLocalizations {
     );
   }
 
-  /// `Receiving a link from your phone needs the Nearby devices permission, which lets FlClashX reach the local network. Turn it on in the app's settings.`
+  /// `Receiving a link from your phone needs the Nearby devices permission, which lets Portal reach the local network. Turn it on in the app's settings.`
   String get sendFromPhonePermissionDenied {
     return Intl.message(
-      'Receiving a link from your phone needs the Nearby devices permission, which lets FlClashX reach the local network. Turn it on in the app\'s settings.',
+      'Receiving a link from your phone needs the Nearby devices permission, which lets Portal reach the local network. Turn it on in the app\'s settings.',
       name: 'sendFromPhonePermissionDenied',
       desc: '',
       args: [],
     );
   }
 
-  /// `Send a link to FlClashX`
+  /// `Send a link to Portal`
   String get sendFromPhonePageTitle {
     return Intl.message(
-      'Send a link to FlClashX',
+      'Send a link to Portal',
       name: 'sendFromPhonePageTitle',
       desc: '',
       args: [],
@@ -1070,10 +1115,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Scan with FlClashX on another device to import this profile.`
+  /// `Scan with Portal on another device to import this profile.`
   String get shareQrcodeTip {
     return Intl.message(
-      'Scan with FlClashX on another device to import this profile.',
+      'Scan with Portal on another device to import this profile.',
       name: 'shareQrcodeTip',
       desc: '',
       args: [],
@@ -2766,10 +2811,10 @@ class AppLocalizations {
     return Intl.message('Disclaimer', name: 'disclaimer', desc: '', args: []);
   }
 
-  /// `Portal is a free, open-source client built on FlClashX with the Prizrak core. Below is a short note on what it does, what it does not do, and what data it collects. Tapping Agree means you accept these terms.`
+  /// `Portal is a free, open-source client built on Portal with the Prizrak core. Below is a short note on what it does, what it does not do, and what data it collects. Tapping Agree means you accept these terms.`
   String get disclaimerDesc {
     return Intl.message(
-      'Portal is a free, open-source client built on FlClashX with the Prizrak core. Below is a short note on what it does, what it does not do, and what data it collects. Tapping Agree means you accept these terms.',
+      'Portal is a free, open-source client built on Portal with the Prizrak core. Below is a short note on what it does, what it does not do, and what data it collects. Tapping Agree means you accept these terms.',
       name: 'disclaimerDesc',
       desc: '',
       args: [],
@@ -5061,10 +5106,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Helper service unavailable; TUN mode cannot be enabled. Reinstall FlClashX to restore it.`
+  /// `Helper service unavailable; TUN mode cannot be enabled. Reinstall Portal to restore it.`
   String get helperCorruptTip {
     return Intl.message(
-      'Helper service unavailable; TUN mode cannot be enabled. Reinstall FlClashX to restore it.',
+      'Helper service unavailable; TUN mode cannot be enabled. Reinstall Portal to restore it.',
       name: 'helperCorruptTip',
       desc: '',
       args: [],
@@ -5101,20 +5146,20 @@ class AppLocalizations {
     );
   }
 
-  /// `Windows refused to run PortalCore.exe (error {code}). An app control policy such as Smart App Control or AppLocker blocks unsigned programs; allow FlClashX in that policy or turn it off, then try again.`
+  /// `Windows refused to run PortalCore.exe (error {code}). An app control policy such as Smart App Control or AppLocker blocks unsigned programs; allow Portal in that policy or turn it off, then try again.`
   String coreBlockedByPolicyTip(Object code) {
     return Intl.message(
-      'Windows refused to run PortalCore.exe (error $code). An app control policy such as Smart App Control or AppLocker blocks unsigned programs; allow FlClashX in that policy or turn it off, then try again.',
+      'Windows refused to run PortalCore.exe (error $code). An app control policy such as Smart App Control or AppLocker blocks unsigned programs; allow Portal in that policy or turn it off, then try again.',
       name: 'coreBlockedByPolicyTip',
       desc: '',
       args: [code],
     );
   }
 
-  /// `Windows Smart App Control blocked PortalCore.exe because it is not signed. Open Windows Security → App & browser control → Smart App Control settings, choose Off, then start FlClashX again. Smart App Control cannot be turned back on without reinstalling Windows.`
+  /// `Windows Smart App Control blocked PortalCore.exe because it is not signed. Open Windows Security → App & browser control → Smart App Control settings, choose Off, then start Portal again. Smart App Control cannot be turned back on without reinstalling Windows.`
   String get coreBlockedBySmartAppControlTip {
     return Intl.message(
-      'Windows Smart App Control blocked PortalCore.exe because it is not signed. Open Windows Security → App & browser control → Smart App Control settings, choose Off, then start FlClashX again. Smart App Control cannot be turned back on without reinstalling Windows.',
+      'Windows Smart App Control blocked PortalCore.exe because it is not signed. Open Windows Security → App & browser control → Smart App Control settings, choose Off, then start Portal again. Smart App Control cannot be turned back on without reinstalling Windows.',
       name: 'coreBlockedBySmartAppControlTip',
       desc: '',
       args: [],
@@ -7169,10 +7214,10 @@ class AppLocalizations {
     );
   }
 
-  /// `FlClashX ran into an error while starting and can't continue. Copy the details to report the problem. If it keeps happening, clearing the data usually lets the app start again.`
+  /// `Portal ran into an error while starting and can't continue. Copy the details to report the problem. If it keeps happening, clearing the data usually lets the app start again.`
   String get initFailedTip {
     return Intl.message(
-      'FlClashX ran into an error while starting and can\'t continue. Copy the details to report the problem. If it keeps happening, clearing the data usually lets the app start again.',
+      'Portal ran into an error while starting and can\'t continue. Copy the details to report the problem. If it keeps happening, clearing the data usually lets the app start again.',
       name: 'initFailedTip',
       desc: '',
       args: [],
@@ -8496,20 +8541,20 @@ class AppLocalizations {
     );
   }
 
-  /// `FlClashX Pre`
+  /// `Portal Pre`
   String get preChannelTipTitle {
     return Intl.message(
-      'FlClashX Pre',
+      'Portal Pre',
       name: 'preChannelTipTitle',
       desc: '',
       args: [],
     );
   }
 
-  /// `This pre-release is a separate app and can't see FlClashX's profiles. To bring them over, make a backup in FlClashX under Backup and restore and restore it here, or add your subscriptions again by link.`
+  /// `This pre-release is a separate app and can't see Portal's profiles. To bring them over, make a backup in Portal under Backup and restore and restore it here, or add your subscriptions again by link.`
   String get preChannelTip {
     return Intl.message(
-      'This pre-release is a separate app and can\'t see FlClashX\'s profiles. To bring them over, make a backup in FlClashX under Backup and restore and restore it here, or add your subscriptions again by link.',
+      'This pre-release is a separate app and can\'t see Portal\'s profiles. To bring them over, make a backup in Portal under Backup and restore and restore it here, or add your subscriptions again by link.',
       name: 'preChannelTip',
       desc: '',
       args: [],
@@ -8701,20 +8746,20 @@ class AppLocalizations {
     );
   }
 
-  /// `Bring over your FlClashX profiles`
+  /// `Bring over your Portal profiles`
   String get stableImportTitle {
     return Intl.message(
-      'Bring over your FlClashX profiles',
+      'Bring over your Portal profiles',
       name: 'stableImportTitle',
       desc: '',
       args: [],
     );
   }
 
-  /// `FlClashX Pre couldn't take FlClashX's profiles and settings yet. If FlClashX is running, quit it and retry.`
+  /// `Portal Pre couldn't take Portal's profiles and settings yet. If Portal is running, quit it and retry.`
   String get stableImportTip {
     return Intl.message(
-      'FlClashX Pre couldn\'t take FlClashX\'s profiles and settings yet. If FlClashX is running, quit it and retry.',
+      'Portal Pre couldn\'t take Portal\'s profiles and settings yet. If Portal is running, quit it and retry.',
       name: 'stableImportTip',
       desc: '',
       args: [],
@@ -9236,30 +9281,30 @@ class AppLocalizations {
     );
   }
 
-  /// `The button to the left of the tiles opens the filter list. Here you can turn off the filters you do not need by removing them from the list.`
+  /// `The button on the left opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.`
   String get tutorialBody2 {
     return Intl.message(
-      'The button to the left of the tiles opens the filter list. Here you can turn off the filters you do not need by removing them from the list.',
+      'The button on the left opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.',
       name: 'tutorialBody2',
       desc: '',
       args: [],
     );
   }
 
-  /// `A filter on the finger`
+  /// `Tap to enable a filter`
   String get tutorialTitle3 {
     return Intl.message(
-      'A filter on the finger',
+      'Tap to enable a filter',
       name: 'tutorialTitle3',
       desc: '',
       args: [],
     );
   }
 
-  /// `Holding a finger on a tile switches that filter on and off — that is how tunnelling is set for individual services.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.`
+  /// `These tiles can be switched on with a tap and off with a hold — on a computer just as on a phone. Tap a tile to enable its filter. Hold it to disable it. On TV they switch with the select key, without a hold, if you want to install this app on your television too.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.`
   String get tutorialBody3 {
     return Intl.message(
-      'Holding a finger on a tile switches that filter on and off — that is how tunnelling is set for individual services.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.',
+      'These tiles can be switched on with a tap and off with a hold — on a computer just as on a phone. Tap a tile to enable its filter. Hold it to disable it. On TV they switch with the select key, without a hold, if you want to install this app on your television too.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.',
       name: 'tutorialBody3',
       desc: '',
       args: [],
@@ -9276,10 +9321,10 @@ class AppLocalizations {
     );
   }
 
-  /// `A double tap on a tile changes the way the tiles look.`
+  /// `Double-tap a tile to change how the tiles look.`
   String get tutorialBody4 {
     return Intl.message(
-      'A double tap on a tile changes the way the tiles look.',
+      'Double-tap a tile to change how the tiles look.',
       name: 'tutorialBody4',
       desc: '',
       args: [],
@@ -9296,10 +9341,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Tapping “Portal network” opens the screen where every filter is set at once — on one page.`
+  /// `Every filter is set at once on a single screen. Close it to come back to the portal.`
   String get tutorialBody5 {
     return Intl.message(
-      'Tapping “Portal network” opens the screen where every filter is set at once — on one page.',
+      'Every filter is set at once on a single screen. Close it to come back to the portal.',
       name: 'tutorialBody5',
       desc: '',
       args: [],
@@ -9311,30 +9356,40 @@ class AppLocalizations {
     return Intl.message('Start', name: 'tutorialTitle6', desc: '', args: []);
   }
 
-  /// `And finally — start.`
+  /// `Tap the portal to start connecting.\n\nIf the app asks for permission to find nearby devices, it is needed to pause the connection automatically when you join the selected Wi-Fi network.\n\nPortal also works on supported routers. Project links are in the About section.`
   String get tutorialBody6 {
     return Intl.message(
-      'And finally — start.',
+      'Tap the portal to start connecting.\n\nIf the app asks for permission to find nearby devices, it is needed to pause the connection automatically when you join the selected Wi-Fi network.\n\nPortal also works on supported routers. Project links are in the About section.',
       name: 'tutorialBody6',
       desc: '',
       args: [],
     );
   }
 
-  /// `Delay auto-check is on`
+  /// `Click the portal to start connecting.\n\nPortal also works on supported routers. Project links are in the About section.`
+  String get tutorialBody6Desktop {
+    return Intl.message(
+      'Click the portal to start connecting.\n\nPortal also works on supported routers. Project links are in the About section.',
+      name: 'tutorialBody6Desktop',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Measuring the delay`
   String get tutorialTitle7 {
     return Intl.message(
-      'Delay auto-check is on',
+      'Measuring the delay',
       name: 'tutorialTitle7',
       desc: '',
       args: [],
     );
   }
 
-  /// `Please read this carefully.\n\nUnlike other apps, ours measures the real delay through the tunnel instead of giving you pretty numbers.\n\nPing is only how fast a server answers, and it says nothing about THROUGHPUT. A server can answer fast and still have a very narrow channel: the ping looks great and there is no speed.\n\nSo do not dismiss servers with a less pretty delay — try them too.`
+  /// `Press the bolt: the app measures the delay to every server in this mode. The dashes turn into spinners and then into numbers.`
   String get tutorialBody7 {
     return Intl.message(
-      'Please read this carefully.\n\nUnlike other apps, ours measures the real delay through the tunnel instead of giving you pretty numbers.\n\nPing is only how fast a server answers, and it says nothing about THROUGHPUT. A server can answer fast and still have a very narrow channel: the ping looks great and there is no speed.\n\nSo do not dismiss servers with a less pretty delay — try them too.',
+      'Press the bolt: the app measures the delay to every server in this mode. The dashes turn into spinners and then into numbers.',
       name: 'tutorialBody7',
       desc: '',
       args: [],
@@ -9371,11 +9426,31 @@ class AppLocalizations {
     );
   }
 
+  /// `Subscription update failed. The last accepted configuration was kept.`
+  String get subscriptionUpdateFailed {
+    return Intl.message(
+      'Subscription update failed. The last accepted configuration was kept.',
+      name: 'subscriptionUpdateFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `this subscription carries no rules for the portal network`
   String get portalNoRules {
     return Intl.message(
       'this subscription carries no rules for the portal network',
       name: 'portalNoRules',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Split tunnelling needs a subscription that supports Portal Network. You can get one from us.`
+  String get networkSubscriptionNeeded {
+    return Intl.message(
+      'Split tunnelling needs a subscription that supports Portal Network. You can get one from us.',
+      name: 'networkSubscriptionNeeded',
       desc: '',
       args: [],
     );
@@ -9431,6 +9506,206 @@ class AppLocalizations {
     );
   }
 
+  /// `Restore the previous working subscription?`
+  String get subscriptionRestoreQuestion {
+    return Intl.message(
+      'Restore the previous working subscription?',
+      name: 'subscriptionRestoreQuestion',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Connected successfully`
+  String get subscriptionConnectedSuccessfully {
+    return Intl.message(
+      'Connected successfully',
+      name: 'subscriptionConnectedSuccessfully',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Roll back`
+  String get subscriptionRollback {
+    return Intl.message(
+      'Roll back',
+      name: 'subscriptionRollback',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The previous working subscription could not be restored.`
+  String get subscriptionRestoreFailed {
+    return Intl.message(
+      'The previous working subscription could not be restored.',
+      name: 'subscriptionRestoreFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Use subscription for:`
+  String get subscriptionUsageModes {
+    return Intl.message(
+      'Use subscription for:',
+      name: 'subscriptionUsageModes',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No previous working subscription is available to restore.`
+  String get subscriptionRestoreUnavailable {
+    return Intl.message(
+      'No previous working subscription is available to restore.',
+      name: 'subscriptionRestoreUnavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Portal network`
+  String get formatModeNetwork {
+    return Intl.message(
+      'Portal network',
+      name: 'formatModeNetwork',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Simple mode`
+  String get formatModeSimple {
+    return Intl.message(
+      'Simple mode',
+      name: 'formatModeSimple',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Servers in the saved file: {count}`
+  String subscriptionFormatCount(int count) {
+    return Intl.message(
+      'Servers in the saved file: $count',
+      name: 'subscriptionFormatCount',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `No saved format is available.`
+  String get subscriptionFormatMissing {
+    return Intl.message(
+      'No saved format is available.',
+      name: 'subscriptionFormatMissing',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No usable servers in this saved format.`
+  String get subscriptionFormatUnusable {
+    return Intl.message(
+      'No usable servers in this saved format.',
+      name: 'subscriptionFormatUnusable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The provider returned an App not supported placeholder.`
+  String get subscriptionFormatPlaceholder {
+    return Intl.message(
+      'The provider returned an App not supported placeholder.',
+      name: 'subscriptionFormatPlaceholder',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This version has not been confirmed by a core start yet.`
+  String get subscriptionFormatCached {
+    return Intl.message(
+      'This version has not been confirmed by a core start yet.',
+      name: 'subscriptionFormatCached',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The core accepted this saved version.`
+  String get subscriptionFormatLaunched {
+    return Intl.message(
+      'The core accepted this saved version.',
+      name: 'subscriptionFormatLaunched',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The core could not start with this version. Check the log.`
+  String get subscriptionFormatStartFailed {
+    return Intl.message(
+      'The core could not start with this version. Check the log.',
+      name: 'subscriptionFormatStartFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This file has servers, but no routing rules for Portal Network.`
+  String get subscriptionFormatNoRules {
+    return Intl.message(
+      'This file has servers, but no routing rules for Portal Network.',
+      name: 'subscriptionFormatNoRules',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This file has share links, but not a runnable X-Ray configuration.`
+  String get subscriptionFormatUnsupported {
+    return Intl.message(
+      'This file has share links, but not a runnable X-Ray configuration.',
+      name: 'subscriptionFormatUnsupported',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The saved file contains an incomplete or unsupported node definition.`
+  String get subscriptionFormatInvalid {
+    return Intl.message(
+      'The saved file contains an incomplete or unsupported node definition.',
+      name: 'subscriptionFormatInvalid',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The saved file contains no usable node definitions.`
+  String get subscriptionFormatNoNodes {
+    return Intl.message(
+      'The saved file contains no usable node definitions.',
+      name: 'subscriptionFormatNoNodes',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This subscription has no {format} profile.`
+  String subscriptionFormatUnavailable(String format) {
+    return Intl.message(
+      'This subscription has no $format profile.',
+      name: 'subscriptionFormatUnavailable',
+      desc: '',
+      args: [format],
+    );
+  }
+
   /// `{value} KB/s`
   String speedKilobytes(String value) {
     return Intl.message(
@@ -9461,30 +9736,30 @@ class AppLocalizations {
     );
   }
 
-  /// `Tile in the shade`
+  /// `The number on a row`
   String get tutorialTitle8 {
     return Intl.message(
-      'Tile in the shade',
+      'The number on a row',
       name: 'tutorialTitle8',
       desc: '',
       args: [],
     );
   }
 
-  /// `The tile starts the portal from any screen: open the shade, tap the pencil, scroll to your own apps and add “Portal”.`
+  /// `A server's number is its real delay through the tunnel. Hold a row to measure that one only.`
   String get tutorialBody8 {
     return Intl.message(
-      'The tile starts the portal from any screen: open the shade, tap the pencil, scroll to your own apps and add “Portal”.',
+      'A server\'s number is its real delay through the tunnel. Hold a row to measure that one only.',
       name: 'tutorialBody8',
       desc: '',
       args: [],
     );
   }
 
-  /// `The filter is off. Hold it again to switch it back on.`
+  /// `The filter is off. Tap the tile to switch it back on.`
   String get tutorialChipOff {
     return Intl.message(
-      'The filter is off. Hold it again to switch it back on.',
+      'The filter is off. Tap the tile to switch it back on.',
       name: 'tutorialChipOff',
       desc: '',
       args: [],
@@ -9494,6 +9769,131 @@ class AppLocalizations {
   /// `Website`
   String get site {
     return Intl.message('Website', name: 'site', desc: '', args: []);
+  }
+
+  /// `Tile in the shade`
+  String get tutorialTitle9 {
+    return Intl.message(
+      'Tile in the shade',
+      name: 'tutorialTitle9',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Allow`
+  String get accessControlAllow {
+    return Intl.message(
+      'Allow',
+      name: 'accessControlAllow',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Deny`
+  String get accessControlDeny {
+    return Intl.message('Deny', name: 'accessControlDeny', desc: '', args: []);
+  }
+
+  /// `VPN is starting with split tunnels`
+  String get startVpnNetwork {
+    return Intl.message(
+      'VPN is starting with split tunnels',
+      name: 'startVpnNetwork',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `VPN is starting in simple mode`
+  String get startVpnSimple {
+    return Intl.message(
+      'VPN is starting in simple mode',
+      name: 'startVpnSimple',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Test`
+  String get testShort {
+    return Intl.message('Test', name: 'testShort', desc: '', args: []);
+  }
+
+  /// `Next server`
+  String get nextServer {
+    return Intl.message('Next server', name: 'nextServer', desc: '', args: []);
+  }
+
+  /// `These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.`
+  String get tutorialBody1Chips {
+    return Intl.message(
+      'These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.',
+      name: 'tutorialBody1Chips',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Turn off the filters you do not need.`
+  String get tutorialBody2Off {
+    return Intl.message(
+      'Turn off the filters you do not need.',
+      name: 'tutorialBody2Off',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.`
+  String get tutorialServerListHint {
+    return Intl.message(
+      'Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.',
+      name: 'tutorialServerListHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Tutorial`
+  String get tutorialStart {
+    return Intl.message('Tutorial', name: 'tutorialStart', desc: '', args: []);
+  }
+
+  /// `Your subscription does not support split-tunneling mode, so this mode is unavailable to you and this tutorial is not needed.`
+  String get tutorialUnavailableSplitTunnel {
+    return Intl.message(
+      'Your subscription does not support split-tunneling mode, so this mode is unavailable to you and this tutorial is not needed.',
+      name: 'tutorialUnavailableSplitTunnel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `OK`
+  String get tutorialOk {
+    return Intl.message('OK', name: 'tutorialOk', desc: '', args: []);
+  }
+
+  /// `The filter is on. Hold it to switch it off.`
+  String get tutorialChipOn {
+    return Intl.message(
+      'The filter is on. Hold it to switch it off.',
+      name: 'tutorialChipOn',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.`
+  String get tutorialBody9 {
+    return Intl.message(
+      'The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.',
+      name: 'tutorialBody9',
+      desc: '',
+      args: [],
+    );
   }
 }
 

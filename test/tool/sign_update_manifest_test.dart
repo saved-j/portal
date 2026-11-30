@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:crypto/crypto.dart';
 import 'package:cryptography/dart.dart';
 import 'package:fl_clash/features/update/manifest.dart';
@@ -18,10 +20,10 @@ void main() {
   late Directory dist;
 
   setUp(() async {
-    dist = await Directory.systemTemp.createTemp('flclashx_sign_manifest');
+    dist = scratchTempDir('sign_manifest');
   });
 
-  tearDown(() => dist.delete(recursive: true));
+  tearDown(() => trashDir(dist));
 
   test('the signed message is the version and the sorted hashes', () {
     final message = updateManifestMessage('v0.5.1', [

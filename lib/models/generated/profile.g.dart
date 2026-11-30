@@ -68,6 +68,11 @@ _Profile _$ProfileFromJson(Map<String, dynamic> json) => _Profile(
       ) ??
       const {},
   sendDeviceHeaders: json['sendDeviceHeaders'] as bool? ?? true,
+  subscriptionVariants:
+      (json['subscriptionVariants'] as List<dynamic>?)
+          ?.map((e) => SubscriptionVariant.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const [],
 );
 
 Map<String, dynamic> _$ProfileToJson(_Profile instance) => <String, dynamic>{
@@ -90,6 +95,7 @@ Map<String, dynamic> _$ProfileToJson(_Profile instance) => <String, dynamic>{
   'overrides': instance.overrides,
   'providerHeaders': instance.providerHeaders,
   'sendDeviceHeaders': instance.sendDeviceHeaders,
+  'subscriptionVariants': instance.subscriptionVariants,
 };
 
 const _$ProfileTypeEnumMap = {

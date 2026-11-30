@@ -26,4 +26,14 @@ class HapticsTest {
         assertTrue(gaps.zipWithNext().all { (a, b) -> a >= b })
         assertEquals(0, gaps.last())
     }
+
+    @Test
+    fun `the tap is a single short full-strength pulse, not the long rise`() {
+        val (timings, amplitudes) = tapWaveform()
+
+        assertEquals(1, timings.size)
+        assertEquals(1, amplitudes.size)
+        assertTrue(timings.single() < 100L)
+        assertEquals(255, amplitudes.single())
+    }
 }

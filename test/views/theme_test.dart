@@ -62,7 +62,7 @@ void main() {
       expect(find.text('Theme mode'), findsOneWidget);
       expect(find.text('Appearance'), findsOneWidget);
 
-      await tester.tap(find.text('Enhanced'));
+      await tester.tap(find.text('Portal'));
       await tester.pumpAndSettle();
       expect(readTheme().style, ThemeStyle.enhanced);
 
@@ -330,31 +330,21 @@ void main() {
   group('home navigation', () {
     AppSettingProps readSetting() => container.read(appSettingProvider);
 
-    testWidgets('picks a floating or docked bottom bar', (tester) async {
+    // The bottom bar and its page animation were removed from this build: the
+    // navigation is the portal's own, so a setting row that points at an
+    // element nobody can see is gone with the bar (lib/views/theme.dart). The
+    // two rows are absent, and the retired settings keep their frozen defaults.
+    testWidgets('the retired bottom bar and tab rows are gone from the theme', (
+      tester,
+    ) async {
       await pumpThemeView(tester);
 
+      expect(find.text('Docked'), findsNothing);
+      expect(find.text('Floating'), findsNothing);
+      expect(find.text('Slide'), findsNothing);
+      expect(find.text('Fade'), findsNothing);
+      // The stored settings are still present and at their frozen defaults.
       expect(readSetting().floatingNavigationBar, isTrue);
-
-      await tester.tap(find.text('Docked'));
-      await tester.pumpAndSettle();
-      expect(readSetting().floatingNavigationBar, isFalse);
-
-      await tester.tap(find.text('Floating'));
-      await tester.pumpAndSettle();
-      expect(readSetting().floatingNavigationBar, isTrue);
-    });
-
-    testWidgets('picks a sliding or fading tab switch', (tester) async {
-      await pumpThemeView(tester);
-
-      expect(readSetting().tabAnimation, TabAnimation.fade);
-
-      await tester.tap(find.text('Slide'));
-      await tester.pumpAndSettle();
-      expect(readSetting().tabAnimation, TabAnimation.slide);
-
-      await tester.tap(find.text('Fade'));
-      await tester.pumpAndSettle();
       expect(readSetting().tabAnimation, TabAnimation.fade);
     });
 

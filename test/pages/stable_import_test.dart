@@ -30,7 +30,7 @@ void main() {
   testWidgets('retry asks to take the stable data again', (tester) async {
     final choices = await pumpPrompt(tester);
 
-    expect(find.text('Bring over your FlClashX profiles'), findsOneWidget);
+    expect(find.text('Bring over your Portal profiles'), findsOneWidget);
     await tester.tap(find.text('Retry'));
     await tester.tap(find.text('Retry'));
     await tester.pump();

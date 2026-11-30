@@ -1,3 +1,4 @@
+import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/pages/home.dart';
@@ -22,6 +23,24 @@ class _BackSystemAction extends SystemAction {
   Future<void> handleClose([bool exit = true]) async {
     closeRequests.add(exit);
   }
+}
+
+class _BackWindowPort implements WindowPort {
+  int hidden = 0;
+  int exited = 0;
+
+  @override
+  Future<void> hide() async {
+    hidden++;
+  }
+
+  @override
+  void forceExit() {
+    exited++;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -113,7 +132,7 @@ void main() {
     expect(closeRequests, [false]);
   });
 
-  testWidgets('Back on other devices keeps the configured close behavior', (
+  testWidgets('Back on a phone dashboard does not request app close', (
     tester,
   ) async {
     final closeRequests = <bool>[];
@@ -122,7 +141,53 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    expect(closeRequests, [true]);
+    expect(closeRequests, isEmpty);
+    expect(find.text('Home'), findsOneWidget);
+  });
+
+  testWidgets('one system Back on the desktop dashboard hides only once', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final window = _BackWindowPort();
+    final previousWindow = windowPort;
+    windowPort = window;
+    addTearDown(() => windowPort = previousWindow);
+    final container = ProviderContainer(overrides: [
+      safeModeProvider.overrideWithValue(true),
+      navigationItemsStateProvider.overrideWithValue(
+        NavigationItemsState(value: [
+          NavigationItem(
+            glyph: AppGlyphs.dashboard,
+            label: PageLabel.dashboard,
+            builder: (_) => const Text('Home'),
+          ),
+          NavigationItem(
+            glyph: AppGlyphs.settings,
+            label: PageLabel.tools,
+            builder: (_) => const Text('Settings'),
+          ),
+        ]),
+      ),
+    ]);
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container.read(viewSizeProvider.notifier).value = const Size(1200, 800);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const TestApp(child: HomePage()),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(window.hidden, 1);
+    expect(window.exited, 0);
+    expect(find.text('Home'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('TV Back dismisses an open route before minimizing', (

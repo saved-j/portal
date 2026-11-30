@@ -69,7 +69,7 @@ void main() {
       sendDeviceHeaders: true,
     );
     expect(emptyProfile.toColumns(true), hasLength(10));
-    expect(emptyProfile.toColumns(false), hasLength(19));
+    expect(emptyProfile.toColumns(false), hasLength(20));
     expect(emptyProfile.toCompanion(true).toColumns(true), hasLength(10));
 
     final insertedProfile = ProfilesCompanion.insert(

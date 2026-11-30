@@ -11,15 +11,19 @@ void main() {
     );
   });
 
-  test('plain share links are recognised as the xray format', () {
+  test('only complete VLESS link lists are recognised as the xray format', () {
+    expect(
+      detectFormat('vless://uuid@host:443?type=ws#node\n'),
+      SubscriptionFormat.xray,
+    );
     expect(
       detectFormat('vless://uuid@host:443?type=ws#node\nvmess://abc\n'),
-      SubscriptionFormat.xray,
+      isNull,
     );
   });
 
   test('base64 share links are decoded before deciding', () {
-    final inner = 'vless://uuid@host:443?type=ws#node\ntrojan://pass@host:443#n2\n';
+    final inner = 'vless://uuid@host:443?type=ws#node\n';
     final encoded = base64Encode(utf8.encode(inner));
     expect(detectFormat(encoded), SubscriptionFormat.xray);
   });

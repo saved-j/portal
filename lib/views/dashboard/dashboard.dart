@@ -5,6 +5,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/tools.dart';
+import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -109,15 +110,17 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
           IconButtonData(
             glyph: AppGlyphs.settings,
             tooltip: appLocalizations.tools,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const ToolsView()),
+            onPressed: () => openRootDestination(
+              context,
+              ref,
+              PageLabel.tools,
+              (_) => const ToolsView(),
             ),
           ),
         if (mode != null && !hero && ref.watch(globalModeAllowedProvider))
           IconButtonData(
             glyph: mode == Mode.global ? AppGlyphs.proxies : AppGlyphs.rules,
-            tooltip:
-                '${appLocalizations.outboundMode}: ${mode.label}',
+            tooltip: '${appLocalizations.outboundMode}: ${mode.label}',
             onPressed: () => ref
                 .read(setupActionProvider.notifier)
                 .pickMode(mode == Mode.global ? Mode.rule : Mode.global),

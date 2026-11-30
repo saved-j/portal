@@ -46,6 +46,15 @@ void main() {
         profilesProvider.overrideWith(TestProfiles.new),
       ],
     );
+    // The app UI keeps these alive; the harness must too, or addTraffic/value
+    // writes are dropped once the auto-dispose notifier is unmounted.
+    container.listen(trafficsProvider, (_, _) {});
+    container.listen(totalTrafficProvider, (_, _) {});
+    // These tests drive the mocked core traffic path; on a desktop host the
+    // global mode would route through DesktopXrayChild and skip the mock.
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
     addTearDown(container.dispose);
     return container;
   }
@@ -54,18 +63,19 @@ void main() {
     test('advances through every mode and wraps back to the first', () {
       final container = buildContainer();
       final action = container.read(commonActionProvider.notifier);
+      final modes = container.read(availableModesProvider);
       container
           .read(patchClashConfigProvider.notifier)
-          .update((state) => state.copyWith(mode: Mode.values.first));
+          .update((state) => state.copyWith(mode: modes.first));
 
       final seen = <Mode>[container.read(patchClashConfigProvider).mode];
-      for (var i = 0; i < Mode.values.length; i++) {
+      for (var i = 0; i < modes.length; i++) {
         action.updateMode();
         seen.add(container.read(patchClashConfigProvider).mode);
       }
 
-      expect(seen.sublist(0, Mode.values.length), Mode.values);
-      expect(seen.last, Mode.values.first, reason: 'wraps after the last mode');
+      expect(seen.sublist(0, modes.length), modes);
+      expect(seen.last, modes.first, reason: 'wraps after the last mode');
     });
 
     test('takes the mode over from a subscription that sets it', () {

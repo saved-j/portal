@@ -117,11 +117,11 @@ void main() {
     await pumpDashboard(tester);
     await focusNeighbor(tester, 'left');
 
-    final trail = await walk(tester, LogicalKeyboardKey.arrowRight, steps: 4);
+    final trail = await walk(tester, LogicalKeyboardKey.arrowRight, steps: 3);
 
     expect(
       trail,
-      <String>['Rule', 'Global', 'Direct', 'right'],
+      <String>['Portal network', 'Simple portal', 'right'],
       reason:
           'arrow right should step through the modes, the selected one '
           'included, without the card itself taking a turn, got $trail',
@@ -138,7 +138,7 @@ void main() {
 
     expect(
       trail.first,
-      anyOf('Rule', 'Global', 'Direct'),
+      anyOf('Portal network', 'Simple portal'),
       reason: 'arrow down should land on a mode button, got $trail',
     );
     expect(trail.last, 'below');
@@ -148,6 +148,7 @@ void main() {
     await pumpDashboard(tester);
     await focusNeighbor(tester, 'left');
 
+    final initialMode = container.read(patchClashConfigProvider).mode;
     final modes = <Mode>[];
     for (final key in <LogicalKeyboardKey>[
       LogicalKeyboardKey.arrowRight,
@@ -164,7 +165,7 @@ void main() {
 
     expect(
       modes,
-      everyElement(Mode.rule),
+      everyElement(initialMode),
       reason: 'arrow keys must move focus, never the selection',
     );
   });
@@ -173,11 +174,11 @@ void main() {
     await pumpDashboard(tester);
     await focusNeighbor(tester, 'left');
 
-    for (var i = 0; i < 6 && focusedLabel() != 'Global'; i++) {
+    for (var i = 0; i < 6 && focusedLabel() != 'Simple portal'; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pump();
     }
-    expect(focusedLabel(), 'Global');
+    expect(focusedLabel(), 'Simple portal');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();

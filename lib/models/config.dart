@@ -284,10 +284,10 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default('') String portalGroupRulesProfile,
     @Default('') String portalGroupXrayProfile,
 
-    /// How the filter chips are drawn (name only, name + server, and so on). Stored because
+    /// How the filter chips are drawn (icon, icon + name, name). Stored because
     /// a view the owner chose is a choice, not a session: it comes back after a restart
     /// instead of falling back to the default while nobody is looking.
-    @Default(2) int portalDisplay,
+    @Default(1) int portalDisplay,
 
     /// Auto-ping, per mode: two switches and two periods, stored apart. The owner sees one
     /// control per list, and each list remembers its own number — a period chosen for the
@@ -307,6 +307,13 @@ abstract class AppSettingProps with _$AppSettingProps {
     /// `models/portal_selection.dart` for the reads and writes.
     @Default({}) Map<String, String> portalXrayPicks,
     @Default({}) Map<String, Map<String, String>> portalRulesPicks,
+
+    /// The deterministic fallback each filter activates onto when it was never explicitly
+    /// picked: the first url-test member of that filter (or its first real member), assigned
+    /// once when the configuration first loads. It is keyed by profile beside the picks, but
+    /// kept apart from [portalRulesPicks] so a fallback never masquerades as a chosen server.
+    /// See `models/portal_selection.dart` for the reads and writes.
+    @Default({}) Map<String, Map<String, String>> portalRuleFallbacks,
 
     /// The shape these picks had before they were per profile: one Xray name and one filter
     /// map for every subscription. Read once while nothing has been picked in the new shape,
@@ -631,6 +638,10 @@ abstract class ThemeProps with _$ThemeProps {
 abstract class Config with _$Config {
   const factory Config({
     int? currentProfileId,
+    int? networkProfileId,
+    int? simpleProfileId,
+    SimplePortalFormat? simpleProfileFormat,
+    String? simpleProfileVariantId,
     @Default([]) List<HotKeyAction> hotKeyActions,
     @JsonKey(fromJson: AppSettingProps.safeFromJson)
     @Default(defaultAppSettingProps)

@@ -5303,7 +5303,21 @@ as String?,
 /// @nodoc
 mixin _$SharedState {
 
- SetupParams? get setupParams; VpnOptions? get vpnOptions; String get stopTip; String get startTip; String get localNetworkTip; String get currentProfileName; String get stopText; bool get showStopAction;
+ SetupParams? get setupParams; VpnOptions? get vpnOptions; String get stopTip; String get startTip; String get localNetworkTip; String get currentProfileName; String get stopText; bool get showStopAction; String get currentServer; String get pingText;/// The localized failure line the shade shows when its Test fails. Carried
+/// from Dart because the native layer has no localizations of its own and
+/// must never surface a raw RPC reason that may embed a test URL or secret
+/// (R-074).
+ String get pingFailedText; bool get showPing; List<String> get pingServers;/// The URLTest group whose members the shade's Test re-picks, when the
+/// selected filter's route resolves through one; '' otherwise.
+ String get pingGroup;/// True in the simple portal (global mode): the shade's button cycles the
+/// xray node instead of pinging. Carried explicitly so the native layer
+/// never infers the action from an empty ping target (R-074).
+ bool get nextAction;/// True when the selected filter has no flag of its own: the shade draws the generic
+/// filter icon instead of a leading flag or a bare first letter (R-075).
+ bool get showFilterIcon;/// The selected filter's own icon, resolved to a bounded PNG data URI the
+/// native shade decodes directly, or '' when the filter has none or the
+/// icon cannot be resolved (R-075).
+ String get filterIcon; String get latency; String get detail; String get stats;
 /// Create a copy of SharedState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -5317,20 +5331,20 @@ $SharedStateCopyWith<SharedState> get copyWith => _$SharedStateCopyWithImpl<Shar
 @override
 bool operator ==(Object other) {
   final _this = this as SharedState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SharedState&&(identical(other.setupParams, _this.setupParams) || other.setupParams == _this.setupParams)&&(identical(other.vpnOptions, _this.vpnOptions) || other.vpnOptions == _this.vpnOptions)&&(identical(other.stopTip, _this.stopTip) || other.stopTip == _this.stopTip)&&(identical(other.startTip, _this.startTip) || other.startTip == _this.startTip)&&(identical(other.localNetworkTip, _this.localNetworkTip) || other.localNetworkTip == _this.localNetworkTip)&&(identical(other.currentProfileName, _this.currentProfileName) || other.currentProfileName == _this.currentProfileName)&&(identical(other.stopText, _this.stopText) || other.stopText == _this.stopText)&&(identical(other.showStopAction, _this.showStopAction) || other.showStopAction == _this.showStopAction));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SharedState&&(identical(other.setupParams, _this.setupParams) || other.setupParams == _this.setupParams)&&(identical(other.vpnOptions, _this.vpnOptions) || other.vpnOptions == _this.vpnOptions)&&(identical(other.stopTip, _this.stopTip) || other.stopTip == _this.stopTip)&&(identical(other.startTip, _this.startTip) || other.startTip == _this.startTip)&&(identical(other.localNetworkTip, _this.localNetworkTip) || other.localNetworkTip == _this.localNetworkTip)&&(identical(other.currentProfileName, _this.currentProfileName) || other.currentProfileName == _this.currentProfileName)&&(identical(other.stopText, _this.stopText) || other.stopText == _this.stopText)&&(identical(other.showStopAction, _this.showStopAction) || other.showStopAction == _this.showStopAction)&&(identical(other.currentServer, _this.currentServer) || other.currentServer == _this.currentServer)&&(identical(other.pingText, _this.pingText) || other.pingText == _this.pingText)&&(identical(other.pingFailedText, _this.pingFailedText) || other.pingFailedText == _this.pingFailedText)&&(identical(other.showPing, _this.showPing) || other.showPing == _this.showPing)&&const DeepCollectionEquality().equals(other.pingServers, _this.pingServers)&&(identical(other.pingGroup, _this.pingGroup) || other.pingGroup == _this.pingGroup)&&(identical(other.nextAction, _this.nextAction) || other.nextAction == _this.nextAction)&&(identical(other.showFilterIcon, _this.showFilterIcon) || other.showFilterIcon == _this.showFilterIcon)&&(identical(other.filterIcon, _this.filterIcon) || other.filterIcon == _this.filterIcon)&&(identical(other.latency, _this.latency) || other.latency == _this.latency)&&(identical(other.detail, _this.detail) || other.detail == _this.detail)&&(identical(other.stats, _this.stats) || other.stats == _this.stats));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SharedState;
-  return Object.hash(runtimeType,_this.setupParams,_this.vpnOptions,_this.stopTip,_this.startTip,_this.localNetworkTip,_this.currentProfileName,_this.stopText,_this.showStopAction);
+  return Object.hashAll([runtimeType,_this.setupParams,_this.vpnOptions,_this.stopTip,_this.startTip,_this.localNetworkTip,_this.currentProfileName,_this.stopText,_this.showStopAction,_this.currentServer,_this.pingText,_this.pingFailedText,_this.showPing,const DeepCollectionEquality().hash(_this.pingServers),_this.pingGroup,_this.nextAction,_this.showFilterIcon,_this.filterIcon,_this.latency,_this.detail,_this.stats]);
 }
 
 @override
 String toString() {
   final _this = this as SharedState;
-  return 'SharedState(setupParams: ${_this.setupParams}, vpnOptions: ${_this.vpnOptions}, stopTip: ${_this.stopTip}, startTip: ${_this.startTip}, localNetworkTip: ${_this.localNetworkTip}, currentProfileName: ${_this.currentProfileName}, stopText: ${_this.stopText}, showStopAction: ${_this.showStopAction})';
+  return 'SharedState(setupParams: ${_this.setupParams}, vpnOptions: ${_this.vpnOptions}, stopTip: ${_this.stopTip}, startTip: ${_this.startTip}, localNetworkTip: ${_this.localNetworkTip}, currentProfileName: ${_this.currentProfileName}, stopText: ${_this.stopText}, showStopAction: ${_this.showStopAction}, currentServer: ${_this.currentServer}, pingText: ${_this.pingText}, pingFailedText: ${_this.pingFailedText}, showPing: ${_this.showPing}, pingServers: ${_this.pingServers}, pingGroup: ${_this.pingGroup}, nextAction: ${_this.nextAction}, showFilterIcon: ${_this.showFilterIcon}, filterIcon: ${_this.filterIcon}, latency: ${_this.latency}, detail: ${_this.detail}, stats: ${_this.stats})';
 }
 
 
@@ -5341,7 +5355,7 @@ abstract mixin class $SharedStateCopyWith<$Res>  {
   factory $SharedStateCopyWith(SharedState value, $Res Function(SharedState) _then) = _$SharedStateCopyWithImpl;
 @useResult
 $Res call({
- SetupParams? setupParams, VpnOptions? vpnOptions, String stopTip, String startTip, String localNetworkTip, String currentProfileName, String stopText, bool showStopAction
+ SetupParams? setupParams, VpnOptions? vpnOptions, String stopTip, String startTip, String localNetworkTip, String currentProfileName, String stopText, bool showStopAction, String currentServer, String pingText, String pingFailedText, bool showPing, List<String> pingServers, String pingGroup, bool nextAction, bool showFilterIcon, String filterIcon, String latency, String detail, String stats
 });
 
 
@@ -5358,7 +5372,7 @@ class _$SharedStateCopyWithImpl<$Res>
 
 /// Create a copy of SharedState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? setupParams = freezed,Object? vpnOptions = freezed,Object? stopTip = null,Object? startTip = null,Object? localNetworkTip = null,Object? currentProfileName = null,Object? stopText = null,Object? showStopAction = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? setupParams = freezed,Object? vpnOptions = freezed,Object? stopTip = null,Object? startTip = null,Object? localNetworkTip = null,Object? currentProfileName = null,Object? stopText = null,Object? showStopAction = null,Object? currentServer = null,Object? pingText = null,Object? pingFailedText = null,Object? showPing = null,Object? pingServers = null,Object? pingGroup = null,Object? nextAction = null,Object? showFilterIcon = null,Object? filterIcon = null,Object? latency = null,Object? detail = null,Object? stats = null,}) {
   return _then(SharedState(
 setupParams: freezed == setupParams ? _self.setupParams : setupParams // ignore: cast_nullable_to_non_nullable
 as SetupParams?,vpnOptions: freezed == vpnOptions ? _self.vpnOptions : vpnOptions // ignore: cast_nullable_to_non_nullable
@@ -5368,7 +5382,19 @@ as String,localNetworkTip: null == localNetworkTip ? _self.localNetworkTip : loc
 as String,currentProfileName: null == currentProfileName ? _self.currentProfileName : currentProfileName // ignore: cast_nullable_to_non_nullable
 as String,stopText: null == stopText ? _self.stopText : stopText // ignore: cast_nullable_to_non_nullable
 as String,showStopAction: null == showStopAction ? _self.showStopAction : showStopAction // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,currentServer: null == currentServer ? _self.currentServer : currentServer // ignore: cast_nullable_to_non_nullable
+as String,pingText: null == pingText ? _self.pingText : pingText // ignore: cast_nullable_to_non_nullable
+as String,pingFailedText: null == pingFailedText ? _self.pingFailedText : pingFailedText // ignore: cast_nullable_to_non_nullable
+as String,showPing: null == showPing ? _self.showPing : showPing // ignore: cast_nullable_to_non_nullable
+as bool,pingServers: null == pingServers ? _self.pingServers : pingServers // ignore: cast_nullable_to_non_nullable
+as List<String>,pingGroup: null == pingGroup ? _self.pingGroup : pingGroup // ignore: cast_nullable_to_non_nullable
+as String,nextAction: null == nextAction ? _self.nextAction : nextAction // ignore: cast_nullable_to_non_nullable
+as bool,showFilterIcon: null == showFilterIcon ? _self.showFilterIcon : showFilterIcon // ignore: cast_nullable_to_non_nullable
+as bool,filterIcon: null == filterIcon ? _self.filterIcon : filterIcon // ignore: cast_nullable_to_non_nullable
+as String,latency: null == latency ? _self.latency : latency // ignore: cast_nullable_to_non_nullable
+as String,detail: null == detail ? _self.detail : detail // ignore: cast_nullable_to_non_nullable
+as String,stats: null == stats ? _self.stats : stats // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 /// Create a copy of SharedState
@@ -5477,10 +5503,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( SetupParams? setupParams,  VpnOptions? vpnOptions,  String stopTip,  String startTip,  String localNetworkTip,  String currentProfileName,  String stopText,  bool showStopAction)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( SetupParams? setupParams,  VpnOptions? vpnOptions,  String stopTip,  String startTip,  String localNetworkTip,  String currentProfileName,  String stopText,  bool showStopAction,  String currentServer,  String pingText,  String pingFailedText,  bool showPing,  List<String> pingServers,  String pingGroup,  bool nextAction,  bool showFilterIcon,  String filterIcon,  String latency,  String detail,  String stats)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SharedState() when $default != null:
-return $default(_that.setupParams,_that.vpnOptions,_that.stopTip,_that.startTip,_that.localNetworkTip,_that.currentProfileName,_that.stopText,_that.showStopAction);case _:
+return $default(_that.setupParams,_that.vpnOptions,_that.stopTip,_that.startTip,_that.localNetworkTip,_that.currentProfileName,_that.stopText,_that.showStopAction,_that.currentServer,_that.pingText,_that.pingFailedText,_that.showPing,_that.pingServers,_that.pingGroup,_that.nextAction,_that.showFilterIcon,_that.filterIcon,_that.latency,_that.detail,_that.stats);case _:
   return orElse();
 
 }
@@ -5498,10 +5524,10 @@ return $default(_that.setupParams,_that.vpnOptions,_that.stopTip,_that.startTip,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( SetupParams? setupParams,  VpnOptions? vpnOptions,  String stopTip,  String startTip,  String localNetworkTip,  String currentProfileName,  String stopText,  bool showStopAction)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( SetupParams? setupParams,  VpnOptions? vpnOptions,  String stopTip,  String startTip,  String localNetworkTip,  String currentProfileName,  String stopText,  bool showStopAction,  String currentServer,  String pingText,  String pingFailedText,  bool showPing,  List<String> pingServers,  String pingGroup,  bool nextAction,  bool showFilterIcon,  String filterIcon,  String latency,  String detail,  String stats)  $default,) {final _that = this;
 switch (_that) {
 case _SharedState():
-return $default(_that.setupParams,_that.vpnOptions,_that.stopTip,_that.startTip,_that.localNetworkTip,_that.currentProfileName,_that.stopText,_that.showStopAction);case _:
+return $default(_that.setupParams,_that.vpnOptions,_that.stopTip,_that.startTip,_that.localNetworkTip,_that.currentProfileName,_that.stopText,_that.showStopAction,_that.currentServer,_that.pingText,_that.pingFailedText,_that.showPing,_that.pingServers,_that.pingGroup,_that.nextAction,_that.showFilterIcon,_that.filterIcon,_that.latency,_that.detail,_that.stats);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -5518,10 +5544,10 @@ return $default(_that.setupParams,_that.vpnOptions,_that.stopTip,_that.startTip,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( SetupParams? setupParams,  VpnOptions? vpnOptions,  String stopTip,  String startTip,  String localNetworkTip,  String currentProfileName,  String stopText,  bool showStopAction)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( SetupParams? setupParams,  VpnOptions? vpnOptions,  String stopTip,  String startTip,  String localNetworkTip,  String currentProfileName,  String stopText,  bool showStopAction,  String currentServer,  String pingText,  String pingFailedText,  bool showPing,  List<String> pingServers,  String pingGroup,  bool nextAction,  bool showFilterIcon,  String filterIcon,  String latency,  String detail,  String stats)?  $default,) {final _that = this;
 switch (_that) {
 case _SharedState() when $default != null:
-return $default(_that.setupParams,_that.vpnOptions,_that.stopTip,_that.startTip,_that.localNetworkTip,_that.currentProfileName,_that.stopText,_that.showStopAction);case _:
+return $default(_that.setupParams,_that.vpnOptions,_that.stopTip,_that.startTip,_that.localNetworkTip,_that.currentProfileName,_that.stopText,_that.showStopAction,_that.currentServer,_that.pingText,_that.pingFailedText,_that.showPing,_that.pingServers,_that.pingGroup,_that.nextAction,_that.showFilterIcon,_that.filterIcon,_that.latency,_that.detail,_that.stats);case _:
   return null;
 
 }
@@ -5533,7 +5559,7 @@ return $default(_that.setupParams,_that.vpnOptions,_that.stopTip,_that.startTip,
 @JsonSerializable()
 
 class _SharedState implements SharedState {
-  const _SharedState({this.setupParams, this.vpnOptions, required this.stopTip, required this.startTip, required this.localNetworkTip, required this.currentProfileName, required this.stopText, this.showStopAction = true});
+  const _SharedState({this.setupParams, this.vpnOptions, required this.stopTip, required this.startTip, required this.localNetworkTip, required this.currentProfileName, required this.stopText, this.showStopAction = true, this.currentServer = '', this.pingText = '', this.pingFailedText = '', this.showPing = false,  List<String> pingServers = const [], this.pingGroup = '', this.nextAction = false, this.showFilterIcon = false, this.filterIcon = '', this.latency = '', this.detail = '', this.stats = ''}): _pingServers = pingServers;
   factory _SharedState.fromJson(Map<String, dynamic> json) => _$SharedStateFromJson(json);
 
 @override final  SetupParams? setupParams;
@@ -5544,6 +5570,38 @@ class _SharedState implements SharedState {
 @override final  String currentProfileName;
 @override final  String stopText;
 @override@JsonKey() final  bool showStopAction;
+@override@JsonKey() final  String currentServer;
+@override@JsonKey() final  String pingText;
+/// The localized failure line the shade shows when its Test fails. Carried
+/// from Dart because the native layer has no localizations of its own and
+/// must never surface a raw RPC reason that may embed a test URL or secret
+/// (R-074).
+@override@JsonKey() final  String pingFailedText;
+@override@JsonKey() final  bool showPing;
+ final  List<String> _pingServers;
+@override@JsonKey() List<String> get pingServers {
+  if (_pingServers is EqualUnmodifiableListView) return _pingServers;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_pingServers);
+}
+
+/// The URLTest group whose members the shade's Test re-picks, when the
+/// selected filter's route resolves through one; '' otherwise.
+@override@JsonKey() final  String pingGroup;
+/// True in the simple portal (global mode): the shade's button cycles the
+/// xray node instead of pinging. Carried explicitly so the native layer
+/// never infers the action from an empty ping target (R-074).
+@override@JsonKey() final  bool nextAction;
+/// True when the selected filter has no flag of its own: the shade draws the generic
+/// filter icon instead of a leading flag or a bare first letter (R-075).
+@override@JsonKey() final  bool showFilterIcon;
+/// The selected filter's own icon, resolved to a bounded PNG data URI the
+/// native shade decodes directly, or '' when the filter has none or the
+/// icon cannot be resolved (R-075).
+@override@JsonKey() final  String filterIcon;
+@override@JsonKey() final  String latency;
+@override@JsonKey() final  String detail;
+@override@JsonKey() final  String stats;
 
 /// Create a copy of SharedState
 /// with the given fields replaced by the non-null parameter values.
@@ -5558,18 +5616,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SharedState&&(identical(other.setupParams, setupParams) || other.setupParams == setupParams)&&(identical(other.vpnOptions, vpnOptions) || other.vpnOptions == vpnOptions)&&(identical(other.stopTip, stopTip) || other.stopTip == stopTip)&&(identical(other.startTip, startTip) || other.startTip == startTip)&&(identical(other.localNetworkTip, localNetworkTip) || other.localNetworkTip == localNetworkTip)&&(identical(other.currentProfileName, currentProfileName) || other.currentProfileName == currentProfileName)&&(identical(other.stopText, stopText) || other.stopText == stopText)&&(identical(other.showStopAction, showStopAction) || other.showStopAction == showStopAction));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SharedState&&(identical(other.setupParams, setupParams) || other.setupParams == setupParams)&&(identical(other.vpnOptions, vpnOptions) || other.vpnOptions == vpnOptions)&&(identical(other.stopTip, stopTip) || other.stopTip == stopTip)&&(identical(other.startTip, startTip) || other.startTip == startTip)&&(identical(other.localNetworkTip, localNetworkTip) || other.localNetworkTip == localNetworkTip)&&(identical(other.currentProfileName, currentProfileName) || other.currentProfileName == currentProfileName)&&(identical(other.stopText, stopText) || other.stopText == stopText)&&(identical(other.showStopAction, showStopAction) || other.showStopAction == showStopAction)&&(identical(other.currentServer, currentServer) || other.currentServer == currentServer)&&(identical(other.pingText, pingText) || other.pingText == pingText)&&(identical(other.pingFailedText, pingFailedText) || other.pingFailedText == pingFailedText)&&(identical(other.showPing, showPing) || other.showPing == showPing)&&const DeepCollectionEquality().equals(other.pingServers, _pingServers)&&(identical(other.pingGroup, pingGroup) || other.pingGroup == pingGroup)&&(identical(other.nextAction, nextAction) || other.nextAction == nextAction)&&(identical(other.showFilterIcon, showFilterIcon) || other.showFilterIcon == showFilterIcon)&&(identical(other.filterIcon, filterIcon) || other.filterIcon == filterIcon)&&(identical(other.latency, latency) || other.latency == latency)&&(identical(other.detail, detail) || other.detail == detail)&&(identical(other.stats, stats) || other.stats == stats));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,setupParams,vpnOptions,stopTip,startTip,localNetworkTip,currentProfileName,stopText,showStopAction);
+    return Object.hashAll([runtimeType,setupParams,vpnOptions,stopTip,startTip,localNetworkTip,currentProfileName,stopText,showStopAction,currentServer,pingText,pingFailedText,showPing,const DeepCollectionEquality().hash(_pingServers),pingGroup,nextAction,showFilterIcon,filterIcon,latency,detail,stats]);
 }
 
 @override
 String toString() {
-    return 'SharedState(setupParams: $setupParams, vpnOptions: $vpnOptions, stopTip: $stopTip, startTip: $startTip, localNetworkTip: $localNetworkTip, currentProfileName: $currentProfileName, stopText: $stopText, showStopAction: $showStopAction)';
+    return 'SharedState(setupParams: $setupParams, vpnOptions: $vpnOptions, stopTip: $stopTip, startTip: $startTip, localNetworkTip: $localNetworkTip, currentProfileName: $currentProfileName, stopText: $stopText, showStopAction: $showStopAction, currentServer: $currentServer, pingText: $pingText, pingFailedText: $pingFailedText, showPing: $showPing, pingServers: $pingServers, pingGroup: $pingGroup, nextAction: $nextAction, showFilterIcon: $showFilterIcon, filterIcon: $filterIcon, latency: $latency, detail: $detail, stats: $stats)';
 }
 
 
@@ -5580,7 +5638,7 @@ abstract mixin class _$SharedStateCopyWith<$Res> implements $SharedStateCopyWith
   factory _$SharedStateCopyWith(_SharedState value, $Res Function(_SharedState) _then) = __$SharedStateCopyWithImpl;
 @override @useResult
 $Res call({
- SetupParams? setupParams, VpnOptions? vpnOptions, String stopTip, String startTip, String localNetworkTip, String currentProfileName, String stopText, bool showStopAction
+ SetupParams? setupParams, VpnOptions? vpnOptions, String stopTip, String startTip, String localNetworkTip, String currentProfileName, String stopText, bool showStopAction, String currentServer, String pingText, String pingFailedText, bool showPing, List<String> pingServers, String pingGroup, bool nextAction, bool showFilterIcon, String filterIcon, String latency, String detail, String stats
 });
 
 
@@ -5597,7 +5655,7 @@ class __$SharedStateCopyWithImpl<$Res>
 
 /// Create a copy of SharedState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? setupParams = freezed,Object? vpnOptions = freezed,Object? stopTip = null,Object? startTip = null,Object? localNetworkTip = null,Object? currentProfileName = null,Object? stopText = null,Object? showStopAction = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? setupParams = freezed,Object? vpnOptions = freezed,Object? stopTip = null,Object? startTip = null,Object? localNetworkTip = null,Object? currentProfileName = null,Object? stopText = null,Object? showStopAction = null,Object? currentServer = null,Object? pingText = null,Object? pingFailedText = null,Object? showPing = null,Object? pingServers = null,Object? pingGroup = null,Object? nextAction = null,Object? showFilterIcon = null,Object? filterIcon = null,Object? latency = null,Object? detail = null,Object? stats = null,}) {
   return _then(_SharedState(
 setupParams: freezed == setupParams ? _self.setupParams : setupParams // ignore: cast_nullable_to_non_nullable
 as SetupParams?,vpnOptions: freezed == vpnOptions ? _self.vpnOptions : vpnOptions // ignore: cast_nullable_to_non_nullable
@@ -5607,7 +5665,19 @@ as String,localNetworkTip: null == localNetworkTip ? _self.localNetworkTip : loc
 as String,currentProfileName: null == currentProfileName ? _self.currentProfileName : currentProfileName // ignore: cast_nullable_to_non_nullable
 as String,stopText: null == stopText ? _self.stopText : stopText // ignore: cast_nullable_to_non_nullable
 as String,showStopAction: null == showStopAction ? _self.showStopAction : showStopAction // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,currentServer: null == currentServer ? _self.currentServer : currentServer // ignore: cast_nullable_to_non_nullable
+as String,pingText: null == pingText ? _self.pingText : pingText // ignore: cast_nullable_to_non_nullable
+as String,pingFailedText: null == pingFailedText ? _self.pingFailedText : pingFailedText // ignore: cast_nullable_to_non_nullable
+as String,showPing: null == showPing ? _self.showPing : showPing // ignore: cast_nullable_to_non_nullable
+as bool,pingServers: null == pingServers ? _self._pingServers : pingServers // ignore: cast_nullable_to_non_nullable
+as List<String>,pingGroup: null == pingGroup ? _self.pingGroup : pingGroup // ignore: cast_nullable_to_non_nullable
+as String,nextAction: null == nextAction ? _self.nextAction : nextAction // ignore: cast_nullable_to_non_nullable
+as bool,showFilterIcon: null == showFilterIcon ? _self.showFilterIcon : showFilterIcon // ignore: cast_nullable_to_non_nullable
+as bool,filterIcon: null == filterIcon ? _self.filterIcon : filterIcon // ignore: cast_nullable_to_non_nullable
+as String,latency: null == latency ? _self.latency : latency // ignore: cast_nullable_to_non_nullable
+as String,detail: null == detail ? _self.detail : detail // ignore: cast_nullable_to_non_nullable
+as String,stats: null == stats ? _self.stats : stats // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

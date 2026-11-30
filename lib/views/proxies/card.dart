@@ -4,9 +4,12 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../dashboard/portal_controls.dart';
 
 void selectGroupProxy(
   WidgetRef ref, {
@@ -21,6 +24,16 @@ void selectGroupProxy(
       true => currentProxyName == proxyName ? '' : proxyName,
       false => proxyName,
     };
+    // The tour counts a real server pick as one of its routing-rule interactions.
+    TutorialBus.fire(TutorialEvent.serverSelected);
+    // Picking a server by hand is the way out of DIRECT, exactly as on the dashboard: the
+    // filter stops being grey because it is no longer routed around the portal.
+    ref.read(portalBypassProvider.notifier).forget(groupName);
+    // A real card pick is the owner's explicit choice: record it as the last pick, so the
+    // tile restores this server (not the fallback) when it is re-enabled later.
+    if (nextProxyName.isNotEmpty) {
+      ref.read(portalSelectionProvider.notifier).pickRule(groupName, nextProxyName);
+    }
     ref
         .read(proxiesActionProvider.notifier)
         .changeProxyDebounce(groupName, nextProxyName);

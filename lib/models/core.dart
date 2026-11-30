@@ -12,6 +12,8 @@ abstract class SetupParams with _$SetupParams {
     @JsonKey(name: 'test-url') required String testUrl,
     @Default(false) @JsonKey(name: 'skip-cert-verify') bool skipCertVerify,
     @JsonKey(includeIfNull: false) SetupBase? base,
+    @JsonKey(name: 'profile-id') int? profileId,
+    @JsonKey(name: 'history-scope') String? historyScope,
   }) = _SetupParams;
 
   factory SetupParams.fromJson(Map<String, dynamic> json) =>
@@ -20,8 +22,12 @@ abstract class SetupParams with _$SetupParams {
 
 @freezed
 abstract class SetupBase with _$SetupBase {
-  const factory SetupBase({required String path, required String overlay}) =
-      _SetupBase;
+  const factory SetupBase({
+    required String path,
+    required String overlay,
+    @JsonKey(name: 'auto-ping-interval', includeIfNull: false)
+    int? autoPingInterval,
+  }) = _SetupBase;
 
   factory SetupBase.fromJson(Map<String, dynamic> json) =>
       _$SetupBaseFromJson(json);
@@ -229,8 +235,15 @@ abstract class CoreEvent with _$CoreEvent {
 
 @freezed
 abstract class Delay with _$Delay {
-  const factory Delay({required String name, required String url, int? value}) =
-      _Delay;
+  const factory Delay({
+    required String name,
+    required String url,
+    int? value,
+    @JsonKey(name: 'record-id') String? recordId,
+    @JsonKey(name: 'profile-id') int? profileId,
+    int? generation,
+    @JsonKey(name: 'history-scope') String? historyScope,
+  }) = _Delay;
 
   factory Delay.fromJson(Map<String, Object?> json) => _$DelayFromJson(json);
 }

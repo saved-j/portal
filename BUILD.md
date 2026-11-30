@@ -122,6 +122,29 @@ dart setup.dart windows --env stable
 # -> dist/Portal-windows-amd64.zip and dist/Portal-windows-amd64-setup.exe (Inno Setup 6)
 ```
 
+The Helper keeps its upstream name: the binary is `FlClashXHelperService.exe` (`FlClashXPreHelperService.exe`
+for a pre-release) because the service entry, the port key and the socket follow from that file name
+inside the Rust helper. `build_config.yaml`, the runtime and the installer all name that file, and the
+build refuses a bundle that is missing it before Inno Setup runs.
+
+Before overwriting a registered installation in the selected directory, Setup creates a verified
+snapshot under `%ProgramData%\PortalDuo\upgrade-backups`. It copies the entire install directory,
+compares SHA-256 hashes, exports the complete uninstall and Helper service registry keys, and records
+the service state. Any backup error aborts before `[Files]` writes the new payload. The snapshot has
+`COMPLETE.txt` only after all checks pass. The previous `unins*.exe` and log files are moved into
+the snapshot so they cannot be run against new files. Inno uses a new uninstall log for the new version.
+
+The snapshot includes `restore_snapshot.ps1`. To roll back, close Portal and run that script as
+administrator with `-Vault "<snapshot directory>"`. It moves the current install to a sibling
+`.failed-upgrade-*` directory, copies the previous files back, restores the uninstall registration,
+and restarts the Helper if it was running. Keep the snapshot until the installed upgrade and its
+uninstaller have been checked on Windows. Setup invokes the same restore script if installation does
+not reach post-install completion. No automatic cleanup removes the snapshot.
+
+For a 0.4.x registration in the same directory, Setup also moves the old uninstaller and Helper
+into `{app}\legacy-uninstaller`, exports the complete old uninstall key, and fails if preservation
+does not complete before removing that key.
+
 ## macOS
 
 Builds on macOS only:

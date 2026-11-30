@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:drift/native.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/trash.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/proxy_chains/proxy_chains.dart';
@@ -36,13 +39,11 @@ void main() {
   setUpAll(() async {
     await mockPreferences({'version': 1});
     await AppLocalizations.load(const Locale('en'));
-    home = Directory.systemTemp.createTempSync('flclash-backup-action-');
+    home = scratchTempDir('backup_action');
     await useAppPaths(home);
   });
 
-  tearDownAll(() {
-    if (home.existsSync()) home.deleteSync(recursive: true);
-  });
+  tearDownAll(() => trashDir(home));
 
   setUp(() {
     testDatabase = Database(NativeDatabase.memory());
@@ -75,8 +76,8 @@ void main() {
     late Directory kept;
 
     setUp(() {
-      kept = Directory.systemTemp.createTempSync('flclash-backup-kept-');
-      addTearDown(() => kept.deleteSync(recursive: true));
+      kept = scratchTempDir('backup_kept');
+      addTearDown(() => trashDir(kept));
     });
 
     Set<String> workDirs() => home
@@ -107,7 +108,7 @@ void main() {
       final archivePath = await backupToKept(actionOf(source));
 
       await testDatabase.delete(testDatabase.profiles).go();
-      profileFile.deleteSync();
+      await moveToTrash(profileFile.path);
       final target = buildContainer()..listen(configProvider, (_, _) {});
       final restored = await actionOf(
         target,
@@ -410,8 +411,8 @@ void main() {
         ..createSync(recursive: true)
         ..writeAsStringSync('current');
       final added = File(await appPath.getProfilePath('42'));
-      final staging = Directory.systemTemp.createTempSync('flclash-staging-');
-      addTearDown(() => staging.deleteSync(recursive: true));
+      final staging = scratchTempDir('backup_staging');
+      addTearDown(() => trashDir(staging));
       for (final id in [41, 42]) {
         File(BackupEntries.resolve(staging.path, BackupEntries.profile(id)))
           ..createSync(recursive: true)

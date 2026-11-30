@@ -10,11 +10,19 @@ NavigationItemsState navigationItemsState(Ref ref) {
     currentGroupsStateProvider.select((state) => state.value.isNotEmpty),
   );
   final isInit = ref.watch(initProvider);
+  // The Portals destination belongs to the network mode: the simple portal
+  // draws one tunnel and has no groups to pick from, so its page would be
+  // empty. Hiding the item here also moves an owner who is on it back to the
+  // dashboard through `shownPageLabel`.
+  final portalNetwork = ref.watch(
+    patchClashConfigProvider.select((state) => state.mode == Mode.rule),
+  );
   return NavigationItemsState(
     value:
         navigationPort?.getItems(
           openLogs: openLogs,
           hasProxies: !isInit ? hasProfiles : hasProxies,
+          portalNetwork: portalNetwork,
         ) ??
         const [],
   );

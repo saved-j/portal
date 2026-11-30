@@ -202,6 +202,14 @@ class Profiles extends _$Profiles {
 
   /// A new provider label follows into custom profiles whatever path set it.
   void put(Profile profile) {
+    unawaited(putAwaiting(profile).catchError(_reportOptimisticFailure));
+  }
+
+  /// The same [put], but awaited: the serialized database commit for [profile]
+  /// has landed before the returned future completes. The restore coordinator
+  /// needs this so it can certify which metadata row the published files
+  /// describe, rather than trusting an optimistic in-memory state.
+  Future<void> putAwaiting(Profile profile) {
     final newProfile = labeled(profile);
     final previous = state.getProfile(profile.id);
     final previousLabel = previous?.realLabel;
@@ -216,8 +224,10 @@ class Profiles extends _$Profiles {
     if (newProfile.type == ProfileType.custom ||
         previousLabel == null ||
         previousLabel == newProfile.realLabel) {
-      _optimistic(next, () => _serial(() => _putLatest([newProfile.id])));
-      return;
+      return _optimisticAsync(
+        next,
+        () => _serial(() => _putLatest([newProfile.id])),
+      );
     }
     final names = {previousLabel: newProfile.realLabel};
     final users = [
@@ -232,7 +242,7 @@ class Profiles extends _$Profiles {
     for (final user in users) {
       next = next.copyAndPut(user, (item) => item.id == user.id);
     }
-    _optimistic(
+    return _optimisticAsync(
       next,
       () => _serial(
         () => database.transaction(() async {

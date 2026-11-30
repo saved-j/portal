@@ -1,3 +1,4 @@
+import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/core/desktop/model.dart';
 import 'package:fl_clash/core/lib.dart';
 import 'package:fl_clash/core/method.dart';
@@ -6,6 +7,7 @@ import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/state.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -225,51 +227,70 @@ void main() {
   });
 
   group('listeners', () {
-    test('a listener start is answered by the service', () async {
-      await lib.start();
-      service.onInvokeMethod = (_) =>
-          const CoreMethodResponse(id: '1', result: true);
+    const channel = MethodChannel('$packageName/portal');
+    final runtimeCalls = <MethodCall>[];
+    var runtimeOk = true;
 
-      expect(await lib.startListener(), isTrue);
-
-      service.startResult = false;
-      expect(await lib.startListener(), isFalse);
-
-      service.startResult = true;
-      service.onInvokeMethod = (_) => null;
-      expect(await lib.startListener(), isTrue);
-      expect(service.calls.last, 'start');
+    setUp(() {
+      runtimeCalls.clear();
+      runtimeOk = true;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            runtimeCalls.add(call);
+            return <String, Object?>{'ok': runtimeOk};
+          });
     });
 
-    test('a listener stop is answered by the service', () async {
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    test('a listener start opens Mihomo through the portal runtime', () async {
       await lib.start();
-      service.onInvokeMethod = (_) => null;
+
+      expect(await lib.startListener(), isTrue);
+      expect(runtimeCalls.single.method, 'open');
+      expect(runtimeCalls.single.arguments, {'owner': 'Mihomo'});
+
+      runtimeOk = false;
+      expect(await lib.startListener(), isFalse);
+      expect(runtimeCalls.map((call) => call.method), ['open', 'open']);
+    });
+
+    test('a listener stop closes through the portal runtime', () async {
+      await lib.start();
 
       expect(await lib.stopListener(), isTrue);
+      expect(runtimeCalls.single.method, 'close');
+      expect(runtimeCalls.single.arguments, {'reason': 'stop'});
 
-      service.stopResult = false;
+      runtimeOk = false;
       expect(await lib.stopListener(), isFalse);
+      expect(runtimeCalls.map((call) => call.method), ['close', 'close']);
     });
 
-    test('stopListener stops the service before the core listener', () async {
+    test('stopListener does not issue a second service command', () async {
       await lib.start();
-      service.onInvokeMethod = (_) =>
-          const CoreMethodResponse(id: '1', result: true);
       service.calls.clear();
 
       expect(await lib.stopListener(), isTrue);
-      expect(service.calls, ['stop', 'invokeMethod:stopListener']);
+      expect(service.calls, isEmpty);
+      expect(runtimeCalls.map((call) => call.method), ['close']);
     });
 
-    test('a listener restart is one service command', () async {
+    test('a listener restart is one portal runtime command', () async {
       await lib.start();
       service.calls.clear();
 
       expect(await lib.restartListener(), isTrue);
-      expect(service.calls, ['restart']);
+      expect(runtimeCalls.single.method, 'restart');
+      expect(runtimeCalls.single.arguments, isEmpty);
+      expect(service.calls, isEmpty);
 
-      service.restartResult = false;
+      runtimeOk = false;
       expect(await lib.restartListener(), isFalse);
+      expect(runtimeCalls.map((call) => call.method), ['restart', 'restart']);
     });
   });
 

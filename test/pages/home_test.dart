@@ -171,7 +171,8 @@ void main() {
 
       expect(find.text('count: 1'), findsOneWidget);
       expect(find.byType(NavigationSidebar), findsOneWidget);
-      expect(find.byType(FloatingNavigationBar), findsOneWidget);
+      // The bottom dock is retired: the mobile layout shows no dock either.
+      expect(find.byType(FloatingNavigationBar), findsNothing);
       await tester.pump(const Duration(milliseconds: 150));
       expect(tester.takeException(), isNull);
 
@@ -185,7 +186,7 @@ void main() {
 
       await tester.pump(const Duration(milliseconds: 301));
       expect(find.byType(NavigationSidebar), findsNothing);
-      expect(find.byType(FloatingNavigationBar), findsOneWidget);
+      expect(find.byType(FloatingNavigationBar), findsNothing);
 
       tester.view.physicalSize = const Size(1200, 800);
       container.read(viewSizeProvider.notifier).value = const Size(1200, 800);
@@ -193,7 +194,7 @@ void main() {
 
       expect(find.text('count: 1'), findsOneWidget);
       expect(find.byType(NavigationSidebar), findsOneWidget);
-      expect(find.byType(FloatingNavigationBar), findsOneWidget);
+      expect(find.byType(FloatingNavigationBar), findsNothing);
 
       await tester.pump(const Duration(milliseconds: 301));
       expect(find.byType(NavigationSidebar), findsOneWidget);
@@ -382,7 +383,8 @@ void main() {
       );
       await tester.pump();
       expect(find.byType(ToolsView), findsOneWidget);
-      expect(find.byType(FloatingNavigationBar), findsOneWidget);
+      // The bottom dock is retired on mobile as on desktop.
+      expect(find.byType(FloatingNavigationBar), findsNothing);
 
       for (var width = 520.0; width <= 1200; width += 20) {
         tester.view.physicalSize = Size(width, 800);
@@ -614,7 +616,7 @@ void main() {
     },
   );
 
-  testWidgets('mobile bottom navigation keeps page and highlight consistent', (
+  testWidgets('mobile page switching keeps the shown page consistent', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(500, 800);
@@ -686,58 +688,24 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(FloatingNavigationBar), findsOneWidget);
+    // The bottom dock is retired: no bar renders, and page switching is driven
+    // through the page label, which keeps the shown page consistent.
+    expect(find.byType(FloatingNavigationBar), findsNothing);
 
-    FloatingNavigationBar navBar() => tester.widget<FloatingNavigationBar>(
-      find.byType(FloatingNavigationBar),
-    );
-
-    await tester.tap(_glyph(AppGlyphs.settings));
+    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.tools);
     await tester.pumpAndSettle();
     expect(container.read(currentPageLabelProvider), PageLabel.tools);
-    expect(navBar().selectedIndex, 2);
     expect(find.text('page:tools'), findsOneWidget);
 
-    bool focusInNav() {
-      final context = FocusManager.instance.primaryFocus?.context;
-      return context?.findAncestorWidgetOfExactType<FloatingNavigationBar>() !=
-          null;
-    }
-
-    for (var i = 0; i < 20 && !focusInNav(); i++) {
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
-    }
-    expect(focusInNav(), isTrue);
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.profiles);
     await tester.pumpAndSettle();
     expect(container.read(currentPageLabelProvider), PageLabel.profiles);
-    expect(navBar().selectedIndex, 1);
     expect(find.text('page:profiles'), findsOneWidget);
 
-    await tester.tap(_glyph(AppGlyphs.settings));
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(_glyph(AppGlyphs.proxies));
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(_glyph(AppGlyphs.profiles));
+    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
     await tester.pumpAndSettle();
-    expect(container.read(currentPageLabelProvider), PageLabel.profiles);
-    expect(navBar().selectedIndex, 1);
-    expect(find.text('page:profiles'), findsOneWidget);
-    expect(focusInNav(), isTrue);
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-    await tester.pump();
-    final focusedIconButton = FocusManager.instance.primaryFocus?.context
-        ?.findAncestorWidgetOfExactType<IconButton>();
-    expect(
-      focusedIconButton?.key,
-      const ValueKey('content-action'),
-      reason: 'up from the bottom bar must enter the current page',
-    );
+    expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+    expect(find.text('page:dashboard'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -781,26 +749,24 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(_glyph(AppGlyphs.proxies));
+    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.proxies);
     await tester.pumpAndSettle();
 
-    int selectedIndex() => tester
-        .widget<FloatingNavigationBar>(find.byType(FloatingNavigationBar))
-        .selectedIndex;
+    PageLabel shown() => container.read(shownPageLabelProvider);
 
-    expect(selectedIndex(), 1);
+    expect(shown(), PageLabel.proxies);
     expect(find.text('page:proxies active:true'), findsOneWidget);
 
     items.set([dashboard, profiles]);
     await tester.pumpAndSettle();
-    expect(selectedIndex(), 0);
+    expect(shown(), PageLabel.dashboard);
     expect(find.text('page:dashboard active:true'), findsOneWidget);
     expect(find.textContaining('page:profiles'), findsNothing);
     expect(container.read(currentPageLabelProvider), PageLabel.proxies);
 
     items.set([dashboard, proxies, profiles]);
     await tester.pumpAndSettle();
-    expect(selectedIndex(), 1);
+    expect(shown(), PageLabel.proxies);
     expect(find.text('page:proxies active:true'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -854,24 +820,25 @@ void main() {
       ),
     );
     await tester.pump();
+    // Both dock shapes are retired, so neither bar renders; the page keeps
+    // no bottom inset for the non-floating setting.
     expect(find.byType(FloatingNavigationBar), findsNothing);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
     expect(find.text('page:dashboard inset:0.0'), findsOneWidget);
 
-    await tester.tap(_glyph(AppGlyphs.settings));
+    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.tools);
     await tester.pumpAndSettle();
     expect(container.read(currentPageLabelProvider), PageLabel.tools);
-    expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      1,
-    );
+    expect(find.text('page:tools inset:0.0'), findsOneWidget);
 
     container
         .read(appSettingProvider.notifier)
         .update((state) => state.copyWith(floatingNavigationBar: true));
     await tester.pumpAndSettle();
     expect(find.byType(NavigationBar), findsNothing);
-    expect(find.byType(FloatingNavigationBar), findsOneWidget);
+    expect(find.byType(FloatingNavigationBar), findsNothing);
+    // The shell still reserves the dock clearance in the content inset, so the
+    // page keeps its one reserved clearance even though no dock renders.
     expect(find.textContaining('page:tools inset:'), findsOneWidget);
     expect(find.text('page:tools inset:0.0'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -926,8 +893,14 @@ void main() {
     );
     await tester.pump();
 
+    // The dock is retired, but the shell still reserves its clearance in the
+    // content inset (BottomInsetScope reads floatingNavigationBar, not the
+    // dock's visibility), so the body keeps the full screen minus one reserved
+    // clearance.
+    expect(find.byType(NavigationDock), findsNothing);
+    expect(find.byType(FloatingNavigationBar), findsNothing);
     final dockInset = NavigationDock.insetOf(
-      tester.element(find.byType(NavigationDock)),
+      tester.element(find.byType(HomePage)),
     );
     final bodyBottom = tester
         .getRect(find.byKey(const ValueKey('body')))
@@ -1046,7 +1019,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(_glyph(AppGlyphs.settings));
+    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.tools);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('page:dashboard'), findsOneWidget);
@@ -1056,7 +1029,7 @@ void main() {
     expect(find.text('page:dashboard'), findsNothing);
     expect(find.text('page:tools'), findsOneWidget);
 
-    await tester.tap(_glyph(AppGlyphs.dashboard));
+    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
     await tester.pumpAndSettle();
     expect(find.text('page:dashboard'), findsOneWidget);
     expect(inits.toSet(), {PageLabel.dashboard, PageLabel.tools});
@@ -1118,10 +1091,10 @@ void main() {
     await tester.enterText(find.byType(TextField), 'needle');
     expect(query, 'needle');
 
-    await tester.tap(_glyph(AppGlyphs.settings));
+    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.tools);
     await tester.pumpAndSettle();
     expect(query, isEmpty);
-    await tester.tap(_glyph(AppGlyphs.dashboard));
+    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
     await tester.pumpAndSettle();
 
     expect(find.byType(TextField), findsNothing);

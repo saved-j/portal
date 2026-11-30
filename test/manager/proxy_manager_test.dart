@@ -90,7 +90,7 @@ void main() {
     container.read(networkSettingProvider.notifier).value = const NetworkProps()
         .copyWith(systemProxy: true);
     container.read(patchClashConfigProvider.notifier).value =
-        const PatchClashConfig().copyWith(mixedPort: 7892);
+        const PatchClashConfig().copyWith(mixedPort: 7892, mode: Mode.rule);
 
     final state = container.read(proxyStateProvider);
     expect(state.isStart, isTrue);
@@ -103,6 +103,8 @@ void main() {
     container.read(networkSettingProvider.notifier).value = const NetworkProps()
         .copyWith(systemProxy: true);
     container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+    container.read(patchClashConfigProvider.notifier).value =
+        const PatchClashConfig().copyWith(mode: Mode.rule);
     expect(container.read(proxyStateProvider).isStart, isTrue);
 
     container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
@@ -122,6 +124,8 @@ void main() {
     addTearDown(suspended.dispose);
     suspended.read(runTimeProvider.notifier).value = 1;
     suspended.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+    suspended.read(patchClashConfigProvider.notifier).value =
+        const PatchClashConfig().copyWith(mode: Mode.rule);
     suspended.read(currentSSIDProvider.notifier).value = 'Home Wi-Fi';
     expect(suspended.read(proxyStateProvider).isStart, isTrue);
 

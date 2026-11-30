@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
+import '../../helpers/scratch_temp.dart';
 import 'dart:typed_data';
 
 import 'package:cross_file/cross_file.dart';
@@ -141,7 +143,7 @@ void main() {
 
   setUpAll(() async {
     await initEditorNative();
-    tempDir = Directory.systemTemp.createTempSync('edit_profile_file');
+    tempDir = scratchTempDir('edit_profile_file');
     await useAppPaths(tempDir);
   });
 
@@ -149,11 +151,7 @@ void main() {
 
   tearDown(() => FilePickerPlatform.instance = platformPicker);
 
-  tearDownAll(() {
-    try {
-      tempDir.deleteSync(recursive: true);
-    } catch (_) {}
-  });
+  tearDownAll(() => trashDir(tempDir));
 
   testWidgets('the editor opens on the file just uploaded', (tester) async {
     final profile = Profile.normal(label: 'local');
@@ -331,7 +329,7 @@ void main() {
     await tester.enterText(name, 'Before save');
 
     await tester.tap(find.byTooltip(currentAppLocalizations.save));
-    await settleIo(tester);
+    await settleUntil(tester, () => validation.calls == 1);
     await tester.tap(name, warnIfMissed: false);
     await tester.pump();
     final editable = find.descendant(
@@ -341,7 +339,7 @@ void main() {
     expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isFalse);
 
     validation.result.complete('');
-    await settleIo(tester);
+    await settleUntil(tester, () => profiles.put.isNotEmpty);
     expect(profiles.put.single.label, 'Before save');
   });
 

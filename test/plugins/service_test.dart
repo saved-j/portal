@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/core/spill.dart';
@@ -382,8 +384,8 @@ void main() {
     });
 
     test('reads an envelope the Core spilled to a file', () async {
-      final home = Directory.systemTemp.createTempSync('service_spill');
-      addTearDown(() => home.deleteSync(recursive: true));
+      final home = scratchTempDir('service_spill');
+      addTearDown(() => trashDir(home));
       await useAppPaths(home);
       final file = File(join(home.path, coreSpillDirectoryName, '1.json'))
         ..createSync(recursive: true)

@@ -1,0 +1,621 @@
+diff --git a/lib/common/path.dart b/lib/common/path.dart
+--- a/lib/common/path.dart
++++ b/lib/common/path.dart
+@@ -3,6 +3,7 @@
+ import 'dart:io';
+ 
+ import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/core/refresh_generation.dart';
+ import 'package:flutter/foundation.dart';
+ import 'package:path/path.dart';
+ import 'package:path_provider/path_provider.dart';
+@@ -126,7 +127,9 @@
+   }
+ 
+   Future<String> getProfilePath(String fileName) async {
+-    return join(await profilesPath, '$fileName.yaml');
++    final path = join(await profilesPath, '$fileName.yaml');
++    await RefreshGeneration.recover(path);
++    return path;
+   }
+ 
+   Future<String> get scriptsDirPath async {
+diff --git a/lib/core/interface.dart b/lib/core/interface.dart
+--- a/lib/core/interface.dart
++++ b/lib/core/interface.dart
+@@ -347,6 +347,10 @@
+       arguments: {'url': url, 'userAgent': userAgent, 'headers': headers},
+     );
+     if (data == null) return null;
++    final status = data['status'];
++    if (status is int && (status < 200 || status >= 300)) {
++      throw FormatException('Subscription HTTP $status');
++    }
+     final responseHeaders = data['headers'];
+     if (responseHeaders is Map && onHeaders != null) {
+       onHeaders({
+diff --git a/lib/models/profile.dart b/lib/models/profile.dart
+--- a/lib/models/profile.dart
++++ b/lib/models/profile.dart
+@@ -8,6 +8,8 @@
+ import 'package:fl_clash/core/subscription_availability.dart';
+ import 'package:fl_clash/core/panel_api.dart';
+ import 'package:fl_clash/core/proxy_endpoints.dart';
++import 'package:fl_clash/core/refresh_content.dart';
++import 'package:fl_clash/core/refresh_generation.dart';
+ import 'package:fl_clash/core/portal_feed.dart';
+ import 'package:fl_clash/core/subscription_formats.dart';
+ import 'package:fl_clash/core/xray_subscription.dart';
+@@ -167,7 +169,8 @@
+   /// validation are still exercised without contacting a real panel.
+   @visibleForTesting
+   static Future<PanelSubscription?> Function(String, Map<String, String>)?
+-      panelProbeForTesting;
++  panelProbeForTesting;
++
+   /// The name a person reads: the panel's title without its status sentence.
+   ///
+   /// Panels pack `portal-connect Статус Active 163.76 GiB | 0` into the title header, and
+@@ -349,6 +352,11 @@
+       );
+       rethrow;
+     }
++    final status = response.statusCode ?? 0;
++    if (status < 200 || status >= 300) {
++      portalFeeds.note(PortalFeed.engine, ok: false, reason: 'http $status');
++      throw FormatException('Subscription HTTP $status');
++    }
+     // The same link answers differently per client, so the second format is asked for
+     // separately. A failure here must not fail the profile: the panel may simply not
+     // serve one, and that is a red light, not an error.
+@@ -396,6 +404,7 @@
+             validate: _guardEmptyBody(validate),
+             isCurrent: isCurrent,
+             xrayBody: xray,
++            requireNodes: true,
+           );
+       // The save is the engine feed's own verdict: the body parsed, the core accepted it and
+       // the file was published. A refusal below is the other half of the same judgement.
+@@ -431,34 +440,96 @@
+     required ValidateConfig validate,
+     bool Function()? isCurrent,
+     Uint8List? xrayBody,
++    void Function()? onUnchanged,
++    bool requireNodes = false,
+   }) async {
+     final target = await _getFile(false);
+-    // The engine never reveals addresses, so remember them while the body is here: this is
+-    // what lets the server row time a TCP handshake later, with no engine involved.
+-    final endpoints = parseProxyEndpoints(
+-      utf8.decode(bytes, allowMalformed: true),
+-    );
+-    unawaited(saveProxyEndpoints(target.path, endpoints));
+     final staging = File('${target.path}.$uniqueId.tmp');
++    final stagedXray = File('${target.path}.xray.txt.$uniqueId.tmp');
++    final stagedEndpoints = File('${target.path}.endpoints.json.$uniqueId.tmp');
+     try {
+       await staging.safeWriteAsBytes(bytes);
+       final message = await validate(staging.path, ageSecretKey);
+       if (message.isNotEmpty) {
+         throw MessageException(message);
+       }
++      final accepted = await staging.readAsBytes();
++      if (requireNodes && !hasRefreshNodes(accepted)) {
++        throw const FormatException('Subscription has no provable nodes');
++      }
++      final sibling = File('${target.path}.xray.txt');
++      final newXray = _usableXrayBody(xrayBody) ? xrayBody : null;
++      final xrayChanged =
++          newXray != null &&
++          (!await sibling.exists() ||
++              !_sameBytes(await sibling.readAsBytes(), newXray));
++      final mainChanged =
++          !await target.exists() ||
++          !_sameBytes(await target.readAsBytes(), accepted);
++      if (!mainChanged && !xrayChanged) {
++        await _quarantine(staging);
++        onUnchanged?.call();
++        return this;
++      }
++      final endpoints = parseProxyEndpoints(
++        utf8.decode(accepted, allowMalformed: true),
++      );
++      final cache = File('${target.path}.endpoints.json');
++      await stagedEndpoints.safeWriteAsString(
++        jsonEncode({
++          for (final entry in endpoints.entries)
++            entry.key: entry.value.toJson(),
++        }),
++      );
++      if (xrayChanged) await stagedXray.safeWriteAsBytes(newXray);
+       if (isCurrent != null && !isCurrent()) {
+         throw const ProfileUpdateSupersededException();
+       }
+-      staging.renameSync(target.path);
+-      // Only a body that parsed replaces the one on disk. A panel that answers 200 with an
+-      // error page, or a list that decodes to nothing, must never cost the owner a working
+-      // subscription: the lights go dim, the old file stays.
+-      await _saveXraySibling(target, xrayBody);
++      await RefreshGeneration.publish(target.path, [
++        if (mainChanged) (live: target.path, staged: staging.path),
++        if (xrayChanged) (live: sibling.path, staged: stagedXray.path),
++        if (mainChanged || xrayChanged)
++          (live: cache.path, staged: stagedEndpoints.path),
++      ]);
+     } catch (_) {
+-      await staging.safeDelete();
++      for (final file in [staging, stagedXray, stagedEndpoints]) {
++        await _quarantine(file);
++      }
+       rethrow;
+     }
+-    return copyWith(lastUpdateDate: DateTime.now());
++    for (final file in [staging, stagedXray, stagedEndpoints]) {
++      await _quarantine(file);
++    }
++    final now = DateTime.now();
++    return copyWith(
++      lastUpdateDate: now == lastUpdateDate
++          ? now.add(const Duration(microseconds: 1))
++          : now,
++    );
++  }
++
++  static bool _sameBytes(List<int> a, List<int> b) {
++    if (a.length != b.length) return false;
++    for (var i = 0; i < a.length; i++) {
++      if (a[i] != b[i]) return false;
++    }
++    return true;
++  }
++
++  static Future<void> _quarantine(File file) async {
++    try {
++      if (await file.exists()) {
++        final retained = Directory(
++          '${file.parent.parent.path}/refresh_quarantine',
++        );
++        await retained.create(recursive: true);
++        await file.rename(
++          '${retained.path}/${file.uri.pathSegments.last}.${DateTime.now().microsecondsSinceEpoch}',
++        );
++      }
++    } on FileSystemException {
++      // The staging file remains available for inspection; it is never removed.
++    }
+   }
+ 
+   /// Whether [body] is something the second core could actually run.
+@@ -469,8 +540,10 @@
+   static bool _usableXrayBody(Uint8List? body) {
+     if (body == null || body.isEmpty) return false;
+     final text = utf8.decode(body, allowMalformed: true);
+-    if (decodeClientConfig(text) != null) return true;
+-    return parseShareLinks(text).isNotEmpty;
++    return parseShareLinks(text).isNotEmpty ||
++        parseXraySubscription(text).any(
++          (server) => server.address.isNotEmpty && server.port > 0,
++        );
+   }
+ 
+   /// Asks the panel's own API for the names it gives its servers, and logs what arrives.
+@@ -506,20 +576,6 @@
+       commonPrint.log('panel resolve failed: ${compactError(error)}');
+       return null;
+     }
+-  }
+-
+-  /// The second core's body lives beside the profile, named after it.
+-  ///
+-  /// It is a sibling rather than a field in the profile record because it is a large
+-  /// blob that only the Xray path reads; the record stays small enough to keep in memory.
+-  Future<void> _saveXraySibling(File profileFile, Uint8List? body) async {
+-    final sibling = File('${profileFile.path}.xray.txt');
+-    if (!_usableXrayBody(body)) {
+-      // Nothing usable arrived. The old body is kept: a subscription that worked five
+-      // minutes ago beats an empty file, and the lights already say what is missing.
+-      return;
+-    }
+-    await sibling.safeWriteAsBytes(body!);
+   }
+ 
+   /// True when this profile has a body for the second core, without reading it whole.
+@@ -583,6 +639,11 @@
+           timeout: timeout,
+           headers: {...deviceHeaders, 'User-Agent': agent},
+         );
++        if ((response.statusCode ?? 0) < 200 ||
++            (response.statusCode ?? 0) >= 300) {
++          note = 'http ${response.statusCode}';
++          continue;
++        }
+         // The panel compresses its answer and says so; a body read as raw bytes is not
+         // decoded by the client on the way in, so a gzip stream reached the parser as
+         // garbage and every candidate looked like "no format". Decode it here, where the
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -90,6 +90,7 @@
+   }
+ 
+   Future<Set<int>>? _autoUpdating;
++  final _skipNextDuePass = <int>{};
+ 
+   /// A pass still under way is joined: its retries can outlast the timer.
+   Future<Set<int>> autoUpdateProfiles() {
+@@ -108,24 +109,11 @@
+       if (profile.isAutoUpdateDue == false || profile.type != ProfileType.url) {
+         continue;
+       }
+-      // After a failure the app does not ask again for an hour, then two, then three, then
+-      // every four: the subscription keeps running on the file it already has, and a panel
+-      // that is down is not hammered by every start.
+-      // The ledger is a plain object outside the providers on purpose: the fetch path counts
+-      // an attempt there whether or not a screen is open.
+-      final failures = portalFeeds.snapshot.values.fold<int>(
+-        0,
+-        (most, strikes) => strikes.failures > most ? strikes.failures : most,
+-      );
+-      final lastAttempt = profile.lastUpdateDate;
+-      if (failures > 0 && lastAttempt != null) {
+-        final wait = updateBackoffAfter(failures);
+-        if (DateTime.now().difference(lastAttempt) < wait) {
+-          continue;
+-        }
+-      }
++      if (_skipNextDuePass.remove(id)) continue;
+       if (await _updateWithRetry(id)) {
+         refreshed.add(id);
++      } else {
++        _skipNextDuePass.add(id);
+       }
+     }
+     return refreshed;
+@@ -402,6 +390,7 @@
+       if (!_isCurrentUpdate(profile, request)) {
+         return;
+       }
++      if (updated.lastUpdateDate == profile.lastUpdateDate) return;
+       final newProfile = latest.copyWith(
+         label: latest.label.takeFirstValid([updated.label]),
+         url: updated.url,
+@@ -870,6 +859,10 @@
+           timeout: timeout,
+           headers: headers,
+         );
++    final status = response.statusCode ?? 0;
++    if (status < 200 || status >= 300) {
++      throw FormatException('Subscription HTTP $status');
++    }
+     final body = response.data;
+     if (body == null || body.isEmpty) {
+       throw const FormatException('Empty subscription response');
+diff --git a/lib/core/refresh_content.dart b/lib/core/refresh_content.dart
+--- /dev/null
++++ b/lib/core/refresh_content.dart
+@@ -0,0 +1,30 @@
++import 'dart:convert';
++import 'dart:typed_data';
++
++import 'package:yaml/yaml.dart';
++
++/// Runs after core validation, which may decrypt an AGE document in place.
++/// Unknown content is refused because its nodes cannot be proved present.
++bool hasRefreshNodes(Uint8List bytes) {
++  final text = utf8.decode(bytes, allowMalformed: true);
++  Object? document;
++  try {
++    document = loadYaml(text);
++  } catch (_) {
++    return false;
++  }
++  if (document is! Map) return false;
++  final proxies = document['proxies'];
++  if (proxies is List &&
++      proxies.any(
++        (node) =>
++            node is Map &&
++            '${node['name'] ?? ''}'.trim().isNotEmpty &&
++            '${node['server'] ?? ''}'.trim().isNotEmpty,
++      )) {
++    return true;
++  }
++  // Provider-only documents may resolve to zero nodes later. Keep the old
++  // generation until that can be established by the core.
++  return false;
++}
+diff --git a/lib/core/refresh_generation.dart b/lib/core/refresh_generation.dart
+--- /dev/null
++++ b/lib/core/refresh_generation.dart
+@@ -0,0 +1,126 @@
++import 'dart:convert';
++import 'dart:io';
++
++/// A pending directory is the recovery marker for a multi-file refresh.
++/// Old members remain in the retained directory after commit or recovery.
++class RefreshGeneration {
++  static final _busy = <String>{};
++
++  static Future<void> recover(String main) async {
++    final pending = Directory('$main.refresh-pending');
++    if (!await pending.exists()) return;
++    if (!_busy.add(main)) throw StateError('Refresh already in progress');
++    try {
++      await _restore(main, pending);
++    } finally {
++      _busy.remove(main);
++    }
++  }
++
++  static Future<void> publish(
++    String main,
++    List<({String live, String staged})> members, {
++    Future<void> Function(int)? afterInstall,
++  }) async {
++    if (!_busy.add(main)) throw StateError('Refresh already in progress');
++    final token = DateTime.now().microsecondsSinceEpoch;
++    final preparing = Directory('$main.refresh-preparing-$token');
++    final pending = Directory('$main.refresh-pending');
++    try {
++      if (await pending.exists()) throw StateError('Pending refresh recovery');
++      await preparing.create();
++      final names = <String>[];
++      for (var i = 0; i < members.length; i++) {
++        final member = members[i];
++        if (member.live != main &&
++            member.live != '$main.xray.txt' &&
++            member.live != '$main.endpoints.json') {
++          throw ArgumentError('Unexpected refresh member');
++        }
++        if (names.contains(member.live) ||
++            !await File(member.staged).exists()) {
++          throw StateError('Duplicate or missing staged member');
++        }
++        final stagedHandle = await File(member.staged).open(mode: FileMode.append);
++        await stagedHandle.flush();
++        await stagedHandle.close();
++        names.add(member.live);
++        final kind = await FileSystemEntity.type(
++          member.live,
++          followLinks: false,
++        );
++        if (kind != FileSystemEntityType.file &&
++            kind != FileSystemEntityType.notFound) {
++          throw FileSystemException('Non-regular refresh member', member.live);
++        }
++        if (kind == FileSystemEntityType.file) {
++          final backup = await File(member.live).copy('${preparing.path}/old.$i');
++          final handle = await backup.open(mode: FileMode.append);
++          await handle.flush();
++          await handle.close();
++        } else {
++          await File(
++            '${preparing.path}/absent.$i',
++          ).writeAsBytes([], flush: true);
++        }
++      }
++      await File(
++        '${preparing.path}/members.json',
++      ).writeAsString(jsonEncode(names), flush: true);
++      await preparing.rename(pending.path);
++      try {
++        for (var i = 0; i < members.length; i++) {
++          final live = File(members[i].live);
++          if (await live.exists()) {
++            await live.rename('${pending.path}/displaced.$i');
++          }
++          await File(members[i].staged).rename(live.path);
++          await afterInstall?.call(i + 1);
++        }
++        await pending.rename('$main.refresh-retained-$token');
++      } catch (_) {
++        await _restore(main, pending);
++        rethrow;
++      }
++    } finally {
++      _busy.remove(main);
++    }
++  }
++
++  static Future<void> _restore(String main, Directory pending) async {
++    final names = jsonDecode(
++      await File('${pending.path}/members.json').readAsString(),
++    );
++    if (names is! List ||
++        names.isEmpty ||
++        names.length > 3 ||
++        names.any(
++          (n) =>
++              n != main && n != '$main.xray.txt' && n != '$main.endpoints.json',
++        ) ||
++        names.toSet().length != names.length) {
++      throw StateError('Invalid refresh journal');
++    }
++    for (var i = 0; i < names.length; i++) {
++      final old = File('${pending.path}/old.$i');
++      final absent = File('${pending.path}/absent.$i');
++      if (await old.exists() == await absent.exists()) {
++        throw StateError('Incomplete refresh journal');
++      }
++    }
++    for (var i = 0; i < names.length; i++) {
++      final live = File(names[i] as String);
++      if (await live.exists()) {
++        await live.rename('${pending.path}/interrupted.$i');
++      }
++      final old = File('${pending.path}/old.$i');
++      if (await old.exists()) {
++        final restore = await old.copy('${pending.path}/restore.$i');
++        await restore.rename(live.path);
++      }
++    }
++    await pending.rename(
++      '$main.refresh-recovered-${DateTime.now().microsecondsSinceEpoch}',
++    );
++  }
++}
+diff --git a/test/providers/refresh_generation_test.dart b/test/providers/refresh_generation_test.dart
+--- /dev/null
++++ b/test/providers/refresh_generation_test.dart
+@@ -0,0 +1,161 @@
++import 'dart:convert';
++import 'dart:io';
++import 'dart:typed_data';
++
++import 'package:dio/dio.dart';
++import 'package:fl_clash/core/refresh_generation.dart';
++import 'package:fl_clash/models/profile.dart';
++import 'package:fl_clash/common/path.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../helpers/app_paths.dart';
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  late Directory home;
++  late Profile profile;
++  const url = 'https://example.invalid/synthetic-refresh';
++  const oldBody =
++      'proxies:\n  - {name: Old, type: ss, server: old.invalid, port: 443}\n';
++  const newBody =
++      'proxies:\n  - {name: New, type: ss, server: new.invalid, port: 443}\n';
++  const oldXray =
++      'vless://3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce@old.invalid:443#Old';
++  const newXray =
++      'vless://3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce@new.invalid:443#New';
++
++  Uint8List bytes(String value) => Uint8List.fromList(utf8.encode(value));
++
++  Future<Profile> save(String body, {String? xray}) => profile.saveFile(
++    bytes(body),
++    validate: (_, _) async => '',
++    xrayBody: xray == null ? null : bytes(xray),
++    requireNodes: true,
++  );
++
++  setUpAll(() async {
++    final scratch = Directory(
++      Platform.environment['SCRATCH_DIR'] ?? '.dart_tool/test_scratch',
++    );
++    await scratch.create(recursive: true);
++    home = scratch.createTempSync('refresh-generation-');
++    await useAppPaths(home);
++  });
++  tearDownAll(() async {
++    if (Platform.isMacOS) {
++      final moved = await Process.run('/usr/bin/trash', [home.path]);
++      expect(moved.exitCode, 0, reason: '${moved.stderr}');
++      expect(await home.exists(), isFalse);
++    } else {
++      final quarantine = Directory('${home.parent.path}/.trash');
++      await quarantine.create(recursive: true);
++      await home.rename(
++        '${quarantine.path}/refresh-${DateTime.now().microsecondsSinceEpoch}',
++      );
++      expect(await home.exists(), isFalse);
++    }
++  });
++  setUp(() async {
++    profile = Profile(
++      id: DateTime.now().microsecondsSinceEpoch,
++      url: url,
++      autoUpdateDuration: const Duration(hours: 1),
++    );
++    ProfileExtension.panelProbeForTesting = (_, _) async => null;
++    await save(oldBody, xray: oldXray);
++  });
++  tearDown(() => ProfileExtension.panelProbeForTesting = null);
++
++  test(
++    'core-accepted malformed and empty bodies keep the old generation',
++    () async {
++      for (final bad in [
++        '<html>error</html>',
++        'proxies: []\n',
++        'proxies: [broken',
++      ]) {
++        await expectLater(save(bad, xray: newXray), throwsFormatException);
++        expect(await (await profile.file).readAsString(), oldBody);
++        expect(await profile.readXrayFormat(), oldXray);
++      }
++    },
++  );
++
++  test('identical full generation leaves file and date untouched', () async {
++    final file = await profile.file;
++    final before = await file.stat();
++    var unchanged = false;
++    final updated = await profile.saveFile(
++      bytes(oldBody),
++      validate: (_, _) async => '',
++      xrayBody: bytes(oldXray),
++      onUnchanged: () => unchanged = true,
++      requireNodes: true,
++    );
++    expect(unchanged, isTrue);
++    expect(updated.lastUpdateDate, profile.lastUpdateDate);
++    expect((await file.stat()).modified, before.modified);
++  });
++
++  test('same main with changed Xray is a changed generation', () async {
++    final updated = await save(oldBody, xray: newXray);
++    expect(updated.lastUpdateDate, isNotNull);
++    expect(await profile.readXrayFormat(), newXray);
++    expect(await (await profile.file).readAsString(), oldBody);
++  });
++
++  test('changed main and Xray publish together', () async {
++    await save(newBody, xray: newXray);
++    expect(await (await profile.file).readAsString(), newBody);
++    expect(await profile.readXrayFormat(), newXray);
++  });
++
++  test('empty Xray client config does not replace the accepted sibling', () async {
++    await save(newBody, xray: '{"inbounds": [], "outbounds": []}');
++    expect(await (await profile.file).readAsString(), newBody);
++    expect(await profile.readXrayFormat(), oldXray);
++  });
++
++  test('failed second-member publication restores all old members', () async {
++    final main = await appPath.getProfilePath(profile.id.toString());
++    final nextMain = File('$main.next-main')..writeAsStringSync(newBody);
++    final nextXray = File('$main.next-xray')..writeAsStringSync(newXray);
++    await expectLater(
++      RefreshGeneration.publish(
++        main,
++        [
++          (live: main, staged: nextMain.path),
++          (live: '$main.xray.txt', staged: nextXray.path),
++        ],
++        afterInstall: (count) async {
++          if (count == 1) throw StateError('synthetic publication fault');
++        },
++      ),
++      throwsStateError,
++    );
++    expect(await (await profile.file).readAsString(), oldBody);
++    expect(await profile.readXrayFormat(), oldXray);
++  });
++
++  test('injected non-2xx response never publishes its body', () async {
++    Future<Response<Uint8List>> fetch(
++      String requested, {
++      Duration timeout = const Duration(seconds: 1),
++      Map<String, String> headers = const {},
++    }) async => Response<Uint8List>(
++      requestOptions: RequestOptions(path: requested),
++      statusCode: 503,
++      data: bytes(newBody),
++    );
++    await expectLater(
++      profile.update(
++        validate: (_, _) async => '',
++        fetch: fetch,
++        probeFetch: fetch,
++        deviceHeaders: () async => const {},
++      ),
++      throwsFormatException,
++    );
++    expect(await (await profile.file).readAsString(), oldBody);
++  });
++}

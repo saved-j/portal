@@ -31,7 +31,7 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m4(detail) => "データを消去できませんでした：${detail}";
 
   static String m5(code) =>
-      "Windows が FlClashCore.exe の実行を拒否しました（エラー ${code}）。スマート アプリ コントロールや AppLocker などのアプリ制御ポリシーは未署名のプログラムをブロックします。ポリシーで FlClashX を許可するか、ポリシーを無効にしてから再試行してください。";
+      "Windows が FlClashCore.exe の実行を拒否しました（エラー ${code}）。スマート アプリ コントロールや AppLocker などのアプリ制御ポリシーは未署名のプログラムをブロックします。ポリシーで Portal を許可するか、ポリシーを無効にしてから再試行してください。";
 
   static String m6(name) =>
       "アプリの起動が2回連続で完了しませんでした。クラッシュループを断ち切るため、プロファイル ${name} の選択を解除し、今回の自動セットアップをスキップしました。いつでも選択し直せます。";
@@ -77,7 +77,13 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m25(label) => "${label}は空にできません";
 
+  static String m26(reason) => "サブスクリプションをダウンロードできませんでした: ${reason}";
+
   static String m27(label) => "${label}はすでに存在します";
+
+  static String m28(value) => "有効期限: ${value}";
+
+  static String m29(value) => "${value} まで";
 
   static String m30(address) => "外部コントローラーを有効にすると、${address} でコアを制御できます。";
 
@@ -152,6 +158,16 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m64(port) => "ポート ${port}";
 
+  static String m65(reason) => "このモードは利用できません: ${reason}";
+
+  static String m66(reason) => "どちらのモードも利用できません: ${reason}";
+
+  static String m67(reason) => "ポータルを開けませんでした: ${reason}";
+
+  static String m68(count) => "連続失敗回数: ${count}";
+
+  static String m69(reason) => "ポータルを切り替えられませんでした: ${reason}";
+
   static String m70(name) => "プロファイル ${name} を追加しました";
 
   static String m71(days) => "${days} 日";
@@ -215,36 +231,60 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m97(label) => "${label}は1項目のみ指定できます";
 
+  static String m98(value) => "並べ替え: ${value}";
+
   static String m99(value) => "${value} KB/s";
 
   static String m100(days) => "サブスクリプションはあと ${days} 日で終了します";
 
-  static String m102(value) => "ピーク ${value}";
+  static String m101(count) => "保存ファイル内のサーバー: ${count}";
 
-  static String m103(value) => "累計 ${value}";
+  static String m102(format) => "このサブスクリプションには ${format} プロファイルがありません。";
 
-  static String m104(transport) => "${transport} リクエストヘッダー";
+  static String m103(value) => "トラフィック: ${value}";
 
-  static String m105(index, total) => "${index} / ${total}";
+  static String m104(value) => "ピーク ${value}";
 
-  static String m106(time) =>
+  static String m105(value) => "累計 ${value}";
+
+  static String m106(transport) => "${transport} リクエストヘッダー";
+
+  static String m107(index, total) => "${index} / ${total}";
+
+  static String m108(time) =>
       "更新に失敗しました。サブスクリプションはオフラインで動作を続けます。次回の試行は ${time} です。";
 
-  static String m107(label) => "${label}はURLである必要があります";
+  static String m109(label) => "${label}はURLである必要があります";
 
-  static String m108(appName) => "${appName} の VPN 接続が許可されませんでした";
+  static String m110(appName) => "${appName} の VPN 接続が許可されませんでした";
 
-  static String m109(count) => "${count} 年前";
+  static String m111(count) => "${count} 年前";
 
-  static String m110(count) => "${count} 年前";
+  static String m112(count) => "${count} 年前";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
     "about": MessageLookupByLibrary.simpleMessage("アプリについて"),
+    "aboutBuiltOn": MessageLookupByLibrary.simpleMessage("ベース"),
+    "aboutChat": MessageLookupByLibrary.simpleMessage("💬 チャット"),
+    "aboutContributors": MessageLookupByLibrary.simpleMessage("コントリビューター"),
+    "aboutCores": MessageLookupByLibrary.simpleMessage("コア"),
+    "aboutPortal": MessageLookupByLibrary.simpleMessage("ポータル"),
+    "aboutPortalNetworkCore": MessageLookupByLibrary.simpleMessage(
+      "ポータルネットワークコア",
+    ),
+    "aboutSite": MessageLookupByLibrary.simpleMessage("🌐 ウェブサイト"),
+    "aboutSubscribe": MessageLookupByLibrary.simpleMessage("💳 購読する"),
+    "aboutTelegramSupport": MessageLookupByLibrary.simpleMessage(
+      "📱 Telegram サポート",
+    ),
+    "aboutVkSupport": MessageLookupByLibrary.simpleMessage("📱 VK サポート"),
     "accessControl": MessageLookupByLibrary.simpleMessage("アクセス制御"),
+    "accessControlAllow": MessageLookupByLibrary.simpleMessage("Allow"),
     "accessControlAllowDesc": MessageLookupByLibrary.simpleMessage(
       "選択したアプリのみVPNを経由します",
     ),
+    "accessControlDeny": MessageLookupByLibrary.simpleMessage("Deny"),
     "accessControlDesc": MessageLookupByLibrary.simpleMessage(
       "アクセス制御では、プロキシを利用するアプリを選びます。",
     ),
@@ -339,11 +379,28 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "autoInclude": MessageLookupByLibrary.simpleMessage("自動で含める"),
     "autoLaunch": MessageLookupByLibrary.simpleMessage("自動起動"),
+    "autoPingAsInSubscription": MessageLookupByLibrary.simpleMessage(
+      "サブスクリプションに従う",
+    ),
+    "autoPingDefault": MessageLookupByLibrary.simpleMessage("デフォルト"),
     "autoPingExplainedBody": MessageLookupByLibrary.simpleMessage(
       "よくお読みください。\n\n他のアプリと違い、当アプリはトンネルを通した実際の遅延を測ります。見栄えの良い数字を作るのではありません。\n\nPing はサーバーの応答速度にすぎず、スループットを示すものではありません。応答が速くても回線が極端に細いサーバーはあります。Ping は良くても速度が出ません。\n\n遅延の数字が良くないサーバーも、ぜひ試してみてください。",
     ),
     "autoPingExplainedTitle": MessageLookupByLibrary.simpleMessage(
       "遅延の自動計測をオンにしました",
+    ),
+    "autoPingHoldHint": MessageLookupByLibrary.simpleMessage(
+      "サーバーを長押しすると、そのサーバーだけをすぐにテストできます。",
+    ),
+    "autoPingOff": MessageLookupByLibrary.simpleMessage("オフ"),
+    "autoPingPeriod": MessageLookupByLibrary.simpleMessage("自動ping間隔"),
+    "autoPingPeriodNote": MessageLookupByLibrary.simpleMessage(
+      "間隔が短いほどバッテリーを消費します。各周期で全サーバーに問い合わせます。",
+    ),
+    "autoPingThirtyAccept": MessageLookupByLibrary.simpleMessage("理解しました"),
+    "autoPingThirtyCancel": MessageLookupByLibrary.simpleMessage("やめておく"),
+    "autoPingThirtyConfirm": MessageLookupByLibrary.simpleMessage(
+      "バッテリーの消費が大幅に増える可能性があります。30秒ごとにすべてのサーバーをテストしてもよろしいですか？",
     ),
     "autoRun": MessageLookupByLibrary.simpleMessage("自動実行"),
     "autoRunDesc": MessageLookupByLibrary.simpleMessage(
@@ -445,6 +502,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "close": MessageLookupByLibrary.simpleMessage("閉じる"),
     "closeConnections": MessageLookupByLibrary.simpleMessage("接続を閉じる"),
+    "closePortal": MessageLookupByLibrary.simpleMessage("ポータルを閉じる"),
     "color": MessageLookupByLibrary.simpleMessage("カラー"),
     "colorStyle": MessageLookupByLibrary.simpleMessage("配色スタイル"),
     "compact": MessageLookupByLibrary.simpleMessage("コンパクト"),
@@ -474,6 +532,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "ライブ接続、最近のリクエスト、DNS クエリ",
     ),
     "connections": MessageLookupByLibrary.simpleMessage("接続"),
+    "connectionsNotReset": MessageLookupByLibrary.simpleMessage(
+      "切り替えは適用されましたが、既存の接続はリセットされていません。",
+    ),
     "connectivity": MessageLookupByLibrary.simpleMessage("接続状態："),
     "content": MessageLookupByLibrary.simpleMessage("内容"),
     "contentNotEmpty": MessageLookupByLibrary.simpleMessage("内容は空にできません"),
@@ -487,7 +548,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "core": MessageLookupByLibrary.simpleMessage("コア"),
     "coreBlockedByPolicyTip": m5,
     "coreBlockedBySmartAppControlTip": MessageLookupByLibrary.simpleMessage(
-      "Windows のスマート アプリ コントロールが、署名されていない FlClashCore.exe をブロックしました。Windows セキュリティ → アプリとブラウザーの制御 → スマート アプリ コントロールの設定で「オフ」を選び、FlClashX を再起動してください。一度オフにすると、Windows を再インストールしない限り再度オンにはできません。",
+      "Windows のスマート アプリ コントロールが、署名されていない FlClashCore.exe をブロックしました。Windows セキュリティ → アプリとブラウザーの制御 → スマート アプリ コントロールの設定で「オフ」を選び、Portal を再起動してください。一度オフにすると、Windows を再インストールしない限り再度オンにはできません。",
     ),
     "coreStatus": MessageLookupByLibrary.simpleMessage("コアの状態"),
     "crashDetected": MessageLookupByLibrary.simpleMessage("クラッシュを検出しました"),
@@ -589,7 +650,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "discardChanges": MessageLookupByLibrary.simpleMessage("変更を破棄しますか？"),
     "disclaimer": MessageLookupByLibrary.simpleMessage("免責事項"),
     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
-      "FlClashX は Mihomo コアを基にした無料のオープンソースクライアントです。何をするか、何をしないか、どのデータを収集するかを簡潔に説明します。「同意する」を押すと、これらの条件に同意したことになります。",
+      "Portal は Mihomo コアを基にした無料のオープンソースクライアントです。何をするか、何をしないか、どのデータを収集するかを簡潔に説明します。「同意する」を押すと、これらの条件に同意したことになります。",
     ),
     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
       "ソースコードは GPL-3.0 ライセンスで公開されています。Mihomo コアとその他のサードパーティ製コンポーネントには、それぞれのライセンスが適用されます。改変されたビルドや第三者が配布するビルドについて、作者は責任を負いません。",
@@ -645,6 +706,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "emptyTip": m25,
     "en": MessageLookupByLibrary.simpleMessage("英語"),
     "enabled": MessageLookupByLibrary.simpleMessage("有効"),
+    "engineFormatStale": MessageLookupByLibrary.simpleMessage(
+      "サブスクリプションは更新されませんでした。ポータルは既存のルールで動作し続けます。",
+    ),
+    "engineFormatUnusable": m26,
     "error": MessageLookupByLibrary.simpleMessage("エラー"),
     "errorDetails": MessageLookupByLibrary.simpleMessage("エラーの詳細"),
     "es": MessageLookupByLibrary.simpleMessage("スペイン語"),
@@ -676,6 +741,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "exitNodes": MessageLookupByLibrary.simpleMessage("出口ノード"),
     "expectedStatus": MessageLookupByLibrary.simpleMessage("期待するステータス"),
     "expireTime": MessageLookupByLibrary.simpleMessage("有効期限"),
+    "expiresLine": m28,
+    "expiresUntil": m29,
     "exportFile": MessageLookupByLibrary.simpleMessage("ファイルをエクスポート"),
     "exportLogs": MessageLookupByLibrary.simpleMessage("ログをエクスポート"),
     "exportSuccess": MessageLookupByLibrary.simpleMessage("エクスポートが完了しました"),
@@ -706,7 +773,22 @@ class MessageLookup extends MessageLookupByLibrary {
       "ファイルが変更されています。変更を保存しますか？",
     ),
     "filter": MessageLookupByLibrary.simpleMessage("フィルター"),
+    "filterExpiryDate": MessageLookupByLibrary.simpleMessage("有効期限"),
+    "filterHongKong": MessageLookupByLibrary.simpleMessage("香港"),
+    "filterJapan": MessageLookupByLibrary.simpleMessage("日本"),
+    "filterRemainingTraffic": MessageLookupByLibrary.simpleMessage("残りトラフィック"),
+    "filterSingapore": MessageLookupByLibrary.simpleMessage("シンガポール"),
+    "filterSouthKorea": MessageLookupByLibrary.simpleMessage("韓国"),
+    "filterTaiwan": MessageLookupByLibrary.simpleMessage("台湾"),
+    "filterTrafficReset": MessageLookupByLibrary.simpleMessage("トラフィックリセット"),
+    "filterUnitedKingdom": MessageLookupByLibrary.simpleMessage("イギリス"),
+    "filterUnitedStates": MessageLookupByLibrary.simpleMessage("アメリカ"),
+    "filterWebsiteNotices": MessageLookupByLibrary.simpleMessage("ウェブサイトとお知らせ"),
     "filters": MessageLookupByLibrary.simpleMessage("フィルター"),
+    "filtersHint": MessageLookupByLibrary.simpleMessage(
+      "ドラッグして並べ替えます。オフにすると非表示になります。",
+    ),
+    "filtersTitle": MessageLookupByLibrary.simpleMessage("フィルター"),
     "findProcessAlways": MessageLookupByLibrary.simpleMessage("常に"),
     "findProcessMode": MessageLookupByLibrary.simpleMessage("プロセス検出"),
     "findProcessStrict": MessageLookupByLibrary.simpleMessage("ルールで必要なとき"),
@@ -728,12 +810,17 @@ class MessageLookup extends MessageLookupByLibrary {
       "コアを強制再起動してもよろしいですか？",
     ),
     "forkAuthor": MessageLookupByLibrary.simpleMessage("フォーク作者"),
+    "formatModeNetwork": MessageLookupByLibrary.simpleMessage("ポータルネットワーク"),
+    "formatModeSimple": MessageLookupByLibrary.simpleMessage("シンプルモード"),
     "fr": MessageLookupByLibrary.simpleMessage("フランス語"),
     "general": MessageLookupByLibrary.simpleMessage("一般"),
     "geoResources": MessageLookupByLibrary.simpleMessage("Geo"),
     "geoSkipped": m33,
     "geoUpdated": m34,
     "geodataLoader": MessageLookupByLibrary.simpleMessage("Geo低メモリモード"),
+    "getSubscriptionHere": MessageLookupByLibrary.simpleMessage(
+      "ここでサブスクリプションを入手",
+    ),
     "global": MessageLookupByLibrary.simpleMessage("グローバル"),
     "go": MessageLookupByLibrary.simpleMessage("開く"),
     "goDownload": MessageLookupByLibrary.simpleMessage("ダウンロードへ"),
@@ -749,7 +836,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "hashByInUser": MessageLookupByLibrary.simpleMessage("インバウンドユーザーでハッシュ"),
     "healthCheck": MessageLookupByLibrary.simpleMessage("ヘルスチェック"),
     "helperCorruptTip": MessageLookupByLibrary.simpleMessage(
-      "Helper サービスが利用できないため、TUN モードを有効にできません。FlClashX を再インストールしてください。",
+      "Helper サービスが利用できないため、TUN モードを有効にできません。Portal を再インストールしてください。",
     ),
     "hex": MessageLookupByLibrary.simpleMessage("16進数"),
     "hideFromList": MessageLookupByLibrary.simpleMessage("リストから隠す"),
@@ -804,6 +891,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "importFile": MessageLookupByLibrary.simpleMessage("ファイルからインポート"),
     "importFromLink": MessageLookupByLibrary.simpleMessage("リンクからインポート"),
     "importUrl": MessageLookupByLibrary.simpleMessage("URLからインポート"),
+    "inPortal": MessageLookupByLibrary.simpleMessage("ポータル内"),
     "inbound": MessageLookupByLibrary.simpleMessage("インバウンド"),
     "includeInterface": MessageLookupByLibrary.simpleMessage("対象インターフェース"),
     "includeInterfaceDesc": MessageLookupByLibrary.simpleMessage(
@@ -817,7 +905,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "init": MessageLookupByLibrary.simpleMessage("初期化"),
     "initFailed": MessageLookupByLibrary.simpleMessage("起動に失敗しました"),
     "initFailedTip": MessageLookupByLibrary.simpleMessage(
-      "FlClashX の起動中にエラーが発生したため、続行できません。詳細をコピーして問題を報告できます。繰り返し発生する場合は、データを消去すると起動できるようになることがあります。",
+      "Portal の起動中にエラーが発生したため、続行できません。詳細をコピーして問題を報告できます。繰り返し発生する場合は、データを消去すると起動できるようになることがあります。",
     ),
     "initiator": MessageLookupByLibrary.simpleMessage("発信元"),
     "initiatorShort": MessageLookupByLibrary.simpleMessage("発信元"),
@@ -825,6 +913,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "プロキシグループ名を入力してください",
     ),
     "inputRuleContent": MessageLookupByLibrary.simpleMessage("ルールの内容を入力してください"),
+    "insertSubscriptionLink": MessageLookupByLibrary.simpleMessage(
+      "サブスクリプションのリンクを貼り付け",
+    ),
     "installedAppsPermissionDeniedMessage":
         MessageLookupByLibrary.simpleMessage(
           "アプリ一覧の権限が拒否されたため、インストール済みアプリを取得できません。システム設定から手動で許可してください。",
@@ -1027,6 +1118,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "minutesAgoShort": m52,
     "mixedPort": MessageLookupByLibrary.simpleMessage("Mixedポート"),
     "mode": MessageLookupByLibrary.simpleMessage("モード"),
+    "modeNetwork": MessageLookupByLibrary.simpleMessage("ポータルネットワーク"),
+    "modeSimple": MessageLookupByLibrary.simpleMessage("シンプルモード"),
     "monochromeIcon": MessageLookupByLibrary.simpleMessage("モノクロームアイコン"),
     "monochromeScheme": MessageLookupByLibrary.simpleMessage("モノクローム"),
     "monthsAgo": m53,
@@ -1055,6 +1148,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkSecret": MessageLookupByLibrary.simpleMessage("ネットワークシークレット"),
     "networkServerError": m59,
     "networkSpeed": MessageLookupByLibrary.simpleMessage("ネットワーク速度"),
+    "networkSubscriptionNeeded": MessageLookupByLibrary.simpleMessage(
+      "スプリットトンネリングにはポータルネットワーク対応のサブスクリプションが必要です。当社で入手できます。",
+    ),
     "networkTakeover": MessageLookupByLibrary.simpleMessage("トラフィックの引き継ぎ"),
     "networkTimeoutError": MessageLookupByLibrary.simpleMessage(
       "リクエストがタイムアウトしました。ネットワークまたはプロキシを確認してから再試行してください",
@@ -1065,6 +1161,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkType": MessageLookupByLibrary.simpleMessage("ネットワーク種別"),
     "newProxyChain": MessageLookupByLibrary.simpleMessage("新しいチェーン"),
     "nextMatch": MessageLookupByLibrary.simpleMessage("次の一致"),
+    "nextServer": MessageLookupByLibrary.simpleMessage("Next server"),
     "no": MessageLookupByLibrary.simpleMessage("いいえ"),
     "noData": MessageLookupByLibrary.simpleMessage("データがありません"),
     "noInfo": MessageLookupByLibrary.simpleMessage("情報がありません"),
@@ -1105,6 +1202,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "プロキシトラフィックのみ集計",
     ),
     "openLogsFolder": MessageLookupByLibrary.simpleMessage("ログフォルダーを開く"),
+    "openPortal": MessageLookupByLibrary.simpleMessage("ポータルを開く"),
     "openVpnSettings": MessageLookupByLibrary.simpleMessage("VPN 設定を開く"),
     "optional": MessageLookupByLibrary.simpleMessage("任意"),
     "options": MessageLookupByLibrary.simpleMessage("オプション"),
@@ -1147,17 +1245,25 @@ class MessageLookup extends MessageLookupByLibrary {
     "portHopping": MessageLookupByLibrary.simpleMessage("ポートホッピング"),
     "portTip": m63,
     "portValue": m64,
+    "portalBypassFilter": MessageLookupByLibrary.simpleMessage("ポータルを通さず直接接続"),
+    "portalModeUnavailable": m65,
+    "portalModesUnavailable": m66,
     "portalNoNodes": MessageLookupByLibrary.simpleMessage(
       "このサブスクリプションにはシンプルポータルのサーバーがありません",
     ),
     "portalNoRules": MessageLookupByLibrary.simpleMessage(
       "このサブスクリプションにはポータルネットワークのルールがありません",
     ),
+    "portalOff": MessageLookupByLibrary.simpleMessage("ポータルはオフ"),
+    "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("ポータル経由に戻す"),
+    "portalStartFailed": m67,
+    "portalStrikes": m68,
+    "portalSwitchFailed": m69,
     "ports": MessageLookupByLibrary.simpleMessage("ポート"),
     "preChannelTip": MessageLookupByLibrary.simpleMessage(
-      "このプレリリース版は別アプリとしてインストールされ、FlClashX のプロファイルは参照できません。移行するには、FlClashX の「バックアップと復元」でバックアップを作成してここで復元するか、リンクからサブスクリプションを追加し直してください。",
+      "このプレリリース版は別アプリとしてインストールされ、Portal のプロファイルは参照できません。移行するには、Portal の「バックアップと復元」でバックアップを作成してここで復元するか、リンクからサブスクリプションを追加し直してください。",
     ),
-    "preChannelTipTitle": MessageLookupByLibrary.simpleMessage("FlClashX Pre"),
+    "preChannelTipTitle": MessageLookupByLibrary.simpleMessage("Portal Pre"),
     "preSharedKey": MessageLookupByLibrary.simpleMessage("事前共有鍵"),
     "preferred": MessageLookupByLibrary.simpleMessage("優先"),
     "prerequisites": MessageLookupByLibrary.simpleMessage("前提条件"),
@@ -1506,10 +1612,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "送信しました。もう一方のデバイスでインポートを確認してください。",
     ),
     "sendFromPhonePageTitle": MessageLookupByLibrary.simpleMessage(
-      "FlClashX にリンクを送信",
+      "Portal にリンクを送信",
     ),
     "sendFromPhonePermissionDenied": MessageLookupByLibrary.simpleMessage(
-      "スマートフォンからリンクを受け取るには、FlClashX がローカルネットワークにアクセスするための「付近のデバイス」権限が必要です。アプリの設定でオンにしてください。",
+      "スマートフォンからリンクを受け取るには、Portal がローカルネットワークにアクセスするための「付近のデバイス」権限が必要です。アプリの設定でオンにしてください。",
     ),
     "sendFromPhoneTip": MessageLookupByLibrary.simpleMessage(
       "スマートフォンのカメラでコードをスキャンし、開いたページにリンクを貼り付けてください。両方のデバイスを同じネットワークに接続する必要があります。Android 17 以降でページが開かない場合は、スマートフォンのブラウザに「付近のデバイス」権限を許可してください。",
@@ -1544,7 +1650,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "shareLogs": MessageLookupByLibrary.simpleMessage("ログを共有"),
     "shareQrcodeTip": MessageLookupByLibrary.simpleMessage(
-      "別のデバイスの FlClashX でスキャンすると、このプロファイルをインポートできます。",
+      "別のデバイスの Portal でスキャンすると、このプロファイルをインポートできます。",
     ),
     "show": MessageLookupByLibrary.simpleMessage("表示"),
     "showLess": MessageLookupByLibrary.simpleMessage("折りたたむ"),
@@ -1585,6 +1691,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "socksPort": MessageLookupByLibrary.simpleMessage("SOCKSポート"),
     "softStyle": MessageLookupByLibrary.simpleMessage("ソフト"),
     "sort": MessageLookupByLibrary.simpleMessage("並べ替え"),
+    "sortAsSubscription": MessageLookupByLibrary.simpleMessage("サブスクリプション順"),
+    "sortByName": MessageLookupByLibrary.simpleMessage("名前順"),
+    "sortByPing": MessageLookupByLibrary.simpleMessage("遅延順"),
+    "sortTooltip": m98,
     "source": MessageLookupByLibrary.simpleMessage("ソース"),
     "specialProxy": MessageLookupByLibrary.simpleMessage("特殊プロキシ"),
     "specialRules": MessageLookupByLibrary.simpleMessage("特殊ルール"),
@@ -1599,10 +1709,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "stableImportRetry": MessageLookupByLibrary.simpleMessage("再試行"),
     "stableImportSkip": MessageLookupByLibrary.simpleMessage("移行せずに続行"),
     "stableImportTip": MessageLookupByLibrary.simpleMessage(
-      "FlClashX Pre はまだ FlClashX のプロファイルと設定を取り込めていません。FlClashX が起動している場合は終了してから再試行してください。",
+      "Portal Pre はまだ Portal のプロファイルと設定を取り込めていません。Portal が起動している場合は終了してから再試行してください。",
     ),
     "stableImportTitle": MessageLookupByLibrary.simpleMessage(
-      "FlClashX のプロファイルを移行",
+      "Portal のプロファイルを移行",
     ),
     "stackMode": MessageLookupByLibrary.simpleMessage("スタックモード"),
     "stackTrace": MessageLookupByLibrary.simpleMessage("スタックトレース"),
@@ -1613,6 +1723,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "start": MessageLookupByLibrary.simpleMessage("開始"),
     "startFromScratch": MessageLookupByLibrary.simpleMessage("最初から作成"),
     "startVpn": MessageLookupByLibrary.simpleMessage("VPNを起動しています…"),
+    "startVpnNetwork": MessageLookupByLibrary.simpleMessage(
+      "VPN は分割トンネルで起動します",
+    ),
+    "startVpnSimple": MessageLookupByLibrary.simpleMessage(
+      "VPN はシンプルモードで起動します",
+    ),
     "startupAndBackground": MessageLookupByLibrary.simpleMessage("起動とバックグラウンド"),
     "status": MessageLookupByLibrary.simpleMessage("状態"),
     "statusDesc": MessageLookupByLibrary.simpleMessage(
@@ -1627,6 +1743,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "style": MessageLookupByLibrary.simpleMessage("スタイル"),
     "submit": MessageLookupByLibrary.simpleMessage("送信"),
+    "subscriptionConnectedSuccessfully": MessageLookupByLibrary.simpleMessage(
+      "接続成功",
+    ),
     "subscriptionExpired": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションは終了しました",
     ),
@@ -1637,12 +1756,60 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionExpiresToday": MessageLookupByLibrary.simpleMessage(
       "サブスクリプションは今日で終了します",
     ),
+    "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
+      "このバージョンはまだコア起動で確認されていません。",
+    ),
+    "subscriptionFormatCount": m101,
+    "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
+      "保存ファイルに不完全または未対応のノード定義が含まれています。",
+    ),
+    "subscriptionFormatLaunched": MessageLookupByLibrary.simpleMessage(
+      "コアがこの保存バージョンを承認しました。",
+    ),
+    "subscriptionFormatMissing": MessageLookupByLibrary.simpleMessage(
+      "保存された形式がありません。",
+    ),
+    "subscriptionFormatNoNodes": MessageLookupByLibrary.simpleMessage(
+      "保存ファイルに使用可能なノード定義がありません。",
+    ),
+    "subscriptionFormatNoRules": MessageLookupByLibrary.simpleMessage(
+      "このファイルにはサーバーがありますが、ポータルネットワークのルーティングルールがありません。",
+    ),
+    "subscriptionFormatPlaceholder": MessageLookupByLibrary.simpleMessage(
+      "プロバイダーが App not supported のプレースホルダーを返しました。",
+    ),
+    "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
+      "このバージョンではコアを起動できませんでした。ログを確認してください。",
+    ),
+    "subscriptionFormatUnavailable": m102,
+    "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
+      "このファイルには共有リンクがありますが、実行可能な X-Ray 設定がありません。",
+    ),
+    "subscriptionFormatUnusable": MessageLookupByLibrary.simpleMessage(
+      "この保存形式には使用可能なサーバーがありません。",
+    ),
     "subscriptionInfo": MessageLookupByLibrary.simpleMessage("サブスクリプション情報"),
     "subscriptionMihomoAbsent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / ゴースト：形式なし",
     ),
     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / ゴースト：形式あり",
+    ),
+    "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
+      "以前の正常なサブスクリプションを復元できませんでした。",
+    ),
+    "subscriptionRestoreQuestion": MessageLookupByLibrary.simpleMessage(
+      "以前の正常なサブスクリプションを復元しますか？",
+    ),
+    "subscriptionRestoreUnavailable": MessageLookupByLibrary.simpleMessage(
+      "復元できる以前の正常なサブスクリプションがありません。",
+    ),
+    "subscriptionRollback": MessageLookupByLibrary.simpleMessage("元に戻す"),
+    "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+      "サブスクリプションの更新に失敗しました。最後に受け入れた設定を保持しています。",
+    ),
+    "subscriptionUsageModes": MessageLookupByLibrary.simpleMessage(
+      "サブスクリプションの用途:",
     ),
     "subscriptionXrayAbsent": MessageLookupByLibrary.simpleMessage("Xray：形式なし"),
     "subscriptionXrayPresent": MessageLookupByLibrary.simpleMessage(
@@ -1664,6 +1831,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "target": MessageLookupByLibrary.simpleMessage("宛先"),
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("TCP同時接続"),
     "testInterval": MessageLookupByLibrary.simpleMessage("テスト間隔"),
+    "testShort": MessageLookupByLibrary.simpleMessage("Test"),
     "testUrl": MessageLookupByLibrary.simpleMessage("テストURL"),
     "testWhenUsed": MessageLookupByLibrary.simpleMessage("使用時にテスト"),
     "textScale": MessageLookupByLibrary.simpleMessage("テキストの拡大縮小"),
@@ -1680,8 +1848,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage("強化版"),
     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("オリジナル"),
     "tight": MessageLookupByLibrary.simpleMessage("コンパクト"),
+    "tilePortal": MessageLookupByLibrary.simpleMessage("ポータル"),
     "time": MessageLookupByLibrary.simpleMessage("時刻"),
     "timeout": MessageLookupByLibrary.simpleMessage("タイムアウト"),
+    "timeoutLabel": MessageLookupByLibrary.simpleMessage("タイムアウト"),
     "tintedStyle": MessageLookupByLibrary.simpleMessage("ティント"),
     "tip": MessageLookupByLibrary.simpleMessage("ヒント"),
     "toggle": MessageLookupByLibrary.simpleMessage("切り替え"),
@@ -1694,11 +1864,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("アップロード量"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("TProxyポート"),
     "traffic": MessageLookupByLibrary.simpleMessage("通信量"),
-    "trafficPeak": m102,
-    "trafficTotal": m103,
+    "trafficLine": m103,
+    "trafficPeak": m104,
+    "trafficTotal": m105,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("トラフィック統計"),
     "transport": MessageLookupByLibrary.simpleMessage("トランスポート"),
-    "transportHeaders": m104,
+    "transportHeaders": m106,
     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
       "TUN の権限を取得できなかったため、オフにしました。",
@@ -1715,11 +1886,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "ポータルネットワークは通信を分割し、アプリごとに別の国を通します。これを動的スプリットトンネリングと呼びます。\n\n必要なければ「シンプルモード」で使えます。ほぼすべての通信が 1 つの国を通ります。\n\nここでモードを切り替えます。",
     ),
+    "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+      "これはアプリごとにトラフィックを分けるフィルターです。フィルターごとに別のサーバーを割り当てられます。タイルを左右にスワイプしてください。",
+    ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
       "タイル行の左にあるボタンでフィルター一覧が開きます。不要なフィルターはここで一覧から外してオフにできます。",
     ),
+    "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+      "不要なフィルターをオフにしましょう。",
+    ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
-      "タイルを長押しするとそのフィルターのオン／オフが切り替わり、サービスごとにトンネルを設定できます。\n\nたとえば Telegram・YouTube・Instagram だけをトンネルに通せます。",
+      "このタイルはタップでフィルターをオンにし、長押しでオフにできます。パソコンでもスマートフォンと同じ操作です。タイルをタップしてオンにし、長押ししてオフにしてください。TVでは長押しせず、選択キーで切り替えられます。テレビにもこのアプリを入れる場合に便利です。\n\nたとえば Telegram・YouTube・Instagram だけをトンネルに通せます。",
     ),
     "tutorialBody4": MessageLookupByLibrary.simpleMessage(
       "タイルをダブルタップすると見た目が切り替わります。",
@@ -1727,27 +1904,47 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
       "「ポータルネットワーク」を押すと、すべてのフィルターを 1 画面で設定できます。",
     ),
-    "tutorialBody6": MessageLookupByLibrary.simpleMessage("最後に——起動です。"),
+    "tutorialBody6": MessageLookupByLibrary.simpleMessage(
+      "ポータルをタップすると接続が始まります。\n\nアプリが付近のデバイスの検索許可を求めた場合、選択した Wi-Fi に接続したときに接続を自動で一時停止するために必要です。\n\nPortal は対応ルーターでも使えます。プロジェクトへのリンクは「アプリについて」にあります。",
+    ),
+    "tutorialBody6Desktop": MessageLookupByLibrary.simpleMessage(
+      "ポータルをクリックすると接続が始まります。\n\nPortal は対応ルーターでも使えます。プロジェクトへのリンクは「アプリについて」にあります。",
+    ),
     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
-      "よくお読みください。\n\n他のアプリと違い、当アプリはトンネルを通した実際の遅延を測ります。見栄えの良い数字を作るのではありません。\n\nPing はサーバーの応答速度にすぎず、スループットを示すものではありません。応答が速くても回線が極端に細いサーバーはあります。Ping は良くても速度が出ません。\n\n遅延の数字が良くないサーバーも、ぜひ試してみてください。",
+      "稲妻を押すと、このモードの全サーバーへの遅延を測ります。ダッシュがスピナーに変わり、やがて数字になります。",
     ),
     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
+      "サーバーの数字はトンネルを通した実際の遅延です。その行を長押しすると、そのサーバーだけを測ります。",
+    ),
+    "tutorialBody9": MessageLookupByLibrary.simpleMessage(
       "タイルを使えばどの画面からでも起動できます。シェードを開き、鉛筆を押し、自分のアプリまでスクロールして「Portal」を追加します。",
     ),
     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
-      "フィルターはオフです。もう一度長押しするとオンになります。",
+      "フィルターはオフです。タイルをタップしてオンにしてください。",
+    ),
+    "tutorialChipOn": MessageLookupByLibrary.simpleMessage(
+      "The filter is on. Hold it to switch it off.",
     ),
     "tutorialNext": MessageLookupByLibrary.simpleMessage("次へ"),
+    "tutorialOk": MessageLookupByLibrary.simpleMessage("OK"),
+    "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
+      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+    ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("スキップ"),
-    "tutorialStepOf": m105,
+    "tutorialStart": MessageLookupByLibrary.simpleMessage("チュートリアル"),
+    "tutorialStepOf": m107,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("ポータルネットワーク"),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("フィルター一覧"),
-    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("タイルを長押し"),
+    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("タップしてフィルターをオンにする"),
     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("タイルの表示"),
     "tutorialTitle5": MessageLookupByLibrary.simpleMessage("フィルターをまとめて設定"),
     "tutorialTitle6": MessageLookupByLibrary.simpleMessage("起動"),
-    "tutorialTitle7": MessageLookupByLibrary.simpleMessage("遅延の自動計測をオンにしました"),
-    "tutorialTitle8": MessageLookupByLibrary.simpleMessage("通知シェードのタイル"),
+    "tutorialTitle7": MessageLookupByLibrary.simpleMessage("遅延の計測"),
+    "tutorialTitle8": MessageLookupByLibrary.simpleMessage("行に表示される数字"),
+    "tutorialTitle9": MessageLookupByLibrary.simpleMessage("通知シェードのタイル"),
+    "tutorialUnavailableSplitTunnel": MessageLookupByLibrary.simpleMessage(
+      "Your subscription does not support split-tunneling mode, so this mode is unavailable to you and this tutorial is not needed.",
+    ),
     "udpRelayMode": MessageLookupByLibrary.simpleMessage("UDP リレーモード"),
     "udpTimeout": MessageLookupByLibrary.simpleMessage("UDP タイムアウト"),
     "udpTimeoutDesc": MessageLookupByLibrary.simpleMessage(
@@ -1805,7 +2002,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "updateExiting": MessageLookupByLibrary.simpleMessage(
       "アップデートを完了するため終了しています…",
     ),
-    "updateFailedOffline": m106,
+    "updateFailedOffline": m108,
     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
       "開いたインストーラでアップデートを完了してください。",
     ),
@@ -1827,7 +2024,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("アップロード"),
     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("アップロード帯域幅"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlTip": m107,
+    "urlTip": m109,
     "useHosts": MessageLookupByLibrary.simpleMessage("Hostsを使用"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("システムのHostsを使用"),
     "usedTraffic": MessageLookupByLibrary.simpleMessage("使用済みトラフィック"),
@@ -1852,7 +2049,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VPN は VpnService でシステムの全トラフィックを自動的にルーティングします。",
     ),
-    "vpnPermissionNotGranted": m108,
+    "vpnPermissionNotGranted": m110,
     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
       "このデバイスでは管理者によって VPN が制限されています",
     ),
@@ -1863,8 +2060,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "システムに書き込むを有効にするとシステムクロックも設定します。Android では無視されます。",
     ),
-    "yearsAgo": m109,
-    "yearsAgoShort": m110,
+    "yearsAgo": m111,
+    "yearsAgoShort": m112,
     "yes": MessageLookupByLibrary.simpleMessage("はい"),
     "zhCN": MessageLookupByLibrary.simpleMessage("簡体字中国語"),
   };

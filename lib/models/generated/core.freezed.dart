@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SetupParams {
 
-@JsonKey(name: 'selected-map') Map<String, String> get selectedMap;@JsonKey(name: 'test-url') String get testUrl;@JsonKey(name: 'skip-cert-verify') bool get skipCertVerify;@JsonKey(includeIfNull: false) SetupBase? get base;
+@JsonKey(name: 'selected-map') Map<String, String> get selectedMap;@JsonKey(name: 'test-url') String get testUrl;@JsonKey(name: 'skip-cert-verify') bool get skipCertVerify;@JsonKey(includeIfNull: false) SetupBase? get base;@JsonKey(name: 'profile-id') int? get profileId;@JsonKey(name: 'history-scope') String? get historyScope;
 /// Create a copy of SetupParams
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $SetupParamsCopyWith<SetupParams> get copyWith => _$SetupParamsCopyWithImpl<Setu
 @override
 bool operator ==(Object other) {
   final _this = this as SetupParams;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SetupParams&&const DeepCollectionEquality().equals(other.selectedMap, _this.selectedMap)&&(identical(other.testUrl, _this.testUrl) || other.testUrl == _this.testUrl)&&(identical(other.skipCertVerify, _this.skipCertVerify) || other.skipCertVerify == _this.skipCertVerify)&&(identical(other.base, _this.base) || other.base == _this.base));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SetupParams&&const DeepCollectionEquality().equals(other.selectedMap, _this.selectedMap)&&(identical(other.testUrl, _this.testUrl) || other.testUrl == _this.testUrl)&&(identical(other.skipCertVerify, _this.skipCertVerify) || other.skipCertVerify == _this.skipCertVerify)&&(identical(other.base, _this.base) || other.base == _this.base)&&(identical(other.profileId, _this.profileId) || other.profileId == _this.profileId)&&(identical(other.historyScope, _this.historyScope) || other.historyScope == _this.historyScope));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SetupParams;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.selectedMap),_this.testUrl,_this.skipCertVerify,_this.base);
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.selectedMap),_this.testUrl,_this.skipCertVerify,_this.base,_this.profileId,_this.historyScope);
 }
 
 @override
 String toString() {
   final _this = this as SetupParams;
-  return 'SetupParams(selectedMap: ${_this.selectedMap}, testUrl: ${_this.testUrl}, skipCertVerify: ${_this.skipCertVerify}, base: ${_this.base})';
+  return 'SetupParams(selectedMap: ${_this.selectedMap}, testUrl: ${_this.testUrl}, skipCertVerify: ${_this.skipCertVerify}, base: ${_this.base}, profileId: ${_this.profileId}, historyScope: ${_this.historyScope})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $SetupParamsCopyWith<$Res>  {
   factory $SetupParamsCopyWith(SetupParams value, $Res Function(SetupParams) _then) = _$SetupParamsCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'selected-map') Map<String, String> selectedMap,@JsonKey(name: 'test-url') String testUrl,@JsonKey(name: 'skip-cert-verify') bool skipCertVerify,@JsonKey(includeIfNull: false) SetupBase? base
+@JsonKey(name: 'selected-map') Map<String, String> selectedMap,@JsonKey(name: 'test-url') String testUrl,@JsonKey(name: 'skip-cert-verify') bool skipCertVerify,@JsonKey(includeIfNull: false) SetupBase? base,@JsonKey(name: 'profile-id') int? profileId,@JsonKey(name: 'history-scope') String? historyScope
 });
 
 
@@ -71,13 +71,15 @@ class _$SetupParamsCopyWithImpl<$Res>
 
 /// Create a copy of SetupParams
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? selectedMap = null,Object? testUrl = null,Object? skipCertVerify = null,Object? base = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? selectedMap = null,Object? testUrl = null,Object? skipCertVerify = null,Object? base = freezed,Object? profileId = freezed,Object? historyScope = freezed,}) {
   return _then(SetupParams(
 selectedMap: null == selectedMap ? _self.selectedMap : selectedMap // ignore: cast_nullable_to_non_nullable
 as Map<String, String>,testUrl: null == testUrl ? _self.testUrl : testUrl // ignore: cast_nullable_to_non_nullable
 as String,skipCertVerify: null == skipCertVerify ? _self.skipCertVerify : skipCertVerify // ignore: cast_nullable_to_non_nullable
 as bool,base: freezed == base ? _self.base : base // ignore: cast_nullable_to_non_nullable
-as SetupBase?,
+as SetupBase?,profileId: freezed == profileId ? _self.profileId : profileId // ignore: cast_nullable_to_non_nullable
+as int?,historyScope: freezed == historyScope ? _self.historyScope : historyScope // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 /// Create a copy of SetupParams
@@ -174,10 +176,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'selected-map')  Map<String, String> selectedMap, @JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(includeIfNull: false)  SetupBase? base)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'selected-map')  Map<String, String> selectedMap, @JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(includeIfNull: false)  SetupBase? base, @JsonKey(name: 'profile-id')  int? profileId, @JsonKey(name: 'history-scope')  String? historyScope)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SetupParams() when $default != null:
-return $default(_that.selectedMap,_that.testUrl,_that.skipCertVerify,_that.base);case _:
+return $default(_that.selectedMap,_that.testUrl,_that.skipCertVerify,_that.base,_that.profileId,_that.historyScope);case _:
   return orElse();
 
 }
@@ -195,10 +197,10 @@ return $default(_that.selectedMap,_that.testUrl,_that.skipCertVerify,_that.base)
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'selected-map')  Map<String, String> selectedMap, @JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(includeIfNull: false)  SetupBase? base)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'selected-map')  Map<String, String> selectedMap, @JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(includeIfNull: false)  SetupBase? base, @JsonKey(name: 'profile-id')  int? profileId, @JsonKey(name: 'history-scope')  String? historyScope)  $default,) {final _that = this;
 switch (_that) {
 case _SetupParams():
-return $default(_that.selectedMap,_that.testUrl,_that.skipCertVerify,_that.base);case _:
+return $default(_that.selectedMap,_that.testUrl,_that.skipCertVerify,_that.base,_that.profileId,_that.historyScope);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -215,10 +217,10 @@ return $default(_that.selectedMap,_that.testUrl,_that.skipCertVerify,_that.base)
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'selected-map')  Map<String, String> selectedMap, @JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(includeIfNull: false)  SetupBase? base)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'selected-map')  Map<String, String> selectedMap, @JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(includeIfNull: false)  SetupBase? base, @JsonKey(name: 'profile-id')  int? profileId, @JsonKey(name: 'history-scope')  String? historyScope)?  $default,) {final _that = this;
 switch (_that) {
 case _SetupParams() when $default != null:
-return $default(_that.selectedMap,_that.testUrl,_that.skipCertVerify,_that.base);case _:
+return $default(_that.selectedMap,_that.testUrl,_that.skipCertVerify,_that.base,_that.profileId,_that.historyScope);case _:
   return null;
 
 }
@@ -230,7 +232,7 @@ return $default(_that.selectedMap,_that.testUrl,_that.skipCertVerify,_that.base)
 @JsonSerializable()
 
 class _SetupParams implements SetupParams {
-  const _SetupParams({@JsonKey(name: 'selected-map') required  Map<String, String> selectedMap, @JsonKey(name: 'test-url') required this.testUrl, @JsonKey(name: 'skip-cert-verify') this.skipCertVerify = false, @JsonKey(includeIfNull: false) this.base}): _selectedMap = selectedMap;
+  const _SetupParams({@JsonKey(name: 'selected-map') required  Map<String, String> selectedMap, @JsonKey(name: 'test-url') required this.testUrl, @JsonKey(name: 'skip-cert-verify') this.skipCertVerify = false, @JsonKey(includeIfNull: false) this.base, @JsonKey(name: 'profile-id') this.profileId, @JsonKey(name: 'history-scope') this.historyScope}): _selectedMap = selectedMap;
   factory _SetupParams.fromJson(Map<String, dynamic> json) => _$SetupParamsFromJson(json);
 
  final  Map<String, String> _selectedMap;
@@ -243,6 +245,8 @@ class _SetupParams implements SetupParams {
 @override@JsonKey(name: 'test-url') final  String testUrl;
 @override@JsonKey(name: 'skip-cert-verify') final  bool skipCertVerify;
 @override@JsonKey(includeIfNull: false) final  SetupBase? base;
+@override@JsonKey(name: 'profile-id') final  int? profileId;
+@override@JsonKey(name: 'history-scope') final  String? historyScope;
 
 /// Create a copy of SetupParams
 /// with the given fields replaced by the non-null parameter values.
@@ -257,18 +261,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SetupParams&&const DeepCollectionEquality().equals(other.selectedMap, _selectedMap)&&(identical(other.testUrl, testUrl) || other.testUrl == testUrl)&&(identical(other.skipCertVerify, skipCertVerify) || other.skipCertVerify == skipCertVerify)&&(identical(other.base, base) || other.base == base));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SetupParams&&const DeepCollectionEquality().equals(other.selectedMap, _selectedMap)&&(identical(other.testUrl, testUrl) || other.testUrl == testUrl)&&(identical(other.skipCertVerify, skipCertVerify) || other.skipCertVerify == skipCertVerify)&&(identical(other.base, base) || other.base == base)&&(identical(other.profileId, profileId) || other.profileId == profileId)&&(identical(other.historyScope, historyScope) || other.historyScope == historyScope));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_selectedMap),testUrl,skipCertVerify,base);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_selectedMap),testUrl,skipCertVerify,base,profileId,historyScope);
 }
 
 @override
 String toString() {
-    return 'SetupParams(selectedMap: $selectedMap, testUrl: $testUrl, skipCertVerify: $skipCertVerify, base: $base)';
+    return 'SetupParams(selectedMap: $selectedMap, testUrl: $testUrl, skipCertVerify: $skipCertVerify, base: $base, profileId: $profileId, historyScope: $historyScope)';
 }
 
 
@@ -279,7 +283,7 @@ abstract mixin class _$SetupParamsCopyWith<$Res> implements $SetupParamsCopyWith
   factory _$SetupParamsCopyWith(_SetupParams value, $Res Function(_SetupParams) _then) = __$SetupParamsCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'selected-map') Map<String, String> selectedMap,@JsonKey(name: 'test-url') String testUrl,@JsonKey(name: 'skip-cert-verify') bool skipCertVerify,@JsonKey(includeIfNull: false) SetupBase? base
+@JsonKey(name: 'selected-map') Map<String, String> selectedMap,@JsonKey(name: 'test-url') String testUrl,@JsonKey(name: 'skip-cert-verify') bool skipCertVerify,@JsonKey(includeIfNull: false) SetupBase? base,@JsonKey(name: 'profile-id') int? profileId,@JsonKey(name: 'history-scope') String? historyScope
 });
 
 
@@ -296,13 +300,15 @@ class __$SetupParamsCopyWithImpl<$Res>
 
 /// Create a copy of SetupParams
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? selectedMap = null,Object? testUrl = null,Object? skipCertVerify = null,Object? base = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? selectedMap = null,Object? testUrl = null,Object? skipCertVerify = null,Object? base = freezed,Object? profileId = freezed,Object? historyScope = freezed,}) {
   return _then(_SetupParams(
 selectedMap: null == selectedMap ? _self._selectedMap : selectedMap // ignore: cast_nullable_to_non_nullable
 as Map<String, String>,testUrl: null == testUrl ? _self.testUrl : testUrl // ignore: cast_nullable_to_non_nullable
 as String,skipCertVerify: null == skipCertVerify ? _self.skipCertVerify : skipCertVerify // ignore: cast_nullable_to_non_nullable
 as bool,base: freezed == base ? _self.base : base // ignore: cast_nullable_to_non_nullable
-as SetupBase?,
+as SetupBase?,profileId: freezed == profileId ? _self.profileId : profileId // ignore: cast_nullable_to_non_nullable
+as int?,historyScope: freezed == historyScope ? _self.historyScope : historyScope // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -325,7 +331,7 @@ $SetupBaseCopyWith<$Res>? get base {
 /// @nodoc
 mixin _$SetupBase {
 
- String get path; String get overlay;
+ String get path; String get overlay;@JsonKey(name: 'auto-ping-interval', includeIfNull: false) int? get autoPingInterval;
 /// Create a copy of SetupBase
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -339,20 +345,20 @@ $SetupBaseCopyWith<SetupBase> get copyWith => _$SetupBaseCopyWithImpl<SetupBase>
 @override
 bool operator ==(Object other) {
   final _this = this as SetupBase;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SetupBase&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.overlay, _this.overlay) || other.overlay == _this.overlay));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SetupBase&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.overlay, _this.overlay) || other.overlay == _this.overlay)&&(identical(other.autoPingInterval, _this.autoPingInterval) || other.autoPingInterval == _this.autoPingInterval));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SetupBase;
-  return Object.hash(runtimeType,_this.path,_this.overlay);
+  return Object.hash(runtimeType,_this.path,_this.overlay,_this.autoPingInterval);
 }
 
 @override
 String toString() {
   final _this = this as SetupBase;
-  return 'SetupBase(path: ${_this.path}, overlay: ${_this.overlay})';
+  return 'SetupBase(path: ${_this.path}, overlay: ${_this.overlay}, autoPingInterval: ${_this.autoPingInterval})';
 }
 
 
@@ -363,7 +369,7 @@ abstract mixin class $SetupBaseCopyWith<$Res>  {
   factory $SetupBaseCopyWith(SetupBase value, $Res Function(SetupBase) _then) = _$SetupBaseCopyWithImpl;
 @useResult
 $Res call({
- String path, String overlay
+ String path, String overlay, int? autoPingInterval
 });
 
 
@@ -380,11 +386,12 @@ class _$SetupBaseCopyWithImpl<$Res>
 
 /// Create a copy of SetupBase
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? path = null,Object? overlay = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? path = null,Object? overlay = null,Object? autoPingInterval = freezed,}) {
   return _then(SetupBase(
 path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
 as String,overlay: null == overlay ? _self.overlay : overlay // ignore: cast_nullable_to_non_nullable
-as String,
+as String,autoPingInterval: freezed == autoPingInterval ? _self.autoPingInterval : autoPingInterval // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 
@@ -469,10 +476,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String path,  String overlay)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String path,  String overlay, @JsonKey(name: 'auto-ping-interval', includeIfNull: false)  int? autoPingInterval)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SetupBase() when $default != null:
-return $default(_that.path,_that.overlay);case _:
+return $default(_that.path,_that.overlay,_that.autoPingInterval);case _:
   return orElse();
 
 }
@@ -490,10 +497,10 @@ return $default(_that.path,_that.overlay);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String path,  String overlay)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String path,  String overlay, @JsonKey(name: 'auto-ping-interval', includeIfNull: false)  int? autoPingInterval)  $default,) {final _that = this;
 switch (_that) {
 case _SetupBase():
-return $default(_that.path,_that.overlay);case _:
+return $default(_that.path,_that.overlay,_that.autoPingInterval);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -510,10 +517,10 @@ return $default(_that.path,_that.overlay);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String path,  String overlay)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String path,  String overlay, @JsonKey(name: 'auto-ping-interval', includeIfNull: false)  int? autoPingInterval)?  $default,) {final _that = this;
 switch (_that) {
 case _SetupBase() when $default != null:
-return $default(_that.path,_that.overlay);case _:
+return $default(_that.path,_that.overlay,_that.autoPingInterval);case _:
   return null;
 
 }
@@ -525,11 +532,12 @@ return $default(_that.path,_that.overlay);case _:
 @JsonSerializable()
 
 class _SetupBase implements SetupBase {
-  const _SetupBase({required this.path, required this.overlay});
+  const _SetupBase({required this.path, required this.overlay, this.autoPingInterval});
   factory _SetupBase.fromJson(Map<String, dynamic> json) => _$SetupBaseFromJson(json);
 
 @override final  String path;
 @override final  String overlay;
+@override@JsonKey(name: 'auto-ping-interval', includeIfNull: false) final  int? autoPingInterval;
 
 /// Create a copy of SetupBase
 /// with the given fields replaced by the non-null parameter values.
@@ -544,18 +552,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SetupBase&&(identical(other.path, path) || other.path == path)&&(identical(other.overlay, overlay) || other.overlay == overlay));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SetupBase&&(identical(other.path, path) || other.path == path)&&(identical(other.overlay, overlay) || other.overlay == overlay)&&(identical(other.autoPingInterval, autoPingInterval) || other.autoPingInterval == autoPingInterval));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,path,overlay);
+    return Object.hash(runtimeType,path,overlay,autoPingInterval);
 }
 
 @override
 String toString() {
-    return 'SetupBase(path: $path, overlay: $overlay)';
+    return 'SetupBase(path: $path, overlay: $overlay, autoPingInterval: $autoPingInterval)';
 }
 
 
@@ -566,7 +574,7 @@ abstract mixin class _$SetupBaseCopyWith<$Res> implements $SetupBaseCopyWith<$Re
   factory _$SetupBaseCopyWith(_SetupBase value, $Res Function(_SetupBase) _then) = __$SetupBaseCopyWithImpl;
 @override @useResult
 $Res call({
- String path, String overlay
+ String path, String overlay, int? autoPingInterval
 });
 
 
@@ -583,11 +591,12 @@ class __$SetupBaseCopyWithImpl<$Res>
 
 /// Create a copy of SetupBase
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? path = null,Object? overlay = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? path = null,Object? overlay = null,Object? autoPingInterval = freezed,}) {
   return _then(_SetupBase(
 path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
 as String,overlay: null == overlay ? _self.overlay : overlay // ignore: cast_nullable_to_non_nullable
-as String,
+as String,autoPingInterval: freezed == autoPingInterval ? _self.autoPingInterval : autoPingInterval // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 
@@ -3801,7 +3810,7 @@ as dynamic,
 /// @nodoc
 mixin _$Delay {
 
- String get name; String get url; int? get value;
+ String get name; String get url; int? get value;@JsonKey(name: 'record-id') String? get recordId;@JsonKey(name: 'profile-id') int? get profileId; int? get generation;@JsonKey(name: 'history-scope') String? get historyScope;
 /// Create a copy of Delay
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -3815,20 +3824,20 @@ $DelayCopyWith<Delay> get copyWith => _$DelayCopyWithImpl<Delay>(this as Delay, 
 @override
 bool operator ==(Object other) {
   final _this = this as Delay;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Delay&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.value, _this.value) || other.value == _this.value));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Delay&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.value, _this.value) || other.value == _this.value)&&(identical(other.recordId, _this.recordId) || other.recordId == _this.recordId)&&(identical(other.profileId, _this.profileId) || other.profileId == _this.profileId)&&(identical(other.generation, _this.generation) || other.generation == _this.generation)&&(identical(other.historyScope, _this.historyScope) || other.historyScope == _this.historyScope));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Delay;
-  return Object.hash(runtimeType,_this.name,_this.url,_this.value);
+  return Object.hash(runtimeType,_this.name,_this.url,_this.value,_this.recordId,_this.profileId,_this.generation,_this.historyScope);
 }
 
 @override
 String toString() {
   final _this = this as Delay;
-  return 'Delay(name: ${_this.name}, url: ${_this.url}, value: ${_this.value})';
+  return 'Delay(name: ${_this.name}, url: ${_this.url}, value: ${_this.value}, recordId: ${_this.recordId}, profileId: ${_this.profileId}, generation: ${_this.generation}, historyScope: ${_this.historyScope})';
 }
 
 
@@ -3839,7 +3848,7 @@ abstract mixin class $DelayCopyWith<$Res>  {
   factory $DelayCopyWith(Delay value, $Res Function(Delay) _then) = _$DelayCopyWithImpl;
 @useResult
 $Res call({
- String name, String url, int? value
+ String name, String url, int? value,@JsonKey(name: 'record-id') String? recordId,@JsonKey(name: 'profile-id') int? profileId, int? generation,@JsonKey(name: 'history-scope') String? historyScope
 });
 
 
@@ -3856,12 +3865,16 @@ class _$DelayCopyWithImpl<$Res>
 
 /// Create a copy of Delay
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? url = null,Object? value = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? url = null,Object? value = freezed,Object? recordId = freezed,Object? profileId = freezed,Object? generation = freezed,Object? historyScope = freezed,}) {
   return _then(Delay(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
 as String,value: freezed == value ? _self.value : value // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,recordId: freezed == recordId ? _self.recordId : recordId // ignore: cast_nullable_to_non_nullable
+as String?,profileId: freezed == profileId ? _self.profileId : profileId // ignore: cast_nullable_to_non_nullable
+as int?,generation: freezed == generation ? _self.generation : generation // ignore: cast_nullable_to_non_nullable
+as int?,historyScope: freezed == historyScope ? _self.historyScope : historyScope // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -3946,10 +3959,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  String url,  int? value)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  String url,  int? value, @JsonKey(name: 'record-id')  String? recordId, @JsonKey(name: 'profile-id')  int? profileId,  int? generation, @JsonKey(name: 'history-scope')  String? historyScope)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Delay() when $default != null:
-return $default(_that.name,_that.url,_that.value);case _:
+return $default(_that.name,_that.url,_that.value,_that.recordId,_that.profileId,_that.generation,_that.historyScope);case _:
   return orElse();
 
 }
@@ -3967,10 +3980,10 @@ return $default(_that.name,_that.url,_that.value);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  String url,  int? value)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  String url,  int? value, @JsonKey(name: 'record-id')  String? recordId, @JsonKey(name: 'profile-id')  int? profileId,  int? generation, @JsonKey(name: 'history-scope')  String? historyScope)  $default,) {final _that = this;
 switch (_that) {
 case _Delay():
-return $default(_that.name,_that.url,_that.value);case _:
+return $default(_that.name,_that.url,_that.value,_that.recordId,_that.profileId,_that.generation,_that.historyScope);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -3987,10 +4000,10 @@ return $default(_that.name,_that.url,_that.value);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  String url,  int? value)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  String url,  int? value, @JsonKey(name: 'record-id')  String? recordId, @JsonKey(name: 'profile-id')  int? profileId,  int? generation, @JsonKey(name: 'history-scope')  String? historyScope)?  $default,) {final _that = this;
 switch (_that) {
 case _Delay() when $default != null:
-return $default(_that.name,_that.url,_that.value);case _:
+return $default(_that.name,_that.url,_that.value,_that.recordId,_that.profileId,_that.generation,_that.historyScope);case _:
   return null;
 
 }
@@ -4002,12 +4015,16 @@ return $default(_that.name,_that.url,_that.value);case _:
 @JsonSerializable()
 
 class _Delay implements Delay {
-  const _Delay({required this.name, required this.url, this.value});
+  const _Delay({required this.name, required this.url, this.value, @JsonKey(name: 'record-id') this.recordId, @JsonKey(name: 'profile-id') this.profileId, this.generation, @JsonKey(name: 'history-scope') this.historyScope});
   factory _Delay.fromJson(Map<String, dynamic> json) => _$DelayFromJson(json);
 
 @override final  String name;
 @override final  String url;
 @override final  int? value;
+@override@JsonKey(name: 'record-id') final  String? recordId;
+@override@JsonKey(name: 'profile-id') final  int? profileId;
+@override final  int? generation;
+@override@JsonKey(name: 'history-scope') final  String? historyScope;
 
 /// Create a copy of Delay
 /// with the given fields replaced by the non-null parameter values.
@@ -4022,18 +4039,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Delay&&(identical(other.name, name) || other.name == name)&&(identical(other.url, url) || other.url == url)&&(identical(other.value, value) || other.value == value));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Delay&&(identical(other.name, name) || other.name == name)&&(identical(other.url, url) || other.url == url)&&(identical(other.value, value) || other.value == value)&&(identical(other.recordId, recordId) || other.recordId == recordId)&&(identical(other.profileId, profileId) || other.profileId == profileId)&&(identical(other.generation, generation) || other.generation == generation)&&(identical(other.historyScope, historyScope) || other.historyScope == historyScope));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,name,url,value);
+    return Object.hash(runtimeType,name,url,value,recordId,profileId,generation,historyScope);
 }
 
 @override
 String toString() {
-    return 'Delay(name: $name, url: $url, value: $value)';
+    return 'Delay(name: $name, url: $url, value: $value, recordId: $recordId, profileId: $profileId, generation: $generation, historyScope: $historyScope)';
 }
 
 
@@ -4044,7 +4061,7 @@ abstract mixin class _$DelayCopyWith<$Res> implements $DelayCopyWith<$Res> {
   factory _$DelayCopyWith(_Delay value, $Res Function(_Delay) _then) = __$DelayCopyWithImpl;
 @override @useResult
 $Res call({
- String name, String url, int? value
+ String name, String url, int? value,@JsonKey(name: 'record-id') String? recordId,@JsonKey(name: 'profile-id') int? profileId, int? generation,@JsonKey(name: 'history-scope') String? historyScope
 });
 
 
@@ -4061,12 +4078,16 @@ class __$DelayCopyWithImpl<$Res>
 
 /// Create a copy of Delay
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? url = null,Object? value = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? url = null,Object? value = freezed,Object? recordId = freezed,Object? profileId = freezed,Object? generation = freezed,Object? historyScope = freezed,}) {
   return _then(_Delay(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
 as String,value: freezed == value ? _self.value : value // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,recordId: freezed == recordId ? _self.recordId : recordId // ignore: cast_nullable_to_non_nullable
+as String?,profileId: freezed == profileId ? _self.profileId : profileId // ignore: cast_nullable_to_non_nullable
+as int?,generation: freezed == generation ? _self.generation : generation // ignore: cast_nullable_to_non_nullable
+as int?,historyScope: freezed == historyScope ? _self.historyScope : historyScope // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

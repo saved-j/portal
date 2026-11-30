@@ -53,7 +53,7 @@ class Database extends _$Database {
   Database([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 23;
+  int get schemaVersion => 24;
 
   static LazyDatabase _openConnection() {
     return LazyDatabase(() async {
@@ -122,6 +122,9 @@ class Database extends _$Database {
         }
         if (from < 23) {
           await _createTableIfMissing(m, ipQualities);
+        }
+        if (from < 24) {
+          await _addColumnIfMissing(m, profiles, profiles.subscriptionVariants);
         }
       }),
       beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),

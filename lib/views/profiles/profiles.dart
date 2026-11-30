@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -12,6 +13,7 @@ import 'package:fl_clash/views/profiles/custom/custom.dart';
 import 'package:fl_clash/views/profiles/extend/extend.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -36,10 +38,17 @@ double get _profileItemHeight {
 }
 
 class ProfilesView extends ConsumerStatefulWidget {
-  const ProfilesView({super.key, this.picker = false});
+  const ProfilesView({
+    super.key,
+    this.picker = false,
+    this.readHealth = readSubscriptionHealth,
+  });
 
   /// Clears the bar and opens at the top, for switching profiles from a sheet.
   final bool picker;
+
+  /// The format lights' reader, injectable so a test can show them without files.
+  final SubscriptionHealthReader readHealth;
 
   @override
   ConsumerState<ProfilesView> createState() => _ProfilesViewState();
@@ -144,6 +153,7 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
               currentProfileId: state.currentProfileId,
               spacing: spacing,
               revealsSelected: !picker,
+              readHealth: widget.readHealth,
             ),
           ),
         );
@@ -158,12 +168,14 @@ class _ProfilesGrid extends ConsumerStatefulWidget {
     required this.currentProfileId,
     required this.spacing,
     required this.revealsSelected,
+    required this.readHealth,
   });
 
   final List<Profile> profiles;
   final int? currentProfileId;
   final double spacing;
   final bool revealsSelected;
+  final SubscriptionHealthReader readHealth;
 
   @override
   ConsumerState<_ProfilesGrid> createState() => _ProfilesGridState();
@@ -173,6 +185,7 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
   static const _horizontalPadding = 16.0;
 
   late final ScrollController _controller;
+  final _selectedKey = GlobalKey();
   var _revealed = false;
 
   @override
@@ -206,12 +219,6 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
     bottom: 16 + context.bottomInset,
   );
 
-  int _columnsFor(double width) => getProfilesColumns(
-    width - _horizontalPadding * 2,
-    spacing: widget.spacing,
-    minItemWidth: profileItemMinWidth.ap(context),
-  );
-
   void _revealSelected() {
     if (!mounted || !_controller.hasClients) {
       return;
@@ -222,50 +229,81 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
     if (index == -1) {
       return;
     }
+    _reveal(index);
+  }
+
+  /// Scrolls until [index] is laid out, then aligns it to the viewport with its
+  /// real box — URL cards are taller than [_profileItemHeight], so the fixed
+  /// three-line estimate left them off-screen.
+  void _reveal(int index) {
+    if (!mounted || !_controller.hasClients) {
+      return;
+    }
+    final itemContext = _selectedKey.currentContext;
+    if (itemContext != null && itemContext.mounted) {
+      _alignSelected(itemContext);
+      return;
+    }
+    // Not laid out yet: jump toward the card's estimated slot and retry after
+    // the next frame. Advancing a full viewport at a time guarantees progress
+    // until the card builds, whatever its real height.
     final position = _controller.position;
-    final padding = _padding;
-    final height = _profileItemHeight;
-    final row = index ~/ _columnsFor(context.size!.width);
-    final atTop = row * (height + widget.spacing);
-    final atBottom =
-        atTop + padding.vertical + height - position.viewportDimension;
+    final estimate = _profileItemHeight + widget.spacing;
+    final target = math.max(
+      index * estimate,
+      position.pixels + position.viewportDimension,
+    ).clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (target > position.pixels) {
+      _controller.jumpTo(target);
+    } else {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(index));
+  }
+
+  /// Centers [itemContext]'s box in the viewport unless it already fits.
+  void _alignSelected(BuildContext itemContext) {
+    final box = itemContext.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) {
+      return;
+    }
+    final position = _controller.position;
+    final viewport = RenderAbstractViewport.of(box);
+    final atTop = viewport.getOffsetToReveal(box, 0).offset;
+    final atBottom = viewport.getOffsetToReveal(box, 1).offset;
     if (position.pixels >= atBottom && position.pixels <= atTop) {
       return;
     }
     _controller.jumpTo(
-      ((atTop + atBottom) / 2).clamp(
-        position.minScrollExtent,
-        position.maxScrollExtent,
-      ),
+      viewport
+          .getOffsetToReveal(box, 0.5)
+          .offset
+          .clamp(position.minScrollExtent, position.maxScrollExtent),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final profiles = widget.profiles;
-    return WidthBuilder(
-      builder: (_, width) {
-        return GridView.builder(
-          key: profilesStoreKey,
-          controller: _controller,
-          padding: _padding,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: _columnsFor(width),
-            mainAxisSpacing: widget.spacing,
-            crossAxisSpacing: widget.spacing,
-            mainAxisExtent: _profileItemHeight,
-          ),
-          itemCount: profiles.length,
-          itemBuilder: (context, index) {
-            final profile = profiles[index];
-            return ProfileItem(
-              key: ValueKey(profile.id),
-              profile: profile,
-              groupValue: widget.currentProfileId,
-              onChanged: (profileId) {
-                ref.read(currentProfileIdProvider.notifier).value = profileId;
-              },
-            );
+    // One full-width column at every size: a subscription row carries three
+    // lines and its format lights, which a narrow grid cell clipped.
+    return ListView.separated(
+      key: profilesStoreKey,
+      controller: _controller,
+      padding: _padding,
+      itemCount: profiles.length,
+      separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
+      itemBuilder: (context, index) {
+        final profile = profiles[index];
+        return ProfileItem(
+          key: profile.id == widget.currentProfileId
+              ? _selectedKey
+              : ValueKey(profile.id),
+          profile: profile,
+          groupValue: widget.currentProfileId,
+          readHealth: widget.readHealth,
+          onChanged: (profileId) {
+            ref.read(currentProfileIdProvider.notifier).value = profileId;
           },
         );
       },
@@ -277,12 +315,14 @@ class ProfileItem extends ConsumerWidget {
   final Profile profile;
   final int? groupValue;
   final void Function(int? value) onChanged;
+  final SubscriptionHealthReader readHealth;
 
   const ProfileItem({
     super.key,
     required this.profile,
     required this.groupValue,
     required this.onChanged,
+    this.readHealth = readSubscriptionHealth,
   });
 
   Future<void> _handleDeleteProfile(BuildContext context, WidgetRef ref) async {
@@ -354,7 +394,11 @@ class ProfileItem extends ConsumerWidget {
   /// ✅ while the plan is alive, ❌ once it is not, ⏳ when the panel gave no date.
   String _statusMark() => SubscriptionFacts.of(profile).mark;
 
-  Widget _buildTrailing(BuildContext context, {required bool isUpdating}) {
+  Widget _buildTrailing(
+    BuildContext context, {
+    required bool isUpdating,
+    bool compact = true,
+  }) {
     return AnimatedSwitcher(
       duration: context.motionDuration(commonDuration),
       layoutBuilder: (currentChild, previousChildren) => Stack(
@@ -367,7 +411,7 @@ class ProfileItem extends ConsumerWidget {
               key: const ValueKey('lastUpdate'),
               lastUpdateDate: profile.lastUpdateDate,
               style: AppTextStyle.footnote.of(context).toLighter,
-              compact: true,
+              compact: compact,
             ),
     );
   }
@@ -524,42 +568,106 @@ class ProfileItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isUpdating = ref.watch(isUpdatingProvider(profile.updatingKey));
-    final isSelected = profile.id == groupValue;
+    final refreshFailed = ref.watch(
+      subscriptionRefreshFailuresProvider.select(
+        (ids) => ids.contains(profile.id),
+      ),
+    );
     return ContextMenuRegion(
       menuItems: isUpdating ? null : _menuItems(context, ref),
       child: CommonCard(
         enterActionsOnRight: true,
         radius: AppCorner.xl,
-        isSelected: isSelected,
-        onPressed: () {
-          onChanged(profile.id);
-        },
-        child: ListItem(
-          key: Key(profile.id.toString()),
-          minTileHeight: _profileItemHeight,
-          minVerticalPadding: listRowVerticalPadding,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 8,
-            children: [
-              // Which formats this link actually offers, before the timestamp: the lights
-              // answer "can this subscription run on both cores" at a glance.
-              if (profile.type == ProfileType.url) ...[
-                SubscriptionFormatsLights(profile: profile),
-                const SizedBox(width: 2),
-              ],
-              if (profile.type == ProfileType.custom)
-                _GroupsCountChip(profileId: profile.id)
-              else
-                _buildTrailing(context, isUpdating: isUpdating),
-              if (isSelected) const SelectionBadge(size: 24),
-            ],
-          ),
-          title: _ProfileCardTitle(
-            profile: profile,
-            statusMark: _statusMark(),
-            lines: _subtitle(context),
-          ),
+        // URL subscriptions choose a future mode through their format indicators. A tap on
+        // the card must not reassign the active core or bypass format validation.
+        onPressed: profile.type == ProfileType.url
+            ? null
+            : () => onChanged(profile.id),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (profile.type == ProfileType.url) ...[
+              Padding(
+                key: Key(profile.id.toString()),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final facts = _ProfileCardTitle(
+                      profile: profile,
+                      statusMark: _statusMark(),
+                      lines: _subtitle(context),
+                      refreshFailed: refreshFailed,
+                    );
+                    final assignment = Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          context.appLocalizations.subscriptionUsageModes,
+                          style: AppTextStyle.footnote.of(context),
+                        ),
+                        const SizedBox(height: 8),
+                        SubscriptionFormatsLights(
+                          profile: profile,
+                          readHealth: readHealth,
+                        ),
+                      ],
+                    );
+                    if (constraints.maxWidth >= 600) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: facts),
+                          const SizedBox(width: 24),
+                          Expanded(child: assignment),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [facts, const SizedBox(height: 12), assignment],
+                    );
+                  },
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    TextButton.icon(
+                      key: Key('profile-refresh-${profile.id}'),
+                      onPressed: isUpdating ? null : () => updateProfile(ref),
+                      icon: const GlyphIcon(AppGlyphs.sync, size: 18),
+                      label: Text(context.appLocalizations.sync),
+                    ),
+                    _buildTrailing(
+                      context,
+                      isUpdating: isUpdating,
+                      compact: false,
+                    ),
+                  ],
+                ),
+              ),
+            ] else
+              ListItem(
+                key: Key(profile.id.toString()),
+                minTileHeight: _profileItemHeight,
+                minVerticalPadding: listRowVerticalPadding,
+                trailing: profile.type == ProfileType.custom
+                    ? _GroupsCountChip(profileId: profile.id)
+                    : _buildTrailing(context, isUpdating: isUpdating),
+                title: _ProfileCardTitle(
+                  profile: profile,
+                  statusMark: _statusMark(),
+                  lines: _subtitle(context),
+                  refreshFailed: refreshFailed,
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -571,11 +679,17 @@ class _ProfileCardTitle extends StatelessWidget {
     required this.profile,
     required this.statusMark,
     required this.lines,
+    this.refreshFailed = false,
   });
 
   final Profile profile;
   final String statusMark;
   final List<String> lines;
+
+  /// The last background refresh of this subscription failed and has not been
+  /// followed by a success yet. A warning on the name, not on the connection:
+  /// the accepted file keeps serving the tunnel.
+  final bool refreshFailed;
 
   @override
   Widget build(BuildContext context) {
@@ -591,8 +705,10 @@ class _ProfileCardTitle extends StatelessWidget {
               child: Text(
                 profile.headers.displayName ?? profile.realLabel,
                 style: AppTextStyle.headline.of(context),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: profile.type == ProfileType.url ? null : 1,
+                overflow: profile.type == ProfileType.url
+                    ? TextOverflow.visible
+                    : TextOverflow.ellipsis,
               ),
             ),
             // The state belongs to the name, not to a column of its own: one glance at the
@@ -601,11 +717,29 @@ class _ProfileCardTitle extends StatelessWidget {
               const SizedBox(width: 6),
               Text(statusMark, style: style),
             ],
+            if (refreshFailed) ...[
+              const SizedBox(width: 6),
+              Tooltip(
+                message: context.appLocalizations.subscriptionUpdateFailed,
+                child: const GlyphIcon(
+                  AppGlyphs.warning,
+                  size: 16,
+                  color: Color(0xFFE06464),
+                ),
+              ),
+            ],
           ],
         ),
         for (final line in lines) ...[
           const SizedBox(height: _infoGap),
-          Text(line, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(
+            line,
+            style: style,
+            maxLines: profile.type == ProfileType.url ? null : 1,
+            overflow: profile.type == ProfileType.url
+                ? TextOverflow.visible
+                : TextOverflow.ellipsis,
+          ),
         ],
       ],
     );

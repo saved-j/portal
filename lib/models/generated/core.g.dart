@@ -13,6 +13,8 @@ _SetupParams _$SetupParamsFromJson(Map<String, dynamic> json) => _SetupParams(
   base: json['base'] == null
       ? null
       : SetupBase.fromJson(json['base'] as Map<String, dynamic>),
+  profileId: (json['profile-id'] as num?)?.toInt(),
+  historyScope: json['history-scope'] as String?,
 );
 
 Map<String, dynamic> _$SetupParamsToJson(_SetupParams instance) =>
@@ -21,15 +23,22 @@ Map<String, dynamic> _$SetupParamsToJson(_SetupParams instance) =>
       'test-url': instance.testUrl,
       'skip-cert-verify': instance.skipCertVerify,
       'base': ?instance.base,
+      'profile-id': instance.profileId,
+      'history-scope': instance.historyScope,
     };
 
 _SetupBase _$SetupBaseFromJson(Map<String, dynamic> json) => _SetupBase(
   path: json['path'] as String,
   overlay: json['overlay'] as String,
+  autoPingInterval: (json['auto-ping-interval'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$SetupBaseToJson(_SetupBase instance) =>
-    <String, dynamic>{'path': instance.path, 'overlay': instance.overlay};
+    <String, dynamic>{
+      'path': instance.path,
+      'overlay': instance.overlay,
+      'auto-ping-interval': ?instance.autoPingInterval,
+    };
 
 _ProfileBase _$ProfileBaseFromJson(Map<String, dynamic> json) => _ProfileBase(
   config: json['config'] as Map<String, dynamic>,
@@ -290,12 +299,20 @@ _Delay _$DelayFromJson(Map<String, dynamic> json) => _Delay(
   name: json['name'] as String,
   url: json['url'] as String,
   value: (json['value'] as num?)?.toInt(),
+  recordId: json['record-id'] as String?,
+  profileId: (json['profile-id'] as num?)?.toInt(),
+  generation: (json['generation'] as num?)?.toInt(),
+  historyScope: json['history-scope'] as String?,
 );
 
 Map<String, dynamic> _$DelayToJson(_Delay instance) => <String, dynamic>{
   'name': instance.name,
   'url': instance.url,
   'value': instance.value,
+  'record-id': instance.recordId,
+  'profile-id': instance.profileId,
+  'generation': instance.generation,
+  'history-scope': instance.historyScope,
 };
 
 _OutboundIpParams _$OutboundIpParamsFromJson(Map<String, dynamic> json) =>

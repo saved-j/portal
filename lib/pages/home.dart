@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:fl_clash/common/navigation_back.dart';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -73,17 +74,8 @@ class _HomeShell extends ConsumerWidget {
     final floating = ref.watch(
       appSettingProvider.select((state) => state.floatingNavigationBar),
     );
-    // Back is a way to the working screen, not out of the app: on any other root page the
-    // gesture returns here instead of closing Portal.
-    final onDashboard =
-        ref.watch(currentPageLabelProvider) == PageLabel.dashboard;
-    return PopScope(
-      canPop: onDashboard,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        _handleToPage(PageLabel.dashboard, ref);
-      },
-      child: Material(
+    // The outer HomeBackScopeContainer owns one Back action for the whole root route.
+    return Material(
       color: SurfaceLevel.page.colorOf(context.colorScheme),
       child: Column(
         children: [
@@ -152,7 +144,6 @@ class _HomeShell extends ConsumerWidget {
             ),
           ),
         ],
-      ),
       ),
     );
   }
@@ -232,12 +223,18 @@ class _NavigationPageState extends State<_NavigationPage> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final scopedView = PageFocusScope(child: widget.view);
+    final scopedView = Consumer(builder: (context, ref, _) {
+      final view = PageFocusScope(child: widget.view);
+      return item.label == PageLabel.dashboard ? view : RootPageBackScope(
+        onBack: () => unawaited(portalBack(ref.read)),
+        child: view,
+      );
+    });
     final keptView = KeepScope(
       key: ValueKey(item.label),
       child: _nested
           ? Navigator(
-              key: ValueKey('${item.label.name}_navigator'),
+              key: portalPageNavigator(item.label),
               observers: [_routes],
               pages: [MaterialPage(child: scopedView)],
               onDidRemovePage: (_) {},
@@ -517,9 +514,11 @@ class HomeBackScopeContainer extends ConsumerWidget {
           ref
               .read(currentPageLabelProvider.notifier)
               .toPage(PageLabel.dashboard);
+        } else if (!isTV) {
+          await portalBack(ref.read);
         } else {
-          // Back on a TV leaves the VPN running; explicit Exit still shuts it down.
-          await ref.read(systemActionProvider.notifier).handleClose(!isTV);
+          // TV Back minimizes without shutting down the tunnel.
+          await ref.read(systemActionProvider.notifier).handleClose(false);
         }
         return false;
       },

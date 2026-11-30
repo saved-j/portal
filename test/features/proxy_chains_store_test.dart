@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
@@ -146,8 +148,8 @@ void main() {
   });
 
   test('the outbound graph follows edits to the profile script', () async {
-    final root = Directory.systemTemp.createTempSync('proxy_chains_script');
-    addTearDown(() => root.deleteSync(recursive: true));
+    final root = scratchTempDir('proxy_chains_script');
+    addTearDown(() => trashDir(root));
     await useAppPaths(root);
     final evaluate = scriptEvaluator;
     addTearDown(() => scriptEvaluator = evaluate);

@@ -29,8 +29,9 @@ class SubscriptionAvailability {
   bool get hasXray => xray != null;
 
   /// The node list decoded from the xray body, ready for the converter.
-  List<Map<String, dynamic>> get xrayNodes =>
-      xray == null ? const [] : parseShareLinks(utf8.decode(xray!, allowMalformed: true));
+  List<Map<String, dynamic>> get xrayNodes => xray == null
+      ? const []
+      : parseShareLinks(utf8.decode(xray!, allowMalformed: true));
 
   SubscriptionAvailability withXray(Uint8List? body) =>
       SubscriptionAvailability(mihomo: mihomo, xray: body, notes: notes);
@@ -39,10 +40,10 @@ class SubscriptionAvailability {
       SubscriptionAvailability(mihomo: body, xray: xray, notes: notes);
 
   Map<String, dynamic> toJson() => {
-        'hasMihomo': hasMihomo,
-        'hasXray': hasXray,
-        'notes': notes,
-      };
+    'hasMihomo': hasMihomo,
+    'hasXray': hasXray,
+    'notes': notes,
+  };
 }
 
 /// Reads a list of share links into proxy definitions the engine can hold.
@@ -50,7 +51,7 @@ class SubscriptionAvailability {
 /// Only the fields the panel actually put in the link are filled; anything else is the
 /// engine's default, which keeps this function honest about what it was told.
 List<Map<String, dynamic>> parseShareLinks(String body) {
-  final decoded = _unwrapBase64(body);
+  final decoded = decodeShareLinkBody(body);
   final nodes = <Map<String, dynamic>>[];
   for (final line in decoded.split(RegExp(r'\r?\n'))) {
     final text = line.trim();
@@ -68,11 +69,14 @@ List<Map<String, dynamic>> parseShareLinks(String body) {
   return nodes;
 }
 
-String _unwrapBase64(String body) {
+/// The same plain/base64 decoding used by both the Mihomo and Xray paths.
+String decodeShareLinkBody(String body) {
   final text = body.trim();
   if (text.contains('://')) return text;
   try {
-    return utf8.decode(base64Decode(base64Url.normalize(text.replaceAll(RegExp(r'\s'), ''))));
+    return utf8.decode(
+      base64Decode(base64Url.normalize(text.replaceAll(RegExp(r'\s'), ''))),
+    );
   } catch (_) {
     return text;
   }
@@ -106,12 +110,15 @@ Map<String, dynamic>? _vlessFromUri(Uri uri, String raw) {
   }
   if (query['sni'] != null) node['servername'] = query['sni'];
   if (query['fp'] != null) node['client-fingerprint'] = query['fp'];
-  if (query['flow'] != null && query['flow']!.isNotEmpty) node['flow'] = query['flow'];
-  if (query['path'] != null && query['path']!.isNotEmpty) node['ws-path'] = query['path'];
+  if (query['flow'] != null && query['flow']!.isNotEmpty)
+    node['flow'] = query['flow'];
+  if (query['path'] != null && query['path']!.isNotEmpty)
+    node['ws-path'] = query['path'];
   if (query['host'] != null && query['host']!.isNotEmpty) {
     node['ws-headers'] = {'Host': query['host']};
   }
-  if (query['serviceName'] != null) node['grpc-service-name'] = query['serviceName'];
+  if (query['serviceName'] != null)
+    node['grpc-service-name'] = query['serviceName'];
   return node;
 }
 
@@ -138,7 +145,9 @@ Map<String, dynamic>? _trojanFromUri(Uri uri, String raw) {
 Map<String, dynamic>? _vmessFromLink(String raw) {
   final payload = raw.substring('vmess://'.length).trim();
   try {
-    final json = jsonDecode(utf8.decode(base64Decode(base64Url.normalize(payload))));
+    final json = jsonDecode(
+      utf8.decode(base64Decode(base64Url.normalize(payload))),
+    );
     if (json is! Map) return null;
     final server = '${json['add'] ?? ''}';
     final uuid = '${json['id'] ?? ''}';
@@ -156,7 +165,8 @@ Map<String, dynamic>? _vmessFromLink(String raw) {
       'udp': true,
     };
     if (tls == 'tls') node['tls'] = true;
-    if ('${json['sni'] ?? ''}'.isNotEmpty) node['servername'] = '${json['sni']}';
+    if ('${json['sni'] ?? ''}'.isNotEmpty)
+      node['servername'] = '${json['sni']}';
     if ('${json['path'] ?? ''}'.isNotEmpty) node['ws-path'] = '${json['path']}';
     if ('${json['host'] ?? ''}'.isNotEmpty) {
       node['ws-headers'] = {'Host': '${json['host']}'};
@@ -195,9 +205,9 @@ bool usableForXray(SubscriptionAvailability availability) =>
 
 /// Kept for callers that only need the format names.
 List<SubscriptionFormat> formatsOf(SubscriptionAvailability availability) => [
-      if (availability.hasMihomo) SubscriptionFormat.mihomo,
-      if (availability.hasXray) SubscriptionFormat.xray,
-    ];
+  if (availability.hasMihomo) SubscriptionFormat.mihomo,
+  if (availability.hasXray) SubscriptionFormat.xray,
+];
 
 /// The nodes a ready Xray config actually offers, as engine-shaped proxies.
 ///
@@ -216,28 +226,32 @@ List<Map<String, dynamic>> xrayConfigServers(Map<String, dynamic> config) {
     final tag = '${item['tag'] ?? ''}';
     final protocol = '${item['protocol'] ?? ''}';
     if (tag.isEmpty) continue;
-    if (routers.contains(tag.toLowerCase()) || routers.contains(protocol.toLowerCase())) {
+    if (routers.contains(tag.toLowerCase()) ||
+        routers.contains(protocol.toLowerCase())) {
       continue;
     }
     // A selector is a chooser, not a server: it is shown as a group, never as an endpoint.
-    if (protocol == 'selector' || protocol == 'urltest' || protocol == 'fallback') continue;
+    if (protocol == 'selector' ||
+        protocol == 'urltest' ||
+        protocol == 'fallback')
+      continue;
     if (protocol == 'freedom' || protocol == 'blackhole') continue;
     nodes[tag] = proxyShapeFor(item);
   }
   // The shape of the panel's config decides what the list can show, and it differs per
   // panel; without this line a wrong list is indistinguishable from a wrong parse.
   debugPrint(
-    'xray outbounds: ${[
-      for (final item in outbounds)
-        if (item is Map) '${item['protocol']}:${item['tag']}',
-    ].join(', ')}',
+    'xray outbounds: ${[for (final item in outbounds)
+      if (item is Map) '${item['protocol']}:${item['tag']}'].join(', ')}',
   );
   // A panel may tag its nodes 'auto-N' and put the only readable name inside the
   // outbound; this line says where to look.
   for (final item in outbounds) {
     if (item is Map && '${item['protocol']}' == 'vless') {
       final text = jsonEncode(item);
-      debugPrint('xray first node: ${text.length > 400 ? text.substring(0, 400) : text}');
+      debugPrint(
+        'xray first node: ${text.length > 400 ? text.substring(0, 400) : text}',
+      );
       break;
     }
   }
@@ -260,7 +274,8 @@ List<Map<String, dynamic>> xrayConfigGroups(Map<String, dynamic> config) {
       'name': tag,
       'type': protocol == 'urltest' ? 'url-test' : 'select',
       'proxies': [
-        if (list is List) for (final member in list) '$member',
+        if (list is List)
+          for (final member in list) '$member',
       ],
     });
   }
@@ -294,13 +309,17 @@ Map<String, dynamic> proxyShapeFor(Map item) {
     'type': '${item['protocol'] ?? 'proxy'}',
     'server': server,
     'port': port,
-    'serverDescription': server.isEmpty ? transport : '$server:$port · $transport',
+    'serverDescription': server.isEmpty
+        ? transport
+        : '$server:$port · $transport',
   };
 }
 
 /// True for the panel's placeholder tags: `auto`, `auto-2`, `auto_3`, `node-1`.
-bool _looksAutomatic(String tag) =>
-    RegExp(r'^(auto|node|proxy|server)([-_ ]?\d+)?$', caseSensitive: false).hasMatch(tag);
+bool _looksAutomatic(String tag) => RegExp(
+  r'^(auto|node|proxy|server)([-_ ]?\d+)?$',
+  caseSensitive: false,
+).hasMatch(tag);
 
 /// A readable name out of a hostname: `de-3.bb800.info` becomes `DE-3`.
 String _nameFromHost(String host, String fallback) {

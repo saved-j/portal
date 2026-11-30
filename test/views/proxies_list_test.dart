@@ -7,6 +7,7 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/context.dart';
 import 'package:fl_clash/views/proxies/card.dart';
 import 'package:fl_clash/views/proxies/list.dart';
+import 'package:fl_clash/views/dashboard/portal_controls.dart' show portalBypassProvider;
 import 'package:fl_clash/views/views.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,42 @@ void main() {
   setUpAll(() => registerFallbackValue(Duration.zero));
   proxiesBarTests();
   proxyDescriptionTests();
+  testWidgets('power restores a filter already routed DIRECT before any local bypass', (tester) async {
+    final profile = Profile.normal().copyWith(currentGroupName: 'Auto');
+    const group = Group(
+      name: 'Auto',
+      type: GroupType.Selector,
+      hidden: false,
+      now: 'DIRECT',
+      all: [Proxy(name: 'Server A', type: 'ss'), Proxy(name: 'DIRECT', type: 'Direct')],
+    );
+    final container = ProviderContainer(overrides: [
+      profilesProvider.overrideWith(() => TestProfiles([profile])),
+      currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+      currentGroupsStateProvider.overrideWithValue(const GroupsState(value: [group])),
+      groupsProvider.overrideWithValue(const [group]),
+    ]);
+    addTearDown(container.dispose);
+    globalState.container = container;
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const TestApp(child: ProxiesView()),
+    ));
+    container.read(proxiesStyleSettingProvider.notifier).update(
+      (state) => state.copyWith(type: ProxiesType.list),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back into the portal'));
+    await tester.pump();
+    expect(container.read(portalBypassProvider).containsKey('Auto'), isFalse);
+    expect(container.read(currentProfileProvider)?.selectedMap['Auto'], 'Server A');
+    await tester.tap(find.byTooltip('Straight out, past the portal'));
+    await tester.pump();
+    expect(container.read(portalBypassProvider).containsKey('Auto'), isTrue);
+    expect(container.read(currentProfileProvider)?.selectedMap['Auto'], 'DIRECT');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('a group description takes the place of the location it '
       'picked, which shows only without one', (tester) async {
     tester.view.physicalSize = const Size(500, 1000);
@@ -440,13 +477,7 @@ void proxiesBarTests() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final core = _MockCore();
-    when(() => core.asyncTestDelay(any(), any(), any())).thenAnswer(
-      (invocation) async => Delay(
-        url: invocation.positionalArguments[0] as String,
-        name: invocation.positionalArguments[1] as String,
-        value: 42,
-      ),
-    );
+    when(() => core.forceNativeUrlTest()).thenAnswer((_) async => true);
     final profile = Profile.normal().copyWith(currentGroupName: 'Selector');
     const nodes = [
       Proxy(name: 'P1', type: 'ss'),
@@ -481,6 +512,8 @@ void proxiesBarTests() {
     );
     addTearDown(container.dispose);
     globalState.container = container;
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
     container
         .read(viewSizeProvider.notifier)
         .update((_) => const Size(500, 1000));
@@ -499,8 +532,8 @@ void proxiesBarTests() {
     await tester.tap(find.byTooltip('Outbound mode: Rule'));
     await tester.pump();
     expect(container.read(patchClashConfigProvider).mode, Mode.global);
-    expect(find.byTooltip('Outbound mode: Global'), findsOneWidget);
-    await tester.tap(find.byTooltip('Outbound mode: Global'));
+    expect(find.byTooltip('Outbound mode: Simple portal'), findsOneWidget);
+    await tester.tap(find.byTooltip('Outbound mode: Simple portal'));
     await tester.pump();
     expect(container.read(patchClashConfigProvider).mode, Mode.rule);
 
@@ -508,8 +541,7 @@ void proxiesBarTests() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
 
-    verify(() => core.asyncTestDelay(any(), 'P1', any())).called(1);
-    verify(() => core.asyncTestDelay(any(), 'P2', any())).called(1);
+    verify(() => core.forceNativeUrlTest()).called(1);
     expect(tester.takeException(), isNull);
   });
 
@@ -554,6 +586,8 @@ void proxiesBarTests() {
     );
     addTearDown(container.dispose);
     globalState.container = container;
+    container.read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
     container
         .read(viewSizeProvider.notifier)
         .update((_) => const Size(500, 1000));

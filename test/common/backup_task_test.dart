@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+
+import '../helpers/scratch_temp.dart';
 import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
@@ -22,7 +24,7 @@ void main() {
   late Directory root;
 
   setUpAll(() async {
-    root = Directory.systemTemp.createTempSync('backup_task_test');
+    root = scratchTempDir('backup_task');
     // File.copy does not create parent directories; in production these are the
     // already-existing temp and cache dirs the platform hands out.
     Directory(join(root.path, 'tmp')).createSync(recursive: true);
@@ -30,11 +32,7 @@ void main() {
     await useAppPaths(root);
   });
 
-  tearDownAll(() {
-    try {
-      root.deleteSync(recursive: true);
-    } catch (_) {}
-  });
+  tearDownAll(() => trashDir(root));
 
   Directory makeDir(String name) =>
       Directory(join(root.path, name, uniqueId))..createSync(recursive: true);

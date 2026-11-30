@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fl_clash/core/desktop/xray_child.dart';
 
 import 'package:fl_clash/common/common.dart';
@@ -5,6 +7,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
+import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -13,14 +16,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:fl_clash/common/outbound.dart';
+import 'package:fl_clash/ui/haptics.dart';
+import 'package:fl_clash/core/delay_trail.dart';
 import 'package:fl_clash/core/sweep_ledger.dart';
 import 'package:fl_clash/core/update_backoff.dart';
 import 'package:fl_clash/core/xray_measure.dart';
+import 'package:fl_clash/core/auto_ping_period.dart';
 import 'package:fl_clash/core/xray_subscription.dart';
 import 'package:fl_clash/core/portal_document.dart';
 import 'package:fl_clash/core/portal_feed.dart';
+import 'package:fl_clash/core/subscription_health.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import '../profiles/subscription_facts.dart';
+import '../profiles/subscription_lights.dart' show readSubscriptionHealth;
 import 'package:fl_clash/plugins/portal_runtime.dart';
 import 'package:fl_clash/plugins/portal_switch_timing.dart';
 import 'package:fl_clash/plugins/xray.dart';
@@ -218,9 +226,10 @@ final portalPendingProvider =
 /// row is never put in this map: its number is the engine's own, taken through the tunnel it
 /// built. A missing key means "not asked yet"; a null entry means "asked, no answer" — and a
 /// null is also the honest answer for a name that only resolves to the tunnel's own address.
-final tcpDelayProvider = NotifierProvider<TcpDelayNotifier, Map<String, int?>>(
-  TcpDelayNotifier.new,
-);
+final tcpDelayProvider =
+    NotifierProvider<TcpDelayNotifier, Map<String, List<int?>>>(
+      TcpDelayNotifier.new,
+    );
 
 /// The engine's rows' numbers, kept apart from the child's.
 ///
@@ -229,46 +238,142 @@ final tcpDelayProvider = NotifierProvider<TcpDelayNotifier, Map<String, int?>>(
 /// look the same on screen and must never share storage: a name that exists in both
 /// subscriptions would otherwise show the other core's number, and a switch would look like
 /// nothing had been measured at all.
+///
+/// A trail is newest first, at most three numbers, and it has two writers that are both the
+/// engine: this app's own test and the engine's own URLTEST, which reports every record it
+/// writes. A report already received before this provider existed contributes one known slot.
 final engineDelayProvider =
-    NotifierProvider<EngineDelayNotifier, Map<String, int?>>(
+    NotifierProvider<EngineDelayNotifier, Map<String, List<int?>>>(
       EngineDelayNotifier.new,
     );
 
-/// Whether the list pings itself on a timer, and the timer itself.
-///
-/// A long press on the bolt turns it on and off; while it is on the whole list is measured
-/// every [_autoPingInterval], which is what makes "auto" of a panel's own selector mean
-/// something. It starts off in every session: a timer that survives a restart is a timer the
-/// owner has forgotten about.
-
-class EngineDelayNotifier extends Notifier<Map<String, int?>> {
+/// The engine rows' trails: the numbers this app measured and the ones the engine measured.
+class EngineDelayNotifier extends Notifier<Map<String, List<int?>>> {
   final SweepLedger ledger = SweepLedger();
+
+  /// One physical measurement is one slot, though both writers report it.
+  final DelayEchoes _echoes = DelayEchoes();
 
   int get sweepId => ledger.id;
   Mode? get sweepMode => ledger.mode;
   int beginSweep(Mode mode) => ledger.begin(mode);
   void cancelSweep() {
     ledger.cancel();
+    _echoes.clear();
+    state = const {};
+    ref.read(portalDelayReportsProvider.notifier).clear();
+    ref.read(portalRpcDelayReportsProvider.notifier).clear();
   }
 
   bool isCurrentSweep(int id, Mode mode) => ledger.isCurrent(id, mode);
   bool isFresh(String name) => ledger.isFresh(name);
 
   @override
-  Map<String, int?> build() => const {};
+  Map<String, List<int?>> build() {
+    ref.listen(portalDelayEpochProvider, (previous, next) {
+      ledger.reset();
+      _echoes.clear();
+      state = _replayHistory();
+    });
+    ref.listen(currentProfileIdProvider, (previous, next) {
+      if (previous != next) resetForProfile();
+    });
+    ref.listen(patchClashConfigProvider.select((s) => s.mode), (
+      previous,
+      next,
+    ) {
+      if (previous != next) cancelSweep();
+    });
+    // The sink keeps the last three real reports per row, even before this provider exists.
+    // Replay them oldest-first so the newest-first trail shows the three that already happened,
+    // without inventing any earlier readings. The snapshot read and the listen below are both
+    // synchronous parts of this build, so a report cannot slip between them: whatever arrives
+    // later is adopted by the listener, never dropped.
+    final initial = _replayHistory();
+    ref.listen(portalDelayReportsProvider, (previous, next) {
+      for (final entry in next.entries) {
+        if (previous?[entry.key] == entry.value) continue;
+        _adoptCoreReport(entry.key, entry.value.delay);
+      }
+    });
+    return initial;
+  }
 
-  void record(String name, int? ms) {
-    state = {...state, name: ms};
+  /// Rebuild the trail from the sink's retained history, oldest first. A reset that empties the
+  /// trail — the epoch advance a re-apply emits — re-seeds it from the measurements the engine
+  /// already reported, without inventing earlier readings and without a second measurer.
+  Map<String, List<int?>> _replayHistory() {
+    final received = ref
+        .read(portalDelayReportsProvider.notifier)
+        .historySnapshot();
+    final replayed = <String, List<int?>>{};
+    if (ref.read(patchClashConfigProvider).mode != Mode.global) {
+      for (final entry in received.entries) {
+        for (final report in entry.value) {
+          final reading = delayReading(report.delay.value);
+          replayed[entry.key] = pushDelayReading(
+            replayed[entry.key] ?? const <int?>[],
+            reading,
+          );
+          _echoes.coreReported(entry.key, report.delay.recordId);
+          ledger.record(entry.key, reading);
+        }
+      }
+    }
+    return replayed;
+  }
+
+  /// The three-slot trail of one server's measurements, newest first. A server that has
+  /// never been measured has no entry.
+  List<int?> historyOf(String name) => state[name] ?? const <int?>[];
+
+  /// A measurement is about to start. The spinner is drawn over the newest slot, so nothing is
+  /// written here: a placeholder in the trail reads as "asked, no answer" and costs a real slot.
+  void begin(Iterable<String> names) {
+    ref.read(delayBusyProvider.notifier).addAll(names);
+  }
+
+  /// A number this app measured. The engine reports the same record again when it reads
+  /// mihomo's history; that echo is dropped, or — if the report came first — already held.
+  void record(String name, int? ms, {String? recordId}) {
+    final reading = delayReading(ms);
+    if (_echoes.appWrote(name, recordId)) {
+      ref.read(delayBusyProvider.notifier).remove(name);
+      ledger.record(name, reading);
+      return;
+    }
+    _write(name, reading);
+  }
+
+  /// A number the engine measured on its own, reported as a new record in its history.
+  ///
+  /// Written only when it is not the echo of a test this app just sent, and only into this map:
+  /// the child core's rows have their own trail and never see an engine number.
+  void _adoptCoreReport(String name, Delay report) {
+    if (ref.read(patchClashConfigProvider).mode == Mode.global) return;
+    final reading = delayReading(report.value);
+    if (_echoes.coreReported(name, report.recordId)) return;
+    _write(name, reading);
+  }
+
+  void _write(String name, int? ms) {
+    // Newest first: the fresh measurement lands in the newest slot and the older ones move
+    // left. The value (or the timeout) has arrived, so the row stops spinning.
+    state = {...state, name: pushDelayReading(state[name] ?? const [], ms)};
+    ref.read(delayBusyProvider.notifier).remove(name);
     ledger.record(name, ms);
   }
 
   void resetForProfile() {
     ledger.reset();
+    _echoes.clear();
     state = const {};
+    ref.read(portalDelayReportsProvider.notifier).clear();
+    ref.read(portalRpcDelayReportsProvider.notifier).clear();
   }
 }
 
-class TcpDelayNotifier extends Notifier<Map<String, int?>> {
+class TcpDelayNotifier extends Notifier<Map<String, List<int?>>> {
   /// The sweep's bookkeeping: freshness of each row and which sweep is the newest.
   ///
   /// Kept in a pure object so the rules that were wrong twice (a cancelled sweep coming back
@@ -305,13 +410,22 @@ class TcpDelayNotifier extends Notifier<Map<String, int?>> {
   int _generation = 0;
 
   @override
-  Map<String, int?> build() {
+  Map<String, List<int?>> build() {
     // The measurements belong to the profile: a different one is a different set of servers,
     // so the rows, their dates and the sweep in flight all go with it instead of lighting up
     // names that only look alike.
     ref.watch(currentProfileIdProvider);
     ref.onDispose(() => _generation++);
     return const {};
+  }
+
+  /// The three-slot trail of one server's measurements, newest first.
+  List<int?> historyOf(String name) => state[name] ?? const <int?>[];
+
+  /// A measurement is about to start. The spinner is drawn over the newest slot, so nothing is
+  /// written here: a placeholder in the trail reads as "asked, no answer" and costs a real slot.
+  void begin(Iterable<String> names) {
+    ref.read(delayBusyProvider.notifier).addAll(names);
   }
 
   /// Forgets everything measured for the previous profile: its rows, their dates and the
@@ -327,7 +441,10 @@ class TcpDelayNotifier extends Notifier<Map<String, int?>> {
   ///
   /// One answer, written from a sweep that measured the row itself.
   void record(String name, int? ms) {
-    state = {...state, name: ms};
+    // Newest first: the fresh measurement lands in the newest slot and the older ones move
+    // left. The value (or the timeout) has arrived, so the row stops spinning.
+    state = {...state, name: pushDelayReading(state[name] ?? const [], ms)};
+    ref.read(delayBusyProvider.notifier).remove(name);
     // A dash counts as a measurement too: asking again inside the window would only spend
     // another timeout on a node that just refused.
     ledger.record(name, ms);
@@ -345,7 +462,14 @@ class TcpDelayNotifier extends Notifier<Map<String, int?>> {
 /// simply go grey. The name people know for that state is 'не идёт через портал'.
 class PortalBypassNotifier extends Notifier<Map<String, String?>> {
   @override
-  Map<String, String?> build() => const {};
+  Map<String, String?> build() {
+    // The buffer is per (profile, mode): a group name belongs to one subscription's
+    // routing rules, so a profile or mode switch must not leave the previous profile's
+    // grey tiles sitting on the new one's filters.
+    ref.watch(currentProfileIdProvider);
+    ref.watch(patchClashConfigProvider.select((state) => state.mode));
+    return const {};
+  }
 
   /// Drops the remembered state without touching the proxy — used when the user picks a
   /// portal by hand for a filter that was out of the portal from the start.
@@ -358,15 +482,53 @@ class PortalBypassNotifier extends Notifier<Map<String, String?>> {
   /// is not waited for. A chip that greys only when the core confirms reads as a dead
   /// control, and the user's job is not to watch the tunnel.
   void toggle(WidgetRef ref, Group group) {
-    final action = ref.read(proxiesActionProvider.notifier);
+    final selected =
+        ref.read(selectedProxyNameProvider(group.name)) ?? group.now ?? '';
+    final pending = ref.read(portalPendingProvider)[group.name] != null;
+    final bypassed =
+        state.containsKey(group.name) ||
+        (_isBuiltinOutbound(selected) && !pending);
+    if (bypassed) {
+      activate(ref, group);
+    } else {
+      deactivate(ref, group);
+    }
+  }
+
+  /// A single tap: bring the filter into the portal, undoing a bypass. A filter already
+  /// on is left as it is — the tap never switches it off.
+  void activate(WidgetRef ref, Group group) {
+    String? effective;
     if (state.containsKey(group.name)) {
+      // The remembered server, unless it is gone or built-in: then the same rule as a fresh
+      // default-DIRECT tap applies, so a dead tap never strands the filter in a bad state.
       final restore = state[group.name];
-      state = {...state}..remove(group.name);
-      if (restore != null) {
-        action.changeProxy(groupName: group.name, proxyName: restore);
-      }
+      effective = _usableIn(restore, group)
+          ? restore
+          : _priorOrFallbackFor(ref, group);
+    } else if (_isBuiltinOutbound(group.now ?? '')) {
+      effective = _priorOrFallbackFor(ref, group);
+    }
+    // The bypass ends either way: the tap brings the filter back into the portal.
+    state = {...state}..remove(group.name);
+    if (effective == null) return;
+    commonPrint.log('bypass activate: ${group.name} effective=$effective');
+    // The optimistic pick and the engine's selectedMap carry the highlight and the route; the
+    // tile activation is NOT an explicit pick, so the fallback (or the restored server) must
+    // never overwrite the last server the owner chose by hand.
+    ref.read(portalPendingProvider.notifier).pick(group.name, effective);
+    final action = ref.read(proxiesActionProvider.notifier);
+    if (ref.read(runTimeProvider) == null) {
+      action.storeSelection(groupName: group.name, proxyName: effective);
       return;
     }
+    action.changeProxy(groupName: group.name, proxyName: effective);
+  }
+
+  /// A long press: take the filter out of the portal (DIRECT). A filter already off is
+  /// left as it is — the press never switches it back on.
+  void deactivate(WidgetRef ref, Group group) {
+    if (state.containsKey(group.name)) return;
     // Bypass routes to the engine's own built-in, whatever the panel calls it.
     final target =
         group.all
@@ -375,6 +537,14 @@ class PortalBypassNotifier extends Notifier<Map<String, String?>> {
             .firstOrNull ??
         'DIRECT';
     state = {...state, group.name: group.now};
+    commonPrint.log(
+      'bypass deactivate: ${group.name} now=${group.now} target=$target',
+    );
+    final action = ref.read(proxiesActionProvider.notifier);
+    if (ref.read(runTimeProvider) == null) {
+      action.storeSelection(groupName: group.name, proxyName: target);
+      return;
+    }
     action.changeProxy(groupName: group.name, proxyName: target);
   }
 }
@@ -384,17 +554,18 @@ final portalBypassProvider =
       PortalBypassNotifier.new,
     );
 
-/// How the filter chips are drawn. Default 2 is 'name + server + icon'.
+/// How the filter chips are drawn. Default 1 is 'icon + name'.
 ///
 /// The choice is stored with the rest of the settings, not held in memory: a view the owner
 /// picked must survive a restart, otherwise every launch quietly answers a question he has
 /// already answered.
 class PortalDisplayNotifier extends Notifier<int> {
   @override
-  int build() => ref.watch(appSettingProvider.select((s) => s.portalDisplay));
+  int build() =>
+      ref.watch(appSettingProvider.select((s) => s.portalDisplay.clamp(0, 2)));
 
   void cycle() {
-    final next = (state + 1) % 5;
+    final next = (state + 1) % 3;
     ref
         .read(appSettingProvider.notifier)
         .update((settings) => settings.copyWith(portalDisplay: next));
@@ -481,7 +652,18 @@ class PortalFiltersNotifier
 
   void toggle(String name) {
     final hidden = {...state.hidden};
-    if (!hidden.remove(name)) hidden.add(name);
+    if (hidden.remove(name)) {
+      // Turning a tile back on is always allowed.
+      _write(hidden: hidden);
+      return;
+    }
+    // Turning a tile off must leave at least two tiles visible — except for a subscription
+    // whose servers were spread into a single category, where one is the floor. Without the
+    // floor the owner can hide the last tile and lose the strip (and its editor button).
+    final total = portalGroups(ref.read(groupsProvider)).length;
+    final minVisible = total <= 1 ? 1 : 2;
+    if (total - hidden.length - 1 < minVisible) return;
+    hidden.add(name);
     _write(hidden: hidden);
   }
 
@@ -497,6 +679,27 @@ final portalFiltersProvider =
 /// The engine's built-in outbounds sometimes arrive decorated ('DIRECT 🇷🇺',
 /// 'Direct '), so the check is on the leading word, not on an exact match.
 bool _isBuiltinOutbound(String name) => isBuiltinOutboundName(name);
+
+/// The server a default-DIRECT tile moves onto when it is tapped.
+///
+/// A valid prior explicit pick wins; otherwise the filter's saved fallback (assigned when the
+/// configuration first loaded) is used; when a refresh dropped both, the fallback is recomputed
+/// from the filter's current members. The fallback is a separate slot, never the pick itself.
+String? _priorOrFallbackFor(WidgetRef ref, Group group) {
+  final profileId = ref.read(currentProfileIdProvider);
+  final settings = ref.read(appSettingProvider);
+  final explicit = portalRulePickFor(settings, profileId, group.name);
+  if (_usableIn(explicit, group)) return explicit;
+  final fallback = portalRuleFallbackFor(settings, profileId, group.name);
+  if (_usableIn(fallback, group)) return fallback;
+  return portalFallbackFor(group);
+}
+
+/// A name is usable when it is real, not a built-in, and still a member of this filter's list.
+bool _usableIn(String? name, Group group) {
+  if (name == null || name.isEmpty || _isBuiltinOutbound(name)) return false;
+  return group.all.any((member) => member.name == name);
+}
 
 List<Group> portalGroups(List<Group> all) => [
   for (final item in all)
@@ -565,71 +768,116 @@ typedef ModeAvailability = ({
 /// the provider has no `context`, and a sentence would then be frozen in one language.
 const _noRulesCode = 'portal-no-rules';
 const _noNodesCode = 'portal-no-nodes';
+const _formatPendingCode = 'portal-format-pending';
+const _networkSubscriptionNeededCode = 'portal-network-subscription-required';
 
-/// Whether each mode can be entered, and why not.
-///
-/// Two facts per mode, and the stricter one wins: the app's own count of failed attempts at
-/// this subscription ([portalFeeds]), and the document already on disk, which is all a fresh
-/// start has before any fetch. The count is what makes a panel answering `502` visible at
-/// all: the file it left behind is still a working config, so the file alone would keep
-/// offering a mode whose every new fetch fails. Unknown — still loading — counts as
-/// available, so a control never flickers off while the answer is on its way.
-final portalAvailabilityProvider = Provider<({ModeAvailability engine, ModeAvailability xray})>((
-  ref,
-) {
-  final strikes = ref.watch(portalFeedsProvider);
-  final engineFile = ref.watch(engineFormatStatusProvider).value;
-  final servers = ref.watch(xrayServersProvider).value;
-  final engineStrikes = strikes[PortalFeed.engine] ?? const FeedStrikes();
-  final xrayStrikes = strikes[PortalFeed.xray] ?? const FeedStrikes();
-  final fileProblem =
-      engineFile == null || engineFile.status == EngineFormatStatus.ok
-      ? ''
-      : engineFile.reason;
-  // No nodes is not a slow answer: the simple portal has nothing to start with, and the
-  // switch has to say so rather than open a portal that carries no traffic.
-  final noServers = servers != null && servers.isEmpty;
-  // A subscription that carries only one of the two documents makes only one mode possible:
-  // a profile with no engine document can never fill the network list, and one with no node
-  // list can never start the simple portal. Offering the other mode there is offering a mode
-  // that cannot run, so the switch stays on the side the subscription supports.
-  final hasEngineDoc =
-      engineFile != null && engineFile.status == EngineFormatStatus.ok;
-  final hasNodeList = servers != null && servers.isNotEmpty;
-  // Neither document yet is the loading state: the switch must not flicker off before the
-  // profile has been read once.
-  final known = engineFile != null || servers != null;
-  return (
-    engine: (
-      available:
-          !engineStrikes.blocked &&
-          fileProblem.isEmpty &&
-          (!known || hasEngineDoc || hasNodeList),
-      strikes: engineStrikes,
-      reason: engineStrikes.blocked
-          ? engineStrikes.reason
-          : (fileProblem.isEmpty
-                ? (known && !hasEngineDoc && hasNodeList
-                      ? _noRulesCode
-                      : '')
-                : fileProblem),
-    ),
-    xray: (
-      available:
-          !xrayStrikes.blocked &&
-          !noServers &&
-          (!known || hasNodeList || hasEngineDoc),
-      strikes: xrayStrikes,
-      reason: xrayStrikes.blocked
-          ? xrayStrikes.reason
-          : (noServers
-                ? (known && hasEngineDoc
-                      ? _noNodesCode
-                      : _noNodesCode)
-                : ''),
-    ),
-  );
-});
+/// Read the saved document belonging to this mode's chosen subscription, not the active
+/// mode's profile. Until a slot is assigned, it cannot borrow the previous core's file.
+final selectedModeHealthProvider = FutureProvider.autoDispose
+    .family<FormatHealth, Mode>((ref, mode) async {
+      final slots = ref.watch(portalProfileSlotsProvider);
+      final profileId = mode == Mode.rule
+          ? slots.networkProfileId
+          : mode == Mode.global
+          ? slots.simpleProfileId
+          : null;
+      if (profileId == null) {
+        return const FormatHealth(0, FormatProblem.missing);
+      }
+      if (mode == Mode.global && slots.simpleProfileFormat == null) {
+        return const FormatHealth(0, FormatProblem.unsupported);
+      }
+      final profile = ref.watch(
+        profilesProvider.select((profiles) => profiles.getProfile(profileId)),
+      );
+      if (profile == null) return const FormatHealth(0, FormatProblem.missing);
+      if (mode == Mode.global &&
+          slots.simpleProfileFormat == SimplePortalFormat.xray) {
+        // The selected Simple variant's own saved document, never the primary one:
+        // a chosen secondary that is absent or corrupt must not read as usable.
+        final variant = profile.simpleVariantFor(slots.simpleProfileVariantId);
+        if (variant != null) {
+          return xrayHealth(await profile.readVariantFormat(variant));
+        }
+        return profile.subscriptionVariants.isEmpty
+            ? xrayHealth(await profile.readXrayFormat())
+            : const FormatHealth(0, FormatProblem.missing);
+      }
+      final health = await readSubscriptionHealth(profile);
+      if (mode == Mode.global &&
+          slots.simpleProfileFormat != SimplePortalFormat.xray) {
+        final chosenId = slots.simpleProfileVariantId;
+        if (chosenId != null) {
+          final matching = profile.subscriptionVariants.where(
+            (variant) =>
+                variant.id == chosenId &&
+                variant.format == slots.simpleProfileFormat,
+          );
+          if (matching.isEmpty) {
+            return const FormatHealth(0, FormatProblem.missing);
+          }
+          return wireGuardHealth(
+            await profile.readVariantFormat(matching.first),
+          );
+        }
+        // Legacy WG/AWG runs from the main profile. A discovered variant must not
+        // silently borrow that file when its explicit selection disappears.
+        if (profile.subscriptionVariants.any(
+          (variant) => variant.format != SimplePortalFormat.xray,
+        )) {
+          return const FormatHealth(0, FormatProblem.missing);
+        }
+        final file = File(await appPath.getProfilePath(profile.id.toString()));
+        return wireGuardHealth(
+          await file.exists() ? await file.readAsString() : null,
+        );
+      }
+      return mode == Mode.rule ? health.mihomo : health.xray;
+    });
+
+String _selectedFormatReason(FormatHealth? health, {required bool simple}) {
+  if (health == null) return _formatPendingCode;
+  if (health.usable) return '';
+  return switch (health.problem) {
+    FormatProblem.noRules => _noRulesCode,
+    FormatProblem.noNodes ||
+    FormatProblem.missing => simple ? _noNodesCode : _noRulesCode,
+    FormatProblem.unsupported => 'portal-format-unsupported',
+    _ => 'portal-format-invalid',
+  };
+}
+
+/// A mode is available only when its own selected subscription has a usable document.
+/// An old file or node cache cannot stand in for an empty independent slot.
+final portalAvailabilityProvider =
+    Provider<({ModeAvailability engine, ModeAvailability xray})>((ref) {
+      final slots = ref.watch(portalProfileSlotsProvider);
+      final networkHealth = slots.networkProfileId == null
+          ? null
+          : ref.watch(selectedModeHealthProvider(Mode.rule)).value;
+      final simpleHealth =
+          slots.simpleProfileId == null || slots.simpleProfileFormat == null
+          ? null
+          : ref.watch(selectedModeHealthProvider(Mode.global)).value;
+      return (
+        engine: (
+          available:
+              slots.networkProfileId != null && networkHealth?.usable == true,
+          strikes: const FeedStrikes(),
+          reason: slots.networkProfileId == null
+              ? _networkSubscriptionNeededCode
+              : _selectedFormatReason(networkHealth, simple: false),
+        ),
+        xray: (
+          available:
+              slots.simpleProfileId != null &&
+              slots.simpleProfileFormat != null &&
+              simpleHealth?.usable == true,
+          strikes: const FeedStrikes(),
+          reason: _selectedFormatReason(simpleHealth, simple: true),
+        ),
+      );
+    });
 
 /// A refusal's reason, with the count in the reader's own language.
 ///
@@ -638,7 +886,11 @@ final portalAvailabilityProvider = Provider<({ModeAvailability engine, ModeAvail
 /// A refusal in the reader's language: the provider speaks in codes, the screen in words.
 String _reasonText(AppLocalizations l10n, String reason) => switch (reason) {
   _noRulesCode => l10n.portalNoRules,
+  _networkSubscriptionNeededCode => l10n.networkSubscriptionNeeded,
   _noNodesCode => l10n.portalNoNodes,
+  _formatPendingCode => l10n.loading,
+  'portal-format-unsupported' => l10n.subscriptionFormatUnsupported,
+  'portal-format-invalid' => l10n.subscriptionFormatInvalid,
   _ => reason,
 };
 
@@ -691,7 +943,7 @@ PortalShown _portalShown(
       : const <XrayServerConfig>[];
   final cachedRows = simple
       ? const <PortalRow>[]
-      : (ref.watch(portalEngineRowsProvider)[profileKey] ??
+      : (ref.watch(portalEngineRowsProvider)['$profileKey:$groupName'] ??
             const <PortalRow>[]);
   final profileRows = simple
       ? const <PortalRow>[]
@@ -752,6 +1004,17 @@ PortalShown _portalShown(
             // Only a file that really is a mihomo config may feed the network list. An Xray
             // subscription sitting in the same profile is a different document entirely, and
             // reading it here is how the wrong config reached the wrong mode.
+            // The selected filter's own members from the engine's last answer: the flat
+            // `proxies:` file is the main group only, and a filter chosen while the portal is
+            // closed must show its own servers, not the main group's.
+            (
+              'cache',
+              portalFallbackGroup(
+                simple: false,
+                servers: const [],
+                engineRows: cachedRows,
+              ),
+            ),
             (
               'profile',
               ref.watch(engineFormatStatusProvider).value?.status ==
@@ -762,17 +1025,6 @@ PortalShown _portalShown(
                       engineRows: profileRows,
                     )
                   : null,
-            ),
-            // The engine's own last answer for this profile: switching modes must show servers
-            // immediately, and the profile file is not always the list the engine had. Only the
-            // engine writes here, and only while it owns this mode.
-            (
-              'cache',
-              portalFallbackGroup(
-                simple: false,
-                servers: const [],
-                engineRows: cachedRows,
-              ),
             ),
           ],
     remember: remember,
@@ -791,39 +1043,6 @@ PortalShown _portalShown(
 }
 
 String _portalListMark = '';
-
-/// The servers the second core offers.
-///
-/// The subscription body is an array of full xray configurations and each element is one
-/// server, so the list is built from those elements — name, description and the config that
-/// would be started if it were chosen.
-final xrayServersProvider = FutureProvider.autoDispose<List<XrayServerConfig>>((
-  ref,
-) async {
-  final profile = ref.read(currentProfileProvider);
-  if (profile == null) return const [];
-  final body = await profile.readXrayFormat();
-  if (body == null) return const [];
-  final parsed = parseXraySubscriptionResult(body);
-  final servers = parsed.servers;
-  // `ok` is the parse's own verdict, not a second guess at `servers.isNotEmpty`: the two
-  // agree today, and this is the one place that decides which of the two lines below runs.
-  if (parsed.ok) {
-    commonPrint.log(
-      'xray subscription: ${servers.length} servers, '
-      'first=${servers.take(3).map((s) => s.label).join(' | ')}',
-    );
-  } else if (parsed.problem != null) {
-    // An empty list is three different answers — an unreadable body, another schema, or a
-    // subscription with no nodes — so the reason is reported with the profile it was read
-    // for instead of dying in a bare `[]`.
-    commonPrint.log(
-      'xray subscription unreadable: profile=${profile.id} ${parsed.message}',
-      logLevel: LogLevel.warning,
-    );
-  }
-  return servers;
-});
 
 /// What the subscription's engine-format file actually answered.
 ///
@@ -924,6 +1143,99 @@ Future<PortalCoreResult> _enterSimplePortal(WidgetRef ref) async {
   return ref.read(setupActionProvider.notifier).pickMode(Mode.global);
 }
 
+/// The mode selector's label size at the default text scale.
+const double _modeLabelSize = 14;
+
+/// Each label line needs room beside both rounded ends of its segment.
+/// The 44dp minimum pill height gives a 22dp cap radius; half that radius
+/// keeps the top line away from the curved edge without multiplying text width.
+const double _modeCellTextInset = 11;
+
+/// The owner's extra space above the measured two-line text and rounded ends.
+/// The row's hard ceiling still wins on narrow screens without moving actions.
+const double _modeSelectorComfort = 1.25;
+
+/// The segmented control's own horizontal padding, four logical pixels a side.
+const double _modeSelectorPadding = 8;
+
+/// The gap between the selector and the globe that follows it.
+const double _modeActionGap = 4;
+
+/// The widest of [labels] at [size], as the segmented control draws them: the
+/// emphasized subheadline under the owner's text scaler, measured over two
+/// lines so a wrapped label reports its widest line, not the sum of both.
+double _widestModeLabel(
+  BuildContext context,
+  List<String> labels,
+  double size,
+) {
+  final style = AppTextStyle.subheadline
+      .of(context, emphasized: true)
+      .copyWith(fontSize: size);
+  final direction = Directionality.of(context);
+  final textScaler = MediaQuery.textScalerOf(context);
+  var widest = 0.0;
+  for (final label in labels) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: style),
+      textDirection: direction,
+      textScaler: textScaler,
+      maxLines: 2,
+      textAlign: TextAlign.center,
+    )..layout();
+    if (painter.maxIntrinsicWidth > widest) {
+      widest = painter.maxIntrinsicWidth;
+    }
+    painter.dispose();
+  }
+  return widest;
+}
+
+/// The width and type size the mode selector takes for [labels].
+///
+/// Each of the two segments needs its wider rendered line plus clear space on
+/// both sides; add the control's own padding once. The action buttons remain
+/// at the right edge, so a narrow phone caps the width. The normal font stays
+/// intact; only oversized accessibility text may need to fit that hard cap.
+({double width, double labelSize}) _measureModeSelector(
+  BuildContext context, {
+  required List<String> labels,
+  required double rowWidth,
+  required int actions,
+}) {
+  double widthFor(double size) =>
+      (_widestModeLabel(context, labels, size) * 2 +
+          _modeSelectorPadding +
+          4 * _modeCellTextInset) *
+      _modeSelectorComfort;
+
+  const labelSize = _modeLabelSize;
+  final width = widthFor(labelSize);
+  final available =
+      rowWidth - actions * kMinInteractiveDimension - _modeActionGap;
+  if (available.isFinite && width > available && available > 0) {
+    // When the glyphs themselves still fit, keep the normal type and give
+    // them the entire available share rather than shrinking their letters.
+    // Only an oversized text scale that exceeds even that share can shrink.
+    final normalContent =
+        _widestModeLabel(context, labels, labelSize) * 2 + _modeSelectorPadding;
+    if (normalContent <= available) {
+      return (width: available, labelSize: labelSize);
+    }
+    // Width is linear in the type size at a fixed text scale: solve for the
+    // point size that keeps rounded-cap clearance under the row's hard cap.
+    final perPoint = _widestModeLabel(context, labels, 1) * 2;
+    final fitted = available > 0 && perPoint > 0
+        ? (available - _modeSelectorPadding - 4 * _modeCellTextInset) / perPoint
+        : 1.0;
+    final shrunk = fitted.clamp(1.0, _modeLabelSize).toDouble();
+    var shrunkWidth = widthFor(shrunk);
+    if (shrunkWidth > available) shrunkWidth = available;
+    return (width: shrunkWidth, labelSize: shrunk);
+  }
+  return (width: width, labelSize: labelSize);
+}
+
 /// Mode control with the two list controls beside it: sorting and the delay test.
 class PortalModeSwitch extends ConsumerStatefulWidget {
   const PortalModeSwitch({super.key});
@@ -945,6 +1257,11 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(currentProfileIdProvider, (previous, next) {
+      if (previous == next) return;
+      _heldEngine = null;
+      _heldChild = null;
+    });
     final theme = Theme.of(context);
     final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
     final modes = ref.watch(availableModesProvider);
@@ -956,10 +1273,15 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
     );
     final groupName = ref.watch(portalGroupProvider);
     final simple = mode == Mode.global;
+    final network = mode == Mode.rule;
+    final childFormat =
+        simple &&
+        ref.watch(portalProfileSlotsProvider).simpleProfileFormat ==
+            SimplePortalFormat.xray;
     // The owner that answers now wins; until it does, this mode's own rows do.
     final shown = _portalShown(
       ref,
-      simple: simple,
+      simple: childFormat,
       groups: groups,
       groupName: groupName,
       heldEngine: _heldEngine,
@@ -983,6 +1305,8 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
     final xrayAvailable = availability.xray.available;
     final engineReason = engineAvailable
         ? ''
+        : availability.engine.reason == _networkSubscriptionNeededCode
+        ? context.appLocalizations.networkSubscriptionNeeded
         : context.appLocalizations.engineFormatUnusable(
             _availabilityReason(context.appLocalizations, availability.engine),
           );
@@ -1002,211 +1326,256 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
             ].where((reason) => reason.isNotEmpty).join(' · '),
           )
         : (simple ? engineReason : xrayReason);
+    final nativeTesting = !simple && ref.watch(nativeForceCountProvider) > 0;
     final testing =
-        group != null &&
-        ref.watch(
-          delayTestingGroupsProvider.select((s) => s.contains(group.name)),
-        );
+        nativeTesting ||
+        (group != null &&
+            ref.watch(
+              delayTestingGroupsProvider.select((s) => s.contains(group.name)),
+            ));
     if (modes.length < 2) return const SizedBox.shrink();
+    // The two names the control shows, each broken after its first word: a phone
+    // reads two short lines, and the measurement below lays out exactly these.
+    final labels = [
+      context.appLocalizations.modeSimple.replaceFirst(RegExp(r'\s+'), '\n'),
+      context.appLocalizations.modeNetwork.replaceFirst(RegExp(r'\s+'), '\n'),
+    ];
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            // Switch at the left edge, its label to the right of it.
-            // Centred pair: a larger label in the legacy green while the network is on,
-            // and a switch that reads as a switch. The editor button only exists in the
-            // network mode, so 'Сеть порталов' has somewhere obvious to lead.
-            GestureDetector(
-              // The whole row still answers with the dashboard: the switch and the name each
-              // have their own tap, and the padding between them should not be dead.
-              onTap: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const ProxiesView())),
-
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // A dead switch says why it is dead: the reason is the file's own, carried
-                  // from the check that refused it instead of a generic "unavailable".
-                  Tooltip(
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // One measurement for the whole bar: the selector follows its own
+            // labels, the globe follows the selector because it opens the mode's
+            // own page, and sorting and the bolt keep the right edge.
+            final selector = _measureModeSelector(
+              context,
+              labels: labels,
+              rowWidth: constraints.hasBoundedWidth
+                  ? constraints.maxWidth
+                  : double.infinity,
+              // The globe is counted in every mode so the label type does not
+              // change size when the mode that shows it is entered.
+              actions: 3 + (system.isTV ? 1 : 0),
+            );
+            return Row(
+              children: [
+                // The mode is a choice between two named states, not a power switch: the
+                // access panel's segmented control says which one is on and lets the owner
+                // move straight to the other, while the reason a side is unavailable stays
+                // on the control that would have taken it.
+                SizedBox(
+                  width: selector.width,
+                  child: Tooltip(
                     message: bothUnavailable
                         ? shownReason
                         : (simple ? engineReason : xrayReason),
-                    child: Switch(
+                    child: SegmentedControl<bool>(
                       key: tutorialKeys[TutorialTarget.modeSwitch],
-                      // The thumb tells the truth about the mode the app is in, even when that
-                      // mode has just gone dark: a portal that keeps working on its last good
-                      // config must not look switched off.
+                      labelFontSize: selector.labelSize,
+                      segments: [(false, labels[0]), (true, labels[1])],
                       value: mode == Mode.rule,
-                      activeThumbColor: _liveGreen(context),
-                      activeTrackColor: _liveGreen(
-                        context,
-                      ).withValues(alpha: 0.4),
-                      // Dead only when neither side can be entered. With one side alive the
-                      // switch stays live and the direction that is not offered refuses with its
-                      // own reason, because a control that moves and snaps back teaches nothing.
-                      onChanged: bothUnavailable
-                          ? null
-                          : (value) {
-                              if (value ? !engineAvailable : !xrayAvailable) {
-                                HapticFeedback.vibrate();
-                                dialogs.showNotifier(
-                                  value ? engineReason : xrayReason,
-                                  level: MessageLevel.warning,
-                                );
-                                return;
-                              }
-                              HapticFeedback.selectionClick();
-                              TutorialBus.fire(TutorialEvent.modeChanged);
-                              // The thumb has already moved; the portal underneath either
-                              // comes up on the other core or comes back exactly as it was.
-                              unawaited(_switchPortal(ref, toSimple: !value));
-                            },
+                      onChanged: (network) {
+                        if (network == (mode == Mode.rule)) return;
+                        // Neither side can be entered: the control still shows the
+                        // current mode, and its tooltip carries both reasons.
+                        if (bothUnavailable) return;
+                        // One side alive: the direction that is not offered refuses
+                        // with its own reason instead of moving and snapping back.
+                        if (!tourSimulatesSimple.value &&
+                            (network ? !engineAvailable : !xrayAvailable)) {
+                          HapticFeedback.vibrate();
+                          dialogs.showNotifier(
+                            network ? engineReason : xrayReason,
+                            level: MessageLevel.warning,
+                          );
+                          return;
+                        }
+                        HapticFeedback.selectionClick();
+                        // During the tour the simple side may not exist: flipping
+                        // the mode visually is the whole lesson, and only turning
+                        // the network on is its action.
+                        if (tourSimulatesSimple.value && !network) {
+                          ref
+                              .read(patchClashConfigProvider.notifier)
+                              .update(
+                                (state) => state.copyWith(mode: Mode.global),
+                              );
+                          return;
+                        }
+                        TutorialBus.fire(TutorialEvent.modeChanged);
+                        // The portal underneath either comes up on the other core
+                        // or comes back exactly as it was.
+                        unawaited(_switchPortal(ref, toSimple: !network));
+                      },
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  // The name is its own control: the dashboard opens on these letters, not on
-                  // the switch next to it, which is what the tour tells people to press.
-                  GestureDetector(
+                ),
+                // The Portals page is its own destination; the globe opens it from the
+                // working screen. It exists only in the network mode — the simple portal
+                // draws one tunnel and has no groups to choose between. It sits against
+                // the selector because it belongs to the mode, not to the list.
+                if (network) ...[
+                  const SizedBox(width: _modeActionGap),
+                  IconButton(
                     key: tutorialKeys[TutorialTarget.modeLabel],
-                    onTap: () {
+                    tooltip: context.appLocalizations.proxies,
+                    onPressed: () {
                       HapticFeedback.selectionClick();
                       TutorialBus.fire(TutorialEvent.labelTapped);
-                      Navigator.of(
-                        context,
-                      ).push(MaterialPageRoute(builder: (_) => const ProxiesView()));
+                      // The tour hides while this screen is up and closes it afterwards,
+                      // the same way it does for the filter list. The page owns its exit.
+                      tutorialScreenPushed(
+                        closeRootDestination(context, ref, PageLabel.proxies),
+                      );
+                      unawaited(
+                        openRootDestination(
+                          context,
+                          ref,
+                          PageLabel.proxies,
+                          (_) => const ProxiesView(),
+                        ).whenComplete(tutorialScreenPopped),
+                      );
                     },
-                    child: Text(
-                      context.appLocalizations.rules,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: mode == Mode.rule
-                            ? _liveGreen(context)
-                            : theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    icon: const GlyphIcon(AppGlyphs.globe, size: 20),
                   ),
                 ],
-              ),
-            ),
-            const Spacer(),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: context.appLocalizations.sortTooltip(
-                sortLabelFor(context, sort),
-              ),
-              onPressed: () {
-                HapticFeedback.selectionClick();
-                ref.read(portalSortProvider.notifier).cycle();
-              },
-              icon: GlyphIcon(switch (sort) {
-                PortalSort.subscription => AppGlyphs.sliders,
-                PortalSort.ping => AppGlyphs.sort,
-                PortalSort.alphabet => AppGlyphs.textShort,
-              }, size: 18),
-            ),
-            Builder(
-              builder: (context) {
-                // Turning auto-ping on is a request for the core to time its own nodes, not a
-                // request for this screen to do it: the period is written into the document and
-                // the core measures by itself. Nothing here raises or lowers a tunnel.
-
-                return GestureDetector(
-                  // A long press sets the period, in this mode only: the number of requests a
-                  // minute is a decision about the phone's battery, so it is the owner's to make.
-                  onLongPress: () {
-                    HapticFeedback.heavyImpact();
-                    unawaited(_showAutoPingPeriod(context, ref));
-                  },
-                  // Long and short presses are both owned here; the button inside only paints.
-                  behavior: HitTestBehavior.opaque,
-                  child: IconButton(
-                    key: tutorialKeys[TutorialTarget.autoPing],
-                    // No tooltip: a Tooltip opens on long press by default, which swallowed the
-                    // gesture this button exists for — the period menu answered nothing because the
-                    // tooltip took the press first. The label stays for screen readers.
-                    tooltip: null,
-                    // A delay test says which servers answer, so it must not depend on the portal
-                    // being open: the test wakes the engine for its duration and closes it again.
-                    // A tap is the switch: on, the list keeps refreshing itself; off, the numbers
-                    // grow stale and nothing is spent in the background.
-                    onPressed: () {
-                      HapticFeedback.mediumImpact();
-                      // In the network mode the engine times its nodes by itself — a
-                      // `url-test` group with an interval is not something the owner can turn
-                      // off, only time differently. So the tap opens the period menu; there is
-                      // no off state to toggle into.
-                      final simple =
-                          ref.read(patchClashConfigProvider).mode == Mode.global;
-                      if (!simple) {
-                        unawaited(_showAutoPingPeriod(context, ref));
-                        return;
-                      }
-                      final auto = ref.read(autoPingProvider.notifier);
-                      final turningOn = !auto.current.enabled;
-                      auto.setEnabled(turningOn);
-                      // Measuring the simple portal means its core is running, and the core is
-                      // the tunnel: switching auto-check on opens the portal, exactly as the
-                      // connect button does.
-                      if (turningOn && ref.read(runTimeProvider) == null) {
-                        unawaited(
-                          ref
-                              .read(setupActionProvider.notifier)
-                              .setRunning(true),
-                        );
-                      }
-                      // A document built while the switch was off carries no schedule at all, so a
-                      // running core has to be restarted on one that does.
-                      final live = ref.read(portalStatusProvider);
-                      if (turningOn &&
-                          live.active &&
-                          live.owner == PortalOwner.xray) {
-                        unawaited(
-                          ref
-                              .read(setupActionProvider.notifier)
-                              .reapplyPortalDocument(),
-                        );
-                      }
-                    },
-                    icon: testing
-                        ? SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: theme.colorScheme.primary,
-                            ),
-                          )
-                        : GlyphIcon(
-                            AppGlyphs.bolt,
-                            size: 18,
-                            // Lit while the list keeps measuring itself. In the network mode
-                            // the engine always times its nodes, so the bolt is always lit
-                            // there: it opens the period menu, it is not an off switch.
-                            color: (autoPing.enabled || mode != Mode.global)
-                                ? const Color(0xFF00F5A0)
-                                : theme.colorScheme.onSurfaceVariant.withValues(
-                                    alpha: 0.4,
-                                  ),
-                          ),
+                // Sorting and the delay test act on the list the mode chooses; they keep
+                // the right edge of the bar so a thumb finds them where they always are.
+                const Spacer(),
+                IconButton(
+                  tooltip: context.appLocalizations.sortTooltip(
+                    sortLabelFor(context, sort),
                   ),
-                );
-              },
-            ),
-          ],
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    ref.read(portalSortProvider.notifier).cycle();
+                  },
+                  icon: GlyphIcon(switch (sort) {
+                    PortalSort.subscription => AppGlyphs.sliders,
+                    PortalSort.ping => AppGlyphs.sort,
+                    PortalSort.alphabet => AppGlyphs.textShort,
+                  }, size: 18),
+                ),
+                Builder(
+                  builder: (context) {
+                    // Turning auto-ping on is a request for the core to time its own nodes, not a
+                    // request for this screen to do it: the period is written into the document and
+                    // the core measures by itself. Nothing here raises or lowers a tunnel.
+
+                    return GestureDetector(
+                      // A long press sets the period, in this mode only: the number of requests a
+                      // minute is a decision about the phone's battery, so it is the owner's to make.
+                      // The period menu is the engine's url-test override, so it exists in the
+                      // network mode only. In the simple portal a long press has nothing to say and
+                      // must not open a dialog about a timer that does not exist.
+                      onLongPress: () {
+                        if (ref.read(patchClashConfigProvider).mode ==
+                            Mode.global) {
+                          return;
+                        }
+                        HapticFeedback.heavyImpact();
+                        unawaited(_showAutoPingPeriod(context, ref));
+                      },
+                      // Long and short presses are both owned here; the button inside only paints.
+                      behavior: HitTestBehavior.opaque,
+                      child: IconButton(
+                        key: tutorialKeys[TutorialTarget.autoPing],
+                        // No tooltip: a Tooltip opens on long press by default, which swallowed the
+                        // gesture this button exists for — the period menu answered nothing because the
+                        // tooltip took the press first. The label stays for screen readers.
+                        tooltip: null,
+                        // A delay test says which servers answer, so it must not depend on the portal
+                        // being open: the test wakes the engine for its duration and closes it again.
+                        // A tap is the switch: on, the list keeps refreshing itself; off, the numbers
+                        // grow stale and nothing is spent in the background.
+                        onPressed: () {
+                          HapticFeedback.mediumImpact();
+                          // In the network mode the engine times its nodes by itself — a
+                          // `url-test` group with an interval is not something the owner can turn
+                          // off, only time differently. So the tap opens the period menu; there is
+                          // no off state to toggle into.
+                          // One press, one meaning in both modes: measure every server in front of
+                          // the owner. In the simple portal the child measures in its own slot and
+                          // no tunnel is touched; in the network mode the engine answers for its own
+                          // nodes. The period menu stays on the long press.
+                          final simple =
+                              ref.read(patchClashConfigProvider).mode ==
+                              Mode.global;
+                          final runStatus = ref.read(portalStatusProvider);
+                          if (simple) {
+                            // The list the screen is drawing, not a fresh fetch: the provider is
+                            // awaited so a press works even before the list has finished loading —
+                            // reading `.value` here was null on a cold screen and the press did
+                            // nothing at all.
+                            unawaited(() async {
+                              final servers = await ref.read(
+                                xrayServersProvider.future,
+                              );
+                              await testDelayWithChild(
+                                ref.read,
+                                servers,
+                                wasRunning:
+                                    runStatus.active &&
+                                    runStatus.owner == PortalOwner.xray,
+                                force: true,
+                                onRequest: () => TutorialBus.fire(
+                                  TutorialEvent.pingAllStarted,
+                                ),
+                              );
+                            }());
+                            return;
+                          }
+                          unawaited(forceMihomoUrlTest(ref.read));
+                          return;
+                        },
+                        icon: testing
+                            ? SizedBox.square(
+                                dimension: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: theme.colorScheme.primary,
+                                ),
+                              )
+                            : GlyphIcon(
+                                AppGlyphs.bolt,
+                                size: 18,
+                                // Lit while the list keeps measuring itself. In the network mode
+                                // the engine always times its nodes, so the bolt is always lit
+                                // there: it opens the period menu, it is not an off switch.
+                                color: (autoPing.enabled || mode != Mode.global)
+                                    ? const Color(0xFF00F5A0)
+                                    : theme.colorScheme.onSurfaceVariant
+                                          .withValues(alpha: 0.4),
+                              ),
+                      ),
+                    );
+                  },
+                ),
+                if (system.isTV)
+                  IconButton(
+                    key: const ValueKey('tv-auto-ping-period'),
+                    tooltip: context.appLocalizations.autoPingPeriod,
+                    onPressed: () {
+                      HapticFeedback.heavyImpact();
+                      unawaited(_showAutoPingPeriod(context, ref));
+                    },
+                    icon: const GlyphIcon(AppGlyphs.wrench, size: 18),
+                  ),
+              ],
+            );
+          },
         ),
         // One line, not a tooltip: a phone has to say why a control does not move without
         // being long-pressed first. Two lines at most, so a long reason cannot push the list
         // off the dashboard.
-        if (shownReason.isNotEmpty)
+        if (ref.watch(delayRunMessageProvider).isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(left: 4, top: 2),
+            padding: const EdgeInsets.only(top: 4),
             child: Text(
-              shownReason,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
+              'Замер: ${ref.watch(delayRunMessageProvider)}',
+              style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.error,
               ),
             ),
@@ -1219,10 +1588,31 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
 /// The working screen's server list: a group strip with arrows (network mode only),
 /// a tinted row for the chosen server, name left and delay right.
 class PortalServerList extends ConsumerStatefulWidget {
-  const PortalServerList({super.key});
+  const PortalServerList({super.key, this.showFilterStrip = true});
+
+  /// Wide dashboard pins this strip above the vertically scrolling rows.
+  final bool showFilterStrip;
 
   @override
   ConsumerState<PortalServerList> createState() => _PortalServerListState();
+}
+
+class PortalFilterStrip extends ConsumerWidget {
+  const PortalFilterStrip({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(patchClashConfigProvider.select((s) => s.mode)) ==
+        Mode.global) {
+      return const SizedBox.shrink();
+    }
+    final engine = ref.watch(groupsProvider);
+    final groups = engine.isNotEmpty
+        ? engine
+        : (ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]);
+    if (groups.isEmpty) return const SizedBox.shrink();
+    return _FilterStripEnter(child: const _GroupStrip());
+  }
 }
 
 class _PortalServerListState extends ConsumerState<PortalServerList> {
@@ -1237,9 +1627,19 @@ class _PortalServerListState extends ConsumerState<PortalServerList> {
     final theme = Theme.of(context);
     final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
     final simple = mode == Mode.global;
+    final childFormat =
+        simple &&
+        ref.watch(portalProfileSlotsProvider).simpleProfileFormat ==
+            SimplePortalFormat.xray;
     final filters = ref.watch(portalFiltersProvider);
+    // The engine is the live source of the groups; before its first answer on a cold start
+    // the profile's own file already names the same filters, so the strip shows at once.
+    final engineGroups = ref.watch(groupsProvider);
+    final allGroups = engineGroups.isNotEmpty
+        ? engineGroups
+        : (ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]);
     final groups = portalVisibleGroups(
-      ref.watch(groupsProvider),
+      allGroups,
       filters.hidden,
       filters.order,
     );
@@ -1258,15 +1658,14 @@ class _PortalServerListState extends ConsumerState<PortalServerList> {
       // A bump, not a reset: the sweep that was running must not take the next number and
       // believe it is current again.
       ref.read(tcpDelayProvider.notifier).cancelSweep();
-      ref.read(engineDelayProvider.notifier).cancelSweep();
       commonPrint.log('portal test: sweep cancelled, mode is now ${next.name}');
     });
     ref.listen(currentProfileIdProvider, (previous, next) {
       if (previous == next) return;
-      // Another subscription: its rows, their dates and the sweep in flight are not this
-      // profile's answers.
+      // Held groups belong to the old subscription even when they have the right core.
+      _heldEngine = null;
+      _heldChild = null;
       ref.read(tcpDelayProvider.notifier).resetForProfile();
-      ref.read(engineDelayProvider.notifier).resetForProfile();
     });
     ref.listen(xrayServersProvider, (previous, next) {
       final servers = next.value;
@@ -1284,25 +1683,24 @@ class _PortalServerListState extends ConsumerState<PortalServerList> {
       if (next.isEmpty) return;
       // This listener is the engine's own feed (`groupsProvider` answers only from the engine),
       // so what it writes is engine rows by construction — no conditions needed, and none that
-      // could delay a cache a mode switch wants to draw from immediately.
-      final group =
-          next.where((g) => g.name == groupName).firstOrNull ?? next.first;
-      ref
-          .read(portalEngineRowsProvider.notifier)
-          .remember(
-            profileId: '${ref.read(currentProfileIdProvider) ?? ''}',
-            group: group,
-          );
+      // could delay a cache a mode switch wants to draw from immediately. Every group is
+      // remembered under its own name, so a filter chosen while the portal is closed still
+      // finds its own members instead of the main group's.
+      final profileId = '${ref.read(currentProfileIdProvider) ?? ''}';
+      final notifier = ref.read(portalEngineRowsProvider.notifier);
+      for (final group in next) {
+        notifier.remember(profileId: profileId, group: group);
+      }
     });
     // The simple portal is driven by the child, whose build of the same subscription names
     // its own servers; the network mode draws the engine's. Each mode's rows come from its
     // own source, and from no other.
-    final xrayServers = simple
+    final xrayServers = childFormat
         ? (ref.watch(xrayServersProvider).value ?? const <XrayServerConfig>[])
         : const <XrayServerConfig>[];
     final shown = _portalShown(
       ref,
-      simple: simple,
+      simple: childFormat,
       groups: groups,
       groupName: groupName,
       heldEngine: _heldEngine,
@@ -1416,10 +1814,13 @@ class _PortalServerListState extends ConsumerState<PortalServerList> {
         final engineDelays = ref.watch(engineDelayProvider);
         final ranks = <String, int>{};
         for (final proxy in members) {
+          // The newest number, not the oldest: a trail is newest first, and ranking by its last
+          // slot sorted every row by the measurement it was about to forget.
           final value = xrayServerByName.containsKey(proxy.name)
-              ? xrayDelays[proxy.name]
-              : engineDelays[proxy.name] ??
-                    ref.read(delayProvider(proxyName: proxy.name));
+              ? newestDelay(xrayDelays[proxy.name])
+              : engineDelays.containsKey(proxy.name)
+              ? newestDelay(engineDelays[proxy.name])
+              : ref.read(delayProvider(proxyName: proxy.name));
           // -1 is mihomo's timeout marker, not a fast server.
           ranks[proxy.name] = value == null || value <= 0 ? 1 << 30 : value;
         }
@@ -1431,48 +1832,45 @@ class _PortalServerListState extends ConsumerState<PortalServerList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Measures the servers of this list once, from a lifecycle method: a build pass is
-        // not the place to start work, and a rebuild is not a reason to start it again.
-        _TcpDelaySweep(
-          servers: xrayServers,
-          engineProxies: simple ? const <Proxy>[] : members,
-          simple: simple,
-          wasRunning:
-              portalRuntime.status.value.active &&
-              portalRuntime.status.value.owner ==
-                  (simple ? PortalOwner.xray : PortalOwner.mihomo),
-        ),
+        // OFF FOR THIS RELEASE: the automatic measurement is disabled, the code is kept.
+        //
+        // It measured on a timer whether or not anybody was reading the numbers, and on a phone
+        // that is the battery. What stays is the deliberate one: holding a row times that row.
+        //
+        // _TcpDelaySweep(
+        //   servers: xrayServers,
+        //   engineProxies: simple ? const <Proxy>[] : members,
+        //   simple: simple,
+        //   wasRunning:
+        //       portalRuntime.status.value.active &&
+        //       portalRuntime.status.value.owner ==
+        //           (simple ? PortalOwner.xray : PortalOwner.mihomo),
+        // ),
         // The filter strip belongs to the engine's rules. In the simple portal the list is
-        // the second core's own servers, so there are no filters to show.
-        if (!simple && xrayServers.isEmpty && groups.length > 1)
-          const _GroupStrip(),
-        if (!simple && groups.length == 1)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Text(
-              group.name,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
+        // the second core's own servers, so there are no filters to show. The strip (and its
+        // editor button) stays for a single tile too: one tile still needs its editor reachable.
+        if (widget.showFilterStrip &&
+            !simple &&
+            xrayServers.isEmpty &&
+            groups.isNotEmpty)
+          _FilterStripEnter(child: const _GroupStrip()),
         for (final (index, proxy) in members.indexed)
           _ServerEnter(
+            // The key names the mode as well as the row: without it the widget state survives a
+            // switch, every row stays "already shown", and the wave never plays on the one
+            // occasion it exists for.
+            key: ValueKey('${simple ? 'xray' : 'engine'}:${proxy.name}'),
             // The list arrives from the top, one row after another, so a switch reads as the
             // new list replacing the old one rather than as something being pressed in it.
             index: index,
             child: _ServerRow(
-            group: group,
-            proxy: proxy,
-            selected: selectedName == proxy.name,
-            // Present only on the child's list: the row then knows a tap starts that node
-            // instead of asking the engine for a proxy it does not have.
-            xrayServer: xrayServerByName[proxy.name],
-            // A row is timed by this process only when it is the child's server. The engine's
-            // rows carry its own delay, which is a proxied measurement; a handshake to an
-            // engine node's name from here would resolve to the engine's fake-IP.
-            tcpHost: xrayServerByName[proxy.name]?.address ?? '',
-            tcpPort: xrayServerByName[proxy.name]?.port ?? 0,
+              group: group,
+              proxy: proxy,
+              selected: selectedName == proxy.name,
+              // Present only on the child's list: the row then knows a tap starts that node
+              // instead of asking the engine for a proxy it does not have.
+              xrayServer: xrayServerByName[proxy.name],
+              // Only the child's rows use its forced-outbound measurement process.
             ),
           ),
       ],
@@ -1480,9 +1878,54 @@ class _PortalServerListState extends ConsumerState<PortalServerList> {
   }
 }
 
+/// Whether the rows arrive one after another.
+///
+/// Always true. The wave is the list saying "this is a new list", and it has nothing to do with
+/// whether anything measures the rows — switching it off with the sweep was a mistake.
+const serverEnterEnabled = true;
+
+/// The filter strip's arrival: it slides down from above as it appears, the same beat the rows
+/// below come in on. The strip is the network mode's own control — its entrance is what shows
+/// the owner that switching the mode turned a new control on.
+class _FilterStripEnter extends StatefulWidget {
+  const _FilterStripEnter({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_FilterStripEnter> createState() => _FilterStripEnterState();
+}
+
+class _FilterStripEnterState extends State<_FilterStripEnter> {
+  bool _shown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _shown = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSlide(
+      offset: _shown ? Offset.zero : const Offset(0, -0.35),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      child: AnimatedOpacity(
+        opacity: _shown ? 1 : 0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 /// A row's arrival: nothing, then a short fade and a 10 pt rise, one row after the previous.
 class _ServerEnter extends StatefulWidget {
-  const _ServerEnter({required this.index, required this.child});
+  const _ServerEnter({super.key, required this.index, required this.child});
 
   final int index;
   final Widget child;
@@ -1504,6 +1947,12 @@ class _ServerEnterState extends State<_ServerEnter> {
   @override
   void initState() {
     super.initState();
+    // OFF FOR THIS RELEASE: the rows arrive at once. The wave is the code below, kept and not
+    // run — a list that fades in row by row looked like the app thinking on every switch.
+    if (!serverEnterEnabled) {
+      _shown = true;
+      return;
+    }
     final delay = _ServerEnter.delayFor(widget.index);
     if (delay == Duration.zero) {
       _shown = true;
@@ -1514,6 +1963,7 @@ class _ServerEnterState extends State<_ServerEnter> {
     });
   }
 
+  @override
   @override
   Widget build(BuildContext context) {
     return AnimatedOpacity(
@@ -1556,15 +2006,18 @@ Future<PortalRuntimeAnswer> _restartChildOn(
       if (item.port > 0) item,
   ];
   final document = servers.any((item) => item.name == server.name)
-      ? portalChildDocument(
+      ? portalRestartChildDocument(
           servers,
           selected: server.name,
+          probeUrl: ref.read(appSettingProvider).testUrl,
           probeInterval: ref.read(autoPingProvider).enabled
               ? ref.read(autoPingProvider).interval
               : null,
         )
       : jsonEncode(server.config);
-  final started = await portalRuntime.startChild(document);
+  final started = system.isAndroid
+      ? await portalRuntime.startChild(document)
+      : await _startDesktopChild(document);
   if (started.ok) {
     commonPrint.log('xray is reading the tunnel on ${server.name}');
     return started;
@@ -1574,6 +2027,17 @@ Future<PortalRuntimeAnswer> _restartChildOn(
     logLevel: LogLevel.warning,
   );
   return started;
+}
+
+/// Starts the desktop's child process for a switch. The phone runs the child inside the app;
+/// a desktop runs it as the xray binary, exactly as the first open does.
+Future<PortalRuntimeAnswer> _startDesktopChild(String document) async {
+  final ok = await DesktopXrayChild.start(document);
+  return PortalRuntimeAnswer(
+    ok: ok,
+    status: portalRuntime.status.value,
+    reason: ok ? '' : 'the portal core could not start',
+  );
 }
 
 /// Starts the child for a row the owner tapped, and says what happened when it refuses.
@@ -1667,24 +2131,10 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   /// Tags the core reported that this list cannot name, reported once each.
   final Set<String> _unknownTags = <String>{};
 
-  /// The clock that reads the child core's own numbers. Reading is free, measuring is not: the
-  /// core times every node itself on the owner's period, and this only asks what it has.
-  Timer? _reading;
-
   @override
   void initState() {
     super.initState();
     _start();
-    _reading = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!mounted) return;
-      unawaited(_readObservatory());
-    });
-  }
-
-  @override
-  void dispose() {
-    _reading?.cancel();
-    super.dispose();
   }
 
   @override
@@ -1704,8 +2154,8 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
         .keys
         .any((name) => widget.servers.any((server) => server.name == name));
     if (answered) return;
-    await _testDelayWithChild(
-      ref,
+    await testDelayWithChild(
+      ref.read,
       widget.servers,
       wasRunning: widget.wasRunning,
     );
@@ -1793,13 +2243,7 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
       // for: read first, and only lift a measurement core when there is no portal to read from.
       unawaited(_readOrSweep());
     } else {
-      unawaited(
-        _testDelayWithEngine(
-          ref,
-          widget.engineProxies,
-          wasRunning: widget.wasRunning,
-        ),
-      );
+      unawaited(testDelayWithEngine(ref.read, widget.engineProxies));
     }
   }
 
@@ -1810,192 +2254,348 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
 /// Waits until the engine reports a running proxy, so the first test is not queued into a
 /// core that has not applied its config yet.
 
-/// Runs a delay test, opening the engine for it when the portal is closed.
-///
-/// The engine answers a delay test for any proxy in its applied config, but it needs to be
-/// running to have that config and to reach the nodes. So a closed portal is opened for the
-/// duration of the test, without any of the portal's own animation or state, and closed
-/// again afterwards. If the portal was already open, nothing is toggled.
-Future<void> _testDelayWithEngine(
-  WidgetRef ref,
+/// One dashboard press requests Mihomo's own full provider health check. The
+/// native delay watcher owns every result; this call never writes a delay or
+/// changes the tunnel's running state.
+Future<void> forceMihomoUrlTest(ProviderReader read) async {
+  if (read(patchClashConfigProvider).mode != Mode.rule) return;
+  final message = read(delayRunMessageProvider.notifier);
+  final progress = read(nativeForceCountProvider.notifier);
+  message.set('');
+  progress.begin();
+  try {
+    // The tour advances when transport sends the request, not on a stale result.
+    if (!await read(coreHandlerProvider).forceNativeUrlTest(
+      onSent: () => TutorialBus.fire(TutorialEvent.pingAllStarted),
+    )) {
+      message.set(currentAppLocalizations.delayFailed);
+    }
+  } catch (error) {
+    commonPrint.log(
+      'native URLTest request failed: $error',
+      logLevel: LogLevel.warning,
+    );
+    message.set(currentAppLocalizations.delayFailed);
+  } finally {
+    progress.finish();
+  }
+}
+
+/// A delay sweep must never overlap another: a measurement started over one in flight
+/// cancels the first one's dials and restarts the core, so the numbers never land. Every
+/// legacy shade/child sweep waits its turn on this tail.
+Future<void> _sweepTail = Future.value();
+
+Future<void> _exclusiveSweep(Future<void> Function() body) {
+  final turn = _sweepTail.then((_) => body());
+  // A failed turn must not poison the tail for the one behind it.
+  _sweepTail = turn.then((_) {}, onError: (_) {});
+  return turn;
+}
+
+/// Only the applied Mihomo core measures network-mode rows. A single row
+/// calls its native URLTest; a filter uses Mihomo's native group URLTest; a list
+/// opening requests one native provider check, never a host-side node sweep.
+/// The core's physical history records are the only source of three-slot values.
+Future<void> testDelayWithEngine(
+  ProviderReader read,
   List<Proxy> proxies, {
   String? testUrl,
-  required bool wasRunning,
   bool force = false,
 }) async {
-  if (proxies.isEmpty) return;
-  // Two minutes of a row's own number is good enough: a mode switch fills the gaps instead
-  // of re-measuring a list it had just finished.
-  final delay = ref.read(engineDelayProvider.notifier);
-  final stale = [
+  if (proxies.isEmpty || read(patchClashConfigProvider).mode != Mode.rule) {
+    return;
+  }
+  final delay = read(engineDelayProvider.notifier);
+  final pending = [
     for (final proxy in proxies)
       if (delay.ledger.needsMeasurement(proxy.name, force: force)) proxy,
   ];
-  if (stale.isEmpty) {
-    commonPrint.log(
-      'portal test: every engine row was measured within '
-      '${_delayFreshness.inMinutes} minutes, nothing to do',
-    );
-    return;
-  }
-  if (wasRunning) {
-    await ref.read(proxiesActionProvider.notifier).delayTest(stale, testUrl);
-    // The engine answers into its own map; the rows' numbers are taken from there, and each
-    // answer is stamped so a switch back does not ask again.
-    for (final proxy in stale) {
-      final value = ref.read(delayProvider(proxyName: proxy.name));
-      delay.record(proxy.name, (value != null && value > 0) ? value : null);
+  if (pending.isEmpty) return;
+  final names = {for (final proxy in pending) proxy.name};
+  read(delayBusyProvider.notifier).addAll(names);
+  final profileId = read(currentProfileIdProvider);
+  try {
+    final core = read(coreHandlerProvider);
+    if (pending.length != 1) {
+      if (!await core.forceNativeUrlTest()) {
+        read(
+          delayRunMessageProvider.notifier,
+        ).set(currentAppLocalizations.delayFailed);
+      }
+      return;
     }
-    commonPrint.log(
-      'portal test: engine sweep rows=${stale.length}/${proxies.length} '
-      'kept_open=yes',
+    final proxy = pending.single;
+    if (read(groupsProvider).getGroup(proxy.name) != null) {
+      // The core determines this filter's members and preserves a manual pin.
+      final result = await core.forceNativeUrlTestGroup(proxy.name);
+      if (!result.measured) {
+        read(
+          delayRunMessageProvider.notifier,
+        ).set(currentAppLocalizations.delayFailed);
+      }
+      return;
+    }
+    final url = read(realTestUrlProvider(testUrl));
+    final measured = await core.getDelay(
+      url,
+      proxy.name,
+      Duration(milliseconds: read(appSettingProvider).delayTestTimeout),
     );
-    return;
+    if (measured == null ||
+        measured.recordId == null ||
+        measured.recordId!.isEmpty) {
+      read(
+        delayRunMessageProvider.notifier,
+      ).set(currentAppLocalizations.delayFailed);
+      return;
+    }
+    // An RPC reply and the asynchronous history watcher may describe the same
+    // physical record. The scope/record-ID sink deduplicates that echo.
+    if (read(currentProfileIdProvider) != profileId ||
+        read(patchClashConfigProvider).mode != Mode.rule)
+      return;
+    if (read(portalDelayReportsProvider.notifier).report(measured)) {
+      read(proxiesActionProvider.notifier).setDelay(measured);
+    }
+  } catch (error) {
+    commonPrint.log(
+      'native Mihomo delay request failed: $error',
+      logLevel: LogLevel.warning,
+    );
+    read(
+      delayRunMessageProvider.notifier,
+    ).set(currentAppLocalizations.delayFailed);
+  } finally {
+    read(delayBusyProvider.notifier).removeAll(names);
   }
-  // The core is not running, so there is nothing to time: the engine times its own nodes while
-  // it runs, and auto-ping is what keeps it running. This function never raises a tunnel — a
-  // measurement that opens and closes the portal is a measurement the owner did not ask for,
-  // and the portal closing under a working connection is what that looks like from outside.
-  commonPrint.log(
-    'portal test: the engine is not running, nothing to measure',
-  );
-  return;
 }
 
 /// and the core is told to stop.
-Future<void> _testDelayWithChild(
-  WidgetRef ref,
+Future<void> testDelayWithChild(
+  ProviderReader read,
   List<XrayServerConfig> servers, {
   required bool wasRunning,
   bool force = false,
-}) async {
-  if (servers.isEmpty) return;
+  void Function()? onRequest,
+}) {
+  if (servers.isEmpty) {
+    commonPrint.log(
+      'portal test: the simple portal has no servers to measure '
+      '(profile carries none)',
+      logLevel: LogLevel.warning,
+    );
+    read(delayRunMessageProvider.notifier).set('в подписке нет серверов Xray');
+    return Future.value();
+  }
+  if (system.isDesktop &&
+      servers.length > 1 &&
+      servers.any((s) => xrayBalancerTag(s.config) != null)) {
+    // A balancer is measured through its members, which the measurement document now carries
+    // beside the ordinary nodes: one instance for the whole press, not one per balancer.
+    commonPrint.log(
+      'portal test: ${servers.where((s) => xrayBalancerTag(s.config) != null).length} '
+      'balancer(s) measured in the same document as the rest of the list',
+    );
+  }
   final measure = measureConfig(servers);
-  if (measure.entries.isEmpty) return;
-  final delay = ref.read(tcpDelayProvider.notifier);
-  final url = ref.read(appSettingProvider).testUrl;
-  final watch = Stopwatch()..start();
+  if (measure.entries.isEmpty) {
+    commonPrint.log(
+      'portal test: the simple portal has servers but no measurable addresses',
+      logLevel: LogLevel.warning,
+    );
+    return Future.value();
+  }
+  final delay = read(tcpDelayProvider.notifier);
   // Rows measured less than a minute ago are not asked again: a mode switch is a reason to
   // fill the gaps, not to spend the phone's traffic on numbers that are still true.
   // A press of the test button measures everything in front of the owner: the two-minute
   // window is for the automatic sweep at launch and after a switch, not for a deliberate press.
-  final stale = [
+  final pending = [
     for (final entry in measure.entries)
       if (delay.ledger.needsMeasurement(entry.name, force: force)) entry,
   ];
-  if (stale.isEmpty) {
+  if (pending.isEmpty) {
     commonPrint.log(
       'portal test: every row was measured within '
       '${_delayFreshness.inMinutes} minutes, nothing to do',
     );
-    return;
+    return Future.value();
   }
-  final sweep = delay.beginSweep(Mode.global);
-  for (final entry in stale) {
-    delay.record(entry.name, null);
-  }
-  var measured = 0;
-  var failure = '';
-  // What the owner can see: a sweep of the whole list would spend its first seconds on nodes
-  // that are scrolled out of sight. The filter is the app's own, and the list already draws
-  // only what it passes.
-  final visible = _visibleServerNames(ref);
-  try {
-    for (var index = 0; index < stale.length; index += _sweepChunk) {
-      // A newer sweep — a mode switch, a tap on the other list — owns the map from here.
-      if (!delay.isCurrentSweep(sweep, Mode.global)) {
-        failure = 'cancelled';
-        break;
-      }
-      if (watch.elapsed > _sweepDeadline) {
-        failure = 'deadline';
-        break;
-      }
-      final chunk = stale.skip(index).take(_sweepChunk).toList();
-      // The same sweep, asked of whichever core owns it: the phone runs it inside the app,
-      // a desktop runs it in the child's own binary under the `measure` subcommand. One
-      // implementation, one set of numbers.
-      final answer = system.isAndroid
-          ? await portalRuntime.startMeasure(
+  // The rows that are about to be asked show a turning indicator, not a dash: an empty number
+  // reads as "no answer", and these have not been asked yet. Marked at the press so the
+  // spinner shows even while the queue drains ahead of it.
+  read(
+    delayBusyProvider.notifier,
+  ).addAll([for (final entry in pending) entry.name]);
+  return _exclusiveSweep(() async {
+    final url = read(appSettingProvider).testUrl;
+    final watch = Stopwatch()..start();
+    final sweep = delay.beginSweep(Mode.global);
+    var measured = 0;
+    final counted = <String>{};
+    // A group row owns several tags and may straddle two requests; the row keeps the best
+    // answer it has seen in the whole sweep, not the last one.
+    final tally = <String, int?>{};
+    var failure = '';
+    // One desktop process gets one four-dial round. Four processes run concurrently, so a
+    // stalled round cannot erase completed batches and 26 rows take roughly two rounds.
+    final chunkWidth = system.isDesktop ? _sweepChunkDesktop : _sweepChunk;
+    final desktopAnswers =
+        <int, Future<({bool ok, String message, String rows})>>{};
+    var nextDesktopIndex = 0;
+    // What the owner can see: a sweep of the whole list would spend its first seconds on nodes
+    // that are scrolled out of sight. The filter is the app's own, and the list already draws
+    // only what it passes.
+    final visible = _visibleServerNames(read);
+    // The sweep now owns the turn and is about to dispatch the first measurement request.
+    // Whoever asked to be told on a real request (the tour's bolt) is told here, once the
+    // queue has drained to this sweep — never while a previous sweep still occupies the core.
+    onRequest?.call();
+    try {
+      for (var index = 0; index < pending.length; index += chunkWidth) {
+        // A newer sweep — a mode switch, a tap on the other list — owns the map from here.
+        if (!delay.isCurrentSweep(sweep, Mode.global)) {
+          failure = 'cancelled';
+          break;
+        }
+        if (watch.elapsed > _sweepDeadline) {
+          failure = 'deadline';
+          break;
+        }
+        final chunk = pending.skip(index).take(chunkWidth).toList();
+        if (system.isDesktop) {
+          while (desktopAnswers.length < _sweepDesktopProcesses &&
+              nextDesktopIndex < pending.length) {
+            final start = nextDesktopIndex;
+            final batch = pending.skip(start).take(chunkWidth).toList();
+            desktopAnswers[start] = DesktopXrayChild.measure(
               config: measure.config,
-              tags: jsonEncode([for (final entry in chunk) entry.tag]),
-              url: url,
-              timeoutMs: _sweepTimeoutMs,
-              limit: _sweepWorkers,
-            )
-          : await DesktopXrayChild.measure(
-              config: measure.config,
-              tags: [for (final entry in chunk) entry.tag],
+              tags: [for (final entry in batch) entry.tag],
               url: url,
               timeoutMs: _sweepTimeoutMs,
             );
-      if (!delay.isCurrentSweep(sweep, Mode.global)) {
-        failure = 'cancelled';
-        break;
-      }
-      if (!answer.ok) {
-        failure = answer.message;
-        commonPrint.log(
-          'portal test: the sweep did not run${failure.isEmpty ? '' : ': $failure'}',
-          logLevel: LogLevel.warning,
-        );
-        break;
-      }
-      failure = measuredError(answer.rows);
-      final byTag = {
-        for (final row in parseMeasured(answer.rows)) row.tag: row,
-      };
-      for (final entry in chunk) {
-        final row = byTag[entry.tag];
-        if (row == null) continue;
-        // A name the list is not drawing keeps its number (it is a fact about the node) but
-        // is not counted as what the owner asked for.
-        delay.record(entry.name, row.delay);
-        if (row.delay != null) {
-          measured++;
-        } else if (row.error.isNotEmpty) {
-          commonPrint.log('portal delay ${entry.name}: ${row.error}');
+            nextDesktopIndex += chunkWidth;
+          }
+        }
+        // The same sweep, asked of whichever core owns it: the phone runs it inside the app,
+        // a desktop runs it in the child's own binary under the `measure` subcommand. One
+        // implementation, one set of numbers.
+        // The native call is bounded here as well: a measurement that never answers must not leave
+        // the rows spinning for ever — the owner has to see either a number or a reason.
+        const answerBudget = Duration(seconds: 45);
+        final answer = system.isAndroid
+            ? await portalRuntime
+                  .startMeasure(
+                    config: measure.config,
+                    tags: jsonEncode([for (final entry in chunk) entry.tag]),
+                    url: url,
+                    timeoutMs: _sweepTimeoutMs,
+                    limit: _sweepWorkers,
+                  )
+                  .timeout(
+                    answerBudget,
+                    onTimeout: () {
+                      commonPrint.log(
+                        'portal test: the core did not answer in 45s',
+                        logLevel: LogLevel.warning,
+                      );
+                      return (
+                        ok: false,
+                        message: 'ядро не ответило за 45 с',
+                        rows: '',
+                      );
+                    },
+                  )
+            : await desktopAnswers.remove(index)!;
+        if (!delay.isCurrentSweep(sweep, Mode.global)) {
+          failure = 'cancelled';
+          break;
+        }
+        if (!answer.ok) {
+          failure = answer.message;
+          commonPrint.log(
+            'portal test: the sweep did not run${failure.isEmpty ? '' : ': $failure'}',
+            logLevel: LogLevel.warning,
+          );
+          read(delayRunMessageProvider.notifier).set(failure);
+          continue;
+        }
+        final rowError = measuredError(answer.rows);
+        if (rowError.isNotEmpty) failure = rowError;
+        final rows = parseMeasured(answer.rows);
+        final byName = bestMeasured(chunk, rows);
+        final byTag = {for (final row in rows) row.tag: row};
+        for (final entry in chunk) {
+          final row = byTag[entry.tag];
+          if (row != null && row.delay == null && row.error.isNotEmpty) {
+            commonPrint.log('portal delay ${entry.name}: ${row.error}');
+          }
+        }
+        mergeBest(tally, byName);
+        for (final name in byName.keys) {
+          final value = tally[name];
+          // A name the list is not drawing keeps its number (it is a fact about the node) but
+          // is not counted as what the owner asked for.
+          delay.record(name, value);
+          if (value != null && counted.add(name)) measured++;
         }
       }
-      if (failure.isNotEmpty) break;
+    } finally {
+      // A cancellation can happen with other desktop rounds already running. Their owned
+      // processes finish or are killed by measure's deadline before the sweep is released.
+      await Future.wait(desktopAnswers.values);
+      // Always: a spinner that outlives the run is a lie about work in progress.
+      read(
+        delayBusyProvider.notifier,
+      ).removeAll([for (final entry in pending) entry.name]);
+      await portalRuntime.stopMeasure();
+      // Nothing to clear: the identifier only grows, so a sweep that has been superseded can
+      // never look current again.
+      watch.stop();
+      commonPrint.log(
+        'portal test: sweep rows=${pending.length}/${measure.entries.length} measured=$measured '
+        'visible=${visible.length} kept_open=${wasRunning ? 'yes' : 'no'} '
+        'duration_ms=${watch.elapsedMilliseconds}'
+        '${failure.isEmpty ? '' : ' error=$failure'}',
+      );
+      unawaited(
+        portalRuntime.noteTest(
+          mode: 'global',
+          raised: 'none',
+          durationMs: watch.elapsedMilliseconds,
+          stoppedAfter: false,
+          detail:
+              'rows=${pending.length}/${measure.entries.length} measured=$measured'
+              ' visible=${visible.length}'
+              '${failure.isEmpty ? '' : ' error=$failure'}',
+        ),
+      );
     }
-  } finally {
-    await portalRuntime.stopMeasure();
-    // Nothing to clear: the identifier only grows, so a sweep that has been superseded can
-    // never look current again.
-    watch.stop();
-    commonPrint.log(
-      'portal test: sweep rows=${stale.length}/${measure.entries.length} measured=$measured '
-      'visible=${visible.length} kept_open=${wasRunning ? 'yes' : 'no'} '
-      'duration_ms=${watch.elapsedMilliseconds}'
-      '${failure.isEmpty ? '' : ' error=$failure'}',
-    );
-    unawaited(
-      portalRuntime.noteTest(
-        mode: 'global',
-        raised: 'none',
-        durationMs: watch.elapsedMilliseconds,
-        stoppedAfter: false,
-        detail:
-            'rows=${stale.length}/${measure.entries.length} measured=$measured'
-            ' visible=${visible.length}'
-            '${failure.isEmpty ? '' : ' error=$failure'}',
-      ),
-    );
-  }
+  });
 }
 
 /// The auto-ping period, chosen by the owner.
 ///
 /// Short periods are a real cost on a VPN app — every node is asked in every period, and the
 /// battery is the price — so the choices are bounded, and the sentence under them says why the
-/// short ones are the expensive ones.
+/// short ones are the expensive ones. The phone's shortest stop is also the one that asks first:
+/// thirty seconds wakes the radio twice as often as a minute, so the dialog gets the owner's
+/// answer before it writes anything.
 Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
   final l10n = context.appLocalizations;
   final auto = ref.read(autoPingProvider.notifier);
+  final beforePeriod = auto.current;
   final simple =
       ref.read(patchClashConfigProvider.select((s) => s.mode)) == Mode.global;
-  // What "as in the subscription" would mean, read from the profile itself.
+  // Which stops exist is the platform's answer, not this dialog's: a phone's list starts at its
+  // floor, and it is the same list the state has already resolved the stored period against.
+  final mobile = ref.read(autoPingMobileProvider);
+  final stops = autoPingStopsFor(mobile: mobile);
+  // What "as in the subscription" would mean, read from the profile itself. That number is the
+  // provider's, not ours: it is not one of the stops, it is not rounded to one, and the phone's
+  // floor does not touch it — the groups that carry it are mihomo's, and the switch is only an
+  // override of them.
   final subscriptionInterval = simple
       ? null
       : ref.read(subscriptionPingIntervalProvider).value;
@@ -2003,6 +2603,8 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
     context: context,
     builder: (dialogContext) => _AutoPingPeriodDialog(
       simple: simple,
+      mobile: mobile,
+      stops: stops,
       subscriptionInterval: subscriptionInterval,
       initial: auto.current,
       onChanged: auto.apply,
@@ -2010,37 +2612,55 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
       onClose: () => Navigator.of(dialogContext).pop(),
     ),
   );
-  // The period lives in the document the child was started on, so a live core keeps the old
-  // one until it is restarted on the new. The tunnel is not rebuilt for this: the coordinator
-  // replaces the core that reads it, which is the same path a row tap takes.
+  if (!context.mounted) return;
+  final currentPeriod = auto.current;
+  final changed =
+      beforePeriod.enabled != currentPeriod.enabled ||
+      beforePeriod.interval != currentPeriod.interval ||
+      beforePeriod.asInSubscription != currentPeriod.asInSubscription;
+  if (!changed) return;
+
+  if (!simple) {
+    // RULES+OFF still keeps Mihomo warm without a TUN. An active core must
+    // receive the new in-memory profile now, not at the next mode switch.
+    if (!ref.read(initProvider) || ref.read(groupsProvider).isEmpty) return;
+    try {
+      final applied = await ref
+          .read(setupActionProvider.notifier)
+          .applyProfile(force: true);
+      if (!applied) {
+        ref.read(delayRunMessageProvider.notifier).set(l10n.delayFailed);
+      }
+    } catch (error) {
+      commonPrint.log(
+        'native interval reapply failed: $error',
+        logLevel: LogLevel.warning,
+      );
+      ref.read(delayRunMessageProvider.notifier).set(l10n.delayFailed);
+    }
+    return;
+  }
+  // Xray uses a child document on an active portal, not Mihomo's native timer.
   final status = ref.read(portalStatusProvider);
   if (status.active && status.owner == PortalOwner.xray) {
     unawaited(ref.read(setupActionProvider.notifier).reapplyPortalDocument());
   }
 }
 
-/// The stops of the period slider: off, then the owner's intervals.
-///
-/// Zero is not on this scale — "as often as never" is the off stop, not a number a core would be
-/// asked to check every zero seconds.
-const autoPingStops = <Duration>[
-  Duration(seconds: 60),
-  Duration(seconds: 90),
-  Duration(minutes: 2),
-  Duration(minutes: 3),
-  Duration(minutes: 4),
-  Duration(minutes: 5),
-];
-
 /// The period dialog: one slider with stops, one button for the subscription's own value.
 ///
-/// A list of rows asked the owner to read seven lines to answer one question; the slider answers
-/// it where his thumb already is, and the value under it says what he chose. The network mode
-/// adds "По умолчанию": pressed, it hands the number back to the subscription and the slider goes
-/// grey, because then the number is not his to move until he moves it again.
+/// A list of rows asked the owner to read a line per stop to answer one question; the slider
+/// answers it where his thumb already is, and the value under it says what he chose. The
+/// network mode adds "По умолчанию": pressed, it hands the number back to the subscription and
+/// the slider goes grey, because then the number is not his to move until he moves it again.
+///
+/// The stops are handed in rather than read here: a phone offers fewer of them, and the dialog
+/// has to draw the platform's list, not a list of its own.
 class _AutoPingPeriodDialog extends StatefulWidget {
   const _AutoPingPeriodDialog({
     required this.simple,
+    required this.mobile,
+    required this.stops,
     required this.subscriptionInterval,
     required this.initial,
     required this.onChanged,
@@ -2049,6 +2669,15 @@ class _AutoPingPeriodDialog extends StatefulWidget {
   });
 
   final bool simple;
+
+  /// Whether this is the phone's dialog, and so whether its shortest stop asks first.
+  final bool mobile;
+
+  /// Off, then the periods this platform offers, shortest first.
+  ///
+  /// Zero is not on the scale — "as often as never" is the off stop, not a number a core would be
+  /// asked to check every zero seconds.
+  final List<Duration> stops;
   final Duration? subscriptionInterval;
   final AutoPingState initial;
   final void Function({
@@ -2069,15 +2698,91 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
   late bool _default = widget.initial.asInSubscription && !widget.simple;
   late Duration _interval = widget.initial.interval;
 
+  /// A question is on screen; further drags wait for its answer.
+  bool _confirming = false;
+
   int get _stopIndex {
-    final index = autoPingStops.indexOf(_interval);
+    final index = widget.stops.indexOf(_interval);
     return index < 0 ? 0 : index;
+  }
+
+  /// Where a number that is not a stop rests on the slider.
+  ///
+  /// The subscription's own period is often not one of them — it is the provider's number, not
+  /// ours. The thumb has to sit somewhere while "По умолчанию" stands, so it sits on the nearest
+  /// stop; the sentence under the slider is what names the number really in force.
+  int _nearestStopIndex(Duration value) {
+    var best = 0;
+    for (var index = 1; index < widget.stops.length; index++) {
+      final distance = (widget.stops[index] - value).abs();
+      final bestDistance = (widget.stops[best] - value).abs();
+      if (distance < bestDistance) best = index;
+    }
+    return best;
   }
 
   /// Off has its own stop to the left of the shortest interval.
   double get _value => !_enabled ? 0.0 : 1.0 + _stopIndex;
 
-  double get _max => autoPingStops.length.toDouble();
+  double get _max => widget.stops.length.toDouble();
+
+  /// Takes a stop from the slider, asking first when the platform wants an answer.
+  ///
+  /// Nothing is written before the answer: the state, the stored setting and the timer all stay
+  /// on the previous period while the question is on screen. A rejected answer only closes the
+  /// question; the slider keeps drawing the period that is still in force.
+  void _chooseStop(int index) {
+    final interval = widget.stops[index];
+    final alreadyRunning = _enabled && !_default && _interval == interval;
+    if (!alreadyRunning &&
+        autoPingNeedsConfirmation(interval, mobile: widget.mobile)) {
+      unawaited(_askBeforeThirty(index));
+      return;
+    }
+    _commitStop(index);
+  }
+
+  /// Applies one stop after the owner has answered, if an answer was required.
+  Future<void> _askBeforeThirty(int index) async {
+    _confirming = true;
+    final accepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (confirmContext) {
+        final l10n = confirmContext.appLocalizations;
+        return AlertDialog(
+          scrollable: true,
+          content: Text(l10n.autoPingThirtyConfirm),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(confirmContext).pop(false),
+              child: Text(l10n.autoPingThirtyCancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(confirmContext).pop(true),
+              child: Text(l10n.autoPingThirtyAccept),
+            ),
+          ],
+        );
+      },
+    );
+    if (!mounted) return;
+    _confirming = false;
+    if (accepted == true) _commitStop(index);
+  }
+
+  void _commitStop(int index) {
+    setState(() {
+      _default = false;
+      _enabled = true;
+      _interval = widget.stops[index];
+    });
+    widget.onChanged(
+      enabled: true,
+      interval: widget.stops[index],
+      asInSubscription: false,
+    );
+  }
 
   /// The period that is actually in effect while "По умолчанию" stands.
   ///
@@ -2094,13 +2799,11 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
     final meta = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    // While "По умолчанию" stands the thumb sits on the subscription's period, so the control
-    // shows the number that is really in effect.
+    // While "По умолчанию" stands the thumb rests on the stop nearest the subscription's period,
+    // so the control shows the number that is really in effect — even when that number is not one
+    // of ours, which is the usual case.
     final value = _default
-        ? 1.0 +
-              (autoPingStops.indexOf(_effectiveSubscriptionPeriod) < 0
-                  ? 0
-                  : autoPingStops.indexOf(_effectiveSubscriptionPeriod))
+        ? 1.0 + _nearestStopIndex(_effectiveSubscriptionPeriod)
         : _value;
     return AlertDialog(
       title: Text(l10n.autoPingPeriod),
@@ -2138,6 +2841,7 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
               // "По умолчанию" stands the thumb sits on the subscription's own period, so the
               // control is never dead — and moving it is the whole act of overriding.
               onChanged: (next) {
+                if (_confirming) return;
                 if (next <= 0) {
                   setState(() {
                     _default = false;
@@ -2148,18 +2852,9 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
                 }
                 final index = (next - 1).round().clamp(
                   0,
-                  autoPingStops.length - 1,
+                  widget.stops.length - 1,
                 );
-                setState(() {
-                  _default = false;
-                  _enabled = true;
-                  _interval = autoPingStops[index];
-                });
-                widget.onChanged(
-                  enabled: true,
-                  interval: autoPingStops[index],
-                  asInSubscription: false,
-                );
+                _chooseStop(index);
               },
             ),
             Center(
@@ -2189,13 +2884,14 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
 }
 
 String _periodLabel(AppLocalizations l10n, Duration value) {
-  if (value.inSeconds < 60) return '${value.inSeconds} ${l10n.seconds}';
+  // The app already carries the plural forms of these two units, and a minute-long period used to
+  // read as "1 minutes" under the thumb — the first number a phone sees is exactly that one.
+  if (value.inSeconds < 60) return l10n.secondsCount(value.inSeconds);
   if (value.inSeconds % 60 == 0) {
-    return '${value.inMinutes} ${l10n.minutes}';
+    return l10n.profileMinutesFigure(value.inMinutes);
   }
   // 90 s and 150 s are the halves: written as «1.5 min» rather than a mixed unit nobody reads.
-  final half = value.inSeconds / 60;
-  return '$half ${l10n.minutes}';
+  return l10n.profileMinutesFigure(value.inSeconds / 60);
 }
 
 /// How long a measurement stays good enough to skip.
@@ -2208,6 +2904,10 @@ const _delayFreshness = Duration(minutes: 2);
 /// How many nodes one sweep call carries. Small enough that the first numbers land while the
 /// list is still being looked at, large enough that a 24-node subscription is three calls.
 const _sweepChunk = 6;
+
+/// A process handles exactly one round of four forced outbound dials.
+const _sweepChunkDesktop = 4;
+const _sweepDesktopProcesses = 4;
 
 /// Full-proxy probes at a time inside one call: Incy's own default, and the pool above which
 /// a handshake measures contention rather than the node.
@@ -2222,11 +2922,11 @@ const _sweepDeadline = Duration(seconds: 120);
 ///
 /// The sweep itself measures every node — a number is a fact about the node, not about the
 /// scroll position — and this only records how many of them the owner could see.
-List<String> _visibleServerNames(WidgetRef ref) {
-  final filters = ref.watch(portalFiltersProvider);
-  final group = ref.read(
+List<String> _visibleServerNames(ProviderReader read) {
+  final filters = read(portalFiltersProvider);
+  final group = read(
     portalChildRowsProvider,
-  )['${ref.read(currentProfileIdProvider) ?? ''}'];
+  )['${read(currentProfileIdProvider) ?? ''}'];
   final visible = portalGroupOfRows(group ?? const <PortalRow>[]);
   return [
     for (final proxy in visible.all)
@@ -2253,14 +2953,39 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
   void initState() {
     super.initState();
     _controller.addListener(_syncEdges);
+    tourResetTiles.addListener(_resetTiles);
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncEdges());
   }
 
   @override
   void dispose() {
     _controller.removeListener(_syncEdges);
+    tourResetTiles.removeListener(_resetTiles);
     _controller.dispose();
     super.dispose();
+  }
+
+  /// The tour swept the strip on its first page and now asks for the start back, so the page
+  /// that points at the first tile finds it on screen again.
+  void _resetTiles() {
+    if (!mounted || !_controller.hasClients) return;
+    _controller.animateTo(
+      0,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _cycleDisplay() {
+    AppHaptics.commit();
+    final offset = _controller.hasClients ? _controller.offset : 0.0;
+    ref.read(portalDisplayProvider.notifier).cycle();
+    TutorialBus.fire(TutorialEvent.chipDoubleTapped);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_controller.hasClients) return;
+      final max = _controller.position.maxScrollExtent;
+      _controller.jumpTo(offset.clamp(0.0, max));
+    });
   }
 
   void _syncEdges() {
@@ -2298,7 +3023,10 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
         ),
       );
     }
-    final allGroups = ref.watch(groupsProvider);
+    final engineGroups = ref.watch(groupsProvider);
+    final allGroups = engineGroups.isNotEmpty
+        ? engineGroups
+        : (ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]);
     final filters = ref.watch(portalFiltersProvider);
     final groups = portalVisibleGroups(
       allGroups,
@@ -2311,57 +3039,71 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
     final pendingByGroup = ref.watch(portalPendingProvider);
     final hint = theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7);
     return Row(
+      crossAxisAlignment: system.isTV
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
       children: [
         // Leftmost control of the strip: tap for the filter editor, hold for the
         // proxies dashboard. Sorting lives on its own button and is not repeated here.
-        GestureDetector(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            TutorialBus.fire(TutorialEvent.filtersOpened);
-            showPortalFilterEditor(context);
-          },
-          onLongPress: () {
-            HapticFeedback.mediumImpact();
-            Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const ProxiesView()));
-          },
-          child: Padding(
-            key: tutorialKeys[TutorialTarget.filters],
-            padding: const EdgeInsets.only(right: 6),
-            child: const GlyphIcon(AppGlyphs.sliders, size: 20),
+        Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              TutorialBus.fire(TutorialEvent.filtersOpened);
+              // The tour steps off the screen while the list is open, and comes back when it closes.
+              // The list is a route on this page's navigator, not the window's the tour is drawn
+              // in, so the page hands the way out over with the push.
+              tutorialScreenPushed(Navigator.of(context).pop);
+              unawaited(
+                showPortalFilterEditor(
+                  context,
+                ).whenComplete(tutorialScreenPopped),
+              );
+            },
+            onLongPress: () {
+              HapticFeedback.mediumImpact();
+              tutorialScreenPushed(
+                closeRootDestination(context, ref, PageLabel.proxies),
+              );
+              unawaited(
+                openRootDestination(
+                  context,
+                  ref,
+                  PageLabel.proxies,
+                  (_) => const ProxiesView(),
+                ).whenComplete(tutorialScreenPopped),
+              );
+            },
+            child: Padding(
+              key: tutorialKeys[TutorialTarget.filters],
+              padding: const EdgeInsets.only(right: 6),
+              child: const GlyphIcon(AppGlyphs.sliders, size: 20),
+            ),
           ),
         ),
-        SizedBox(
-          width: 18,
-          child: _canBack
-              ? GlyphIcon(AppGlyphs.chevronBack, size: 14, color: hint)
-              : null,
-        ),
+        if (!system.isTV)
+          SizedBox(
+            width: 18,
+            child: _canBack
+                ? GlyphIcon(AppGlyphs.chevronBack, size: 14, color: hint)
+                : null,
+          ),
         Expanded(
           child: GestureDetector(
-            onDoubleTap: () {
-              TutorialBus.fire(TutorialEvent.chipDoubleTapped);
-              // Changing the layout re-measures every chip; keep the strip where the
-              // user left it instead of snapping back to the first one.
-              final offset = _controller.hasClients ? _controller.offset : 0.0;
-              ref.read(portalDisplayProvider.notifier).cycle();
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (!_controller.hasClients) return;
-                final max = _controller.position.maxScrollExtent;
-                _controller.jumpTo(offset.clamp(0.0, max));
-              });
-            },
-            child: NotificationListener<ScrollMetricsNotification>(
-              onNotification: (_) {
-                _syncEdges();
+            onDoubleTap: system.isTV ? null : _cycleDisplay,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (notification) {
+                if (notification is ScrollStartNotification) {
+                  TutorialBus.fire(TutorialEvent.chipScrolled);
+                } else if (notification is ScrollMetricsNotification) {
+                  _syncEdges();
+                }
                 return false;
               },
-              child: SingleChildScrollView(
-                controller: _controller,
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
+              child: Builder(
+                builder: (context) {
+                  final tiles = <Widget>[
                     for (final (index, item) in groups.indexed)
                       Builder(
                         builder: (context) {
@@ -2374,6 +3116,89 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                           final bypassed =
                               bypassedNames.contains(item.name) ||
                               (_isBuiltinOutbound(item.now ?? '') && !picked);
+                          void activate() {
+                            HapticFeedback.selectionClick();
+                            ref
+                                .read(portalGroupProvider.notifier)
+                                .pick(item.name);
+                            // The tour counts a real state change, not a bare tap: a tile
+                            // already on a server (or a default-DIRECT tile with no fallback)
+                            // does not move. `activate` leaves no trace of a no-op, so read
+                            // the optimistic pending pick and the engine's selectedMap on both
+                            // sides of the call and fire only when one actually changed.
+                            final pendingBefore = ref.read(
+                              portalPendingProvider,
+                            )[item.name];
+                            final selectedBefore = ref.read(
+                              selectedMapProvider,
+                            )[item.name];
+                            ref
+                                .read(portalBypassProvider.notifier)
+                                .activate(ref, item);
+                            final pendingAfter = ref.read(
+                              portalPendingProvider,
+                            )[item.name];
+                            final selectedAfter = ref.read(
+                              selectedMapProvider,
+                            )[item.name];
+                            if (pendingAfter != pendingBefore ||
+                                selectedAfter != selectedBefore) {
+                              TutorialBus.fire(TutorialEvent.chipActivated);
+                            }
+                          }
+
+                          void onTileTap() {
+                            if (system.isTV) {
+                              HapticFeedback.selectionClick();
+                              ref
+                                  .read(portalGroupProvider.notifier)
+                                  .pick(item.name);
+                              final bypass = ref.read(
+                                portalBypassProvider.notifier,
+                              );
+                              if (bypassed) {
+                                bypass.activate(ref, item);
+                              } else {
+                                bypass.deactivate(ref, item);
+                              }
+                              return;
+                            }
+                            // The tap/hold lesson opens with a selection: the first tap on a
+                            // tile while that page is up only picks it, so the card can name
+                            // the gesture that changes the filter the owner just chose —
+                            // hold when it is on, tap when it is off. No route moves here,
+                            // and the page does not count it. The next tap is the enable,
+                            // exactly as it is outside the tour.
+                            if (tutorialTileLesson.value &&
+                                tutorialTilePicked.value?.name != item.name) {
+                              HapticFeedback.selectionClick();
+                              ref
+                                  .read(portalGroupProvider.notifier)
+                                  .pick(item.name);
+                              tutorialTilePicked.value = (
+                                name: item.name,
+                                on: !bypassed,
+                              );
+                              return;
+                            }
+                            // A first tap on an unselected filter only selects it: the chip
+                            // highlights and the group is stored, but the route does not move.
+                            // The next tap on that now-selected tile is the enable.
+                            if (item.name != active) {
+                              HapticFeedback.selectionClick();
+                              ref
+                                  .read(portalGroupProvider.notifier)
+                                  .pick(item.name);
+                              return;
+                            }
+                            // A tap enables and never disables, on touch and on a desktop
+                            // alike. Turning a filter off is the hold below. A tile already
+                            // on a server is a no-op: the repeated tap does not move it and
+                            // the tour must not hear a state change that did not happen.
+                            if (!bypassed) return;
+                            activate();
+                          }
+
                           return KeyedSubtree(
                             // The tour points at the first tile it can find.
                             key: index == 0
@@ -2384,111 +3209,124 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                                 horizontal: 3,
                               ),
                               child: GestureDetector(
-                                // Long press turns the filter into a bypass: the engine gets
-                                // DIRECT, the chip goes grey, nobody has to hunt for DIRECT
-                                // in the server list.
-                                onLongPress: () {
-                                  HapticFeedback.mediumImpact();
-                                  TutorialBus.fire(TutorialEvent.chipHeld);
-                                  ref
-                                      .read(portalBypassProvider.notifier)
-                                      .toggle(ref, item);
-                                },
-                                child: Opacity(
-                                  opacity: bypassed ? 0.45 : 1,
-                                  child: ChoiceChip(
-                                    showCheckmark: false,
-                                    // Five layouts, one row each: name, name+server,
-                                    // icon+server, icon. Everything centres by construction.
-                                    label: Builder(
-                                      builder: (context) {
-                                        // 0 name · 1 name+server · 2 name+server+icon ·
-                                        // 3 icon+server · 4 icon
-                                        final showIcon = display >= 2;
-                                        final showName = display <= 2;
-                                        final mark = SizedBox.square(
-                                          dimension: 16,
-                                          child: CommonTargetIcon(
-                                            src: item.icon,
-                                            fallback: GroupMonogram(item.name),
-                                          ),
-                                        );
-                                        // A bypassed filter has no server on screen at all:
-                                        // the user should see "nothing goes through here", not
-                                        // the word DIRECT.
-                                        // What the user just picked wins over what the engine
-                                        // has confirmed: the chip must name the chosen server
-                                        // in the same frame as the tap.
-                                        final server = bypassed
-                                            ? null
-                                            : (picked
-                                                  ? pendingByGroup[item.name]
-                                                  : item.now);
-                                        // Two storeys in every layout, all five of them: the filter on top,
-                                        // the server it answers with underneath. The five layouts then
-                                        // differ only in what the top storey carries — name, name+icon or the
-                                        // icon alone — so a chip never changes its height when the owner
-                                        // cycles the layout, and the answer is always in the same place.
-                                        final top = <Widget>[
-                                          if (showIcon) mark,
-                                          if (showIcon && showName)
-                                            const SizedBox(width: 6),
-                                          if (showName)
-                                            Flexible(
-                                              child: Text(
-                                                item.name,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                        ];
-                                        // No placeholder: a chip with no server simply has no second
-                                        // line. A dash would be a value the engine never gave.
-                                        final bottom =
-                                            server == null ||
-                                                server == item.name
-                                            ? null
-                                            : server;
-                                        return Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.center,
-                                          children: [
-                                            Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              children: top.isEmpty
-                                                  ? [mark]
-                                                  : top,
-                                            ),
-                                            if (bottom != null) ...[
-                                              const SizedBox(height: 1),
-                                              Text(
-                                                bottom,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .labelSmall
-                                                    ?.copyWith(
-                                                      color: Theme.of(context)
-                                                          .colorScheme
-                                                          .onSurfaceVariant,
-                                                    ),
-                                              ),
-                                            ],
-                                          ],
+                                // One gesture set everywhere but the TV: tap enables, a hold
+                                // disables, a double tap changes the layout.
+                                // The visual chip must not consume the tile's taps itself.
+                                behavior: HitTestBehavior.opaque,
+                                onTap: onTileTap,
+                                onDoubleTap: system.isTV ? null : _cycleDisplay,
+                                // Tapping enables, holding disables: the same on touch and on
+                                // a desktop. A TV switches with Select, so it has no hold.
+                                onLongPress: system.isTV
+                                    ? null
+                                    : () {
+                                        HapticFeedback.mediumImpact();
+                                        // A hold that leaves the tile already DIRECT is a
+                                        // no-op: the tour must not hear a state change that
+                                        // did not happen.
+                                        if (bypassed) return;
+                                        ref
+                                            .read(portalBypassProvider.notifier)
+                                            .deactivate(ref, item);
+                                        TutorialBus.fire(
+                                          TutorialEvent.chipHeld,
                                         );
                                       },
+                                child: IgnorePointer(
+                                  child: Opacity(
+                                    opacity: bypassed ? 0.45 : 1,
+                                    child: ChoiceChip(
+                                      showCheckmark: false,
+                                      // Three layouts, one row each: icon, icon+name, name.
+                                      // Everything centres by construction.
+                                      label: Builder(
+                                        builder: (context) {
+                                          // Three layouts: 0 icon · 1 icon+name · 2 name.
+                                          final showIcon = display <= 1;
+                                          final showName = display >= 1;
+                                          final mark = SizedBox.square(
+                                            dimension: 16,
+                                            child: CommonTargetIcon(
+                                              src: item.icon,
+                                              fallback: GroupMonogram(
+                                                item.name,
+                                              ),
+                                            ),
+                                          );
+                                          // A bypassed filter has no server on screen at all:
+                                          // the user should see "nothing goes through here", not
+                                          // the word DIRECT.
+                                          // What the user just picked wins over what the engine
+                                          // has confirmed: the chip must name the chosen server
+                                          // in the same frame as the tap.
+                                          final server = bypassed
+                                              ? null
+                                              : (picked
+                                                    ? pendingByGroup[item.name]
+                                                    : item.now);
+                                          // Two storeys in every layout, all five of them: the filter on top,
+                                          // the server it answers with underneath. The five layouts then
+                                          // differ only in what the top storey carries — name, name+icon or the
+                                          // icon alone — so a chip never changes its height when the owner
+                                          // cycles the layout, and the answer is always in the same place.
+                                          final top = <Widget>[
+                                            if (showIcon) mark,
+                                            if (showIcon && showName)
+                                              const SizedBox(width: 6),
+                                            if (showName)
+                                              Flexible(
+                                                child: Text(
+                                                  item.name,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                          ];
+                                          // No placeholder: a chip with no server simply has no second
+                                          // line. A dash would be a value the engine never gave.
+                                          final bottom =
+                                              server == null ||
+                                                  server == item.name
+                                              ? null
+                                              : server;
+                                          return Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.center,
+                                            children: [
+                                              Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: top.isEmpty
+                                                    ? [mark]
+                                                    : top,
+                                              ),
+                                              if (bottom != null) ...[
+                                                const SizedBox(height: 1),
+                                                Text(
+                                                  bottom,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .onSurfaceVariant,
+                                                      ),
+                                                ),
+                                              ],
+                                            ],
+                                          );
+                                        },
+                                      ),
+                                      selected: item.name == active,
+                                      onSelected: (_) => onTileTap(),
                                     ),
-                                    selected: item.name == active,
-                                    onSelected: (_) {
-                                      HapticFeedback.selectionClick();
-                                      ref
-                                          .read(portalGroupProvider.notifier)
-                                          .pick(item.name);
-                                    },
                                   ),
                                 ),
                               ),
@@ -2496,31 +3334,43 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
                           );
                         },
                       ),
-                  ],
-                ),
+                  ];
+                  return system.isTV
+                      ? Wrap(
+                          key: tutorialKeys[TutorialTarget.chipStrip],
+                          children: tiles,
+                        )
+                      : SingleChildScrollView(
+                          controller: _controller,
+                          scrollDirection: Axis.horizontal,
+                          key: tutorialKeys[TutorialTarget.chipStrip],
+                          child: Row(children: tiles),
+                        );
+                },
               ),
             ),
           ),
         ),
-        SizedBox(
-          width: 18,
-          child: _canForward
-              ? GlyphIcon(AppGlyphs.chevronForward, size: 14, color: hint)
-              : null,
-        ),
+        if (system.isTV)
+          IconButton(
+            key: const ValueKey('tv-tile-appearance'),
+            tooltip: context.appLocalizations.tutorialTitle4,
+            onPressed: _cycleDisplay,
+            icon: const GlyphIcon(AppGlyphs.palette, size: 18),
+          ),
+        if (!system.isTV)
+          SizedBox(
+            width: 18,
+            child: _canForward
+                ? GlyphIcon(AppGlyphs.chevronForward, size: 14, color: hint)
+                : null,
+          ),
       ],
     );
   }
 }
 
 /// The legacy palette's three traffic lights: fast, tolerable, bad.
-/// The live green of the portal controls. The neon version is right on the dark screen
-/// and reads as "salad" on white, so light theme gets a deeper emerald instead.
-Color _liveGreen(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-    ? const Color(0xFF00F5A0)
-    : const Color(0xFF0E9F6E);
-
 // Theme-aware: the neon palette is right on the dark screen and unreadable on white.
 Color _delayFast(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
@@ -2556,6 +3406,57 @@ String sortLabelFor(BuildContext context, PortalSort sort) {
   };
 }
 
+/// Names whose measurement is in flight: their row shows a small turning indicator instead of a
+/// dash, and it turns into the number when the answer arrives.
+/// Why the last measurement did not run, in the words of whoever refused: the child's message,
+/// the empty list, the deadline. Empty when the last run finished or is running.
+final delayRunMessageProvider = NotifierProvider<DelayRunMessage, String>(
+  DelayRunMessage.new,
+);
+
+class DelayRunMessage extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void set(String value) {
+    if (state != value) state = value;
+  }
+}
+
+/// Counts dashboard requests until the core answers. This is UI progress only:
+/// neither this provider nor Flutter schedules or computes a Mihomo delay.
+final nativeForceCountProvider = NotifierProvider<NativeForceCount, int>(
+  NativeForceCount.new,
+);
+
+class NativeForceCount extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void begin() => state++;
+  void finish() {
+    if (state > 0) state--;
+  }
+}
+
+final delayBusyProvider = NotifierProvider<DelayBusyNotifier, Set<String>>(
+  DelayBusyNotifier.new,
+);
+
+class DelayBusyNotifier extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const <String>{};
+
+  void addAll(Iterable<String> names) => state = {...state, ...names};
+
+  void remove(String name) => state = {...state}..remove(name);
+
+  void removeAll(Iterable<String> names) =>
+      state = {...state}..removeAll(names);
+
+  void clear() => state = const <String>{};
+}
+
 String _delayText(int? value) {
   if (value == null) return '—';
   if (value <= 0) return '—';
@@ -2568,8 +3469,6 @@ class _ServerRow extends ConsumerStatefulWidget {
     required this.proxy,
     required this.selected,
     this.xrayServer,
-    this.tcpHost = '',
-    this.tcpPort = 0,
   });
 
   final Group group;
@@ -2579,11 +3478,6 @@ class _ServerRow extends ConsumerStatefulWidget {
   /// The child's own configuration for this row, when the list is the child's: a tap then
   /// restarts the child on this node instead of asking the engine to change a proxy.
   final XrayServerConfig? xrayServer;
-
-  /// Where this server listens, when it is known: the row then times a TCP handshake
-  /// instead of asking a core that either does not hold the server or cannot report it.
-  final String tcpHost;
-  final int tcpPort;
 
   @override
   ConsumerState<_ServerRow> createState() => _ServerRowState();
@@ -2634,19 +3528,56 @@ class _ServerRowState extends ConsumerState<_ServerRow>
     // One row, one measurement: the child's server is timed by this process, the engine's is
     // the engine's own delay. Mixing the two is how the engine's rows read single-digit
     // milliseconds to Finland — that handshake went to the engine's fake-IP.
-    final measurable =
-        widget.xrayServer != null &&
-        widget.tcpHost.isNotEmpty &&
-        widget.tcpPort > 0;
+    // The child dials the outbound in its document, so a balancer row remains
+    // measurable even though it has no single TCP endpoint.
+    final measurable = widget.xrayServer != null;
     // Two cores, two maps: a row's number is read from the map of the core that produced it,
     // so a name present in both subscriptions can never show the other core's value.
-    final delay = measurable
+    // The trail of the last measurements, newest first, from the core that produced them.
+    // The engine's raw delay is a fallback with no history behind it.
+    final history = measurable
         ? ref.watch(tcpDelayProvider)[widget.proxy.name]
-        : ref.watch(engineDelayProvider)[widget.proxy.name] ??
-              ref.watch(delayProvider(proxyName: node ?? widget.proxy.name));
+        : ref.watch(engineDelayProvider)[widget.proxy.name];
+    final fallbackDelay = measurable
+        ? null
+        : ref.watch(delayProvider(proxyName: node ?? widget.proxy.name));
     final color = widget.selected
         ? scheme.onPrimaryContainer
         : scheme.onSurfaceVariant;
+    // The protocol the badge reads: the chain looked up by name in the Xray document — the
+    // engine's YAML carries only the bare protocol (`vless`, `hysteria2`), the chain lives in
+    // the subscription's Xray body, which describes the same servers.
+    final protocolChain = ref
+        .watch(portalNoteIndexProvider)
+        .when(
+          data: (index) => index.protocolFor(widget.proxy.name),
+          loading: () => '',
+          error: (_, _) => '',
+        );
+    final protocolLabel = protocolChain.isNotEmpty
+        ? protocolChain
+        : widget.proxy.type;
+    void testSingleServer() {
+      HapticFeedback.mediumImpact();
+      // The tutorial counts the held row, not a network result that can arrive
+      // much later. This callback is used by the TV row's test button too.
+      TutorialBus.fire(TutorialEvent.pingRowHeld);
+      if (measurable) {
+        final server = widget.xrayServer;
+        if (server != null) {
+          unawaited(testDelayWithChild(
+            ref.read,
+            [server],
+            wasRunning: ref.read(runTimeProvider) != null,
+            force: true,
+          ));
+        }
+        return;
+      }
+      // One native core request, with no tunnel start/stop and no Dart sweep.
+      unawaited(testDelayWithEngine(ref.read, [widget.proxy], force: true));
+    }
+
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
@@ -2671,191 +3602,275 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                     ],
                   ),
           ),
-          child: child,
+          child: Material(type: MaterialType.transparency, child: child),
         );
       },
       // One tap picks the server; both facts about it are on the row at once, so nothing has
       // to be swapped and there is no second gesture to discover.
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        child: ListTile(
-          dense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-          leading: GlyphIcon(
-            widget.selected ? AppGlyphs.check : AppGlyphs.proxies,
-            size: 20,
-            color: color,
-          ),
-          // The title, then the panel's own note about the server — «только Gemini»,
-          // «для ИИ» — under it, when the panel wrote one. A note is a fact about the node,
-          // not part of its name: it is drawn small and muted, drops out when it would not
-          // fit, and never joins the name the engine is asked to select.
-          title: Builder(
-            builder: (context) {
-              final head = node == null || node == widget.proxy.name
-                  ? widget.proxy.name
-                  : '${widget.proxy.name} · $node';
-              // The second line is the panel's comment and nothing else. The protocol is a
-              // different fact and sits with the measurement, where it is read together with
-              // the number: «какой протокол» and «сколько он отвечает» are one question.
-              // A row of the engine's list has no note of its own — its document does not
-              // carry one — so the note is looked up by name in the subscription's Xray
-              // document, which describes the same servers. The comment the owner sees in
-              // one list is therefore the comment in the other.
-              final own = _serverNote(widget.proxy);
-              final under = own.isNotEmpty
-                  ? own
-                  : ref
-                        .watch(portalNoteIndexProvider)
-                        .when(
-                          data: (index) => index.noteFor(widget.proxy.name),
-                          loading: () => '',
-                          error: (_, _) => '',
-                        );
-              final base = theme.textTheme.bodyLarge?.copyWith(
-                color: widget.selected ? scheme.onPrimaryContainer : null,
-                fontWeight: widget.selected ? FontWeight.w600 : null,
-              );
-              if (under.isEmpty) {
-                return Text(
-                  head,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: base,
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: Builder(
+          builder: (context) {
+            final row = ListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              // The leading mark is one height for every row: 20, the globe's size. A picked server
+              // shows the firm's own glyph — the quick-settings tile, tinted and lit — at that same
+              // size, so nothing in the column grows or shrinks with the selection.
+              leading: widget.selected
+                  ? DecoratedBox(
+                      decoration: BoxDecoration(
+                        boxShadow: [
+                          BoxShadow(
+                            color: scheme.primary.withValues(alpha: 0.55),
+                            blurRadius: 9,
+                            spreadRadius: 1,
+                          ),
+                        ],
+                      ),
+                      child: SizedBox.square(
+                        dimension: 20,
+                        child: Image.asset(
+                          'assets/images/portal_glyph.png',
+                          width: 20,
+                          height: 20,
+                          color: scheme.primary,
+                          colorBlendMode: BlendMode.srcIn,
+                        ),
+                      ),
+                    )
+                  : GlyphIcon(AppGlyphs.proxies, size: 20, color: color),
+              // The title, then the panel's own note about the server — «только Gemini»,
+              // «для ИИ» — under it, when the panel wrote one. A note is a fact about the node,
+              // not part of its name: it is drawn small and muted, drops out when it would not
+              // fit, and never joins the name the engine is asked to select.
+              title: Builder(
+                builder: (context) {
+                  final head = node == null || node == widget.proxy.name
+                      ? widget.proxy.name
+                      : '${widget.proxy.name} · $node';
+                  // The second line is the panel's comment and nothing else. The protocol is a
+                  // different fact and sits with the measurement, where it is read together with
+                  // the number: «какой протокол» and «сколько он отвечает» are one question.
+                  // A row of the engine's list has no note of its own — its document does not
+                  // carry one — so the note is looked up by name in the subscription's Xray
+                  // document, which describes the same servers. The comment the owner sees in
+                  // one list is therefore the comment in the other.
+                  final own = _serverNote(widget.proxy);
+                  final under = own.isNotEmpty
+                      ? own
+                      : ref
+                            .watch(portalNoteIndexProvider)
+                            .when(
+                              data: (index) => index.noteFor(widget.proxy.name),
+                              loading: () => '',
+                              error: (_, _) => '',
+                            );
+                  final base = theme.textTheme.bodyLarge?.copyWith(
+                    color: widget.selected ? scheme.onPrimaryContainer : null,
+                    fontWeight: widget.selected ? FontWeight.w600 : null,
+                  );
+                  if (under.isEmpty) {
+                    return Text(
+                      head,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: base,
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        head,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: base,
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        under,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: widget.selected
+                              ? scheme.onPrimaryContainer.withValues(
+                                  alpha: 0.75,
+                                )
+                              : scheme.onSurfaceVariant,
+                          letterSpacing: 0,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              trailing: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    head,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: base,
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    under,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: widget.selected
-                          ? scheme.onPrimaryContainer.withValues(alpha: 0.75)
-                          : scheme.onSurfaceVariant,
-                      letterSpacing: 0,
+                  // The transport above the number it belongs to: the protocol chain is the
+                  // row's second line on the right and the measurement sits under it, the same
+                  // two-line shape the name and its note make on the left.
+                  if (protocolLabel.trim().isNotEmpty ||
+                      (widget.xrayServer != null &&
+                          xrayBalancerTag(widget.xrayServer!.config) !=
+                              null)) ...[
+                    Text(
+                      widget.xrayServer != null &&
+                              xrayBalancerTag(widget.xrayServer!.config) != null
+                          ? 'FASTEST MEMBER'
+                          : protocolLabel.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: color.withValues(alpha: 0.75),
+                        letterSpacing: 0.4,
+                      ),
                     ),
+                    const SizedBox(height: 1),
+                  ],
+                  // The number arrives the moment the answer does, not at the end of the whole
+                  // sweep: the spinner yields to the figure the instant one exists. A server that
+                  // answered with a timeout or never answered shows a cross, not a dash that could
+                  // also mean "still measuring". The spinner runs only while nothing has come back.
+                  Builder(
+                    builder: (context) {
+                      final busy =
+                          ref.watch(
+                            delayBusyProvider.select(
+                              (busy) => busy.contains(widget.proxy.name),
+                            ),
+                          ) ||
+                          (!measurable &&
+                              ref.watch(nativeForceCountProvider) > 0);
+                      // Newest first. While a measurement is in flight the last two completed
+                      // values shift left and the spinner takes the newest slot; once it lands the
+                      // value replaces the spinner. A timeout is a measurement too: a cross.
+                      final values = history ?? const <int?>[];
+                      Widget slot(int? value, double opacity) {
+                        if (value != null && value > 0) {
+                          return Text(
+                            _delayText(value),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: _delayColor(
+                                context,
+                                value,
+                              ).withValues(alpha: opacity),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          );
+                        }
+                        return GlyphIcon(
+                          AppGlyphs.close,
+                          size: 14,
+                          color: _delayBad(context).withValues(alpha: opacity),
+                        );
+                      }
+
+                      final pieces = <Widget>[];
+                      void push(int? value, double opacity) {
+                        pieces
+                          ..add(slot(value, opacity))
+                          ..add(const SizedBox(width: 3));
+                      }
+
+                      if (busy) {
+                        if (values.length >= 2) push(values[1], 0.25);
+                        if (values.length >= 1) push(values[0], 0.5);
+                        pieces.add(
+                          SizedBox.square(
+                            dimension: 12,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.6,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        );
+                      } else {
+                        if (values.length >= 3) push(values[2], 0.25);
+                        if (values.length >= 2) push(values[1], 0.5);
+                        if (values.isNotEmpty) {
+                          pieces.add(slot(values[0], 1));
+                        } else if (fallbackDelay != null) {
+                          pieces.add(slot(fallbackDelay, 1));
+                        } else {
+                          pieces.add(
+                            Text('—', style: theme.textTheme.labelMedium),
+                          );
+                        }
+                      }
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: pieces,
+                      );
+                    },
                   ),
                 ],
-              );
-            },
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // The transport, beside the number it belongs to: a second server of the same
-              // country is told apart by what it speaks, and the two are read in one glance.
-              if (widget.proxy.type.trim().isNotEmpty) ...[
-                Text(
-                  widget.proxy.type.toUpperCase(),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: color.withValues(alpha: 0.75),
-                    letterSpacing: 0.4,
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Text(
-                _delayText(delay),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: _delayColor(context, delay),
-                  fontWeight: FontWeight.w600,
-                ),
               ),
-            ],
-          ),
-          onTap: () {
-            HapticFeedback.selectionClick();
-            final server = widget.xrayServer;
-            if (server != null) {
-              // The simple portal's list is the child's, and a tap there is the child's
-              // business: keep the pick and restart the child on it. The engine is not asked
-              // to change a proxy it does not have — it has none in this mode.
-              unawaited(_startFromList(ref, server));
-              return;
-            }
-            // The filter the owner has chosen is the one this pick belongs to. A list drawn
-            // from a fallback carries the rows of the subscription, not the name of a live
-            // group, so the row's own group can be another filter than the one on screen —
-            // and writing under it is how a server changed in a filter the owner never opened.
-            final chosenGroup =
-                ref.read(portalGroupProvider) ?? widget.group.name;
-            // Picking a portal by hand is also the way out of a bypass: the filter stops
-            // being grey, because it is no longer routed around the portal.
-            ref.read(portalBypassProvider.notifier).forget(chosenGroup);
-            ref
-                .read(portalPendingProvider.notifier)
-                .pick(chosenGroup, widget.proxy.name);
-            // The engine answers for itself, and this is what the list shows when it has
-            // nothing to say — a fresh start, or a return from the simple portal.
-            ref
-                .read(portalSelectionProvider.notifier)
-                .pickRule(chosenGroup, widget.proxy.name);
-            // A closed portal has no core to answer: the pick is stored for the start that
-            // follows, which builds its document with this server already chosen. Asking the
-            // engine now would fail and roll the pick back.
-            final proxies = ref.read(proxiesActionProvider.notifier);
-            if (ref.read(runTimeProvider) == null) {
-              proxies.storeSelection(
-                groupName: chosenGroup,
-                proxyName: widget.proxy.name,
-              );
-              return;
-            }
-            proxies.changeProxy(
-              groupName: chosenGroup,
-              proxyName: widget.proxy.name,
-            );
-          },
-          // A long press answers the question a person actually has about one server: does
-          // this one respond, and how fast — not what protocol it speaks, which is on the row
-          // already.
-          onLongPress: () {
-            HapticFeedback.mediumImpact();
-            if (measurable) {
-              // One row, timed by the core that already holds every node: the same call the sweep
-              // makes, narrowed to this tag. No portal is raised for it and the number cannot be
-              // the phone's own latency, because this app's uid is outside the tunnel.
-              final server = widget.xrayServer;
-              if (server != null) {
-                unawaited(
-                  _testDelayWithChild(
-                    ref,
-                    [server],
-                    wasRunning: ref.read(runTimeProvider) != null,
-                    force: true,
-                  ),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                final server = widget.xrayServer;
+                if (server != null) {
+                  // The simple portal's list is the child's, and a tap there is the child's
+                  // business: keep the pick and restart the child on it. The engine is not asked
+                  // to change a proxy it does not have — it has none in this mode.
+                  unawaited(_startFromList(ref, server));
+                  return;
+                }
+                // The filter the owner has chosen is the one this pick belongs to. A list drawn
+                // from a fallback carries the rows of the subscription, not the name of a live
+                // group, so the row's own group can be another filter than the one on screen —
+                // and writing under it is how a server changed in a filter the owner never opened.
+                final chosenGroup =
+                    ref.read(portalGroupProvider) ?? widget.group.name;
+                // Picking a portal by hand is also the way out of a bypass: the filter stops
+                // being grey, because it is no longer routed around the portal.
+                ref.read(portalBypassProvider.notifier).forget(chosenGroup);
+                ref
+                    .read(portalPendingProvider.notifier)
+                    .pick(chosenGroup, widget.proxy.name);
+                // The engine answers for itself, and this is what the list shows when it has
+                // nothing to say — a fresh start, or a return from the simple portal.
+                ref
+                    .read(portalSelectionProvider.notifier)
+                    .pickRule(chosenGroup, widget.proxy.name);
+                // A closed portal has no core to answer: the pick is stored for the start that
+                // follows, which builds its document with this server already chosen. Asking the
+                // engine now would fail and roll the pick back.
+                final proxies = ref.read(proxiesActionProvider.notifier);
+                if (ref.read(runTimeProvider) == null) {
+                  proxies.storeSelection(
+                    groupName: chosenGroup,
+                    proxyName: widget.proxy.name,
+                  );
+                  return;
+                }
+                proxies.changeProxy(
+                  groupName: chosenGroup,
+                  proxyName: widget.proxy.name,
                 );
-              }
-              return;
-            }
-            // One server, timed by the engine's own API. A closed portal is opened for the
-            // measurement and closed again — the owner asked for one number, not for a tunnel.
-            unawaited(() async {
-              final wasRunning = ref.read(runTimeProvider) != null;
-              if (!wasRunning) {
-                final raised = await ref
-                    .read(setupActionProvider.notifier)
-                    .setRunning(true);
-                if (!raised) return;
-              }
-              await _testDelayWithEngine(ref, [
-                widget.proxy,
-              ], wasRunning: true, force: true);
-              if (!wasRunning) {
-                await ref.read(setupActionProvider.notifier).setRunning(false);
-              }
-            }());
+              },
+              // A long press answers the question a person actually has about one server: does
+              // this one respond, and how fast — not what protocol it speaks, which is on the row
+              // already.
+              onLongPress: testSingleServer,
+            );
+            return system.isTV
+                ? Row(
+                    children: [
+                      Expanded(child: row),
+                      IconButton(
+                        key: ValueKey('tv-server-test-${widget.proxy.name}'),
+                        tooltip: context.appLocalizations.delayTest,
+                        onPressed: testSingleServer,
+                        icon: const GlyphIcon(AppGlyphs.bolt, size: 18),
+                      ),
+                    ],
+                  )
+                : row;
           },
         ),
       ),
@@ -2951,7 +3966,9 @@ class PortalPlanCard extends ConsumerWidget {
                             );
                             final expiry = facts.expiry == '—'
                                 ? '—'
-                                : context.appLocalizations.expiresUntil(facts.expiry);
+                                : context.appLocalizations.expiresUntil(
+                                    facts.expiry,
+                                  );
                             // Three lines, always three: name with its mark, then the traffic,
                             // then the expiry — a dash says "the panel sent nothing" instead of
                             // letting the line collapse.
@@ -3033,14 +4050,12 @@ class PortalPlanCard extends ConsumerWidget {
   }
 }
 
-/// Reorder and hide the group filters. A sheet, not a page: it edits a row of chips.
+/// Reorder and hide the group filters. A full page, like the proxies list it edits: material
+/// chrome with a back button and the modal scrim, not a strip sheet with a drag handle.
 Future<void> showPortalFilterEditor(BuildContext context) {
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (_) => const _FilterEditorSheet(),
-  );
+  return Navigator.of(
+    context,
+  ).push<void>(MaterialPageRoute(builder: (_) => const _FilterEditorSheet()));
 }
 
 class _FilterEditorSheet extends ConsumerWidget {
@@ -3059,75 +4074,91 @@ class _FilterEditorSheet extends ConsumerWidget {
                 .map((g) => g.name)
                 .where((name) => !filters.order.contains(name)),
           ];
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.appLocalizations.filtersTitle,
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              context.appLocalizations.filtersHint,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+    return LiquidGlassScope(
+      enabled: false,
+      child: CommonScaffold(
+        title: context.appLocalizations.filtersTitle,
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.appLocalizations.filtersHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Flexible(
-              child: ReorderableListView(
-                shrinkWrap: true,
-                onReorder: (from, to) {
-                  final next = [...order];
-                  if (to > from) to -= 1;
-                  next.insert(to, next.removeAt(from));
-                  ref.read(portalFiltersProvider.notifier).reorder(next);
-                },
-                children: [
-                  for (final (index, name) in order.indexed)
-                    ListTile(
-                      key: ValueKey(name),
-                      leading: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // The handle people already know how to drag.
-                          ReorderableDragStartListener(
-                            index: index,
-                            child: const Padding(
-                              padding: EdgeInsets.only(right: 8),
-                              child: GlyphIcon(AppGlyphs.dragHandle, size: 20),
+              const SizedBox(height: 8),
+              Expanded(
+                child: ReorderableListView(
+                  // Keep only the explicit leading drag handle on desktop.
+                  buildDefaultDragHandles: false,
+                  // The first row must clear the scaffold's floating header, so the top tile's
+                  // switch stays reachable when the list is scrolled all the way up.
+                  padding: EdgeInsets.only(top: context.contentTopPadding),
+                  onReorder: (from, to) {
+                    final next = [...order];
+                    if (to > from) to -= 1;
+                    next.insert(to, next.removeAt(from));
+                    ref.read(portalFiltersProvider.notifier).reorder(next);
+                  },
+                  children: [
+                    for (final (index, name) in order.indexed)
+                      ListTile(
+                        key: ValueKey(name),
+                        leading: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // The handle people already know how to drag.
+                            ReorderableDragStartListener(
+                              index: index,
+                              child: const Padding(
+                                padding: EdgeInsets.only(right: 8),
+                                child: GlyphIcon(
+                                  AppGlyphs.dragHandle,
+                                  size: 20,
+                                ),
+                              ),
                             ),
-                          ),
-                          SizedBox.square(
-                            dimension: 20,
-                            child: CommonTargetIcon(
-                              src:
-                                  groups
-                                      .where((g) => g.name == name)
-                                      .firstOrNull
-                                      ?.icon ??
-                                  '',
-                              fallback: GroupMonogram(name),
+                            SizedBox.square(
+                              dimension: 20,
+                              child: CommonTargetIcon(
+                                src:
+                                    groups
+                                        .where((g) => g.name == name)
+                                        .firstOrNull
+                                        ?.icon ??
+                                    '',
+                                fallback: GroupMonogram(name),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                        // A tile hidden from the list is shown dimmed: hiding it here is 'off',
+                        // so it reads inactive exactly like an off chip on the dashboard.
+                        title: Opacity(
+                          opacity: filters.hidden.contains(name) ? 0.45 : 1,
+                          child: Text(name),
+                        ),
+                        trailing: Switch(
+                          // Stage three teaches the tile list: this candle removes a tile from
+                          // the list, or puts it back. It deals in visibility, not tunnelling —
+                          // the power button that (de)activates tunnelling lives on stage four.
+                          value: !filters.hidden.contains(name),
+                          onChanged: (_) {
+                            TutorialBus.fire(TutorialEvent.filterToggled);
+                            ref
+                                .read(portalFiltersProvider.notifier)
+                                .toggle(name);
+                          },
+                        ),
                       ),
-                      title: Text(name),
-                      trailing: Switch(
-                        value: !filters.hidden.contains(name),
-                        onChanged: (_) => ref
-                            .read(portalFiltersProvider.notifier)
-                            .toggle(name),
-                      ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -3143,15 +4174,6 @@ class _PortalSwitchFailure implements Exception {
   @override
   String toString() => reason;
 }
-
-/// How long the record gets to show the new owner before the switch stops asking.
-///
-/// This is a bound on a question that the start has almost always answered already — it
-/// returned only once the owner acknowledged — so it guards against a record that never
-/// moves, it does not wait for work to finish. The 12 s that used to sit here was a wait for
-/// the engine's config push; that push is a background task now, and its absence must not
-/// freeze the screen.
-const _modeAckTimeout = Duration(milliseconds: 1500);
 
 /// A switch already in flight **from this screen**. A second tap is dropped rather than
 /// queued: two transactions over one portal can only end with the second undoing the first.
@@ -3186,12 +4208,15 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
     dialogs.showNotifier(
       toSimple
           ? currentAppLocalizations.portalModeUnavailable(reason)
+          : target.reason == _networkSubscriptionNeededCode
+          ? reason
           : currentAppLocalizations.engineFormatUnusable(reason),
       level: MessageLevel.warning,
     );
     return;
   }
   _portalSwitching = true;
+  portalModeSwitching.value = true;
   // The tap is zero for both measurements: the record writes click → `phase=active` from its
   // own hook, the screen writes click → rows once it has them.
   portalSwitchClock.begin(toSimple: toSimple);
@@ -3199,23 +4224,22 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
   final previousMode = ref.read(patchClashConfigProvider.select((s) => s.mode));
   final wasRunning = ref.read(runTimeProvider) != null;
   try {
-    // 1. The portal goes down first: the tun must not outlive the core that reads it.
-    if (wasRunning && !await setup.setRunning(false)) {
-      throw const _PortalSwitchFailure('the portal did not stop');
-    }
-    // 2. The child is stopped before the next core wants the tunnel, and the answer is the
-    // plugin's: a stop that did not happen cannot be treated as one that did.
-    // The portal is down, and the child with it: `close` is the coordinator's own stop, so
-    // the core has returned from `XrayStop` before the next owner is asked for.
-    // On a desktop there is no native coordinator to close: the child is a process this side
-    // started, and the stop below is what ends it.
-    if (system.isAndroid) {
-      final stopped = await portalRuntime.close(reason: 'switch');
-      if (!stopped.ok && !stopped.cancelled) {
-        throw _PortalSwitchFailure(
-          'the portal core did not stop: ${stopped.reason}',
-        );
+    // The previous owner lets go inside the native `open` below, in one transaction: the
+    // coordinator's `releaseLocked` stops the old core (the tun first, then the listener), the
+    // service establishes the tunnel, and only then does the next owner acknowledge it. A
+    // separate graceful stop here is what turned a quick switch into a race — `stopListener`
+    // drained the engine while the service was already being asked for the next core — so on
+    // Android the close is left to `open` alone, the urgent stop Mark asked for.
+    if (system.isDesktop) {
+      // 1. The portal goes down first: the tun must not outlive the core that reads it.
+      if (wasRunning && !await setup.setRunning(false)) {
+        throw const _PortalSwitchFailure('the portal did not stop');
       }
+      // 2. A desktop has no native coordinator to close: the child is a process this side
+      // started, and the stop below is what ends it. Without it the Xray core kept running
+      // after the switch, and its servers — a different subscription document — were still
+      // there to be read in the network mode.
+      await DesktopXrayChild.stop();
     }
     // 3-5. The next core, then the mode, then the route — in that order, and only as far
     // as each step answers.
@@ -3253,31 +4277,14 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
       }
     }
     if (wasRunning) {
-      // In the simple portal there is no engine config to wait for: the mode is a setting
-      // and the tunnel is the child's, so the start that follows is the whole answer.
-      var started = await setup.setRunning(true);
-      if (!started && !toSimple) {
-        // The engine answered nothing: the listener was asked to open before the core had the
-        // profile it opens from. Pushing it once more and asking again is the difference between
-        // a switch that works on the second tap and one that never does.
-        await setup.applyProfile(force: true, silence: true);
-        started = await setup.setRunning(true);
-      }
-      if (!started) {
-        final reason = setup.lastPortalFailure;
-        throw _PortalSwitchFailure(
-          reason.isEmpty ? 'the portal did not start again' : reason,
-        );
-      }
-      // In the network mode the engine has to have said it holds the tunnel. That answer is
-      // the start's own: `open` publishes `Active` only after the owner has its listener, so
-      // the switch reads the record rather than polling for a config push that is no longer
-      // part of it. A record that never answers is a warning here, not a rollback.
-      if (!toSimple) {
-        final confirmed = await _awaitMode(Mode.rule);
-        if (!confirmed.ok) {
-          _reportSwitchUnconfirmed(confirmed.reason);
-        }
+      // The owner switched mode while the portal was open. The connection is not the point —
+      // reaching the new mode's list fast is, so the portal stops right now and stays stopped:
+      // the owner picks a server or pings, and starts again himself. Trying to hand the tunnel
+      // over while keeping the connection is exactly the "config changed, reload" stall this
+      // replaces.
+      final stopped = await setup.setRunning(false);
+      if (!stopped) {
+        throw const _PortalSwitchFailure('the portal did not stop');
       }
     }
   } catch (error) {
@@ -3292,6 +4299,7 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
     _reportSwitchFailure(error);
   } finally {
     _portalSwitching = false;
+    portalModeSwitching.value = false;
   }
 }
 
@@ -3304,30 +4312,6 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
 /// that here is what turned a two-hundred-millisecond hand-over into twelve seconds of empty
 /// list, so it is not waited for: the record is read, and a record that does not name the
 /// new owner within [_modeAckTimeout] is reported rather than turned into a rollback.
-Future<PortalCoreResult> _awaitMode(Mode mode) async {
-  final deadline = DateTime.now().add(_modeAckTimeout);
-  while (true) {
-    final status = portalRuntime.status.value;
-    if (status.active && status.owner == PortalOwner.mihomo) {
-      return const PortalCoreResult.ok();
-    }
-    if (status.failed && status.owner == PortalOwner.mihomo) {
-      return PortalCoreResult.nativeError(status.reason);
-    }
-    final left = deadline.difference(DateTime.now());
-    if (left.isNegative) break;
-    await Future<void>.delayed(
-      left < const Duration(milliseconds: 50)
-          ? left
-          : const Duration(milliseconds: 50),
-    );
-  }
-  return PortalCoreResult.nativeError(
-    'the engine did not acknowledge ${mode.name} within '
-    '${_modeAckTimeout.inMilliseconds} ms',
-  );
-}
-
 /// Puts the previous mode and the previous core back, best effort.
 ///
 /// The rollback reads the same typed answers as the switch: a stop, a mode and a start are
@@ -3383,18 +4367,4 @@ void _reportSwitchFailure(Object error) {
     currentAppLocalizations.portalSwitchFailed(reason),
     level: MessageLevel.error,
   );
-}
-
-/// The portal moved but its new owner never said so, in the log and as a notice.
-///
-/// This is the honest answer to a record that stays on `Starting`, and it is deliberately not
-/// a rollback: taking a working portal back down because a log line was slow is worse than
-/// the line. The switch is over, the screen is usable, and the reason reaches whoever can act
-/// on it — the file, logcat and a warning over the list.
-void _reportSwitchUnconfirmed(String reason) {
-  commonPrint.log(
-    'portal switch unconfirmed: $reason',
-    logLevel: LogLevel.warning,
-  );
-  dialogs.showNotifier(reason, level: MessageLevel.warning);
 }

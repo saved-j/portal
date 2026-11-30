@@ -126,6 +126,7 @@ ArgParser createSetupArgParser() {
 List<String> createFlutterBuildArgs({
   required String platform,
   required bool verbose,
+  String? appVersion,
 }) {
   final flutterBuildArgs = <String>[
     if (verbose) 'verbose',
@@ -133,6 +134,9 @@ List<String> createFlutterBuildArgs({
   ];
   if (platform == 'android') {
     flutterBuildArgs.add('split-per-abi');
+  }
+  if (platform == 'windows' && appVersion != null && appVersion.isNotEmpty) {
+    flutterBuildArgs.add('build-name=$appVersion');
   }
   return flutterBuildArgs;
 }
@@ -187,6 +191,86 @@ String? macosChannelConfig(String env) => env == 'pre'
           'APP_DISPLAY_NAME = $_appName Pre\n'
     : null;
 
+/// Move stale build outputs to Finder's Trash instead of permanently deleting them.
+void trashMacosPath(String path) {
+  if (!Platform.isMacOS) {
+    throw UnsupportedError('Trash-safe macOS packaging requires macOS');
+  }
+  trashPath(path);
+}
+
+/// Moves a stale build output to the platform Trash — or, where no native
+/// Trash command exists (Windows), a reversible sibling `.trash` quarantine —
+/// instead of permanently deleting it. Nothing is ever unlinked: a path that
+/// cannot be moved stays in place and the build fails loudly rather than
+/// writing over a silently dirty stage.
+void trashPath(String path) {
+  if (FileSystemEntity.typeSync(path, followLinks: false) ==
+      FileSystemEntityType.notFound) {
+    return;
+  }
+  if (Platform.isMacOS) {
+    _runTrash('/usr/bin/trash', [path]);
+  } else if (Platform.isLinux) {
+    // gio prefers the freedesktop Trash; trash-put is the sessionless fallback,
+    // and where neither is installed (headless WSL) a sibling `.trash`
+    // quarantine keeps the build reversible without a network install.
+    if (_tryTrash('gio', ['trash', path])) return;
+    if (_tryTrash('trash-put', [path])) return;
+    quarantinePath(path);
+  } else {
+    quarantinePath(path);
+  }
+}
+
+void _runTrash(String executable, List<String> arguments) {
+  final ProcessResult result;
+  try {
+    result = Process.runSync(executable, arguments);
+  } on ProcessException catch (error) {
+    throw ProcessException(
+      executable,
+      arguments,
+      'cannot move stale output to Trash (${error.message}); '
+          'move it aside manually and retry — it is never permanently deleted',
+      1,
+    );
+  }
+  if (result.exitCode != 0) {
+    throw ProcessException(
+      executable,
+      arguments,
+      '${result.stderr}',
+      result.exitCode,
+    );
+  }
+}
+
+bool _tryTrash(String executable, List<String> arguments) {
+  try {
+    return Process.runSync(executable, arguments).exitCode == 0;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Renames the entity into a sibling `.trash` directory: atomic, reversible,
+/// and never a deletion. Used where no native Trash command exists.
+void quarantinePath(String path) {
+  final type = FileSystemEntity.typeSync(path, followLinks: false);
+  if (type == FileSystemEntityType.notFound) return;
+  final entity = type == FileSystemEntityType.directory
+      ? Directory(path)
+      : File(path);
+  final quarantine = Directory(p.join(entity.parent.path, '.trash'));
+  quarantine.createSync(recursive: true);
+  final destination = p.join(
+    quarantine.path,
+    '${p.basename(path)}.${DateTime.now().microsecondsSinceEpoch}',
+  );
+  entity.renameSync(destination);
+}
+
 /// The `.app` name a DMG of [env] installs, kept apart from the stable one in
 /// `/Applications`.
 String macosBundleName(String env) =>
@@ -217,10 +301,15 @@ class DesktopIdentity {
   final String windowsDataDir;
 }
 
+// The Helper keeps the names its service identity is compiled with
+// (`services/helper/src/service/identity.rs`): the SCM entry, the port key, the
+// socket and the unit all follow from the binary's own name, so renaming the
+// file at packaging time would leave a service nothing registers. The app is
+// Portal; the Helper is still FlClashXHelperService.
 const stableDesktop = DesktopIdentity(
   pre: false,
   executable: _appName,
-  helper: 'PortalHelperService',
+  helper: 'FlClashXHelperService',
   displayName: _appName,
   bundleId: _bundleId,
   packageName: 'flclashx',
@@ -232,7 +321,7 @@ const stableDesktop = DesktopIdentity(
 const preDesktop = DesktopIdentity(
   pre: true,
   executable: 'PortalPre',
-  helper: 'PortalPreHelperService',
+  helper: 'FlClashXPreHelperService',
   displayName: '$_appName Pre',
   bundleId: '$_bundleId.pre',
   packageName: 'flclashx-pre',
@@ -263,6 +352,42 @@ void renameForChannel(String dir, DesktopIdentity identity, {String ext = ''}) {
   ]) {
     final file = File(p.join(dir, '$from$ext'));
     if (file.existsSync()) file.renameSync(p.join(dir, '$to$ext'));
+  }
+}
+
+/// The Helper file the installer, the runtime and the build hook must agree on.
+String helperExecutable(DesktopIdentity identity, {String ext = '.exe'}) =>
+    '${identity.helper}$ext';
+
+/// The Helper the build hook produced, as `build_config.yaml` declares it.
+String helperNameOfBuildConfig(String source) =>
+    ((loadYaml(source) as Map?)?['helper_name'] as String?) ?? '';
+
+/// A bundle whose Helper is missing, or named otherwise than the installer
+/// renders it, installs a service that never starts: refuse it before ISCC.
+void requireHelperPayload({
+  required String bundleDir,
+  required DesktopIdentity identity,
+  required String buildHelperName,
+}) {
+  if (buildHelperName.isNotEmpty && buildHelperName != identity.helper) {
+    throw ProcessException(
+      'build_config.yaml',
+      const [],
+      'builds $buildHelperName, but ${identity.helper} is the Helper the '
+          'installer and the runtime name',
+      1,
+    );
+  }
+  final helper = File(p.join(bundleDir, helperExecutable(identity)));
+  if (!helper.existsSync()) {
+    throw ProcessException(
+      bundleDir,
+      const [],
+      'has no ${helperExecutable(identity)} for the service the installer '
+      'registers',
+      1,
+    );
   }
 }
 
@@ -321,12 +446,13 @@ class _Build {
   // removes.
   late final String appVersion =
       (Platform.environment['PORTAL_VERSION_NAME'] ?? '').trim().isNotEmpty
-          ? Platform.environment['PORTAL_VERSION_NAME']!.trim()
-          : appVersionOf(
-              pubspecVersion: version,
-              environment: Platform.environment,
-            );
+      ? Platform.environment['PORTAL_VERSION_NAME']!.trim()
+      : appVersionOf(
+          pubspecVersion: version,
+          environment: Platform.environment,
+        );
   late final String coreVersion = _readCoreVersion();
+  late final String helperName = _readHelperName();
   late final String distPath = p.join(rootDir, _distDir);
 
   String _readPubspecVersion() {
@@ -344,6 +470,10 @@ class _Build {
     return ((config as Map?)?['core_version'] as String?) ?? '';
   }
 
+  String _readHelperName() => helperNameOfBuildConfig(
+    File(p.join(rootDir, 'build_config.yaml')).readAsStringSync(),
+  );
+
   Map<dynamic, dynamic> packagingConfig(String format) {
     final file = File(
       p.join(rootDir, platform, 'packaging', format, 'make_config.yaml'),
@@ -355,6 +485,7 @@ class _Build {
     for (final arg in createFlutterBuildArgs(
       platform: platform,
       verbose: verbose,
+      appVersion: appVersion,
     ))
       '--$arg',
     if (androidArch != null)
@@ -514,8 +645,9 @@ Future<void> _packageMacos(_Build build, {required String env}) async {
   final channelConfig = macosChannelConfig(env);
   try {
     if (channelConfig == null) {
-      if (channel.existsSync()) channel.deleteSync();
+      trashMacosPath(channel.path);
     } else {
+      trashMacosPath(channel.path);
       channel.writeAsStringSync(channelConfig);
     }
     await build.mustRun('flutter', [
@@ -525,13 +657,13 @@ Future<void> _packageMacos(_Build build, {required String env}) async {
       ...build.flutterBuildArgs(),
     ]);
   } finally {
-    if (channel.existsSync()) channel.deleteSync();
+    trashMacosPath(channel.path);
   }
   final products = p.join(build.rootDir, 'build/macos/Build/Products/Release');
   final built = p.join(products, '$_appName.app');
   final app = p.join(products, macosBundleName(env));
   if (app != built) {
-    if (Directory(app).existsSync()) Directory(app).deleteSync(recursive: true);
+    trashMacosPath(app);
     Directory(built).renameSync(app);
   }
   // The bundle's own version is the version it reports: a DMG whose Info.plist says 0.5.6 while
@@ -553,7 +685,7 @@ Future<void> _packageMacos(_Build build, {required String env}) async {
     await _adhocSignMacosApp(build, app);
   }
   final staging = Directory(p.join(build.rootDir, 'build', 'dmg'));
-  if (staging.existsSync()) staging.deleteSync(recursive: true);
+  trashMacosPath(staging.path);
   staging.createSync(recursive: true);
   // Without a signing identity create-dmg still writes the image, then exits
   // non-zero over the signature it could not add.
@@ -578,11 +710,10 @@ Future<void> _packageMacos(_Build build, {required String env}) async {
   } else if (code != 0) {
     stderr.writeln('create-dmg exited with $code; the DMG is unsigned.');
   }
-  build.copy(
-    created.first.path,
-    build.dist(artifactName('macos', build.arch, '.dmg')),
-  );
-  staging.deleteSync(recursive: true);
+  final output = build.dist(artifactName('macos', build.arch, '.dmg'));
+  trashMacosPath(output);
+  build.copy(created.first.path, output);
+  trashMacosPath(staging.path);
 }
 
 List<String> macosSigningOrder(String app) {
@@ -771,15 +902,18 @@ Future<void> _packageWindows(
   if (identity.pre) {
     requireChannelMarker(p.join(built, '$_appName.exe'), utf16le('clashx.pre'));
     bundle = p.join(build.rootDir, 'build', 'windows', winArch, 'pre_bundle');
-    if (Directory(bundle).existsSync()) {
-      Directory(bundle).deleteSync(recursive: true);
-    }
+    trashPath(bundle);
     await build.copyTree(built, bundle);
     renameForChannel(bundle, identity, ext: '.exe');
   }
+  requireHelperPayload(
+    bundleDir: bundle,
+    identity: identity,
+    buildHelperName: build.helperName,
+  );
   if (targets.contains('zip')) {
     final zip = build.dist(artifactName('windows', build.arch, '.zip'));
-    if (File(zip).existsSync()) File(zip).deleteSync();
+    trashPath(zip);
     await build.mustRun('powershell', [
       '-NoProfile',
       '-Command',
@@ -794,7 +928,7 @@ Future<void> _packageWindows(
         p.join(build.rootDir, 'windows', 'packaging', 'exe', 'inno_setup.iss'),
       ).readAsStringSync(),
       config: config,
-      version: build.version,
+      version: build.appVersion,
       arch: build.arch,
       sourceDir: bundle,
       outputDir: build.distPath,
@@ -803,12 +937,15 @@ Future<void> _packageWindows(
       identity: identity,
     );
     final scriptFile = File(p.join(build.rootDir, 'build', 'setup.iss'));
+    final setupOutput = build.dist(
+      artifactName('windows', build.arch, '-setup.exe'),
+    );
+    trashPath(scriptFile.path);
+    trashPath(setupOutput);
     scriptFile.parent.createSync(recursive: true);
     scriptFile.writeAsStringSync(script);
     await build.mustRun(_innoSetupCompiler(), [scriptFile.path]);
-    stdout.writeln(
-      'created: ${build.dist(artifactName('windows', build.arch, '-setup.exe'))}',
-    );
+    stdout.writeln('created: $setupOutput');
   }
 }
 
@@ -892,6 +1029,20 @@ String renderInnoSetup(
       'packaging',
       'exe',
       'clear_stale_proxy.ps1',
+    ),
+    'UPGRADE_SNAPSHOT_SCRIPT': p.join(
+      rootDir,
+      'windows',
+      'packaging',
+      'exe',
+      'upgrade_snapshot.ps1',
+    ),
+    'RESTORE_SNAPSHOT_SCRIPT': p.join(
+      rootDir,
+      'windows',
+      'packaging',
+      'exe',
+      'restore_snapshot.ps1',
     ),
   };
   var rendered = template;
@@ -1052,7 +1203,7 @@ Future<void> _packageDeb(
 ) async {
   final config = build.packagingConfig('deb');
   final root = p.join(build.rootDir, 'build', 'deb_root');
-  if (Directory(root).existsSync()) Directory(root).deleteSync(recursive: true);
+  trashPath(root);
   await _installTree(build, root, bundle, config, identity);
   final control = File(p.join(root, 'DEBIAN', 'control'));
   control.parent.createSync(recursive: true);
@@ -1069,13 +1220,15 @@ Future<void> _packageDeb(
       ['#!/bin/sh', 'set -e', ...postrm, ''].join('\n'),
     );
   }
+  final output = build.dist(artifactName('linux', build.arch, '.deb'));
+  trashPath(output);
   await build.mustRun('dpkg-deb', [
     '--build',
     '--root-owner-group',
     root,
-    build.dist(artifactName('linux', build.arch, '.deb')),
+    output,
   ]);
-  Directory(root).deleteSync(recursive: true);
+  trashPath(root);
 }
 
 String rpmSpecOf(
@@ -1140,7 +1293,7 @@ Future<void> _packageRpm(
   final config = build.packagingConfig('rpm');
   final rpmArch = build.arch == 'arm64' ? 'aarch64' : 'x86_64';
   final top = p.join(build.rootDir, 'build', 'rpmbuild');
-  if (Directory(top).existsSync()) Directory(top).deleteSync(recursive: true);
+  trashPath(top);
   final root = p.join(top, 'BUILD', 'root');
   await _installTree(build, root, bundle, config, identity);
   final spec = File(p.join(top, '${identity.executable}.spec'));
@@ -1161,11 +1314,13 @@ Future<void> _packageRpm(
   if (built.isEmpty) {
     throw const ProcessException('rpmbuild', [], 'no RPM was created', 1);
   }
+  final output = build.dist(artifactName('linux', build.arch, '.rpm'));
+  trashPath(output);
   build.copy(
     built.first.path,
-    build.dist(artifactName('linux', build.arch, '.rpm')),
+    output,
   );
-  Directory(top).deleteSync(recursive: true);
+  trashPath(top);
 }
 
 Future<void> _packageAppImage(
@@ -1175,9 +1330,7 @@ Future<void> _packageAppImage(
 ) async {
   final config = build.packagingConfig('appimage');
   final appDir = p.join(build.rootDir, 'build', 'AppDir');
-  if (Directory(appDir).existsSync()) {
-    Directory(appDir).deleteSync(recursive: true);
-  }
+  trashPath(appDir);
   final usr = p.join(appDir, 'usr');
   // Flutter loads its AOT code from lib/libapp.so beside the executable, so
   // the bundle keeps the layout Flutter built.
@@ -1233,12 +1386,14 @@ Future<void> _packageAppImage(
   );
   Process.runSync('chmod', ['755', p.join(usr, 'bin', identity.executable)]);
   _normalizeModes(appDir);
+  final output = build.dist(artifactName('linux', build.arch, '.AppImage'));
+  trashPath(output);
   await build.mustRun(
     'appimagetool',
-    [appDir, build.dist(artifactName('linux', build.arch, '.AppImage'))],
+    [appDir, output],
     environment: {'ARCH': appImageEnvArch(build.arch)},
   );
-  Directory(appDir).deleteSync(recursive: true);
+  trashPath(appDir);
 }
 
 String _detectArch() {
@@ -1338,9 +1493,7 @@ Future<int> _ensureLinuxDependencies() async {
   if (missingGroups.isEmpty) {
     stdout.writeln('All Linux build dependencies already installed, skipping.');
   } else if (!installDependencies) {
-    final missing = [
-      for (final group in missingGroups) ...group,
-    ];
+    final missing = [for (final group in missingGroups) ...group];
     stderr.writeln(
       'Missing Linux build dependencies: ${missing.join(' ')}\n'
       'Install them with: sudo apt-get install -y ${missing.join(' ')}\n'

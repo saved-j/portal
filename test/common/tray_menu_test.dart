@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/common/constant.dart';
@@ -95,23 +97,12 @@ void main() {
   late Directory root;
 
   setUpAll(() async {
-    root = Directory.systemTemp.createTempSync('tray_menu_test');
+    root = scratchTempDir('tray_menu');
     await useAppPaths(root);
     await AppLocalizations.load(const Locale('en'));
   });
 
-  tearDownAll(() {
-    // The shared system temp dir is not exclusively ours; another suite running
-    // alongside this one can take the tree out from under the teardown, either
-    // before the check or between the check and the delete.
-    try {
-      if (root.existsSync()) {
-        root.deleteSync(recursive: true);
-      }
-    } on FileSystemException {
-      return;
-    }
-  });
+  tearDownAll(() => trashDir(root));
 
   setUp(() {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
@@ -207,10 +198,11 @@ void main() {
       expect(arguments['toolTip'], l10n.safeModeAppTitle(appName));
       final reps = ((arguments['icon'] as Map)['reps'] as List).cast<Map>();
       final base = reps.firstWhere((rep) => rep['scale'] == 1.0);
+      // Two-state macOS monochrome draws safe mode with the same "off" letter.
       expect(
         base['bytes'],
         base64Encode(
-          File('assets/images/tray/macos/status_4.png').readAsBytesSync(),
+          File('assets/images/tray/macos/status_1.png').readAsBytesSync(),
         ),
       );
     });

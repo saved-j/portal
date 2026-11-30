@@ -1,5 +1,34 @@
 part of '../action.dart';
 
+class _DuplicateSubscriptionException implements Exception {
+  final String message;
+  const _DuplicateSubscriptionException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// Ignore presentation-only URL differences while preserving the query and path.
+({
+  String scheme,
+  String host,
+  int port,
+  String userInfo,
+  String path,
+  String query,
+})
+_subscriptionUrlKey(String value) {
+  final uri = Uri.parse(value.trim()).normalizePath();
+  return (
+    scheme: uri.scheme.toLowerCase(),
+    host: uri.host.toLowerCase(),
+    port: uri.port,
+    userInfo: uri.userInfo,
+    path: uri.path.isEmpty ? '/' : uri.path,
+    query: uri.query,
+  );
+}
+
 @Riverpod(keepAlive: true)
 class ProfilesAction extends _$ProfilesAction {
   CoreController get _core => ref.read(coreHandlerProvider);
@@ -20,18 +49,44 @@ class ProfilesAction extends _$ProfilesAction {
   }
 
   Future<void> deleteProfile(int id) async {
+    final mode = ref.read(patchClashConfigProvider).mode;
+    final slotsBefore = ref.read(portalProfileSlotsProvider);
+    final wasModeProfile =
+        (mode == Mode.global
+            ? slotsBefore.simpleProfileId
+            : slotsBefore.networkProfileId) ==
+        id;
+    final selected = wasModeProfile || ref.read(currentProfileIdProvider) == id;
+    if (selected && ref.read(isStartProvider)) {
+      final stopped = await ref
+          .read(setupActionProvider.notifier)
+          .setRunning(false);
+      if (!stopped) return; // Never delete the document still serving a tunnel.
+    }
     await ref.read(profilesProvider.notifier).del(id);
+    ref.read(portalProfileSlotsProvider.notifier).forgetProfile(id);
+    // A deleted profile can never be refreshed again: its failure mark must
+    // not linger on a card that is gone.
+    await ref.read(subscriptionRefreshFailuresProvider.notifier).forget(id);
     await clearEffect(id);
     await forgetProxyChains(ref, id);
-    final currentProfileId = ref.read(currentProfileIdProvider);
-    if (currentProfileId == id) {
+    if (selected) {
+      final remaining = ref.read(portalProfileSlotsProvider);
       final profiles = ref.read(profilesProvider);
-      if (profiles.isNotEmpty) {
-        final updateId = profiles.first.id;
-        ref.read(currentProfileIdProvider.notifier).value = updateId;
-      } else {
+      final nextMode =
+          mode == Mode.rule &&
+              remaining.simpleProfileFormat != null &&
+              profiles.getProfile(remaining.simpleProfileId) != null
+          ? Mode.global
+          : mode == Mode.global &&
+                profiles.getProfile(remaining.networkProfileId) != null
+          ? Mode.rule
+          : null;
+      if (wasModeProfile && nextMode != null) {
+        // Switch only to a surviving mode slot; never pick an unrelated profile.
+        ref.read(setupActionProvider.notifier).changeMode(nextMode);
+      } else if (ref.read(currentProfileIdProvider) == id) {
         ref.read(currentProfileIdProvider.notifier).value = null;
-        unawaited(ref.read(setupActionProvider.notifier).setRunning(false));
       }
     }
   }
@@ -41,6 +96,7 @@ class ProfilesAction extends _$ProfilesAction {
   }
 
   Future<Set<int>>? _autoUpdating;
+  final _skipNextDuePass = <int>{};
 
   /// A pass still under way is joined: its retries can outlast the timer.
   Future<Set<int>> autoUpdateProfiles() {
@@ -59,24 +115,11 @@ class ProfilesAction extends _$ProfilesAction {
       if (profile.isAutoUpdateDue == false || profile.type != ProfileType.url) {
         continue;
       }
-      // After a failure the app does not ask again for an hour, then two, then three, then
-      // every four: the subscription keeps running on the file it already has, and a panel
-      // that is down is not hammered by every start.
-      // The ledger is a plain object outside the providers on purpose: the fetch path counts
-      // an attempt there whether or not a screen is open.
-      final failures = portalFeeds.snapshot.values
-          .fold<int>(0, (most, strikes) => strikes.failures > most
-              ? strikes.failures
-              : most);
-      final lastAttempt = profile.lastUpdateDate;
-      if (failures > 0 && lastAttempt != null) {
-        final wait = updateBackoffAfter(failures);
-        if (DateTime.now().difference(lastAttempt) < wait) {
-          continue;
-        }
-      }
+      if (_skipNextDuePass.remove(id)) continue;
       if (await _updateWithRetry(id)) {
         refreshed.add(id);
+      } else {
+        _skipNextDuePass.add(id);
       }
     }
     return refreshed;
@@ -125,6 +168,17 @@ class ProfilesAction extends _$ProfilesAction {
         commonPrint.log(compactError(error), logLevel: LogLevel.warning);
         if (attempt >= updateRetryDelays.length ||
             !isTransientNetworkError(error)) {
+          // The subscription keeps its accepted generation and stays usable
+          // (R-060): this is not a mode failure, only a mark that this update
+          // did not land, cleared by the next success. The toast names nothing
+          // the panel sent — no url, header or body ever reaches the screen.
+          await ref
+              .read(subscriptionRefreshFailuresProvider.notifier)
+              .markFailed(id);
+          dialogs.showNotifier(
+            currentAppLocalizations.subscriptionUpdateFailed,
+            level: MessageLevel.error,
+          );
           return false;
         }
       }
@@ -221,6 +275,62 @@ class ProfilesAction extends _$ProfilesAction {
     if (ref.read(currentProfileIdProvider) != null) return;
     ref.read(currentProfileIdProvider.notifier).value = profile.id;
   }
+
+  /// First import of a URL subscription: the valid Simple variant with the
+  /// most runnable servers becomes the default. A manual choice already made
+  /// (for this or another subscription) is never overridden, and a legacy
+  /// profile without discovered variants is left on its historical path.
+  void _selectDefaultSimpleVariant(Profile profile) {
+    if (ref.read(portalProfileSlotsProvider).simpleProfileId != null) return;
+    final variant = profile.bestSimpleVariant();
+    if (variant == null) return;
+    ref
+        .read(portalProfileSlotsProvider.notifier)
+        .selectSimple(profile.id, variant.format, variantId: variant.id);
+  }
+
+  /// A test seam for the first-import default: [profile]'s most-runnable
+  /// Simple variant becomes the slot choice unless a manual one exists.
+  @visibleForTesting
+  void selectDefaultSimpleVariantForTesting(Profile profile) =>
+      _selectDefaultSimpleVariant(profile);
+
+  /// First import into an empty library: a saved engine document that the
+  /// health check reads as usable claims the free Network slot.
+  ///
+  /// Only the first import of an empty library may do this. A null slot on a
+  /// later import is an ambiguous state — the owner may have deliberately
+  /// cleared it — so it is never treated as a free slot to fill. A manual
+  /// Network choice is never overridden either, and a subscription that serves
+  /// no runnable engine body leaves the slot exactly as it was.
+  Future<void> _selectDefaultNetworkProfile(
+    Profile profile, {
+    required bool libraryWasEmpty,
+  }) async {
+    if (!libraryWasEmpty) return;
+    if (ref.read(portalProfileSlotsProvider).networkProfileId != null) return;
+    final String? source;
+    try {
+      final file = File(await appPath.getProfilePath(profile.id.toString()));
+      source = await file.exists() ? await file.readAsString() : null;
+    } catch (_) {
+      return;
+    }
+    if (!mihomoHealth(source).usable) return;
+    // Another import may have claimed the slot while the file was read.
+    if (ref.read(portalProfileSlotsProvider).networkProfileId != null) return;
+    ref.read(portalProfileSlotsProvider.notifier).selectNetwork(profile.id);
+  }
+
+  /// A test seam for the first-import Network default.
+  @visibleForTesting
+  Future<void> selectDefaultNetworkProfileForTesting(
+    Profile profile, {
+    bool libraryWasEmpty = true,
+  }) => _selectDefaultNetworkProfile(
+    profile,
+    libraryWasEmpty: libraryWasEmpty,
+  );
 
   Future<List<Profile>> providerUsers(Profile profile) async {
     if (profile.type == ProfileType.custom) {
@@ -353,6 +463,15 @@ class ProfilesAction extends _$ProfilesAction {
       if (!_isCurrentUpdate(profile, request)) {
         return;
       }
+      if (updated.lastUpdateDate == profile.lastUpdateDate) {
+        // The subscription answered with the accepted generation unchanged: an
+        // accepted no-op. It clears the failure mark without touching any file,
+        // metadata or the running core.
+        await ref
+            .read(subscriptionRefreshFailuresProvider.notifier)
+            .markSucceeded(profile.id);
+        return;
+      }
       final newProfile = latest.copyWith(
         label: latest.label.takeFirstValid([updated.label]),
         url: updated.url,
@@ -361,8 +480,37 @@ class ProfilesAction extends _$ProfilesAction {
         providerHeaders: updated.providerHeaders,
         autoUpdateDuration:
             updated.headers.updateInterval ?? latest.autoUpdateDuration,
+        subscriptionVariants: updated.subscriptionVariants,
       );
-      ref.read(profilesProvider.notifier).put(newProfile);
+      try {
+        // The snapshot is not offered as an undo until the matching metadata
+        // has reached SQLite. A failed commit restores the outgoing files before
+        // the live core is told to read the changed document.
+        await ref.read(profilesProvider.notifier).putAwaiting(newProfile);
+      } catch (_) {
+        try {
+          final path = await appPath.getProfilePath(profile.id.toString());
+          await resolveRollbackRotation(path);
+          if (await readRollbackWorking(path) != null) {
+            await restoreProfileRollbackFiles(path);
+          }
+        } catch (restoreError) {
+          commonPrint.log(
+            'refresh recovery failed: ${compactError(restoreError)}',
+            logLevel: LogLevel.warning,
+          );
+        }
+        rethrow;
+      }
+      // The changed generation is committed: only now is the refresh an
+      // accepted success that clears the failure mark. Ids only, so this
+      // leaks nothing.
+      await ref
+          .read(subscriptionRefreshFailuresProvider.notifier)
+          .markSucceeded(profile.id);
+      await resolveRollbackRotation(
+        await appPath.getProfilePath(profile.id.toString()),
+      );
       noticeDeviceHeaders(newProfile, before: latest, manual: showLoading);
       unawaited(noticeSubscriptionExpiry(newProfile));
       if (!apply) {
@@ -407,13 +555,22 @@ class ProfilesAction extends _$ProfilesAction {
     final platformFile = await globalState.safeRun(picker.pickerFile);
     if (platformFile == null) return;
     final bytes = await platformFile.readBytes();
+    final isWireGuard = platformFile.name.toLowerCase().endsWith('.conf');
+    final fileName = isWireGuard
+        ? platformFile.name.substring(0, platformFile.name.length - 5)
+        : platformFile.name;
+    final name = fileName.isEmpty ? 'WireGuard' : fileName;
     _showProfiles();
     final profile = await globalState.loadingRun(
       tag: LoadingTag.profiles,
       () => _withAgeSecretKey(
-        Profile.normal(label: platformFile.name),
+        Profile.normal(label: name),
         (profile) => profile.saveFile(
-          bytes,
+          isWireGuard
+              ? utf8.encode(
+                  wireGuardProfileYaml(utf8.decode(bytes), name: name),
+                )
+              : bytes,
           validate: (path, key) => _core.validateProfile(path, key),
         ),
       ),
@@ -421,7 +578,52 @@ class ProfilesAction extends _$ProfilesAction {
     );
     if (profile != null) {
       putProfile(profile);
+      if (isWireGuard) {
+        final amnezia = parseWireGuardConf(utf8.decode(bytes))
+            .containsKey('amnezia-wg-option');
+        ref
+            .read(portalProfileSlotsProvider.notifier)
+            .selectSimple(
+              profile.id,
+              amnezia
+                  ? SimplePortalFormat.amneziawg
+                  : SimplePortalFormat.wireguard,
+            );
+      }
     }
+  }
+
+  /// Import pasted WireGuard/AmneziaWG client configuration as a local profile.
+  Future<Profile?> addProfileFromWireGuardText(
+    String source, {
+    String name = 'WireGuard',
+  }) async {
+    _showProfiles();
+    final profile = await globalState.loadingRun(
+      tag: LoadingTag.profiles,
+      () => _withAgeSecretKey(
+        Profile.normal(label: name),
+        (profile) => profile.saveFile(
+          utf8.encode(wireGuardProfileYaml(source, name: name)),
+          validate: (path, key) => _core.validateProfile(path, key),
+        ),
+      ),
+      title: currentAppLocalizations.addProfile,
+    );
+    if (profile != null) {
+      putProfile(profile);
+      final amnezia = parseWireGuardConf(source)
+          .containsKey('amnezia-wg-option');
+      ref
+          .read(portalProfileSlotsProvider.notifier)
+          .selectSimple(
+            profile.id,
+            amnezia
+                ? SimplePortalFormat.amneziawg
+                : SimplePortalFormat.wireguard,
+          );
+    }
+    return profile;
   }
 
   int addCustomProfile(String label) {
@@ -575,10 +777,25 @@ class ProfilesAction extends _$ProfilesAction {
     String ageSecretKey = '',
     bool sendDeviceHeaders = true,
   }) async {
-    _showProfiles();
-    final profile = await globalState.loadingRun(
-      tag: LoadingTag.profiles,
-      () => link.isShareLink
+    // The library as it stood before this import: only the first import of an
+    // empty library may claim the free Network slot.
+    final libraryWasEmpty = ref.read(profilesProvider).isEmpty;
+    final profile = await globalState.loadingRun(tag: LoadingTag.profiles, () {
+      if (!link.isShareLink &&
+          ref
+              .read(profilesProvider)
+              .any(
+                (existing) =>
+                    existing.type == ProfileType.url &&
+                    _subscriptionUrlKey(existing.url) ==
+                        _subscriptionUrlKey(link),
+              )) {
+        throw _DuplicateSubscriptionException(
+          currentAppLocalizations.existsTip(currentAppLocalizations.link),
+        );
+      }
+      _showProfiles();
+      return link.isShareLink
           ? _fromShareLinks(Profile.normal(label: label), [link])
           : _withAgeSecretKey(
               Profile.normal(
@@ -587,11 +804,17 @@ class ProfilesAction extends _$ProfilesAction {
                 sendDeviceHeaders: sendDeviceHeaders,
               ).copyWith(ageSecretKey: ageSecretKey),
               download,
-            ),
-      title: currentAppLocalizations.addProfile,
-    );
+            );
+    }, title: currentAppLocalizations.addProfile);
     if (profile != null) {
       putProfile(profile);
+      _selectDefaultSimpleVariant(profile);
+      if (!link.isShareLink) {
+        await _selectDefaultNetworkProfile(
+          profile,
+          libraryWasEmpty: libraryWasEmpty,
+        );
+      }
       noticeDeviceHeaders(profile, manual: true);
     }
     return profile;
@@ -658,6 +881,9 @@ class ProfilesAction extends _$ProfilesAction {
   /// links among them make up one profile, in the place of the first.
   Future<void> addProfilesFromLinks(List<String> links) async {
     _showProfiles();
+    // Read before any of the batch is put: only a batch imported into an empty
+    // library may claim the free Network slot.
+    final libraryWasEmpty = ref.read(profilesProvider).isEmpty;
     final shareLinks = [
       for (final link in links)
         if (link.isShareLink) link,
@@ -670,11 +896,19 @@ class ProfilesAction extends _$ProfilesAction {
           else if (link == shareLinks.first)
             (profile: Profile.normal(), shareLinks: shareLinks),
       ],
-      (item) async => putProfile(
-        await (item.shareLinks.isEmpty
+      (item) async {
+        final profile = await (item.shareLinks.isEmpty
             ? download(item.profile)
-            : _fromShareLinks(item.profile, item.shareLinks)),
-      ),
+            : _fromShareLinks(item.profile, item.shareLinks));
+        putProfile(profile);
+        _selectDefaultSimpleVariant(profile);
+        if (item.shareLinks.isEmpty) {
+          await _selectDefaultNetworkProfile(
+            profile,
+            libraryWasEmpty: libraryWasEmpty,
+          );
+        }
+      },
       label: (item) => item.shareLinks.firstOrNull ?? item.profile.url,
       concurrency: maxConcurrentImports,
       tag: LoadingTag.profiles,
@@ -717,6 +951,7 @@ class ProfilesAction extends _$ProfilesAction {
       final body = await _core.fetchSubscription(
         url,
         userAgent: headers['User-Agent'] ?? '',
+        headers: headers,
         onHeaders: (value) => sent = value,
       );
       if (body == null) return null;
@@ -758,15 +993,27 @@ class ProfilesAction extends _$ProfilesAction {
     // written for is the engine's. The app's own HTTP stack is the fallback for a build whose
     // core cannot reach the network.
     final core = await _coreFetch(url, headers: headers);
-    final response = core ??
+    final response =
+        core ??
         await (fetch ?? request.getFileResponseForUrl)(
           url,
           timeout: timeout,
           headers: headers,
         );
+    final status = response.statusCode ?? 0;
+    if (status < 200 || status >= 300) {
+      throw FormatException('Subscription HTTP $status');
+    }
     final body = response.data;
-    if (body == null || body.isEmpty) return response;
+    if (body == null || body.isEmpty) {
+      throw const FormatException('Empty subscription response');
+    }
     final text = utf8.decode(body, allowMalformed: true);
+    final wireGuard = wireGuardSubscriptionYaml(text);
+    if (wireGuard != null) {
+      response.data = Uint8List.fromList(utf8.encode(wireGuard));
+      return response;
+    }
     // Clash YAML is what the engine runs as it is; a list of links is converted once.
     //
     // An Xray *client config* is not converted, on purpose: its servers are the second core's
@@ -782,9 +1029,7 @@ class ProfilesAction extends _$ProfilesAction {
     }
     try {
       final decoded = await _core.decodeShareLinks([text]);
-      final proxies = [
-        for (final item in decoded) ...item,
-      ];
+      final proxies = [for (final item in decoded) ...item];
       if (proxies.isEmpty) return response;
       final yaml = await encodeYamlTask({'proxies': proxies});
       commonPrint.log(
@@ -794,7 +1039,9 @@ class ProfilesAction extends _$ProfilesAction {
     } catch (error) {
       // A body the core cannot read is left as it arrived: the profile's own validation then
       // says so in the words the owner already knows, instead of a half-written profile.
-      commonPrint.log('subscription conversion skipped: ${compactError(error)}');
+      commonPrint.log(
+        'subscription conversion skipped: ${compactError(error)}',
+      );
     }
     return response;
   }
@@ -851,6 +1098,181 @@ class ProfilesAction extends _$ProfilesAction {
     unawaited(addProfileFromLink(url));
   }
 
+  /// Restores the stored previous version of [id] — files and metadata as one
+  /// accepted generation — and only then re-applies the document. A version is
+  /// restorable only when a snapshot exists and its integrity validates. Any
+  /// failure (absent snapshot, corrupt snapshot, failed file publish, failed
+  /// metadata commit) returns false and never touches the live route: the
+  /// profile keeps running whatever it ran before the attempt.
+  Future<bool> rollbackProfile(int id, {String? expectedSnapshotSha256}) async {
+    if (_updates.containsKey(id)) return false;
+    final profile = ref.read(profilesProvider).getProfile(id);
+    if (profile == null) return false;
+    final profilePath = await appPath.getProfilePath(id.toString());
+    // No profile file means no accepted generation, hence no snapshot to
+    // restore; refuse without touching the (possibly missing) directory.
+    if (!await File(profilePath).exists()) {
+      return false;
+    }
+    await resolveRollbackRotation(profilePath);
+    // A previous restore still pending startup recovery must be reconciled
+    // before another is begun; refuse rather than interleave with it.
+    if (await hasProfileRestoreIntent(profilePath)) {
+      return false;
+    }
+    final ProfileRollback snapshot;
+    try {
+      final working = await readRollbackWorking(profilePath);
+      if (working == null ||
+          (expectedSnapshotSha256 != null &&
+              expectedSnapshotSha256 != working.snapshotSha256)) {
+        return false;
+      }
+      final candidate = await loadProfileRollback(profilePath);
+      if (candidate?.meta.revisionKey != working.revisionKey ||
+          candidate?.meta.connectedAt != working.connectedAt) {
+        return false;
+      }
+      snapshot = candidate!;
+    } catch (error) {
+      commonPrint.log(
+        'rollback($id) snapshot not restorable: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+      return false;
+    }
+    final restoredProfile = profile.copyWith(
+      label: snapshot.meta.label,
+      url: snapshot.meta.url,
+      ageSecretKey: snapshot.meta.ageSecretKey,
+      lastUpdateDate: snapshot.meta.lastUpdateDate,
+      autoUpdateDuration: snapshot.meta.autoUpdateDuration,
+      subscriptionInfo: snapshot.meta.subscriptionInfo,
+      providerHeaders: snapshot.meta.providerHeaders,
+      sendDeviceHeaders: snapshot.meta.sendDeviceHeaders,
+      subscriptionVariants: snapshot.meta.subscriptionVariants,
+    );
+    final bool restored;
+    try {
+      restored = await restoreProfileRollbackAtomic(
+        profilePath,
+        snapshot,
+        profile,
+        commitMetadata: () async =>
+            ref.read(profilesProvider.notifier).putAwaiting(restoredProfile),
+        readMetadataDigest: () async {
+          final row = await database.profilesDao.get(id);
+          return row == null ? null : restoreMetadataDigest(row);
+        },
+        rollbackMetadata: () async =>
+            ref.read(profilesProvider.notifier).putAwaiting(profile),
+      );
+    } catch (error) {
+      commonPrint.log(
+        'rollback($id) restore failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+      return false;
+    }
+    if (!restored) {
+      commonPrint.log(
+        'rollback($id) restore rolled back to the previous generation',
+        logLevel: LogLevel.warning,
+      );
+      return false;
+    }
+    if (id == ref.read(currentProfileIdProvider)) {
+      unawaited(ref.read(setupActionProvider.notifier).reapplyPortalDocument());
+      ref
+          .read(setupActionProvider.notifier)
+          .applyProfileDebounce(silence: true);
+    }
+    return true;
+  }
+
+  /// Restore exactly the row the user chose. The snapshot and live digests
+  /// are checked again after the confirmation and during journaling.
+  Future<bool> rollbackConfig(
+    int id, {
+    required String key,
+    required String member,
+    required ConfigRestoreTarget expected,
+  }) async {
+    if (_updates.containsKey(id)) return false;
+    final profile = ref.read(profilesProvider).getProfile(id);
+    if (profile == null) return false;
+    final path = await appPath.getProfilePath(id.toString());
+    try {
+      await resolveRollbackRotation(path);
+      if (await hasProfileRestoreIntent(path)) return false;
+      final current = await readConfigRestoreTarget(path, key, member);
+      if (current != expected) return false;
+      final configSnapshot = await loadProfileRollback(path, configKey: key);
+      final snapshot = configSnapshot ?? await loadProfileRollback(path);
+      if (snapshot == null) return false;
+      final priorVariant = snapshot.meta.subscriptionVariants
+          .where(
+            (variant) => key == 'simple:${variant.format.name}:${variant.id}',
+          )
+          .firstOrNull;
+      if (key.startsWith('simple:') &&
+          !key.endsWith(':legacy') &&
+          (priorVariant == null ||
+              !profile.subscriptionVariants.any(
+                (variant) =>
+                    variant.id == priorVariant.id &&
+                    variant.format == priorVariant.format,
+              ))) {
+        return false;
+      }
+      final updated = priorVariant == null
+          ? profile
+          : profile.copyWith(
+              subscriptionVariants: [
+                for (final variant in profile.subscriptionVariants)
+                  if (variant.id == priorVariant.id &&
+                      variant.format == priorVariant.format)
+                    priorVariant
+                  else
+                    variant,
+              ],
+            );
+      final restored = await restoreConfigRollbackAtomic(
+        path,
+        snapshot,
+        profile,
+        member: member,
+        expectedLiveSha256: expected.liveSha256,
+        expectedSnapshotSha256: expected.snapshotSha256,
+        configKey: configSnapshot == null ? null : key,
+        restoredProfile: updated,
+        commitMetadata: () async =>
+            ref.read(profilesProvider.notifier).putAwaiting(updated),
+        readMetadataDigest: () async {
+          final row = await database.profilesDao.get(id);
+          return row == null ? null : restoreMetadataDigest(row);
+        },
+        rollbackMetadata: () async =>
+            ref.read(profilesProvider.notifier).putAwaiting(profile),
+      );
+      if (restored && id == ref.read(currentProfileIdProvider)) {
+        unawaited(
+          ref.read(setupActionProvider.notifier).reapplyPortalDocument(),
+        );
+        ref
+            .read(setupActionProvider.notifier)
+            .applyProfileDebounce(silence: true);
+      }
+      return restored;
+    } catch (error) {
+      commonPrint.log(
+        'config restore failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+      return false;
+    }
+  }
+
   Future<void> clearEffect(int profileId) async {
     final profilePath = await appPath.getProfilePath(profileId.toString());
     final profileFile = File(profilePath);
@@ -858,6 +1280,9 @@ class ProfilesAction extends _$ProfilesAction {
     if (isExists) {
       await profileFile.safeDelete(recursive: true);
     }
+    await clearProfileRollback(profilePath);
+    await clearRollbackWorking(profilePath);
+    await clearLiveWorking(profilePath);
     try {
       final error = await _core.clearEffect(profileId);
       if (error.isNotEmpty) {

@@ -98,6 +98,75 @@ Future<ProviderContainer> _pumpHome(
   return container;
 }
 
+// The home page retired the bottom dock (lib/pages/home.dart `_showDock`), but
+// the dock widget itself is retained behind PORTAL_SHOW_DOCK for debugging the
+// old navigation. The physics tests below exercise that retained widget in
+// isolation instead of asserting the dock is the home navigation.
+const _dockLabels = [PageLabel.dashboard, PageLabel.profiles, PageLabel.tools];
+
+Future<ProviderContainer> _pumpDock(
+  WidgetTester tester, {
+  PageLabel initial = PageLabel.dashboard,
+}) async {
+  tester.view.physicalSize = _mobileSize;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final container = ProviderContainer(
+    overrides: [
+      profilesProvider.overrideWithValue([
+        const Profile(id: 1, autoUpdateDuration: Duration.zero),
+      ]),
+      suspendProvider.overrideWithValue(false),
+    ],
+  );
+  addTearDown(container.dispose);
+  globalState.container = container;
+  container.read(currentPageLabelProvider.notifier).toPage(initial);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: const TestApp(
+        includeNavigatorKey: false,
+        child: Scaffold(
+          body: Column(
+            children: [
+              Expanded(
+                child: RepaintBoundary(
+                  key: ValueKey('page'),
+                  child: Center(child: Text('page')),
+                ),
+              ),
+              _DockHarness(),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return container;
+}
+
+class _DockHarness extends ConsumerWidget {
+  const _DockHarness();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final label = ref.watch(currentPageLabelProvider);
+    return NavigationDock(
+      destinations: const [
+        NavigationDockDestination(glyph: AppGlyphs.dashboard, label: 'a'),
+        NavigationDockDestination(glyph: AppGlyphs.profiles, label: 'b'),
+        NavigationDockDestination(glyph: AppGlyphs.settings, label: 'c'),
+      ],
+      selectedIndex: _dockLabels.indexOf(label),
+      onSelected: (index) => ref
+          .read(currentPageLabelProvider.notifier)
+          .toPage(_dockLabels[index]),
+    );
+  }
+}
+
 // A press only paints, so its swell shows in the paint transform.
 Rect _painted(WidgetTester tester, RenderObject box, Rect resting) {
   Matrix4? transform;
@@ -125,7 +194,7 @@ void main() {
 
   testWidgets('the dock stays centred alone on every page, the dashboard '
       'included', (tester) async {
-    final container = await _pumpHome(tester);
+    final container = await _pumpDock(tester);
 
     final bar = tester.getRect(find.byType(FloatingNavigationBar));
     expect(find.byType(FloatingActionButton), findsNothing);
@@ -147,7 +216,7 @@ void main() {
   testWidgets('a tap that just misses the bar still reaches it', (
     tester,
   ) async {
-    final container = await _pumpHome(tester);
+    final container = await _pumpDock(tester);
     final bar = tester.getRect(find.byType(FloatingNavigationBar));
     final extent = (bar.width - 8) / 3;
     final tools = bar.left + 4 + extent * 2.5;
@@ -169,7 +238,7 @@ void main() {
   testWidgets('the lens keeps up with a finger that never pauses', (
     tester,
   ) async {
-    await _pumpHome(tester);
+    await _pumpDock(tester);
     final bar = tester.getRect(find.byType(FloatingNavigationBar));
     final extent = (bar.width - 8) / 3;
     var finger = Offset(bar.left + 4 + extent / 2, bar.center.dy);
@@ -189,14 +258,9 @@ void main() {
   testWidgets('the lens moving repaints the dock and not the page', (
     tester,
   ) async {
-    await _pumpHome(tester);
+    await _pumpDock(tester);
     final page = tester.renderObject<RenderRepaintBoundary>(
-      find
-          .ancestor(
-            of: find.byType(HomePage),
-            matching: find.byType(RepaintBoundary),
-          )
-          .first,
+      find.byKey(const ValueKey('page')),
     );
     final bar = tester.getRect(find.byType(FloatingNavigationBar));
     final extent = (bar.width - 8) / 3;
@@ -230,7 +294,7 @@ void main() {
   });
 
   testWidgets('a flick carries the lens on to the next item', (tester) async {
-    final container = await _pumpHome(tester);
+    final container = await _pumpDock(tester);
     final bar = tester.getRect(find.byType(FloatingNavigationBar));
     final extent = (bar.width - 8) / 3;
     final start = Offset(bar.left + 4 + extent / 2, bar.center.dy);
@@ -250,7 +314,7 @@ void main() {
   testWidgets('a press lifts the lens past the bar until it is let go', (
     tester,
   ) async {
-    await _pumpHome(tester);
+    await _pumpDock(tester);
     final bar = tester.getRect(find.byType(FloatingNavigationBar));
     final resting = tester.getRect(_lens);
     expect(resting.height, bar.height - 8);
@@ -269,7 +333,7 @@ void main() {
   testWidgets('a quick tap lifts the lens all the way before it drops', (
     tester,
   ) async {
-    await _pumpHome(tester);
+    await _pumpDock(tester);
     final resting = tester.getRect(_lens);
     final hold = await tester.startGesture(resting.center);
     await tester.pumpAndSettle();
@@ -352,7 +416,7 @@ void main() {
   testWidgets('the bar swells under a pointer and stretches past its end', (
     tester,
   ) async {
-    await _pumpHome(tester);
+    await _pumpDock(tester);
     final bar = find.byType(FloatingNavigationBar);
     final resting = tester.getRect(bar);
     Rect painted() => _painted(tester, tester.renderObject(bar), resting);
@@ -389,12 +453,7 @@ void main() {
   testWidgets(
     'a hovering pointer highlights and draws only the item under it',
     (tester) async {
-      await _pumpHome(
-        tester,
-        overrides: [
-          currentPageLabelProvider.overrideWithBuild((_, _) => PageLabel.tools),
-        ],
-      );
+      await _pumpDock(tester, initial: PageLabel.tools);
       final bar = find.byType(FloatingNavigationBar);
       final tools = find
           .descendant(of: bar, matching: find.byType(GlyphIcon))
@@ -454,7 +513,7 @@ void main() {
   );
 
   testWidgets('a tap leaves no highlight behind', (tester) async {
-    await _pumpHome(tester);
+    await _pumpDock(tester);
     final bar = find.byType(FloatingNavigationBar);
     final tools = find
         .descendant(of: bar, matching: find.byType(GlyphIcon))

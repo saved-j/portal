@@ -37,9 +37,14 @@ class System {
 
   bool get isAndroid => Platform.isAndroid;
 
+  bool get isMobile => isAndroid || Platform.isIOS;
+
   bool get isLinux => Platform.isLinux;
 
   bool get isTV => _isTV;
+
+  @visibleForTesting
+  void setTVForTesting(bool value) => _isTV = value;
 
   Future<int> init() async {
     final BaseDeviceInfo deviceInfo;

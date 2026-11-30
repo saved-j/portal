@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:drift/native.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
@@ -48,13 +50,11 @@ void main() {
 
   setUpAll(() async {
     registerFallbackValue(0);
-    home = Directory.systemTemp.createTempSync('flclash-store-');
+    home = scratchTempDir('store_action');
     await useAppPaths(home);
   });
 
-  tearDownAll(() {
-    if (home.existsSync()) home.deleteSync(recursive: true);
-  });
+  tearDownAll(() => trashDir(home));
 
   setUp(() async {
     await mockPreferences();
@@ -67,7 +67,7 @@ void main() {
     debouncer.cancel(FunctionTag.savePreferences);
 
     final profilesDir = Directory(await appPath.profilesPath);
-    if (profilesDir.existsSync()) profilesDir.deleteSync(recursive: true);
+    await trashDir(profilesDir);
   });
 
   tearDown(() async {

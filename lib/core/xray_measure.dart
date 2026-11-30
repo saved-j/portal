@@ -19,14 +19,39 @@ import 'xray_subscription.dart';
 ///
 /// The panel's own element is passed through per node: its first real outbound is the node, and
 /// anything it declares about that node (transport, tls, headers) is kept untouched. What the
-/// document adds is only a unique tag, so the sweep can name the node it is timing.
+/// document adds is a unique tag, so the sweep can name the node it is timing.
+///
+/// A balancer's configured members can be measured individually. Their fastest delay is a
+/// member statistic, not the delay of the route selected by its strategy.
 ({String config, List<({String name, String tag})> entries}) measureConfig(
   List<XrayServerConfig> servers,
 ) {
   final entries = <({String name, String tag})>[];
   final outbounds = <Map<String, Object?>>[];
+  final counts = <String, int>{};
+  for (final server in servers) {
+    counts.update(server.name, (value) => value + 1, ifAbsent: () => 1);
+  }
   for (var index = 0; index < servers.length; index++) {
     final server = servers[index];
+    // The delay ledger and visible rows are keyed by name. Two independent nodes with the
+    // same name cannot be attributed safely until that identity model changes.
+    if (counts[server.name] != 1) continue;
+    final balancer = xrayBalancerTag(server.config);
+    if (balancer != null) {
+      final members = balancerMembers(server.config, balancer);
+      if (members.isNotEmpty) {
+        for (var member = 0; member < members.length; member++) {
+          final tag = 'node-$index-$member';
+          outbounds.add({...members[member], 'tag': tag});
+          entries.add((name: server.name, tag: tag));
+        }
+        continue;
+      }
+      // A cold route probe has no observatory samples and silently dials its first member.
+      // If no selectable proxy can be identified, this row has no honest RTT.
+      continue;
+    }
     final node = _nodeOutbound(server.config);
     if (node == null) continue;
     final tag = 'node-$index';
@@ -41,6 +66,88 @@ import 'xray_subscription.dart';
     }),
     entries: entries,
   );
+}
+
+/// The proxy outbounds matching a balancer's static selector, in document order.
+///
+/// Xray matches a balancer's selector by tag prefix, so `auto` claims `auto`, `auto-2` and the
+/// rest of the group. A strategy may further filter these candidates dynamically, so these
+/// measurements describe configured members, not the selected route. Freedom and blackhole
+/// are not nodes: timing them would report the local machine's own speed under a server's name.
+List<Map<String, Object?>> balancerMembers(Map<String, dynamic> config, String balancerTag) {
+  final routing = config['routing'];
+  final outbounds = config['outbounds'];
+  if (routing is! Map || outbounds is! List) return const [];
+  final balancers = routing['balancers'];
+  if (balancers is! List) return const [];
+  final selectors = <String>[];
+  for (final balancer in balancers) {
+    if (balancer is! Map || balancer['tag'] != balancerTag) continue;
+    final selector = balancer['selector'];
+    if (selector is! List) continue;
+    for (final item in selector) {
+      final text = '${item ?? ''}';
+      if (text.isNotEmpty) selectors.add(text);
+    }
+  }
+  if (selectors.isEmpty) return const [];
+  final members = <Map<String, Object?>>[];
+  for (final item in outbounds) {
+    if (item is! Map) continue;
+    final tag = '${item['tag'] ?? ''}';
+    if (tag.isEmpty) continue;
+    if (!selectors.any(tag.startsWith)) continue;
+    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
+    if (protocol.isEmpty ||
+        const {'blackhole', 'freedom', 'dns', 'loopback'}.contains(protocol)) {
+      continue;
+    }
+    if (item.containsKey('balancers') || item.containsKey('selector')) continue;
+    members.add(Map<String, Object?>.from(item));
+  }
+  return members;
+}
+
+/// The number each named row should carry, given the tags that were asked for.
+///
+/// A balancer row owns several tags; its figure is the fastest configured member that answered,
+/// and stays blank when none did. It is not a route RTT. An ordinary row owns one tag.
+Map<String, int?> bestMeasured(
+  List<({String name, String tag})> entries,
+  List<MeasuredNode> rows,
+) {
+  final byTag = {for (final row in rows) row.tag: row};
+  final best = <String, int?>{};
+  for (final entry in entries) {
+    final row = byTag[entry.tag];
+    if (row == null) continue;
+    final delay = row.delay;
+    if (!best.containsKey(entry.name)) {
+      best[entry.name] = delay;
+      continue;
+    }
+    final current = best[entry.name];
+    if (delay != null && (current == null || delay < current)) {
+      best[entry.name] = delay;
+    }
+  }
+  return best;
+}
+
+/// Folds one answer batch into the sweep's running best.
+///
+/// A group row owns several tags, and the request boundary does not care about groups: two
+/// members of one balancer can land in two batches. A later batch must never replace a faster
+/// member with a slower one, and a batch that has no answer must not erase one that has.
+void mergeBest(Map<String, int?> tally, Map<String, int?> answers) {
+  answers.forEach((name, value) {
+    if (tally.containsKey(name)) {
+      final current = tally[name];
+      if (value == null) return;
+      if (current != null && current <= value) return;
+    }
+    tally[name] = value;
+  });
 }
 
 /// The node outbound of one server's document, without the tag it was given there.
@@ -60,7 +167,10 @@ Map<String, Object?>? _nodeOutbound(Object? config) {
     if (item is! Map) continue;
     final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
     // A blackhole, a freedom outbound or a balancer is not a node; the first real proxy is.
-    if (protocol.isEmpty || protocol == 'blackhole' || protocol == 'freedom') continue;
+    if (protocol.isEmpty ||
+        const {'blackhole', 'freedom', 'dns', 'loopback'}.contains(protocol)) {
+      continue;
+    }
     if (item.containsKey('balancers') || item.containsKey('selector')) continue;
     return Map<String, Object?>.from(item);
   }

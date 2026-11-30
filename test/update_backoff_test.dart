@@ -1,5 +1,7 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:fl_clash/core/update_backoff.dart';
+import 'package:fl_clash/l10n/l10n.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('updateBackoffAfter', () {
@@ -20,11 +22,16 @@ void main() {
   });
 
   group('updateFailureNote', () {
+    late AppLocalizations l;
+    setUpAll(() async {
+      l = await AppLocalizations.load(const Locale('ru'));
+    });
+
     test('says the subscription keeps working and names the next attempt', () {
       final note = updateFailureNote(
         failures: 2,
         nextAttempt: DateTime(2026, 11, 19, 14, 5),
-        ru: true,
+        l: l,
         reason: 'DioException(unknown)',
       );
       expect(note, contains('автономном режиме'));
@@ -37,7 +44,7 @@ void main() {
         updateFailureNote(
           failures: 0,
           nextAttempt: DateTime(2026),
-          ru: false,
+          l: l,
           reason: 'http 502',
         ),
         'http 502',

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/dav_client.dart';
 import 'package:fl_clash/models/models.dart';
@@ -200,15 +202,11 @@ void main() {
     HttpOverrides? testOverrides;
 
     setUpAll(() async {
-      root = Directory.systemTemp.createTempSync('dav_client_test');
+      root = scratchTempDir('dav_client');
       await useAppPaths(root);
     });
 
-    tearDownAll(() {
-      try {
-        root.deleteSync(recursive: true);
-      } catch (_) {}
-    });
+    tearDownAll(() => trashDir(root));
 
     setUp(() async {
       // The widget test binding installs an override that answers every

@@ -62,7 +62,18 @@ TrayState trayState(Ref ref) {
       ),
     ),
   );
-  final groups = ref.watch(currentGroupsStateProvider).value;
+  final groups = clashConfig.mode == Mode.global
+      ? () {
+          // The simple portal has no engine groups; the tray lists its Xray servers as one
+          // synthetic group instead, so the mode switch is reflected in the menu.
+          final servers =
+              ref.watch(xrayServersProvider).value ??
+              const <XrayServerConfig>[];
+          return servers.isEmpty
+              ? const <Group>[]
+              : [portalGroupOfServers(servers)];
+        }()
+      : ref.watch(currentGroupsStateProvider).value;
   final selectedMap = ref.watch(selectedMapProvider);
   final safeMode = ref.watch(safeModeProvider);
   final suspended = ref.watch(suspendProvider);
@@ -182,10 +193,11 @@ SharedState sharedState(Ref ref) {
   ref.watch(loadedLocaleProvider);
   final currentProfile = ref.watch(
     currentProfileProvider.select(
-      // A panel's profile label is often the user's name; the VPN
-      // notification is titled with the service, as the expiry notice is.
+      // A panel's profile label is often the user's name; the VPN notification is titled with
+      // the service, as the expiry notice is. The raw `label` can be the whole title header the
+      // panel packs (`portal-connect Статус Active 163.76 GiB | 0`), so the cleaned name is used.
       (state) => CurrentProfileSelectorState(
-        label: state?.headers.serviceName ?? state?.label ?? '',
+        label: state?.headers.serviceName ?? state?.realLabel ?? '',
         selectedMap: state?.selectedMap ?? {},
       ),
     ),
@@ -202,12 +214,129 @@ SharedState sharedState(Ref ref) {
   final currentProfileName = currentProfile.label;
   final selectedMap = currentProfile.selectedMap;
   final testUrl = appSetting.testUrl;
+  final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
+  final profileId = ref.watch(currentProfileIdProvider);
+  final fullSettings = ref.watch(appSettingProvider);
+  final liveGroup = portalGroupFor(fullSettings, profileId, false);
+  final groups = ref.watch(currentGroupsStateProvider).value;
+  // The server the notification names: the Xray node in the simple portal, the pick of the
+  // filter whose chip is open in the network mode (the first filter when none is open). The
+  // engine's raw selected-map is not the pick — it is the core's own state, not the choice the
+  // owner sees.
+  final activeGroup = liveGroup ?? groups.firstOrNull?.name ?? '';
+  final allGroups = ref.watch(groupsProvider);
+  // The pick is the filter's choice — often the "⚡️ Auto" group, not a node. The shade should
+  // name the server the tunnel is really on, so the pick is walked through url-test/selector
+  // groups down to the leaf node.
+  final pick = mode == Mode.global
+      ? portalXrayPickFor(fullSettings, profileId)
+      : portalRulePickFor(fullSettings, profileId, activeGroup);
+  // The stored pick is the owner's choice; when none is stored (a default-DIRECT filter or one
+  // never picked) the engine's own selection is the honest route — DIRECT shows DIRECT, never an
+  // empty line.
+  final pickOrEngine = pick.isNotEmpty
+      ? pick
+      : (selectedMap[activeGroup] ?? '');
+  final resolvedPick = computeRealSelectedProxyState(
+    pickOrEngine,
+    groups: allGroups,
+    selectedMap: selectedMap,
+  );
+  // A group pick resolves to a node; the shade shows the whole chain so the owner reads both
+  // the pick ("⚡ Auto") and the node it landed on ("Южная Корея").
+  final resolvedName = resolvedPick.proxyName;
+  final serverLine = resolvedName.isNotEmpty && resolvedName != pickOrEngine
+      ? '$pickOrEngine - $resolvedName'
+      : pickOrEngine;
+  // The latency is measured for the actual node, not for the chain name shown above.
+  // One source of truth: the notification reads the same newest-first trail the working
+  // dashboard and the proxy cards read. The value-deduped scalar map can hold a stale
+  // number while the trail has already moved on (or fold two equal-but-distinct records
+  // into one), so the shade must never read that scalar directly.
+  final connectedDelay = mode == Mode.global
+      ? (newestDelay(ref.watch(tcpDelayProvider)[resolvedName]) ?? 0)
+      : (newestDelay(ref.watch(engineDelayProvider)[resolvedName]) ?? 0);
+  // Name the selected filter before the route so it remains visible if the
+  // collapsed shade truncates the end of the server line.
+  final filterMark = mode == Mode.global ? '' : shadeFilterMark(activeGroup);
+  final currentServer = shadeServerLine(
+    mode: mode,
+    filterName: activeGroup,
+    mark: filterMark,
+    serverLine: serverLine,
+  );
+  // A selected filter without a flag of its own draws the generic filter icon in the shade;
+  // a flagged filter keeps its flag in the server line, and the simple portal has no filter.
+  final showFilterIcon = shadeShowsFilterIcon(
+    isGlobal: mode == Mode.global,
+    activeGroup: activeGroup,
+    mark: filterMark,
+  );
+  final latency = connectedDelay > 0 ? '⚡ ${connectedDelay} ms' : '';
+  final pingText = mode == Mode.global
+      ? currentAppLocalizations.nextServer
+      : currentAppLocalizations.testShort;
+  // The info line: used traffic and the subscription's end date. This panel states usage only
+  // in its own title and sends no subscription-userinfo, so the title's number is the fallback.
+  final profile = ref.watch(currentProfileProvider);
+  final subInfo = profile?.subscriptionInfo;
+  final usedTraffic = (subInfo?.upload ?? 0) + (subInfo?.download ?? 0);
+  final trafficLimit = subInfo?.total ?? 0;
+  final statedTraffic = profile?.headers.trafficText;
+  final trafficText = usedTraffic > 0 || trafficLimit > 0
+      ? '${usedTraffic.traffic.show} / ${trafficLimit > 0 ? trafficLimit.traffic.show : '♾️'}'
+      : statedTraffic != null
+      ? '$statedTraffic / ♾️'
+      : '';
+  final expireDate = subInfo?.expireDate;
+  final expiryText = expireDate == null
+      ? ''
+      : '${expireDate.day.toString().padLeft(2, '0')}.'
+            '${expireDate.month.toString().padLeft(2, '0')}.${expireDate.year}';
+  final detail = [
+    trafficText,
+    expiryText,
+  ].where((part) => part.isNotEmpty).join(' · ');
+  // The stats row: data actually transferred through the tunnel, and how long it has been up.
+  final sessionTraffic = ref.watch(totalTrafficProvider);
+  final runTime = ref.watch(runTimeProvider);
+  final downText = sessionTraffic.down.traffic.show;
+  final upText = sessionTraffic.up.traffic.show;
+  final stats = runTime == null
+      ? '↓ $downText · ↑ $upText'
+      : '↓ $downText · ↑ $upText · ⏱ ${_uptime(runTime)}';
+  // The notification tests the selected filter's route. When that route is a
+  // URLTest group (pinned or not), the Test re-measures its members natively,
+  // re-picking the fastest member unless the owner pinned it; otherwise it
+  // measures the resolved leaf, as holding a server does on the dashboard —
+  // never a sweep of every group member.
+  final pingTarget = shadePingTargets(
+    mode,
+    pickOrEngine,
+    resolvedName,
+    groups: allGroups,
+    selectedMap: selectedMap,
+  );
+  final pingServers = pingTarget.servers;
+  final pingGroup = pingTarget.urlTestGroup;
   return SharedState(
     currentProfileName: currentProfileName,
+    currentServer: currentServer,
+    pingText: pingText,
+    pingFailedText: currentAppLocalizations.delayFailed,
+    showPing: true,
+    pingServers: pingServers,
+    pingGroup: pingGroup,
+    nextAction: mode == Mode.global,
+    showFilterIcon: showFilterIcon,
+    filterIcon: ref.watch(shadeFilterIconPngProvider).value ?? '',
+    latency: latency,
+    detail: detail,
+    stats: stats,
     showStopAction: appSetting.showStopAction,
     stopText: currentAppLocalizations.stop,
     stopTip: currentAppLocalizations.stopVpn,
-    startTip: currentAppLocalizations.startVpn,
+    startTip: currentAppLocalizations.startVpnNetwork,
     localNetworkTip: currentAppLocalizations.localNetworkDeniedTip,
     setupParams: SetupParams(
       selectedMap: selectedMap,
@@ -216,6 +345,86 @@ SharedState sharedState(Ref ref) {
     ),
     vpnOptions: ref.watch(vpnOptionsProvider).value,
   );
+}
+
+/// The shade's Test target: the leaf servers to measure, and the URLTest group
+/// whose members must be re-measured (and re-picked unless pinned) when the
+/// selected filter's route resolves through one. Empty [urlTestGroup] means
+/// "measure the resolved leaf".
+({List<String> servers, String urlTestGroup}) shadePingTargets(
+  Mode mode,
+  String pick,
+  String resolvedName, {
+  required List<Group> groups,
+  required Map<String, String> selectedMap,
+}) {
+  if (mode == Mode.global) {
+    return (servers: const <String>[], urlTestGroup: '');
+  }
+  final urlTestGroup = shadeUrlTestGroupOf(pick, groups, selectedMap);
+  if (urlTestGroup != null) {
+    return (
+      servers: <String>[if (resolvedName.isNotEmpty) resolvedName],
+      urlTestGroup: urlTestGroup,
+    );
+  }
+  if (resolvedName.isEmpty) {
+    return (servers: const <String>[], urlTestGroup: '');
+  }
+  return (servers: <String>[resolvedName], urlTestGroup: '');
+}
+
+/// The URLTest group the selected filter's route resolves through.
+///
+/// A filter picks a node or a group; when that pick is a URLTest group (or a
+/// selector that leads to one), the shade's Test re-measures its members
+/// natively. A pinned group is still routed natively: the core re-measures
+/// every member but preserves the owner's manual pin (Measured=true,
+/// Repicked=false), so the shade never re-picks over it and never falls back
+/// to a single resolved leaf.
+String? shadeUrlTestGroupOf(
+  String pick,
+  List<Group> groups,
+  Map<String, String> selectedMap,
+) {
+  // A visited set, not a bare self-check: two selectors pointing at each other
+  // must not loop the walk forever.
+  final visited = <String>{};
+  var name = pick;
+  while (name.isNotEmpty && visited.add(name)) {
+    final group = groups.getGroup(name);
+    if (group == null) return null;
+    if (group.type == GroupType.URLTest) {
+      return group.name;
+    }
+    if (group.type != GroupType.Selector) return null;
+    final next = group.getCurrentSelectedName(selectedMap[name] ?? '');
+    if (next.isEmpty) return null;
+    name = next;
+  }
+  return null;
+}
+
+String shadeServerLine({
+  required Mode mode,
+  required String filterName,
+  required String mark,
+  required String serverLine,
+}) {
+  if (mode == Mode.global) return serverLine;
+  final filter = [mark, filterName].where((part) => part.isNotEmpty).join(' ');
+  return [filter, serverLine].where((part) => part.isNotEmpty).join(' · ');
+}
+
+/// The tunnel's uptime as the owner reads it — "3ч 24м", "12м 5с", "40с".
+String _uptime(int milliseconds) {
+  final total = Duration(milliseconds: milliseconds);
+  final hours = total.inHours;
+  final minutes = total.inMinutes % 60;
+  final seconds = total.inSeconds % 60;
+  if (hours > 0) return '${hours}ч ${minutes}м';
+  if (minutes > 0) return '${minutes}м ${seconds}с';
+  return '${seconds}с';
 }
 
 @Riverpod(keepAlive: true)
@@ -300,3 +509,51 @@ bool suspend(Ref ref) {
   final excludeSSIDs = ref.watch(excludeSSIDsProvider);
   return excludeSSIDs.contains(currentSSID);
 }
+
+/// The filter's own mark for the shade: a leading flag (two regional indicators) when the name
+/// carries one, and nothing otherwise. A bare first letter is text where the filter's icon
+/// belongs, so it is never returned (R-075).
+String shadeFilterMark(String name) {
+  final flag = RegExp(
+    r'^[\u{1F1E6}-\u{1F1FF}]{2}',
+    unicode: true,
+  ).firstMatch(name);
+  return flag?.group(0) ?? '';
+}
+
+/// Whether the shade draws the generic filter icon for the active filter: only a selected
+/// (non-global) filter whose own name carries no flag. A bare first letter is text where the
+/// filter's icon belongs, so it is never returned by [shadeFilterMark] (R-075).
+bool shadeShowsFilterIcon({
+  required bool isGlobal,
+  required String activeGroup,
+  required String mark,
+}) => !isGlobal && activeGroup.isNotEmpty && mark.isEmpty;
+
+/// The selected filter's own icon source, or '' when it has none. This is the
+/// raw source — a remote URL or a raster/SVG data URI — which the native shade
+/// cannot decode directly; [shadeFilterIconPngProvider] resolves it to a
+/// bounded PNG data URI first (R-075).
+String shadeFilterIcon(String activeGroup, List<Group> groups) =>
+    groups.getGroup(activeGroup)?.icon ?? '';
+
+/// The selected filter's own icon, resolved to a bounded PNG data URI the
+/// native shade decodes directly, or '' when the filter has none or the icon
+/// cannot be resolved (R-075). Keep-alive and memoized by source, so the
+/// 1-second stats tick re-reads the cached PNG instead of re-fetching or
+/// re-rasterizing; the source is never logged — it may embed credentials.
+final shadeFilterIconPngProvider = FutureProvider<String>((ref) async {
+  final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
+  if (mode == Mode.global) return '';
+  final settings = ref.watch(appSettingProvider);
+  final profileId = ref.watch(currentProfileIdProvider);
+  final groups = ref.watch(currentGroupsStateProvider).value;
+  final activeGroup = portalGroupFor(settings, profileId, false) ??
+      groups.firstOrNull?.name ??
+      '';
+  if (activeGroup.isEmpty) return '';
+  final allGroups = ref.watch(groupsProvider);
+  final src = shadeFilterIcon(activeGroup, allGroups);
+  if (src.isEmpty) return '';
+  return filterIconResolver.resolve(src);
+});

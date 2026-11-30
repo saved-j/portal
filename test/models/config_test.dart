@@ -130,7 +130,7 @@ void main() {
       expect(restored.openLogs, false);
       expect(restored.closeConnections, true);
       expect(restored.tabAnimation, TabAnimation.fade);
-      expect(restored.autoCheckUpdate, false);
+      expect(restored.autoCheckUpdate, true);
       expect(restored.sidebarExpanded, true);
       expect(restored.minimizeOnExit, false);
       expect(restored.restoreStrategy, RestoreStrategy.compatible);
@@ -452,7 +452,7 @@ void main() {
 
       expect(config.mixedPort, defaultMixedPort);
       expect(config.allowLan, false);
-      expect(config.mode, Mode.rule);
+      expect(config.mode, Mode.global);
       expect(config.externalController, '');
       expect(config.geodataLoader, GeodataLoader.memconservative);
       expect(config.interfaceNameMode, InterfaceNameMode.clear);
@@ -526,7 +526,7 @@ void main() {
         mixedPort: 8899,
         allowLan: true,
         findProcessMode: FindProcessMode.off,
-        mode: Mode.global,
+        mode: Mode.rule,
         logLevel: LogLevel.debug,
         ipv6: false,
         tcpConcurrent: false,
@@ -792,6 +792,21 @@ void main() {
       expect(props.password, isEmpty);
     });
 
+    test('independent portal subscription slots survive JSON round-trip', () {
+      final config = Config.fromJson({
+        'themeProps': jsonDecode(jsonEncode(const ThemeProps().toJson())),
+        'currentProfileId': 11,
+        'networkProfileId': 11,
+        'simpleProfileId': 22,
+        'simpleProfileFormat': 'xray',
+      });
+      final saved = roundTrip(() => config.toJson(), Config.fromJson).toJson();
+      expect(saved['networkProfileId'], 11);
+      expect(saved['simpleProfileId'], 22);
+      expect(saved['simpleProfileFormat'], 'xray');
+      expect(saved['currentProfileId'], 11);
+    });
+
     test('default Config round-trip', () {
       const config = Config(themeProps: ThemeProps());
       final restored = roundTrip(() => config.toJson(), Config.fromJson);
@@ -918,7 +933,7 @@ void main() {
       );
       expect(config.vpnProps.accessControlProps.acceptList, ['a']);
       expect(config.patchClashConfig.mixedPort, 7891);
-      expect(config.patchClashConfig.mode, Mode.rule);
+      expect(config.patchClashConfig.mode, Mode.global);
       expect(config.patchClashConfig.tun.enable, true);
       expect(config.patchClashConfig.tun.stack, TunStack.mips);
       expect(config.hotKeyActions, [

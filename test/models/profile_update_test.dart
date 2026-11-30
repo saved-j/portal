@@ -8,9 +8,15 @@ import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/app_paths.dart';
+import '../helpers/scratch_temp.dart';
 
 const _primary = 'https://old.example.com/sub/abc?x=1';
 const _moved = 'https://new.example.com/sub/abc?x=1';
+
+/// A subscription body that carries one node, so the refresh path's non-empty
+/// check accepts it. The host tag keeps each answer distinguishable.
+String _nodeBody(String host) =>
+    'proxies:\n  - name: n\n    type: ss\n    server: 1.1.1.1\n    port: 443 # $host';
 
 Response<Uint8List> _answer(
   String host, {
@@ -18,7 +24,7 @@ Response<Uint8List> _answer(
 }) => Response(
   requestOptions: RequestOptions(path: host),
   statusCode: 200,
-  data: Uint8List.fromList(utf8.encode('proxies: [] # $host')),
+  data: Uint8List.fromList(utf8.encode(_nodeBody(host))),
   headers: Headers.fromMap({
     for (final MapEntry(:key, :value) in headers.entries) key: [value],
   }),
@@ -46,8 +52,12 @@ class _Fetcher {
     Duration timeout = downloadTimeoutDuration,
     Map<String, String> headers = const {},
   }) async {
-    calls.add((url, timeout));
-    sentHeaders.add(headers);
+    // Only the engine fetch carries no user-agent; the xray probe does, and it
+    // is not what these tests count.
+    if (!headers.containsKey('User-Agent')) {
+      calls.add((url, timeout));
+      sentHeaders.add(headers);
+    }
     return switch (byUrl[url]) {
       final Response<Uint8List> answer => answer,
       final Exception error => throw error,
@@ -62,15 +72,11 @@ void main() {
   late Directory tempDir;
 
   setUpAll(() async {
-    tempDir = Directory.systemTemp.createTempSync('profile_update_test');
+    tempDir = scratchTempDir('profile_update_test');
     await useAppPaths(tempDir);
   });
 
-  tearDownAll(() {
-    try {
-      tempDir.deleteSync(recursive: true);
-    } catch (_) {}
-  });
+  tearDownAll(() => trashDir(tempDir));
 
   Profile profile({String hosts = 'new.example.com'}) => Profile.normal(
     label: 'p',
@@ -89,7 +95,7 @@ void main() {
 
     expect(fetch.calls, [(_primary, downloadTimeoutDuration)]);
     expect(updated.url, _primary);
-    expect(await saved(updated), 'proxies: [] # old');
+    expect(await saved(updated), _nodeBody('old'));
   });
 
   test(
@@ -128,7 +134,7 @@ void main() {
       (_moved, fallbackTimeoutDuration),
     ]);
     expect(updated.url, _primary);
-    expect(await saved(updated), 'proxies: [] # new');
+    expect(await saved(updated), _nodeBody('new'));
   });
 
   test(
@@ -151,7 +157,7 @@ void main() {
       expect(updated.providerHeaders, {
         'flclashx-newdomain': 'old.example.com',
       });
-      expect(await saved(updated), 'proxies: [] # new');
+      expect(await saved(updated), _nodeBody('new'));
     },
   );
 
@@ -169,7 +175,7 @@ void main() {
     );
 
     expect(updated.url, _moved);
-    expect(await saved(updated), 'proxies: [] # new');
+    expect(await saved(updated), _nodeBody('new'));
   });
 
   test('a download no longer current stops short of the file', () async {
@@ -258,7 +264,9 @@ void main() {
         deviceHeaders: identity,
       );
 
-      expect(fetch.sentHeaders, [device, device]);
+      // The first request carries the device id; when the panel refuses it the
+      // link is asked once more without it, and each fallback goes with the id.
+      expect(fetch.sentHeaders, [device, {}, device]);
     });
 
     test('stay home when the profile has them off', () async {

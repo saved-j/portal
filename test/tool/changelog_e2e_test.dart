@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:test/test.dart';
 
 import '../../tool/src/changelog/builder.dart';
@@ -30,7 +32,7 @@ void main() {
   }
 
   setUp(() {
-    repo = Directory.systemTemp.createTempSync('flclash-changelog-');
+    repo = scratchTempDir('changelog_e2e');
     git(['init', '--quiet', '--initial-branch=main']);
     git(['config', 'user.email', 'changelog-test@example.com']);
     git(['config', 'user.name', 'Changelog test']);
@@ -49,9 +51,7 @@ void main() {
     commit('chore: bump build number');
   });
 
-  tearDown(() {
-    repo.deleteSync(recursive: true);
-  });
+  tearDown(() => trashDir(repo));
 
   ChangelogBuildResult build({PendingVersion? pending}) => ChangelogBuilder(
     Git(workingDirectory: repo.path),

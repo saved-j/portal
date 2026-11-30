@@ -57,6 +57,16 @@ class CommonAction extends _$CommonAction {
     }
     _isUpdatingTraffic = true;
     try {
+      if (system.isDesktop &&
+          ref.read(patchClashConfigProvider).mode == Mode.global) {
+        final traffic = await DesktopXrayChild.readTraffic();
+        if (traffic != null) {
+          ref.read(trafficsProvider.notifier).addTraffic(traffic);
+        }
+        ref.read(totalTrafficProvider.notifier).value =
+            DesktopXrayChild.totalTraffic();
+        return;
+      }
       final onlyStatisticsProxy = ref.read(
         appSettingProvider.select((state) => state.onlyStatisticsProxy),
       );

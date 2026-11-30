@@ -5,7 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
-import 'package:fl_clash/enum/enum.dart' show Mode;
+import 'package:fl_clash/enum/enum.dart' show Mode, PageLabel;
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -16,6 +16,7 @@ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:fl_clash/views/profiles/profiles.dart';
 import 'package:fl_clash/views/tools.dart';
+import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/connection/connection_feeds.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'portal_controls.dart';
@@ -24,17 +25,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:fl_clash/common/outbound.dart';
+import 'package:fl_clash/ui/haptics.dart';
 import 'package:flutter/services.dart';
 
 const heroMaxWidth = 520.0;
-
-/// The controls keep the width they have on a phone; the list takes the rest.
-const _wideControlsWidth = 420.0;
 
 const _gap = 12.0;
 
 /// The hero home page: the service's logo and name over the plan, the
 /// server and one connect button, the way the fork drew it.
+/// True while the tour is up: the working screen does not scroll under it.
+///
+/// The tour measures its target every frame, so a frame cannot lag behind a scroll — but a page the
+/// owner scrolls by accident still moves the control out from under the card he is reading. With
+/// the list frozen, nothing moves unless the tour moves it.
+final tourScrollLocked = ValueNotifier<bool>(false);
+
 class HeroDashboard extends ConsumerStatefulWidget {
   const HeroDashboard({super.key});
 
@@ -45,38 +51,126 @@ class HeroDashboard extends ConsumerStatefulWidget {
 class _HeroDashboardState extends ConsumerState<HeroDashboard> {
   late final OutboundIpProbe _probe;
 
+  /// Guards against the tour being pushed twice when the profile list and the first frame
+  /// both qualify in the same launch.
+  bool _tourRequested = false;
+
+  /// Profiles whose broken-subscription recovery already ran this session.
+  final Set<int> _recoveredBroken = {};
+
   @override
   void initState() {
     super.initState();
     _probe = ref.read(outboundIpProbeProvider.notifier)..watch(routedOutbound);
+    // The lock changes what the list does, so the page has to be built again when the tour opens
+    // or closes: a physics argument is read at build time and nowhere else.
+    tourScrollLocked.addListener(_onLockChanged);
     // The tour runs once, on the first screen a person can act on: a subscription is loaded
     // and there is something to point at. It is drawn after the frame, because it measures
     // the widgets underneath and they have to be laid out first.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final setting = ref.read(appSettingProvider);
-      if (setting.tutorialSeen && setting.tutorialVersion >= tutorialVersion) {
-        return;
-      }
-      if (ref.read(profilesProvider).isEmpty) return;
-      // A tour whose text changed starts from its first page: the stored step belongs to the
-      // previous one and would drop the owner into the middle of a story he has not begun.
-      final resume = setting.tutorialVersion >= tutorialVersion
-          ? setting.tutorialStep
-          : 0;
-      showPortalTutorial(context, fromStep: resume);
+      if (mounted) _maybeShowTutorial();
     });
+  }
+
+  /// Shows the tour once a profile exists to point at and it has not been seen. Called on the
+  /// first frame and whenever the profile list changes — a subscription imported after launch
+  /// (the normal first run: install, then import) still starts the tour instead of being
+  /// missed by a one-shot check that ran before the list was populated.
+  void _maybeShowTutorial() {
+    if (!mounted || _tourRequested || !system.isMobile) return;
+    final setting = ref.read(appSettingProvider);
+    if (setting.tutorialSeen && setting.tutorialVersion >= tutorialVersion) {
+      return;
+    }
+    if (ref.read(profilesProvider).isEmpty) return;
+    // There is nothing to teach without a network subscription: the tour is about the mode
+    // switch, the filter strip and the tile layout, and those are the engine's. A user who only
+    // has an xray subscription keeps `tutorialSeen` false, so if a network subscription arrives
+    // later the tour starts then — exactly when the mode becomes teachable.
+    final engineReady = ref.watch(
+      portalAvailabilityProvider.select((state) => state.engine.available),
+    );
+    if (!engineReady) return;
+    // A tour whose text changed starts from its first page: the stored step belongs to the
+    // previous one and would drop the owner into the middle of a story he has not begun.
+    final resume = setting.tutorialVersion >= tutorialVersion
+        ? setting.tutorialStep
+        : 0;
+    // The simple-mode simulation itself lives in `showPortalTutorial`, the one shared entry
+    // point, so it holds for the settings item too.
+    _tourRequested = true;
+    showPortalTutorial(context, fromStep: resume);
+  }
+
+  /// A subscription whose engine file reads as corrupt is updated once; a failed update
+  /// removes the profile, which drops the owner on the add-subscription screen.
+  void _recoverBrokenProfile() {
+    final profile = ref.read(currentProfileProvider);
+    if (profile == null || !_recoveredBroken.add(profile.id)) return;
+    unawaited(() async {
+      try {
+        await ref.read(profilesActionProvider.notifier).updateProfile(profile);
+      } catch (_) {
+        await ref
+            .read(profilesActionProvider.notifier)
+            .deleteProfile(profile.id);
+      }
+    }());
+  }
+
+  void _onLockChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    tourScrollLocked.removeListener(_onLockChanged);
     _probe.unwatch(routedOutbound);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final profile = ref.watch(currentProfileProvider);
+    // The profile list can arrive after the first frame (import after install): listen for it
+    // so the tour still starts when the first profile lands.
+    ref.listen(profilesProvider, (_, __) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _maybeShowTutorial();
+      });
+    });
+    // The engine's document is parsed after the profile lands: on the very first frame it is not
+    // ready yet and the tour would be turned away. When it becomes available, try again.
+    ref.listen(
+      portalAvailabilityProvider.select((state) => state.engine.available),
+      (_, __) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _maybeShowTutorial();
+        });
+      },
+    );
+    // A subscription whose engine file reads as corrupt (a half-written download, or a panel
+    // that answered an error page) is not shown a dead switch: it is updated once, and if the
+    // update fails the profile is removed — which drops the owner on the add-subscription screen.
+    ref.listen(engineFormatStatusProvider, (previous, next) {
+      if (next.value?.status != EngineFormatStatus.parseFailed) return;
+      _recoverBrokenProfile();
+    });
+    return _buildBody(context);
+  }
+
+  Widget _buildBody(BuildContext context) {
+    // The header can show a remaining subscription without choosing it for the core.
+    // Mode entry still requires the matching slot and a usable document.
+    final profiles = ref.watch(profilesProvider);
+    final slots = ref.watch(portalProfileSlotsProvider);
+    final mode = ref.watch(
+      patchClashConfigProvider.select((config) => config.mode),
+    );
+    final selectedId = mode == Mode.global
+        ? slots.simpleProfileId
+        : slots.networkProfileId;
+    final profile = profiles.getProfile(selectedId) ?? profiles.firstOrNull;
     final padding = EdgeInsets.fromLTRB(
       16,
       MediaQuery.paddingOf(context).top + 8,
@@ -95,237 +189,183 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
       );
     }
     final headers = profile.headers;
-    // How many columns the page gets is decided by the same rule the profiles and the
-    // connection lists use — the fork's own: as many cards as fit, never fewer than one. The
-    // dashboard does not invent a breakpoint of its own.
-    return WidthBuilder(
-      builder: (context, width) {
-        final columns = getProfilesColumns(
-          width - padding.horizontal,
-          spacing: 16,
-          minItemWidth: 320,
-        );
-        final wide = columns > 1;
-        return Center(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: wide ? width - padding.horizontal : heroMaxWidth,
+    final header = Stack(
+      alignment: Alignment.center,
+      children: [
+        // The name is centred on the screen itself, not on the space the
+        // buttons leave: two entry points on the left and up to two on the
+        // right made it drift every time one of them appeared or went away.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 112),
+          child: Consumer(
+            // The working screen says the same two facts the list does:
+            // name, then traffic, then expiry, in one column.
+            builder: (context, ref, _) {
+              // Only the name lives in the header. Traffic, expiry and the
+              // state mark belong to the subscription card, which is where a
+              // person looks for them.
+              return EmojiText(
+                headers.displayName ?? headers.serviceName ?? 'portal-connect',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyle.title3.of(context, emphasized: true),
+              );
+            },
+          ),
         ),
+        Row(
+          children: [
+            SizedBox(
+              width: 96,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: context.appLocalizations.tools,
+                    // Desktop shortcuts reuse their tab; phones keep route history.
+
+                    onPressed: () => openRootDestination(
+                      context,
+                      ref,
+                      PageLabel.tools,
+                      (_) => const ToolsView(),
+                    ),
+                    icon: const GlyphIcon(AppGlyphs.settings, size: 22),
+                  ),
+                  IconButton(
+                    // Shortcut to the per-app bypass list: the one setting a
+                    // user reaches for while looking at the server list.
+                    tooltip: context.appLocalizations.accessControl,
+                    onPressed: () => openRootDestination(
+                      context,
+                      ref,
+                      PageLabel.access,
+                      (_) => const AccessView(),
+                    ),
+                    icon: const GlyphIcon(AppGlyphs.appsList, size: 22),
+                  ),
+                ],
+              ),
+            ),
+            const Spacer(),
+            // The connections list is the engine's answer, and in the simple
+            // portal no engine runs: the page could only ever be empty. The
+            // button exists exactly where its data exists — in the network.
+            if (ref.watch(patchClashConfigProvider.select((s) => s.mode)) !=
+                Mode.global)
+              GestureDetector(
+                onDoubleTap: () =>
+                    ref.read(portalConnectionsBadgeProvider.notifier).toggle(),
+                child: IconButton(
+                  tooltip: context.appLocalizations.connections,
+                  // The connections page is not in the phone navigation any
+                  // more, so switching the page index did nothing: push it.
+                  onPressed: () => openRootDestination(
+                    context,
+                    ref,
+                    PageLabel.connections,
+                    (_) => const ConnectionFeedsView(),
+                  ),
+                  icon: Badge(
+                    // Fixed colours: the hero is dark in both themes, so a
+                    // theme-derived label turned black-on-black on white.
+                    backgroundColor: const Color(0xFF00F5A0),
+                    textColor: const Color(0xFF07110C),
+                    isLabelVisible: ref.watch(portalConnectionsBadgeProvider),
+                    label: Text('${ref.watch(requestsProvider).list.length}'),
+                    child: const GlyphIcon(AppGlyphs.connections, size: 22),
+                  ),
+                ),
+              ),
+            GestureDetector(
+              onDoubleTap: () =>
+                  ref.read(portalProfilesBadgeProvider.notifier).toggle(),
+              child: IconButton(
+                tooltip: context.appLocalizations.profiles,
+                onPressed: () => openRootDestination(
+                  context,
+                  ref,
+                  PageLabel.profiles,
+                  (_) => const ProfilesView(),
+                ),
+                icon: Badge(
+                  backgroundColor: const Color(0xFF00F5A0),
+                  textColor: const Color(0xFF07110C),
+                  isLabelVisible: ref.watch(portalProfilesBadgeProvider),
+                  label: Text('${ref.watch(profilesProvider).length}'),
+                  child: const GlyphIcon(AppGlyphs.profiles, size: 22),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+    final controls = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
+        const SizedBox(height: 12),
+        const PortalPlanCard(),
+        const SizedBox(height: _gap),
+        const PortalModeSwitch(),
+      ],
+    );
+    final physics = tourScrollLocked.value
+        ? const NeverScrollableScrollPhysics()
+        : const AlwaysScrollableScrollPhysics();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide =
+            getProfilesColumns(
+              constraints.maxWidth - padding.horizontal,
+              spacing: 16,
+              minItemWidth: 320,
+            ) >
+            1;
+        final servers = PortalServerList(
+          key: tutorialKeys[TutorialTarget.autoPingColumn],
+          showFilterStrip: !wide,
+        );
+        if (wide) {
+          // The connection, plan, mode and horizontal filter tiles remain fixed.
+          // Only server rows have a vertical scroll position.
+          return Padding(
+            padding: padding,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                header,
+                const SizedBox(height: 8),
+                controls,
+                const SizedBox(height: 4),
+                const PortalFilterStrip(),
                 Expanded(
                   child: SingleChildScrollView(
                     controller: heroScroll,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: padding.copyWith(bottom: _gap),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            // The name is centred on the screen itself, not on the space the
-                            // buttons leave: two entry points on the left and up to two on the
-                            // right made it drift every time one of them appeared or went away.
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 112,
-                              ),
-                              child: Consumer(
-                                // The working screen says the same two facts the list does:
-                                // name, then traffic, then expiry, in one column.
-                                builder: (context, ref, _) {
-                                  // Only the name lives in the header. Traffic, expiry and the
-                                  // state mark belong to the subscription card, which is where a
-                                  // person looks for them.
-                                  return EmojiText(
-                                    headers.displayName ??
-                                        headers.serviceName ??
-                                        'portal-connect',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTextStyle.title3.of(
-                                      context,
-                                      emphasized: true,
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                            Row(
-                              children: [
-                                SizedBox(
-                                  width: 96,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        tooltip: context.appLocalizations.tools,
-                                        // Pushed, not page-switched: a page index has no history, so
-                                        // Back walked out of the app instead of returning here.
-                                        onPressed: () =>
-                                            Navigator.of(context).push(
-                                              MaterialPageRoute(
-                                                builder: (_) =>
-                                                    const ToolsView(),
-                                              ),
-                                            ),
-                                        icon: const GlyphIcon(
-                                          AppGlyphs.settings,
-                                          size: 22,
-                                        ),
-                                      ),
-                                      IconButton(
-                                        // Shortcut to the per-app bypass list: the one setting a
-                                        // user reaches for while looking at the server list.
-                                        tooltip: context
-                                            .appLocalizations
-                                            .accessControl,
-                                        onPressed: () =>
-                                            Navigator.of(context).push(
-                                              MaterialPageRoute(
-                                                builder: (_) =>
-                                                    const AccessView(),
-                                              ),
-                                            ),
-                                        icon: const GlyphIcon(
-                                          AppGlyphs.appsList,
-                                          size: 22,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const Spacer(),
-                                // The connections list is the engine's answer, and in the simple
-                                // portal no engine runs: the page could only ever be empty. The
-                                // button exists exactly where its data exists — in the network.
-                                if (ref.watch(
-                                      patchClashConfigProvider.select(
-                                        (s) => s.mode,
-                                      ),
-                                    ) !=
-                                    Mode.global)
-                                  GestureDetector(
-                                    onDoubleTap: () => ref
-                                        .read(
-                                          portalConnectionsBadgeProvider
-                                              .notifier,
-                                        )
-                                        .toggle(),
-                                    child: IconButton(
-                                      tooltip:
-                                          context.appLocalizations.connections,
-                                      // The connections page is not in the phone navigation any
-                                      // more, so switching the page index did nothing: push it.
-                                      onPressed: () =>
-                                          Navigator.of(context).push(
-                                            MaterialPageRoute(
-                                              builder: (_) =>
-                                                  const ConnectionFeedsView(),
-                                            ),
-                                          ),
-                                      icon: Badge(
-                                        // Fixed colours: the hero is dark in both themes, so a
-                                        // theme-derived label turned black-on-black on white.
-                                        backgroundColor: const Color(
-                                          0xFF00F5A0,
-                                        ),
-                                        textColor: const Color(0xFF07110C),
-                                        isLabelVisible: ref.watch(
-                                          portalConnectionsBadgeProvider,
-                                        ),
-                                        label: Text(
-                                          '${ref.watch(requestsProvider).list.length}',
-                                        ),
-                                        child: const GlyphIcon(
-                                          AppGlyphs.connections,
-                                          size: 22,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                GestureDetector(
-                                  onDoubleTap: () => ref
-                                      .read(
-                                        portalProfilesBadgeProvider.notifier,
-                                      )
-                                      .toggle(),
-                                  child: IconButton(
-                                    tooltip: context.appLocalizations.profiles,
-                                    onPressed: () => Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) => const ProfilesView(),
-                                      ),
-                                    ),
-                                    icon: Badge(
-                                      backgroundColor: const Color(0xFF00F5A0),
-                                      textColor: const Color(0xFF07110C),
-                                      isLabelVisible: ref.watch(
-                                        portalProfilesBadgeProvider,
-                                      ),
-                                      label: Text(
-                                        '${ref.watch(profilesProvider).length}',
-                                      ),
-                                      child: const GlyphIcon(
-                                        AppGlyphs.profiles,
-                                        size: 22,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        if (wide)
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SizedBox(
-                                width: _wideControlsWidth,
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    _ConnectButton(
-                                      key: tutorialKeys[TutorialTarget.start],
-                                    ),
-                                    const SizedBox(height: 12),
-                                    const PortalPlanCard(),
-                                    const SizedBox(height: _gap),
-                                    PortalModeSwitch(
-                                      key: tutorialKeys[TutorialTarget.modeSwitch],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              SizedBox(width: 20),
-                              Expanded(child: PortalServerList()),
-                            ],
-                          )
-                        else ...[
-                          // The portal comes first and the choice comes after it, the
-                          // order Happ and Incy taught people: the button you press
-                          // before the list you read.
-                          _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
-                          const SizedBox(height: 12),
-                          // Announcement and subscription sit together right under the
-                          // button, the way Happ and Incy put plan status next to the
-                          // switch: visible, but out of the way of choosing a server.
-                          const PortalPlanCard(),
-                          const SizedBox(height: _gap),
-                          PortalModeSwitch(key: tutorialKeys[TutorialTarget.modeSwitch]),
-                          const SizedBox(height: 4),
-                          const PortalServerList(),
-                        ],
-                      ],
-                    ),
+                    physics: physics,
+                    child: servers,
                   ),
                 ),
               ],
             ),
+          );
+        }
+        // The narrow layout still scrolls as one page, but it must fill the window
+        // instead of sticking to the phone-sized 520 px cap until the wide breakpoint.
+        return SingleChildScrollView(
+          controller: heroScroll,
+          physics: physics,
+          padding: padding.copyWith(bottom: _gap),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              header,
+              const SizedBox(height: 8),
+              controls,
+              const SizedBox(height: 4),
+              servers,
+            ],
           ),
         );
       },
@@ -423,21 +463,16 @@ final heroScroll = ScrollController();
 
 class _ConnectButton extends ConsumerWidget {
   const _ConnectButton({super.key});
+
   /// The press answers with its own rhythm: opening is a heavier double beat, closing a
   /// softer pair — the hand should feel which way the portal is going.
   void _portalHaptics({required bool starting}) {
+    // One rhythm per direction: opening swells like a door giving way, closing is the three short
+    // knocks of a latch — the hand knows which way the portal went before the screen says it.
     if (starting) {
-      HapticFeedback.heavyImpact();
-      Future<void>.delayed(
-        const Duration(milliseconds: 130),
-        HapticFeedback.mediumImpact,
-      );
+      unawaited(AppHaptics.opened());
     } else {
-      HapticFeedback.mediumImpact();
-      Future<void>.delayed(
-        const Duration(milliseconds: 150),
-        HapticFeedback.lightImpact,
-      );
+      unawaited(AppHaptics.closed());
     }
   }
 
@@ -486,30 +521,21 @@ class _ConnectButton extends ConsumerWidget {
         ? appLocalizations.closePortal
         : appLocalizations.openPortal;
     void toggle() => ref.read(commonActionProvider.notifier).toggleRunning();
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Tooltip(
-          message: label,
-          child: Semantics(
-            button: true,
-            label: label,
-            child: RisingHold(
-              enabled: system.isAndroid,
-              onHeld: () {
-                _portalHaptics(starting: !isStart);
-                if (isStart) {
-                  portalClosedAtMs.value =
-                      DateTime.now().millisecondsSinceEpoch;
-                } else {
-                  portalOpenedAtMs.value =
-                      DateTime.now().millisecondsSinceEpoch;
-                }
-                toggle();
-              },
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
+    // The portal is the one control a remote must never lose: it wears a ring while focused.
+    return FocusRing(
+      shape: const CircleBorder(),
+      standsOff: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tooltip(
+            message: label,
+            child: Semantics(
+              button: true,
+              label: label,
+              child: RisingHold(
+                enabled: system.isAndroid,
+                onHeld: () {
                   _portalHaptics(starting: !isStart);
                   if (isStart) {
                     portalClosedAtMs.value =
@@ -517,32 +543,52 @@ class _ConnectButton extends ConsumerWidget {
                   } else {
                     portalOpenedAtMs.value =
                         DateTime.now().millisecondsSinceEpoch;
-                    TutorialBus.fire(TutorialEvent.started);
                   }
                   toggle();
                 },
-                child: PortalGatewayCore(
-                  isStart: isStart,
-                  closedAtMs: portalClosedAtMs.value,
-                  openedAtMs: portalOpenedAtMs.value,
-                  suspended: suspended,
-                  runTime: runTime,
-                  center: _connectedMark(ref),
-                  intensity: intensity,
-                  connections: live.connections,
-                  rateText: live.connections == 0
-                      ? null
-                      : context.appLocalizations.speedKilobytes(
-                          (rate / 1024).toStringAsFixed(0),
-                        ),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () {
+                      _portalHaptics(starting: !isStart);
+                      if (isStart) {
+                        portalClosedAtMs.value =
+                            DateTime.now().millisecondsSinceEpoch;
+                      } else {
+                        portalOpenedAtMs.value =
+                            DateTime.now().millisecondsSinceEpoch;
+                        TutorialBus.fire(TutorialEvent.started);
+                      }
+                      toggle();
+                    },
+                    child: PortalGatewayCore(
+                      isStart: isStart,
+                      closedAtMs: portalClosedAtMs.value,
+                      openedAtMs: portalOpenedAtMs.value,
+                      suspended: suspended,
+                      runTime: runTime,
+                      center: _connectedMark(ref),
+                      intensity: intensity,
+                      connections: live.connections,
+                      rateText: live.connections == 0
+                          ? null
+                          : context.appLocalizations.speedKilobytes(
+                              (rate / 1024).toStringAsFixed(0),
+                            ),
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 10),
-        Text(label, style: AppTextStyle.headline.of(context, emphasized: true)),
-      ],
+          const SizedBox(height: 10),
+          Text(
+            label,
+            style: AppTextStyle.headline.of(context, emphasized: true),
+          ),
+        ],
+      ),
     );
   }
 }

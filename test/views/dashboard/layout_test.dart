@@ -38,7 +38,9 @@ void main() {
     expect(of(1220, 900), DashboardDensity.standard);
     expect(of(1220, 824), DashboardDensity.standard);
     expect(of(1220, 823), DashboardDensity.compact);
-    expect(of(1220, 500), DashboardDensity.compact);
+    // The phone is decided by the shorter side, so a wide but very short
+    // window is a phone, not a compact desktop (layout.dart `short` rule).
+    expect(of(1220, 500), DashboardDensity.mobile);
     expect(of(1039, 900), DashboardDensity.compact);
     expect(of(860, 900), DashboardDensity.compact);
     expect(of(859, 900), DashboardDensity.standard);
@@ -272,8 +274,10 @@ void main() {
     expect(find.byType(ConnectionStatsCard), findsOneWidget);
 
     await pumpDashboard(tester, const Size(1000, 560));
-    expect(rectOf(tester, ConnectionStatsCard).height, 112);
-    expect(scrollExtentOf(tester), greaterThan(0));
+    // A window whose shorter side drops below 640 is a phone: the wide
+    // summaries give way to the stacked cards.
+    expect(find.byType(ConnectionStatsCard), findsNothing);
+    expect(find.byType(ProxyGroupsSummaryCard), findsNothing);
     expect(find.byType(Scrollable), findsOneWidget);
     expect(tester.takeException(), isNull);
 
@@ -431,9 +435,11 @@ void main() {
     expect(tester.takeException(), isNull);
 
     await pumpDashboard(tester, const Size(760, 1000), textScale: 1.2);
+    // 760 pt is two columns wide, not four: the mode bar stays, the hero card
+    // keeps the full width minus the margins, and no connections table fits.
     expect(find.byType(ConnectionsTableCard), findsNothing);
-    expect(find.byType(OutboundModeBar), findsNothing);
-    expect(rectOf(tester, CurrentOutboundCard).width, 560);
+    expect(find.byType(OutboundModeBar), findsOneWidget);
+    expect(rectOf(tester, CurrentOutboundCard).width, 760 - 16 - 24);
 
     await teardown(tester);
   });
@@ -444,7 +450,9 @@ void main() {
     await pumpDashboard(tester, const Size(620, 700));
 
     final card = rectOf(tester, CurrentOutboundCard);
-    expect(card.width, 560);
+    // The cards fill the window minus the 16 pt side margins, not a fixed 560
+    // pt column (layout.dart dashboardMobileSideOf).
+    expect(card.width, 588);
     expect(card.center.dx, closeTo(310, 0.01));
     expect(find.byType(NetworkTakeoverCard), findsOneWidget);
     expect(find.byType(VpnCard), findsNothing);
@@ -471,20 +479,24 @@ void main() {
     await teardown(tester);
   });
 
-  testWidgets('a tablet or a landscape phone gets the same grid, the VPN '
-      'switch in place of the takeover', (tester) async {
-    for (final size in const [Size(1280, 800), Size(915, 412)]) {
-      await pumpDashboard(tester, size, platform: SupportPlatform.Android);
+  testWidgets('a tablet gets the wide grid, the VPN switch in place of the '
+      'takeover', (tester) async {
+    // A landscape phone is now a phone (shortest side < 640) and keeps the
+    // stacked layout, so only the tablet's wider shorter side earns the grid.
+    await pumpDashboard(
+      tester,
+      const Size(1280, 800),
+      platform: SupportPlatform.Android,
+    );
 
-      final mode = rectOf(tester, OutboundModeBar);
-      final vpn = rectOf(tester, VpnTile);
-      expect(vpn.width, closeTo(mode.width, 0.01));
-      expect(vpn.height, mode.height);
-      expect(find.byType(NetworkTakeoverTile), findsNothing);
-      expect(find.byType(CurrentOutboundCard), findsOneWidget);
-      expect(find.byType(NetworkSpeedCard), findsNothing);
-      expect(tester.takeException(), isNull);
-    }
+    final mode = rectOf(tester, OutboundModeBar);
+    final vpn = rectOf(tester, VpnTile);
+    expect(vpn.width, closeTo(mode.width, 0.01));
+    expect(vpn.height, mode.height);
+    expect(find.byType(NetworkTakeoverTile), findsNothing);
+    expect(find.byType(CurrentOutboundCard), findsOneWidget);
+    expect(find.byType(NetworkSpeedCard), findsNothing);
+    expect(tester.takeException(), isNull);
 
     await teardown(tester);
   });

@@ -11,6 +11,7 @@ import kotlin.math.roundToLong
 
 private const val STEP_MS = 50L
 private const val PULSE_MS = 100L
+private const val TAP_MS = 25L
 private const val FAINTEST = 8
 private const val PREFERENCES = "haptics"
 private const val ENABLED = "enabled"
@@ -37,6 +38,10 @@ internal fun risingPulses(durationMs: Long): LongArray {
     }
     return pattern
 }
+
+/** One short tap: a single full-strength pulse — the Test button's click, not the long rise. */
+internal fun tapWaveform(): Pair<LongArray, IntArray> =
+    longArrayOf(TAP_MS) to intArrayOf(255)
 
 object Haptics {
     private fun preferences(context: Context) =
@@ -77,6 +82,19 @@ object Haptics {
             VibrationEffect.createWaveform(risingPulses(durationMs), -1)
         }
         vibrator.vibrate(effect)
+    }
+
+    /** A single short tap for the shade's Test button, gated by the same preference as [rise]. */
+    fun tap(context: Context) {
+        if (!enabled(context)) return
+        val vibrator = vibrator(context) ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(TAP_MS)
+            return
+        }
+        val (timings, amplitudes) = tapWaveform()
+        vibrator.vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1))
     }
 
     fun stop(context: Context) {

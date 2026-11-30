@@ -10,9 +10,25 @@ const _entryPoints = ['lib/main.dart'];
 final _declaration = RegExp(
   r'^(?:abstract |sealed |final |base |mixin )*'
   r'(?:(?:class|enum|mixin)\s+([A-Za-z]\w*)'
-  r'|(?:final|const)\s+(?:[\w<>,\s\[\]?]+\s+)?([a-z]\w*)\s*=)',
+  r'|(?:final|const)\s+(?:[\w<>,\s\[\]?]+\s+)?([a-z]\w*)\s*='
+  r'|(?:[\w<>,?\[\]()]+\s+)?([a-zA-Z]\w*)\s*\()',
   multiLine: true,
 );
+
+/// Control-flow and declaration keywords that may legally begin a line in a
+/// `lib/` file without being a top-level name. Without this guard the third
+/// [_declaration] alternative would read a top-level `if`/`part`/`import` as a
+/// published function.
+const _notAName = {
+  'if', 'for', 'while', 'switch', 'catch', 'finally', 'else', 'do',
+  'return', 'import', 'export', 'part', 'library', 'assert', 'throw', 'try',
+  'new', 'await', 'yield', 'sync', 'async', 'in', 'is', 'as', 'class',
+  'enum', 'mixin', 'extends', 'with', 'implements', 'typedef', 'extension',
+  'get', 'set', 'operator', 'void', 'var', 'const', 'final', 'abstract',
+  'base', 'sealed', 'interface', 'late', 'required', 'this', 'super',
+  'true', 'false', 'null', 'case', 'default', 'on', 'when', 'break',
+  'continue',
+};
 
 Iterable<File> _dartFiles({required bool includeGenerated}) sync* {
   for (final root in ['lib', 'test', 'tool', 'plugins']) {
@@ -72,7 +88,8 @@ void main() {
       // this way.
       final names = _declaration
           .allMatches(source)
-          .map((match) => match.group(1) ?? match.group(2)!)
+          .map((match) => match.group(1) ?? match.group(2) ?? match.group(3)!)
+          .where((name) => !_notAName.contains(name))
           .toSet();
       if (names.isEmpty) continue;
 

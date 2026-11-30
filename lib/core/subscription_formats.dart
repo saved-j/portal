@@ -13,7 +13,7 @@ enum SubscriptionFormat {
   /// Clash / mihomo YAML: proxies, proxy-groups and the routing rules.
   mihomo,
 
-  /// A list of share links (vless://, vmess://, trojan://) in plain text or base64.
+  /// A VLESS link list runnable by the bundled Xray subscription converter.
   xray,
 }
 
@@ -98,8 +98,15 @@ SubscriptionFormat? detectFormat(String body) {
   final decoded = _maybeBase64(text);
   for (final source in [text, decoded]) {
     if (source == null) continue;
-    if (RegExp(r'^(vless|vmess|trojan|ss|hysteria2?|tuic)://', multiLine: true)
-        .hasMatch(source)) {
+    final lines = source
+        .split(RegExp(r'\r?\n'))
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+    // The second core's link converter currently builds a runnable document
+    // only for VLESS. A mixed list belongs to the engine converter; advertising
+    // it here would silently hide its other servers from Simple mode.
+    if (lines.isNotEmpty && lines.every((line) => line.startsWith('vless://'))) {
       return SubscriptionFormat.xray;
     }
   }

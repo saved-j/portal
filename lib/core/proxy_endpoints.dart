@@ -66,16 +66,17 @@ Map<String, ProxyEndpoint> parseProxyEndpoints(String body) {
 }
 
 /// Writes the endpoints beside the profile, so the next launch still knows them.
+///
+/// Called only after a body was accepted, so the map it is given is the verdict
+/// for the accepted generation: an empty map is written as `{}`, replacing any
+/// addresses a previous config held. A candidate that failed is never passed
+/// here, so its stale cache is never touched.
 Future<void> saveProxyEndpoints(
   String profilePath,
   Map<String, ProxyEndpoint> endpoints,
 ) async {
   final file = File('$profilePath.endpoints.json');
   try {
-    if (endpoints.isEmpty) {
-      if (await file.exists()) await file.delete();
-      return;
-    }
     await file.writeAsString(
       jsonEncode({
         for (final entry in endpoints.entries) entry.key: entry.value.toJson(),

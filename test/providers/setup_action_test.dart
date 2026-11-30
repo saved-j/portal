@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/trash.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/core/spill.dart';
+import 'package:fl_clash/core/subscription_health.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
@@ -27,6 +29,7 @@ import 'package:yaml/yaml.dart';
 
 import '../helpers/app_paths.dart';
 import '../helpers/preferences.dart';
+import '../helpers/scratch_temp.dart';
 import '../helpers/test_profiles.dart';
 
 class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
@@ -191,12 +194,23 @@ class TestSetupAction extends SetupAction {
   }
 }
 
+class _AndroidNotificationSetupAction extends TestSetupAction {
+  // This policy is true on a device but false on the macOS test host.
+  @override
+  bool get keepNotificationTimerWhileHidden => true;
+}
+
 /// TUN is on by default, and authorizing it has no place in a test.
-const _tunOff = PatchClashConfig(tun: Tun(enable: false));
+// TUN is on by default, and authorizing it has no place in a test. The fresh
+// install defaults to the Simple portal (global), which skips the Core; these
+// tests exercise the Network engine path, so the shared fixture pins rule mode.
+const _tunOff = PatchClashConfig(mode: Mode.rule, tun: Tun(enable: false));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() {
+  late Directory appPathsDir;
+  setUpAll(() async {
+    await AppLocalizations.load(const Locale('en'));
     registerFallbackValue(const SetupParams(selectedMap: {}, testUrl: ''));
     registerFallbackValue(
       const ChangeProxyParams(groupName: '', proxyName: ''),
@@ -216,7 +230,12 @@ void main() {
         unifiedDelay: false,
       ),
     );
+    // A successful engine start records its working revision through appPath,
+    // which needs path_provider directories resolved to a writable place.
+    appPathsDir = scratchTempDir('setup_action_test');
+    await useAppPaths(appPathsDir);
   });
+  tearDownAll(() => trashDir(appPathsDir));
 
   late TestSetupAction action;
   late ProviderContainer container;
@@ -228,6 +247,12 @@ void main() {
         profilesProvider.overrideWith(TestProfiles.new),
         setupActionProvider.overrideWith(() => action),
         commonActionProvider.overrideWith(TestCommonAction.new),
+        // The fresh-install default is the Simple portal (global), which skips
+        // the Core entirely. These tests exercise the Network engine path, so
+        // pin the mode to rule instead of inheriting that default.
+        patchClashConfigProvider.overrideWithBuild(
+          (_, _) => const PatchClashConfig(mode: Mode.rule),
+        ),
       ],
     );
     globalState.container = container;
@@ -272,6 +297,9 @@ void main() {
           setupActionProvider.overrideWith(() => scopedAction),
           commonActionProvider.overrideWith(TestCommonAction.new),
           safeModeProvider.overrideWithValue(true),
+          patchClashConfigProvider.overrideWithBuild(
+            (_, _) => const PatchClashConfig(mode: Mode.rule),
+          ),
         ],
       );
       addTearDown(scoped.dispose);
@@ -291,6 +319,109 @@ void main() {
       expect(scopedAction.coreRunningCalls, isEmpty);
       expect(scoped.read(isStartProvider), isFalse);
     });
+
+    test(
+      'records a successful engine start for the selected subscription revision',
+      () async {
+        final profile = Profile.normal(url: 'https://example.invalid/saved');
+        final selected = container.listen(currentProfileIdProvider, (_, _) {});
+        addTearDown(selected.close);
+        container.read(profilesProvider.notifier).put(profile);
+        container.read(currentProfileIdProvider.notifier).value = profile.id;
+        container
+            .read(patchClashConfigProvider.notifier)
+            .update((s) => s.copyWith(mode: Mode.rule));
+        markInitialized();
+        expect(container.read(currentProfileProvider)?.id, profile.id);
+        expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+        final started = await container
+            .read(setupActionProvider.notifier)
+            .setRunning(true, initialize: true);
+        expect(started, isTrue);
+        expect(
+          container.read(profilesProvider).map((p) => p.id).toList(),
+          contains(profile.id),
+        );
+        expect(container.read(currentProfileIdProvider), profile.id);
+        expect(container.read(currentProfileProvider)?.id, profile.id);
+        expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+        expect(
+          formatLaunchLedger.verdict(
+            profile.id,
+            profile.lastUpdateDate,
+            FormatKind.mihomo,
+          ),
+          LaunchVerdict.accepted,
+        );
+      },
+    );
+
+    test(
+      'safe mode does not claim that a saved format started a core',
+      () async {
+        final scopedAction = TestSetupAction();
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(TestProfiles.new),
+            setupActionProvider.overrideWith(() => scopedAction),
+            commonActionProvider.overrideWith(TestCommonAction.new),
+            safeModeProvider.overrideWithValue(true),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        final selected = scoped.listen(currentProfileIdProvider, (_, _) {});
+        addTearDown(selected.close);
+        final profile = Profile.normal(
+          url: 'https://example.invalid/safe-mode',
+        );
+        scoped.read(profilesProvider.notifier).put(profile);
+        scoped.read(currentProfileIdProvider.notifier).value = profile.id;
+        scoped
+            .read(patchClashConfigProvider.notifier)
+            .update((s) => s.copyWith(mode: Mode.rule));
+        await scoped
+            .read(setupActionProvider.notifier)
+            .setRunning(true, initialize: true);
+        expect(
+          formatLaunchLedger.verdict(
+            profile.id,
+            profile.lastUpdateDate,
+            FormatKind.mihomo,
+          ),
+          isNull,
+        );
+        await scoped.read(setupActionProvider.notifier).setRunning(false);
+      },
+    );
+
+    test(
+      'records a rejected engine start without making a cached file green',
+      () async {
+        final profile = Profile.normal(url: 'https://example.invalid/other');
+        final selected = container.listen(currentProfileIdProvider, (_, _) {});
+        addTearDown(selected.close);
+        container.read(profilesProvider.notifier).put(profile);
+        container.read(currentProfileIdProvider.notifier).value = profile.id;
+        container
+            .read(patchClashConfigProvider.notifier)
+            .update((s) => s.copyWith(mode: Mode.rule));
+        action.coreRunningError = StateError('listener rejected');
+        markInitialized();
+        await expectLater(
+          container.read(setupActionProvider.notifier).setRunning(true),
+          throwsStateError,
+        );
+        expect(
+          formatLaunchLedger.verdict(
+            profile.id,
+            profile.lastUpdateDate,
+            FormatKind.mihomo,
+          ),
+          LaunchVerdict.failed,
+        );
+      },
+    );
 
     test('starts the core once initialization is done', () async {
       markInitialized();
@@ -409,13 +540,25 @@ void main() {
   group('run time ticker', () {
     late ProviderContainer scoped;
 
+    setUp(() async {
+      await AppLocalizations.load(const Locale('en'));
+    });
+
     // Built inside each test, on its fake clock: futures made there never
     // settle in the shared tearDown.
-    SetupAction buildScoped() {
+    SetupAction buildScoped({bool androidNotification = false}) {
       scoped = ProviderContainer(
         overrides: [
           profilesProvider.overrideWith(TestProfiles.new),
-          setupActionProvider.overrideWith(TestSetupAction.new),
+          setupActionProvider.overrideWith(
+            androidNotification
+                ? _AndroidNotificationSetupAction.new
+                : TestSetupAction.new,
+          ),
+          // The ticker tests need a running core, not a subscription document.
+          patchClashConfigProvider.overrideWithBuild(
+            (_, _) => _tunOff.copyWith(mode: Mode.rule),
+          ),
           commonActionProvider.overrideWith(TestCommonAction.new),
           // Bypassing private addresses computes the routes in Isolate.run, which
           // the fake clock never lets finish.
@@ -460,6 +603,7 @@ void main() {
       expect(trafficUpdates(), 5);
 
       await setup.setRunning(false);
+      scoped.dispose();
     });
 
     testWidgets('a start while hidden waits for the app to be shown', (
@@ -478,7 +622,33 @@ void main() {
       expect(trafficUpdates(), 1);
 
       await setup.setRunning(false);
+      scoped.dispose();
     });
+
+    testWidgets(
+      'Android notification uptime advances while hidden without polling traffic',
+      (tester) async {
+        final setup = buildScoped(androidNotification: true);
+        setVisible(false);
+        final subscription = scoped.listen(sharedStateProvider, (_, _) {});
+        await setup.setRunning(true);
+        final before = scoped.read(sharedStateProvider);
+        expect(before.latency, isEmpty);
+        expect(before.stats, contains('⏱'));
+        // The widget tester advances timers, not DateTime.now's wall clock.
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 1200)),
+        );
+        await tester.pump(const Duration(seconds: 2));
+        final after = scoped.read(sharedStateProvider);
+        expect(after.stats, isNot(before.stats));
+        expect(trafficUpdates(), 0);
+        await setup.setRunning(false);
+        subscription.close();
+        scoped.dispose();
+        await tester.pump();
+      },
+    );
 
     testWidgets('the macOS menu bar title keeps traffic coming while hidden', (
       tester,
@@ -497,6 +667,7 @@ void main() {
       expect(trafficUpdates(), system.isMacOS ? 3 : 0);
 
       await setup.setRunning(false);
+      scoped.dispose();
     });
   });
 
@@ -531,6 +702,9 @@ void main() {
           setupActionProvider.overrideWith(() => action),
           commonActionProvider.overrideWith(TestCommonAction.new),
           excludeSSIDsProvider.overrideWithValue(const ['Office Wi-Fi']),
+          patchClashConfigProvider.overrideWithBuild(
+            (_, _) => const PatchClashConfig(mode: Mode.rule),
+          ),
         ],
       );
       globalState.container = container;
@@ -1118,6 +1292,7 @@ void main() {
       );
       addTearDown(scoped.dispose);
       scoped.read(setupActionProvider.notifier);
+      scoped.read(runTimeProvider.notifier).value = 1;
       scoped
           .read(patchClashConfigProvider.notifier)
           .update((state) => state.copyWith.tun(enable: true));
@@ -1146,6 +1321,7 @@ void main() {
       );
       addTearDown(scoped.dispose);
       scoped.read(setupActionProvider.notifier);
+      scoped.read(runTimeProvider.notifier).value = 1;
       scoped
           .read(patchClashConfigProvider.notifier)
           .update(
@@ -1181,6 +1357,7 @@ void main() {
       );
       addTearDown(scoped.dispose);
       scoped.read(setupActionProvider.notifier);
+      scoped.read(runTimeProvider.notifier).value = 1;
       scoped
           .read(patchClashConfigProvider.notifier)
           .update(
@@ -1213,6 +1390,7 @@ void main() {
       );
       addTearDown(scoped.dispose);
       scoped.read(setupActionProvider.notifier);
+      scoped.read(runTimeProvider.notifier).value = 1;
       scoped
           .read(patchClashConfigProvider.notifier)
           .update(
@@ -1246,7 +1424,11 @@ void main() {
       );
       addTearDown(scoped.dispose);
       scoped.read(setupActionProvider.notifier);
-      scoped.read(patchClashConfigProvider.notifier).value = patchConfig;
+      scoped.read(runTimeProvider.notifier).value = 1;
+      // The fixture under test replaces the whole patch config, so pin the
+      // Network mode again: the Simple portal skips updateConfig entirely.
+      scoped.read(patchClashConfigProvider.notifier).value = patchConfig
+          .copyWith(mode: Mode.rule);
 
       await scopedAction.updateConfig();
 
@@ -1281,6 +1463,7 @@ void main() {
       );
       addTearDown(scoped.dispose);
       scoped.read(setupActionProvider.notifier);
+      scoped.read(runTimeProvider.notifier).value = 1;
       scoped.read(patchClashConfigProvider.notifier).value = _tunOff.copyWith(
         mixedPort: 7890,
         socksPort: 7891,
@@ -1354,9 +1537,9 @@ void main() {
 
   group('changeMode', () {
     test('records the requested mode', () {
-      container.read(setupActionProvider.notifier).changeMode(Mode.direct);
+      container.read(setupActionProvider.notifier).changeMode(Mode.rule);
 
-      expect(container.read(patchClashConfigProvider).mode, Mode.direct);
+      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
     });
 
     test('leaving global alone keeps the selected group', () {
@@ -1475,7 +1658,7 @@ void main() {
     late String? originalLastConfigMd5;
 
     setUpAll(() async {
-      tempDir = Directory.systemTemp.createTempSync('setup_action_test');
+      tempDir = scratchTempDir('setup_action_test');
       await useAppPaths(tempDir);
       await AppLocalizations.load(const Locale('en'));
       originalLastConfigMd5 = globalState.lastConfigMd5;
@@ -1487,10 +1670,10 @@ void main() {
       );
     });
 
-    tearDownAll(() {
-      try {
-        tempDir.deleteSync(recursive: true);
-      } catch (_) {}
+    tearDownAll(() async {
+      await trashDir(tempDir);
+      // Rebind to the shared root so appPath is never left on a trashed dir.
+      await useAppPaths(appPathsDir);
     });
 
     tearDown(() {
@@ -1675,17 +1858,49 @@ void main() {
         final core = _MockCoreHandlerInterface();
         final started = Completer<void>();
         final answer = Completer<String>();
+        // groupPick reads what each group runs from the Core. Mirror it here:
+        // a changeProxy moves the value, and applying the push reloads the
+        // pushed document's own selection, undoing a pick made while the push
+        // waited.
+        final currentNow = <String, String?>{};
+        void resetNow() {
+          for (final entry in running.entries) {
+            final value = entry.value;
+            if (value is Map) {
+              currentNow[entry.key] = value['now'] as String?;
+            }
+          }
+        }
+
+        resetNow();
         when(() => core.setupConfig(any())).thenAnswer((_) {
           started.complete();
           return answer.future;
         });
         when(
           () => core.changeProxy(any()),
-        ).thenAnswer((_) async => const ChangeProxyResult());
-        when(core.getProxies).thenAnswer(
-          (_) async =>
-              ProxiesData(all: running.keys.toList(), proxies: running),
-        );
+        ).thenAnswer((invocation) async {
+          final params =
+              invocation.positionalArguments.first as ChangeProxyParams;
+          if (currentNow.containsKey(params.groupName)) {
+            currentNow[params.groupName] = params.proxyName;
+          }
+          return const ChangeProxyResult();
+        });
+        when(core.getProxies).thenAnswer((_) async {
+          final proxies = <String, dynamic>{};
+          for (final entry in running.entries) {
+            final value = entry.value;
+            proxies[entry.key] = value is Map
+                ? {
+                    ...value,
+                    if (currentNow.containsKey(entry.key))
+                      'now': currentNow[entry.key],
+                  }
+                : value;
+          }
+          return ProxiesData(all: proxies.keys.toList(), proxies: proxies);
+        });
         final scoped = ProviderContainer(
           overrides: [
             profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -1707,6 +1922,9 @@ void main() {
               .read(proxiesActionProvider.notifier)
               .changeProxy(groupName: 'Proxy', proxyName: pick);
         }
+        // The push now applies its document: each group returns to the
+        // selection the document carried, losing the pick made in flight.
+        resetNow();
         answer.complete('');
         await applying;
         return (scoped, core);
@@ -1715,6 +1933,9 @@ void main() {
       test('is sent again once the Core runs the config pushed', () async {
         final (scoped, core) = await push(pick: 'HK-01');
 
+        // The pick made while the push waited, then the re-send once the
+        // pushed document reloaded; resendPicksSince sees the group already
+        // run HK-01 and stops.
         verify(
           () => core.changeProxy(
             const ChangeProxyParams(groupName: 'Proxy', proxyName: 'HK-01'),
@@ -1789,9 +2010,30 @@ void main() {
       });
 
       test('failing again, rolls back to what the Core runs', () async {
-        final (scoped, core) = await push(pick: 'HK-01');
-        clearInteractions(core);
+        // The pick is stored while the Core still runs the previous node; a
+        // re-send the Core rejects rolls the stored pick back to that node.
+        final profile = Profile.normal(
+          label: 'p',
+        ).copyWith(selectedMap: {'Proxy': 'HK-01'});
+        final core = _MockCoreHandlerInterface();
+        when(core.getProxies).thenAnswer(
+          (_) async => const ProxiesData(
+            all: ['Proxy'],
+            proxies: {
+              'Proxy': {'name': 'Proxy', 'type': 'Selector', 'now': 'HK-00'},
+            },
+          ),
+        );
         when(() => core.changeProxy(any())).thenThrow(StateError('lost'));
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        scoped.read(currentProfileIdProvider.notifier).value = profile.id;
+
         await scoped.read(proxiesActionProvider.notifier).resendPicksSince(
           const {'Proxy': 'HK-00'},
         );
@@ -1848,7 +2090,7 @@ void main() {
         final configPath = await appPath.configFilePath;
         final configFile = File(configPath);
         if (await configFile.exists()) {
-          await configFile.delete();
+          await moveToTrash(configFile.path);
         }
         final configAsDirectory = Directory(configPath);
         await configAsDirectory.create(recursive: true);
@@ -1874,7 +2116,7 @@ void main() {
           expect(succeeded, isFalse);
           verifyNever(() => core.setupConfig(any()));
         } finally {
-          await configAsDirectory.delete(recursive: true);
+          await trashDir(configAsDirectory);
         }
       },
     );
@@ -2033,6 +2275,9 @@ void main() {
         );
         addTearDown(scoped.dispose);
         final setupAction = scoped.read(setupActionProvider.notifier);
+        // updateConfig only pushes while the engine runs; the apply under test
+        // builds the config, so the running state is established up front.
+        scoped.read(runTimeProvider.notifier).value = 1;
 
         final apply = setupAction.applyProfile(force: true);
         await pumpEventQueue();
@@ -2272,6 +2517,61 @@ void main() {
       expect(globalState.lastConfigCounts, (groups: 0, proxies: 0, rules: 0));
     });
 
+    test(
+      'profile build forwards the selected interval past the Go bulk merge',
+      () async {
+        final profile = Profile.normal(label: 'p');
+        final core = _MockCoreHandlerInterface();
+        when(
+          () => core.getProfileBase(any()),
+        ).thenAnswer((_) async => const ProfileBase(config: {}, digest: 'd'));
+        final built = File(
+          join(await appPath.homeDirPath, coreSpillDirectoryName, 'timed.yaml'),
+        );
+        when(
+          () => core.buildProfile(
+            any(),
+            autoPingInterval: any(named: 'autoPingInterval'),
+          ),
+        ).thenAnswer((_) async {
+          await built.create(recursive: true);
+          await built.writeAsString('proxies: []\n');
+          return built.path;
+        });
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            setupStateProvider.overrideWith(
+              (_, profileId) =>
+                  nullProfileSetupState.copyWith(profileId: profileId),
+            ),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            patchClashConfigProvider.overrideWithBuild((_, _) => _tunOff),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        scoped
+            .read(patchClashConfigProvider.notifier)
+            .update((s) => s.copyWith(mode: Mode.rule));
+        scoped
+            .read(appSettingProvider.notifier)
+            .update(
+              (s) => s.copyWith(
+                portalPingRulesEnabled: true,
+                portalPingRulesInterval: 60,
+                portalPingRulesAsInSubscription: false,
+              ),
+            );
+
+        final yaml = await scoped
+            .read(setupActionProvider.notifier)
+            .getProfileWithId(profile.id);
+        expect(yaml, 'proxies: []\n');
+        verify(() => core.buildProfile(any(), autoPingInterval: 60)).called(1);
+      },
+    );
+
     test('the preview shows the config the Core merges', () async {
       final profile = Profile.normal(label: 'p');
       final core = _MockCoreHandlerInterface();
@@ -2281,7 +2581,12 @@ void main() {
       final built = File(
         join(await appPath.homeDirPath, coreSpillDirectoryName, 'p.yaml'),
       );
-      when(() => core.buildProfile(any())).thenAnswer((_) async {
+      when(
+        () => core.buildProfile(
+          any(),
+          autoPingInterval: any(named: 'autoPingInterval'),
+        ),
+      ).thenAnswer((_) async {
         await built.create(recursive: true);
         await built.writeAsString('proxies: []\n');
         return built.path;
@@ -2415,7 +2720,7 @@ void main() {
       );
       final compiled = File(await appRule.compiledPath)
         ..createSync(recursive: true);
-      addTearDown(compiled.deleteSync);
+      addTearDown(() => moveToTrash(compiled.path));
       const unusedRule = ClashProvider(
         id: 13,
         label: 'unused',

@@ -66,7 +66,12 @@ class GoBuilder {
           return [outFile];
         } finally {
           if (stagingDir.existsSync()) {
-            stagingDir.deleteSync(recursive: true);
+            // Retain the staging directory instead of deleting it: a failed
+            // build's partial output stays recoverable, and a successful one
+            // leaves only an empty retained sibling.
+            stagingDir.renameSync(
+              '${stagingDir.path}.retained.${DateTime.now().microsecondsSinceEpoch}',
+            );
           }
         }
       },

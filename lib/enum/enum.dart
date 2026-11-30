@@ -117,6 +117,9 @@ enum DelayTestPhase { queued, running }
 
 enum Mode { rule, global, direct }
 
+/// The engine format chosen for the Simple Portal subscription slot.
+enum SimplePortalFormat { xray, wireguard, amneziawg }
+
 enum ViewMode { mobile, laptop, desktop }
 
 enum LogLevel { debug, info, warning, error, silent }
@@ -526,6 +529,7 @@ enum PageLabel {
   logs,
   requests,
   resources,
+  access,
   connections,
   dns,
 }

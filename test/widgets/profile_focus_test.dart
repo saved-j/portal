@@ -151,14 +151,17 @@ void main() {
     final container = await pumpProfiles(tester, profiles: [url, file]);
 
     expect(find.byTooltip(currentAppLocalizations.edit), findsNothing);
-    expect(find.text('3KB / 4KB'), findsOneWidget);
-    expect(find.text('5m ago'), findsOneWidget);
+    expect(
+      find.text(currentAppLocalizations.trafficLine('3KB / 4KB')),
+      findsOneWidget,
+    );
+    expect(find.text(currentAppLocalizations.minutesAgo(5)), findsOneWidget);
 
     container.read(updatingKeysProvider.notifier).start(url.updatingKey);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('5m ago'), findsNothing);
+    expect(find.text(currentAppLocalizations.minutesAgo(5)), findsNothing);
     expect(
       find.descendant(
         of: find.ancestor(

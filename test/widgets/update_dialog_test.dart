@@ -125,7 +125,7 @@ void main() {
     await shown;
   });
 
-  testWidgets('stops reminding when an automatic check is dismissed', (
+  testWidgets('hiding an automatic reminder skips that release later', (
     tester,
   ) async {
     final container = await pumpApp(tester);
@@ -137,7 +137,10 @@ void main() {
     await tapCancel(tester);
     await shown;
 
-    expect(container.read(appSettingProvider).autoCheckUpdate, isFalse);
+    // Hiding skips only this release (later automatic checks compare the tag);
+    // the auto-check toggle is a separate setting the dialog leaves untouched.
+    expect(container.read(appSettingProvider).hiddenUpdate, 'v0.8.96');
+    expect(container.read(appSettingProvider).autoCheckUpdate, isTrue);
   });
 
   testWidgets('a manual check keeps the setting and reports a failure', (

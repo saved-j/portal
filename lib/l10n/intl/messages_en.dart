@@ -33,7 +33,7 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m4(detail) => "Couldn\'t clear the data: ${detail}";
 
   static String m5(code) =>
-      "Windows refused to run PortalCore.exe (error ${code}). An app control policy such as Smart App Control or AppLocker blocks unsigned programs; allow FlClashX in that policy or turn it off, then try again.";
+      "Windows refused to run PortalCore.exe (error ${code}). An app control policy such as Smart App Control or AppLocker blocks unsigned programs; allow Portal in that policy or turn it off, then try again.";
 
   static String m6(name) =>
       "The app failed to finish launching twice in a row. To break the loop, the profile ${name} has been deselected and automatic setup was skipped. You can select it again at any time.";
@@ -271,28 +271,32 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m100(days) =>
       "Your subscription expires in ${Intl.plural(days, one: '1 day', other: '${days} days')}";
 
-  static String m101(value) => "Traffic: ${value}";
+  static String m101(count) => "Servers in the saved file: ${count}";
 
-  static String m102(value) => "Peak ${value}";
+  static String m102(format) => "This subscription has no ${format} profile.";
 
-  static String m103(value) => "Total ${value}";
+  static String m103(value) => "Traffic: ${value}";
 
-  static String m104(transport) => "${transport} Headers";
+  static String m104(value) => "Peak ${value}";
 
-  static String m105(index, total) => "${index} of ${total}";
+  static String m105(value) => "Total ${value}";
 
-  static String m106(time) =>
+  static String m106(transport) => "${transport} Headers";
+
+  static String m107(index, total) => "${index} of ${total}";
+
+  static String m108(time) =>
       "The update failed. The subscription keeps working offline; the next attempt is at ${time}.";
 
-  static String m107(label) => "${label} must be a URL";
+  static String m109(label) => "${label} must be a URL";
 
-  static String m108(appName) =>
+  static String m110(appName) =>
       "You did not allow ${appName} to connect as a VPN";
 
-  static String m109(count) =>
+  static String m111(count) =>
       "${Intl.plural(count, one: '1 year ago', other: '${count} years ago')}";
 
-  static String m110(count) => "${Intl.plural(count, other: '${count}y ago')}";
+  static String m112(count) => "${Intl.plural(count, other: '${count}y ago')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -312,9 +316,11 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "aboutVkSupport": MessageLookupByLibrary.simpleMessage("📱 VK support"),
     "accessControl": MessageLookupByLibrary.simpleMessage("Access control"),
+    "accessControlAllow": MessageLookupByLibrary.simpleMessage("Allow"),
     "accessControlAllowDesc": MessageLookupByLibrary.simpleMessage(
       "Only selected apps go through the VPN",
     ),
+    "accessControlDeny": MessageLookupByLibrary.simpleMessage("Deny"),
     "accessControlDesc": MessageLookupByLibrary.simpleMessage(
       "Access control decides which apps go through the portal.",
     ),
@@ -454,6 +460,13 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "autoPingPeriodNote": MessageLookupByLibrary.simpleMessage(
       "The shorter the interval, the more battery it costs: every server is asked in every period.",
+    ),
+    "autoPingThirtyAccept": MessageLookupByLibrary.simpleMessage(
+      "I UNDERSTAND",
+    ),
+    "autoPingThirtyCancel": MessageLookupByLibrary.simpleMessage("NOT NOW"),
+    "autoPingThirtyConfirm": MessageLookupByLibrary.simpleMessage(
+      "Battery use may increase significantly. Are you sure you want to test every server every 30 seconds?",
     ),
     "autoRun": MessageLookupByLibrary.simpleMessage("Auto run"),
     "autoRunDesc": MessageLookupByLibrary.simpleMessage(
@@ -627,7 +640,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "core": MessageLookupByLibrary.simpleMessage("Core"),
     "coreBlockedByPolicyTip": m5,
     "coreBlockedBySmartAppControlTip": MessageLookupByLibrary.simpleMessage(
-      "Windows Smart App Control blocked PortalCore.exe because it is not signed. Open Windows Security → App & browser control → Smart App Control settings, choose Off, then start FlClashX again. Smart App Control cannot be turned back on without reinstalling Windows.",
+      "Windows Smart App Control blocked PortalCore.exe because it is not signed. Open Windows Security → App & browser control → Smart App Control settings, choose Off, then start Portal again. Smart App Control cannot be turned back on without reinstalling Windows.",
     ),
     "coreStatus": MessageLookupByLibrary.simpleMessage("Core status"),
     "crashDetected": MessageLookupByLibrary.simpleMessage("Crash detected"),
@@ -745,7 +758,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "disclaimer": MessageLookupByLibrary.simpleMessage("Disclaimer"),
     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
-      "Portal is a free, open-source client built on FlClashX with the Prizrak core. Below is a short note on what it does, what it does not do, and what data it collects. Tapping Agree means you accept these terms.",
+      "Portal is a free, open-source client built on Portal with the Prizrak core. Below is a short note on what it does, what it does not do, and what data it collects. Tapping Agree means you accept these terms.",
     ),
     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
       "The source code is open under the GPL-3.0 license. The Prizrak core and other third-party components carry their own licenses. The authors are not responsible for modified builds or builds distributed by third parties.",
@@ -939,6 +952,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "Are you sure you want to force restart the core?",
     ),
     "forkAuthor": MessageLookupByLibrary.simpleMessage("Fork author"),
+    "formatModeNetwork": MessageLookupByLibrary.simpleMessage("Portal network"),
+    "formatModeSimple": MessageLookupByLibrary.simpleMessage("Simple mode"),
     "fr": MessageLookupByLibrary.simpleMessage("French"),
     "general": MessageLookupByLibrary.simpleMessage("General"),
     "geoResources": MessageLookupByLibrary.simpleMessage("Geo"),
@@ -971,7 +986,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "healthCheck": MessageLookupByLibrary.simpleMessage("Health check"),
     "helperCorruptTip": MessageLookupByLibrary.simpleMessage(
-      "Helper service unavailable; TUN mode cannot be enabled. Reinstall FlClashX to restore it.",
+      "Helper service unavailable; TUN mode cannot be enabled. Reinstall Portal to restore it.",
     ),
     "hex": MessageLookupByLibrary.simpleMessage("Hex"),
     "hideFromList": MessageLookupByLibrary.simpleMessage("Hide from list"),
@@ -1044,7 +1059,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "init": MessageLookupByLibrary.simpleMessage("Init"),
     "initFailed": MessageLookupByLibrary.simpleMessage("Startup failed"),
     "initFailedTip": MessageLookupByLibrary.simpleMessage(
-      "FlClashX ran into an error while starting and can\'t continue. Copy the details to report the problem. If it keeps happening, clearing the data usually lets the app start again.",
+      "Portal ran into an error while starting and can\'t continue. Copy the details to report the problem. If it keeps happening, clearing the data usually lets the app start again.",
     ),
     "initiator": MessageLookupByLibrary.simpleMessage("Initiator"),
     "initiatorShort": MessageLookupByLibrary.simpleMessage("From"),
@@ -1287,6 +1302,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "minutesAgoShort": m52,
     "mixedPort": MessageLookupByLibrary.simpleMessage("Mixed port"),
     "mode": MessageLookupByLibrary.simpleMessage("Mode"),
+    "modeNetwork": MessageLookupByLibrary.simpleMessage("Portal network"),
+    "modeSimple": MessageLookupByLibrary.simpleMessage("Simple mode"),
     "monochromeIcon": MessageLookupByLibrary.simpleMessage("Monochrome icon"),
     "monochromeScheme": MessageLookupByLibrary.simpleMessage("Monochrome"),
     "monthsAgo": m53,
@@ -1315,6 +1332,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkSecret": MessageLookupByLibrary.simpleMessage("Network secret"),
     "networkServerError": m59,
     "networkSpeed": MessageLookupByLibrary.simpleMessage("Network speed"),
+    "networkSubscriptionNeeded": MessageLookupByLibrary.simpleMessage(
+      "Split tunnelling needs a subscription that supports Portal Network. You can get one from us.",
+    ),
     "networkTakeover": MessageLookupByLibrary.simpleMessage("Traffic takeover"),
     "networkTimeoutError": MessageLookupByLibrary.simpleMessage(
       "The request timed out. Check your network or proxy, then try again",
@@ -1325,6 +1345,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkType": MessageLookupByLibrary.simpleMessage("Network type"),
     "newProxyChain": MessageLookupByLibrary.simpleMessage("New chain"),
     "nextMatch": MessageLookupByLibrary.simpleMessage("Next match"),
+    "nextServer": MessageLookupByLibrary.simpleMessage("Next server"),
     "no": MessageLookupByLibrary.simpleMessage("No"),
     "noData": MessageLookupByLibrary.simpleMessage("No data"),
     "noInfo": MessageLookupByLibrary.simpleMessage("No info"),
@@ -1448,9 +1469,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalSwitchFailed": m69,
     "ports": MessageLookupByLibrary.simpleMessage("Ports"),
     "preChannelTip": MessageLookupByLibrary.simpleMessage(
-      "This pre-release is a separate app and can\'t see FlClashX\'s profiles. To bring them over, make a backup in FlClashX under Backup and restore and restore it here, or add your subscriptions again by link.",
+      "This pre-release is a separate app and can\'t see Portal\'s profiles. To bring them over, make a backup in Portal under Backup and restore and restore it here, or add your subscriptions again by link.",
     ),
-    "preChannelTipTitle": MessageLookupByLibrary.simpleMessage("FlClashX Pre"),
+    "preChannelTipTitle": MessageLookupByLibrary.simpleMessage("Portal Pre"),
     "preSharedKey": MessageLookupByLibrary.simpleMessage("Pre-shared key"),
     "preferred": MessageLookupByLibrary.simpleMessage("Preferred"),
     "prerequisites": MessageLookupByLibrary.simpleMessage("Prerequisites"),
@@ -1849,10 +1870,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "Sent. Confirm the import on the other device.",
     ),
     "sendFromPhonePageTitle": MessageLookupByLibrary.simpleMessage(
-      "Send a link to FlClashX",
+      "Send a link to Portal",
     ),
     "sendFromPhonePermissionDenied": MessageLookupByLibrary.simpleMessage(
-      "Receiving a link from your phone needs the Nearby devices permission, which lets FlClashX reach the local network. Turn it on in the app\'s settings.",
+      "Receiving a link from your phone needs the Nearby devices permission, which lets Portal reach the local network. Turn it on in the app\'s settings.",
     ),
     "sendFromPhoneTip": MessageLookupByLibrary.simpleMessage(
       "Scan the code with your phone\'s camera and paste the link on the page that opens. Both devices need to be on the same network. If the page does not open on Android 17 or later, give the phone\'s browser the Nearby devices permission.",
@@ -1895,7 +1916,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "shareLogs": MessageLookupByLibrary.simpleMessage("Share logs"),
     "shareQrcodeTip": MessageLookupByLibrary.simpleMessage(
-      "Scan with FlClashX on another device to import this profile.",
+      "Scan with Portal on another device to import this profile.",
     ),
     "show": MessageLookupByLibrary.simpleMessage("Show"),
     "showLess": MessageLookupByLibrary.simpleMessage("Collapse"),
@@ -1964,10 +1985,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "Continue without them",
     ),
     "stableImportTip": MessageLookupByLibrary.simpleMessage(
-      "FlClashX Pre couldn\'t take FlClashX\'s profiles and settings yet. If FlClashX is running, quit it and retry.",
+      "Portal Pre couldn\'t take Portal\'s profiles and settings yet. If Portal is running, quit it and retry.",
     ),
     "stableImportTitle": MessageLookupByLibrary.simpleMessage(
-      "Bring over your FlClashX profiles",
+      "Bring over your Portal profiles",
     ),
     "stackMode": MessageLookupByLibrary.simpleMessage("Stack mode"),
     "stackTrace": MessageLookupByLibrary.simpleMessage("Stack trace"),
@@ -1980,6 +2001,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "Start from scratch",
     ),
     "startVpn": MessageLookupByLibrary.simpleMessage("Starting VPN…"),
+    "startVpnNetwork": MessageLookupByLibrary.simpleMessage(
+      "VPN is starting with split tunnels",
+    ),
+    "startVpnSimple": MessageLookupByLibrary.simpleMessage(
+      "VPN is starting in simple mode",
+    ),
     "startupAndBackground": MessageLookupByLibrary.simpleMessage(
       "Startup and background",
     ),
@@ -1996,6 +2023,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "style": MessageLookupByLibrary.simpleMessage("Style"),
     "submit": MessageLookupByLibrary.simpleMessage("Submit"),
+    "subscriptionConnectedSuccessfully": MessageLookupByLibrary.simpleMessage(
+      "Connected successfully",
+    ),
     "subscriptionExpired": MessageLookupByLibrary.simpleMessage(
       "Your subscription has expired",
     ),
@@ -2006,6 +2036,38 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionExpiresToday": MessageLookupByLibrary.simpleMessage(
       "Your subscription expires today",
     ),
+    "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
+      "This version has not been confirmed by a core start yet.",
+    ),
+    "subscriptionFormatCount": m101,
+    "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
+      "The saved file contains an incomplete or unsupported node definition.",
+    ),
+    "subscriptionFormatLaunched": MessageLookupByLibrary.simpleMessage(
+      "The core accepted this saved version.",
+    ),
+    "subscriptionFormatMissing": MessageLookupByLibrary.simpleMessage(
+      "No saved format is available.",
+    ),
+    "subscriptionFormatNoNodes": MessageLookupByLibrary.simpleMessage(
+      "The saved file contains no usable node definitions.",
+    ),
+    "subscriptionFormatNoRules": MessageLookupByLibrary.simpleMessage(
+      "This file has servers, but no routing rules for Portal Network.",
+    ),
+    "subscriptionFormatPlaceholder": MessageLookupByLibrary.simpleMessage(
+      "The provider returned an App not supported placeholder.",
+    ),
+    "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
+      "The core could not start with this version. Check the log.",
+    ),
+    "subscriptionFormatUnavailable": m102,
+    "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
+      "This file has share links, but not a runnable X-Ray configuration.",
+    ),
+    "subscriptionFormatUnusable": MessageLookupByLibrary.simpleMessage(
+      "No usable servers in this saved format.",
+    ),
     "subscriptionInfo": MessageLookupByLibrary.simpleMessage(
       "Subscription info",
     ),
@@ -2014,6 +2076,22 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / ghost: the format is served",
+    ),
+    "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
+      "The previous working subscription could not be restored.",
+    ),
+    "subscriptionRestoreQuestion": MessageLookupByLibrary.simpleMessage(
+      "Restore the previous working subscription?",
+    ),
+    "subscriptionRestoreUnavailable": MessageLookupByLibrary.simpleMessage(
+      "No previous working subscription is available to restore.",
+    ),
+    "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Roll back"),
+    "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+      "Subscription update failed. The last accepted configuration was kept.",
+    ),
+    "subscriptionUsageModes": MessageLookupByLibrary.simpleMessage(
+      "Use subscription for:",
     ),
     "subscriptionXrayAbsent": MessageLookupByLibrary.simpleMessage(
       "Xray: the format is not served",
@@ -2041,6 +2119,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "target": MessageLookupByLibrary.simpleMessage("Target"),
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("TCP concurrent"),
     "testInterval": MessageLookupByLibrary.simpleMessage("Test interval"),
+    "testShort": MessageLookupByLibrary.simpleMessage("Test"),
     "testUrl": MessageLookupByLibrary.simpleMessage("Test URL"),
     "testWhenUsed": MessageLookupByLibrary.simpleMessage("Test when used"),
     "textScale": MessageLookupByLibrary.simpleMessage("Text scaling"),
@@ -2073,12 +2152,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("Uploaded"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("TProxy port"),
     "traffic": MessageLookupByLibrary.simpleMessage("Traffic"),
-    "trafficLine": m101,
-    "trafficPeak": m102,
-    "trafficTotal": m103,
+    "trafficLine": m103,
+    "trafficPeak": m104,
+    "trafficTotal": m105,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("Traffic usage"),
     "transport": MessageLookupByLibrary.simpleMessage("Transport"),
-    "transportHeaders": m104,
+    "transportHeaders": m106,
     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
       "TUN could not be authorized, so it was turned off.",
@@ -2097,37 +2176,57 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "The portal network splits traffic, sending different apps through different countries. That is dynamic split tunnelling.\n\nIf you do not need it, the app works in the “simple mode”, where almost all traffic goes through one country.\n\nSwitch the mode here.",
     ),
+    "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+      "These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.",
+    ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "The button to the left of the tiles opens the filter list. Here you can turn off the filters you do not need by removing them from the list.",
+      "The button on the left opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.",
+    ),
+    "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+      "Turn off the filters you do not need.",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
-      "Holding a finger on a tile switches that filter on and off — that is how tunnelling is set for individual services.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.",
+      "These tiles can be switched on with a tap and off with a hold — on a computer just as on a phone. Tap a tile to enable its filter. Hold it to disable it. On TV they switch with the select key, without a hold, if you want to install this app on your television too.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.",
     ),
     "tutorialBody4": MessageLookupByLibrary.simpleMessage(
-      "A double tap on a tile changes the way the tiles look.",
+      "Double-tap a tile to change how the tiles look.",
     ),
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
-      "Tapping “Portal network” opens the screen where every filter is set at once — on one page.",
+      "Every filter is set at once on a single screen. Close it to come back to the portal.",
     ),
     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
-      "And finally — start.",
+      "Tap the portal to start connecting.\n\nIf the app asks for permission to find nearby devices, it is needed to pause the connection automatically when you join the selected Wi-Fi network.\n\nPortal also works on supported routers. Project links are in the About section.",
+    ),
+    "tutorialBody6Desktop": MessageLookupByLibrary.simpleMessage(
+      "Click the portal to start connecting.\n\nPortal also works on supported routers. Project links are in the About section.",
     ),
     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
-      "Please read this carefully.\n\nUnlike other apps, ours measures the real delay through the tunnel instead of giving you pretty numbers.\n\nPing is only how fast a server answers, and it says nothing about THROUGHPUT. A server can answer fast and still have a very narrow channel: the ping looks great and there is no speed.\n\nSo do not dismiss servers with a less pretty delay — try them too.",
+      "Press the bolt: the app measures the delay to every server in this mode. The dashes turn into spinners and then into numbers.",
     ),
     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
-      "The tile starts the portal from any screen: open the shade, tap the pencil, scroll to your own apps and add “Portal”.",
+      "A server\'s number is its real delay through the tunnel. Hold a row to measure that one only.",
+    ),
+    "tutorialBody9": MessageLookupByLibrary.simpleMessage(
+      "The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.",
     ),
     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
-      "The filter is off. Hold it again to switch it back on.",
+      "The filter is off. Tap the tile to switch it back on.",
+    ),
+    "tutorialChipOn": MessageLookupByLibrary.simpleMessage(
+      "The filter is on. Hold it to switch it off.",
     ),
     "tutorialNext": MessageLookupByLibrary.simpleMessage("Next"),
+    "tutorialOk": MessageLookupByLibrary.simpleMessage("OK"),
+    "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
+      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+    ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Skip"),
-    "tutorialStepOf": m105,
+    "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutorial"),
+    "tutorialStepOf": m107,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Portal network"),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("The filter list"),
     "tutorialTitle3": MessageLookupByLibrary.simpleMessage(
-      "A filter on the finger",
+      "Tap to enable a filter",
     ),
     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("Tile view"),
     "tutorialTitle5": MessageLookupByLibrary.simpleMessage(
@@ -2135,9 +2234,15 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "tutorialTitle6": MessageLookupByLibrary.simpleMessage("Start"),
     "tutorialTitle7": MessageLookupByLibrary.simpleMessage(
-      "Delay auto-check is on",
+      "Measuring the delay",
     ),
-    "tutorialTitle8": MessageLookupByLibrary.simpleMessage("Tile in the shade"),
+    "tutorialTitle8": MessageLookupByLibrary.simpleMessage(
+      "The number on a row",
+    ),
+    "tutorialTitle9": MessageLookupByLibrary.simpleMessage("Tile in the shade"),
+    "tutorialUnavailableSplitTunnel": MessageLookupByLibrary.simpleMessage(
+      "Your subscription does not support split-tunneling mode, so this mode is unavailable to you and this tutorial is not needed.",
+    ),
     "udpRelayMode": MessageLookupByLibrary.simpleMessage("UDP relay mode"),
     "udpTimeout": MessageLookupByLibrary.simpleMessage("UDP timeout"),
     "udpTimeoutDesc": MessageLookupByLibrary.simpleMessage(
@@ -2199,7 +2304,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "updateExiting": MessageLookupByLibrary.simpleMessage(
       "Closing to finish the update…",
     ),
-    "updateFailedOffline": m106,
+    "updateFailedOffline": m108,
     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
       "Finish the update in the installer that opened.",
     ),
@@ -2229,7 +2334,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("Upload"),
     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("Upload bandwidth"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlTip": m107,
+    "urlTip": m109,
     "useHosts": MessageLookupByLibrary.simpleMessage("Use hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("Use system hosts"),
     "usedTraffic": MessageLookupByLibrary.simpleMessage("Used traffic"),
@@ -2254,7 +2359,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VPN routes all system traffic through VpnService automatically.",
     ),
-    "vpnPermissionNotGranted": m108,
+    "vpnPermissionNotGranted": m110,
     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
       "VPN is restricted on this device by its administrator",
     ),
@@ -2267,8 +2372,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "Write to system also sets the system clock; Android ignores it.",
     ),
-    "yearsAgo": m109,
-    "yearsAgoShort": m110,
+    "yearsAgo": m111,
+    "yearsAgoShort": m112,
     "yes": MessageLookupByLibrary.simpleMessage("Yes"),
     "zhCN": MessageLookupByLibrary.simpleMessage("Simplified Chinese"),
   };

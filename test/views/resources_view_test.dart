@@ -1,6 +1,9 @@
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/trash.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
@@ -28,13 +31,11 @@ void main() {
   late Directory home;
 
   setUpAll(() async {
-    home = Directory.systemTemp.createTempSync('flclash-resources-');
+    home = scratchTempDir('resources_view');
     await useAppPaths(home);
   });
 
-  tearDownAll(() {
-    if (home.existsSync()) home.deleteSync(recursive: true);
-  });
+  tearDownAll(() => trashDir(home));
 
   // `getFileInfo` stats the file on the real event loop, outside fake-async.
   Future<void> settle(WidgetTester tester, {int rounds = 1}) async {
@@ -221,7 +222,7 @@ void main() {
     final file = File(join(home.path, MMDB))
       ..writeAsBytesSync([0])
       ..setLastModifiedSync(DateTime.now().subtract(const Duration(days: 3)));
-    addTearDown(file.deleteSync);
+    addTearDown(() => moveToTrash(file.path));
 
     final container = createContainer();
     container.read(viewSizeProvider.notifier).update((_) => size);

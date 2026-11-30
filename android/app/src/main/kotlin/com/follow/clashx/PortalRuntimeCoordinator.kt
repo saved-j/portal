@@ -1,12 +1,19 @@
 package com.follow.clashx
 
 import com.follow.clashx.common.GlobalState
+import com.follow.clashx.plugins.ServicePlugin
 import com.follow.clashx.plugins.XrayPlugin
 import java.io.File
 import com.follow.clashx.common.PortalOwner
 import com.follow.clashx.common.PortalRuntime
 import com.follow.clashx.common.PortalRuntimeState
 import com.follow.clashx.common.XrayTunHolder
+import com.follow.clashx.models.SharedState
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -48,6 +55,16 @@ data class PortalOutcome(
     val cancelled: Boolean = false,
     val reason: String = "",
     val runtime: PortalRuntime = PortalRuntimeState.current(),
+    /// The measured latency in milliseconds, when the entry produced one. The shade Test writes
+    /// this number back to the notification so it shows the same latest result the dashboard's
+    /// three-slot trail holds — never a placeholder.
+    val latency: Int? = null,
+    /// The physical record identity of that measurement (the core's `record-id`), for dedupe.
+    val recordId: String? = null,
+    /// The leaf the shade's scoped URLTest settled the group on (the `to` of the re-pick), so the
+    /// caller can read that leaf's fresh number through a follow-up `asyncTestDelay` when the
+    /// group result itself carries no numeric value.
+    val settledLeaf: String? = null,
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
         "ok" to ok,
@@ -86,7 +103,22 @@ object PortalRuntimeCoordinator {
     /// The last document a run actually started on, for a start with no Flutter engine.
     private const val SAVED_DOCUMENT = "portal-last-node.json"
 
+    // The tags the child document marks its nodes with; they mirror `portal_document.dart`.
+    private const val NODE_TAG_PREFIX = "node:"
+    private const val SELECTED_TAG = "portal-selected"
+
     private val mutex = Mutex()
+
+    // Test seams for the JVM unit tests: the ping path reads state and sends its
+    // RPC through these, so a test can count the exact calls without an Android
+    // runtime. Both default to the real Android path and are never set in production.
+    @Volatile
+    internal var loadState: () -> SharedState = { AndroidServiceStateHost.loadSharedState() }
+
+    @Volatile
+    internal var invoke: (String, (ByteArray) -> Unit) -> Result<Unit> = { data, callback ->
+        ServiceController.invokeMethod(data, callback)
+    }
 
     @Volatile
     private var child: PortalChildGateway? = null
@@ -203,6 +235,203 @@ object PortalRuntimeCoordinator {
                 else -> openLocked(desiredOwner(), null, "quick-settings")
             }
         }
+    }
+
+    /// The notification's bolt re-picks the selected filter's URLTest group,
+    /// or measures its resolved leaf when the route is not a URLTest group.
+    /// The Flutter-live path in AndroidManager._runShadePing reads the same
+    /// pingGroup and makes the same call, so the two agree.
+    suspend fun ping(): PortalOutcome = mutex.withLock {
+        val state = loadState()
+        val group = state.pingGroup.takeIf { it.isNotBlank() }
+        if (group != null) {
+            // The scoped URLTest result now carries the settled leaf's measured delay and
+            // record-id directly (ForceNativeUrlTestResult leaf/delay/record-id), so the shade
+            // consumes the measured record with no follow-up dial.
+            return@withLock forceNativeUrlTestGroup(group)
+        }
+        val server = state.pingServers.singleOrNull()
+            ?: return@withLock PortalOutcome(ok = false, reason = "selected filter route unavailable")
+        measureDelay(server, state)
+    }
+
+    /// Measures one leaf through the core's `asyncTestDelay` and carries the numeric value and
+    /// the physical record id back, so the shade can write a real latency instead of a placeholder.
+    private suspend fun measureDelay(server: String, state: SharedState): PortalOutcome {
+        val testUrl = state.setupParams?.testUrl?.takeIf { it.isNotBlank() }
+            ?: "https://www.gstatic.com/generate_204"
+        GlobalState.log("$TAG entry=ping servers=1")
+        val arguments = JsonObject().apply {
+            addProperty("proxy-name", server)
+            addProperty("timeout", 5000)
+            addProperty("test-url", testUrl)
+        }
+        val request = JsonObject().apply {
+            addProperty("method", "asyncTestDelay")
+            add("arguments", arguments)
+        }
+        val answer = CompletableDeferred<PortalOutcome>()
+        val submitted = invoke(request.toString()) { bytes ->
+            val response = runCatching {
+                JsonParser.parseString(bytes.toString(Charsets.UTF_8)).asJsonObject
+            }.getOrNull()
+            val code = runCatching {
+                response?.getAsJsonObject("error")?.get("code")?.asString
+            }.getOrNull()
+            val result = runCatching {
+                response?.getAsJsonObject("result")
+            }.getOrNull()
+            val value = runCatching { result?.get("value")?.asInt }.getOrNull()
+            val recordId = runCatching { result?.get("record-id")?.asString }.getOrNull()
+            answer.complete(when {
+                code != null -> PortalOutcome(ok = false, reason = "delay RPC: $code")
+                value != null -> PortalOutcome(
+                    ok = true,
+                    reason = "delay measured",
+                    latency = value,
+                    recordId = recordId,
+                )
+                else -> PortalOutcome(ok = false, reason = "delay RPC returned no measurement")
+            })
+        }
+        if (submitted.isFailure) {
+            return PortalOutcome(
+                ok = false,
+                reason = submitted.exceptionOrNull()?.message ?: "delay RPC not submitted",
+            )
+        }
+        return withTimeoutOrNull(6500) { answer.await() }
+            ?: PortalOutcome(ok = false, reason = "delay RPC did not answer")
+    }
+
+    /// The scoped native URLTest of one url-test group: re-measure its members
+    /// and re-pick the fastest, the same call the Flutter-live path makes. The
+    /// core refuses a pinned group (fixed is preserved) without a ForceSet, and
+    /// a missing answer is an explicit failure, never a silent success.
+    private suspend fun forceNativeUrlTestGroup(group: String): PortalOutcome {
+        GlobalState.log("$TAG entry=ping group=$group")
+        val request = JsonObject().apply {
+            addProperty("method", "forceNativeUrlTest")
+            add("arguments", JsonObject().apply {
+                addProperty("group-name", group)
+            })
+        }
+        val answer = CompletableDeferred<PortalOutcome>()
+        val submitted = invoke(request.toString()) { bytes ->
+            val response = runCatching {
+                JsonParser.parseString(bytes.toString(Charsets.UTF_8)).asJsonObject
+            }.getOrNull()
+            val code = runCatching {
+                response?.getAsJsonObject("error")?.get("code")?.asString
+            }.getOrNull()
+            val result = runCatching {
+                response?.getAsJsonObject("result")
+            }.getOrNull()
+            val measured = runCatching { result?.get("measured")?.asBoolean }.getOrNull()
+            val repicked = runCatching { result?.get("repicked")?.asBoolean }.getOrNull()
+            val from = runCatching { result?.get("from")?.asString }.getOrNull()
+            val to = runCatching { result?.get("to")?.asString }.getOrNull()
+            val delay = runCatching { result?.get("delay")?.asInt }.getOrNull()
+            val recordId = runCatching { result?.get("record-id")?.asString }.getOrNull()
+            answer.complete(when {
+                code != null -> PortalOutcome(ok = false, reason = "URLTest re-pick RPC: $code")
+                // A fresh reading and a typed repicked flag are both required:
+                // a present-but-unmeasured or malformed result must not read as
+                // success.
+                measured == true && repicked != null -> PortalOutcome(
+                    ok = true,
+                    reason = if (repicked) "URLTest re-picked $to" else "URLTest re-pick measured, unchanged",
+                    latency = delay,
+                    recordId = recordId,
+                    settledLeaf = to.takeIf { !it.isNullOrBlank() } ?: from,
+                )
+                else -> PortalOutcome(ok = false, reason = "URLTest re-pick returned no valid reading")
+            })
+        }
+        if (submitted.isFailure) {
+            return PortalOutcome(
+                ok = false,
+                reason = submitted.exceptionOrNull()?.message ?: "URLTest re-pick not submitted",
+            )
+        }
+        return withTimeoutOrNull(15000) { answer.await() }
+            ?: PortalOutcome(ok = false, reason = "URLTest re-pick did not answer")
+    }
+
+    /// The shade's "next server" in the simple portal: the saved document holds every node with
+    /// the selected one tagged `portal-selected`, so cycling rewrites that one outbound to the
+    /// next node and starts the child on it — no Flutter, the same way the bolt pings.
+    suspend fun nextServer(): PortalOutcome = mutex.withLock {
+        GlobalState.log("$TAG entry=nextServer")
+        guarded {
+            val document = savedDocument()
+            if (document == null) {
+                GlobalState.log("$TAG nextServer: no saved document to cycle")
+                return@guarded PortalOutcome(ok = false, reason = "no saved document to cycle")
+            }
+            val cycled = cycleSelectedNode(document)
+            if (cycled == null) {
+                GlobalState.log("$TAG nextServer: nothing to cycle (document ${document.length} chars)")
+                return@guarded PortalOutcome(ok = false, reason = "nothing to cycle")
+            }
+            val owner = desiredOwner()
+            val closed = closeLocked("next-server")
+            val outcome = if (!closed.ok) closed else openLocked(owner, cycled.first, "next-server")
+            // The app's pick must follow the shade's cycle, or the notification keeps the old name.
+            ServicePlugin.notifyNextServerDone(cycled.second)
+            outcome
+            }
+            }
+
+    /// Rewrites the document's `portal-selected` outbound to the next node (wrapping after the
+    /// last) and returns the new document, or null when there is no next node to switch to.
+    private fun cycleSelectedNode(document: String): Pair<String, String>? {
+        val root = runCatching { JsonParser.parseString(document).asJsonObject }.getOrNull()
+            ?: return null
+        val outbounds = root.getAsJsonArray("outbounds") ?: return null
+        val nodes = mutableListOf<JsonObject>()
+        var selectedIndex = -1
+        var lastNodeIndex = -1
+        for (element in outbounds) {
+            val item = element as? JsonObject ?: continue
+            val tag = item.get("tag")?.asString ?: continue
+            when {
+                tag.startsWith(NODE_TAG_PREFIX) -> {
+                    nodes.add(item)
+                    lastNodeIndex = nodes.size - 1
+                }
+
+                tag == SELECTED_TAG -> selectedIndex = lastNodeIndex
+            }
+        }
+        // Two nodes are the minimum for a cycle; one node (or no selection) has no next.
+        if (nodes.size < 2 || selectedIndex < 0) return null
+        val nextNode = nodes[(selectedIndex + 1) % nodes.size]
+        // The name the shade and the app both read: the node's tag says the name, not a position,
+        // and a duplicate name carries a `#<n>` suffix that is not part of the pick.
+        val nextTag = nextNode.get("tag")?.asString ?: ""
+        var nextName = nextTag.removePrefix(NODE_TAG_PREFIX)
+        val repeat = nextName.lastIndexOf('#')
+        if (repeat > 0 && nextName.substring(repeat + 1).toIntOrNull() != null) {
+            nextName = nextName.substring(0, repeat)
+        }
+        val selectedCopy = nextNode.deepCopy()
+        selectedCopy.addProperty("tag", SELECTED_TAG)
+        // The selected handle must sit right after the node it names: only then does the next
+        // cycle read the new position. Replacing the old handle in place left it anchored to the
+        // previous node, so every press cycled to the same server.
+        val rebuilt = JsonArray()
+        for (element in outbounds) {
+            val item = element as? JsonObject ?: continue
+            val tag = item.get("tag")?.asString ?: ""
+            if (tag == SELECTED_TAG) continue
+            rebuilt.add(item)
+            if (tag == nextTag) {
+                rebuilt.add(selectedCopy)
+            }
+        }
+        root.add("outbounds", rebuilt)
+        return Pair(root.toString(), nextName)
     }
 
     // Any throw is this transaction's own failure; it must not leave a Starting record that

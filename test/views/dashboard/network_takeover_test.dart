@@ -46,9 +46,9 @@ final _rowCases = <_RowCase>[
     initial: true,
   ),
   _RowCase(
-    'VPN',
+    'Portal',
     const VpnCard(),
-    'VPN',
+    'Portal',
     (container) => container.read(vpnSettingProvider).enable,
     initial: true,
   ),

@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+
+import '../helpers/scratch_temp.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -52,8 +54,8 @@ void main() {
     tester,
   ) async {
     final codes = await tester.runAsync(() async {
-      final dir = await Directory.systemTemp.createTemp('qr_image_test');
-      addTearDown(() => dir.delete(recursive: true));
+      final dir = scratchTempDir('qr_image');
+      addTearDown(() => trashDir(dir));
       final file = File('${dir.path}/code.png');
       await file.writeAsBytes(await _png(_render(_link, scale: 64)));
       return qrCodesInImageFile(file.path);

@@ -261,6 +261,11 @@ func mergeProfileBase(base *SetupBase) (*yaml.Node, error) {
 	if rules != nil {
 		setMappingValue(root, "rules", rules)
 	}
+	if base.AutoPingInterval > 0 {
+		if err := applyMergedAutoPingInterval(root, base.AutoPingInterval); err != nil {
+			return nil, err
+		}
+	}
 	return &yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{root}}, nil
 }
 

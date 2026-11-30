@@ -72,10 +72,48 @@ List<PortalRow> parsePortalRows(String body) {
     return const [];
   }
   if (document is! Map) return const [];
+  // Rows are the members of the panel's own group, in the order the panel wrote them — the way
+  // the engine's answer draws the same list. That is what puts `⚡️ Auto Europe` and its siblings
+  // above the servers: they are members of the main group before any server is. Groups that are
+  // named after routing rules stay on the strip, because they are not members of this one.
+  final groups = document['proxy-groups'];
   final proxies = document['proxies'];
-  if (proxies is! List) return const [];
   final rows = <PortalRow>[];
   final seen = <String>{};
+  final proxyTypes = <String, String>{
+    if (proxies is List)
+      for (final item in proxies)
+        if (item is Map && '${item['name'] ?? ''}'.trim().isNotEmpty)
+          '${item['name']}'.trim(): '${item['type'] ?? ''}'.trim(),
+  };
+  final groupTypes = <String, String>{
+    if (groups is List)
+      for (final item in groups)
+        if (item is Map && '${item['name'] ?? ''}'.trim().isNotEmpty)
+          '${item['name']}'.trim(): '${item['type'] ?? ''}'.trim(),
+  };
+  if (groups is List) {
+    for (final group in groups) {
+      if (group is! Map) continue;
+      final members = group['proxies'];
+      if (members is! List || members.isEmpty) continue;
+      for (final member in members) {
+        final name = '$member'.trim();
+        if (name.isEmpty || !seen.add(name)) continue;
+        if (isBuiltinOutboundName(name) || isPortalServiceNode(name)) continue;
+        // A member that is a group carries the group's own type, so the row can say what it is.
+        rows.add(
+          PortalRow(
+            name: name,
+            type: proxyTypes[name] ?? groupTypes[name] ?? '',
+          ),
+        );
+      }
+      break;
+    }
+  }
+  if (rows.isNotEmpty) return rows;
+  if (proxies is! List) return const [];
   for (final item in proxies) {
     if (item is! Map) continue;
     final name = '${item['name'] ?? ''}'.trim();
@@ -89,6 +127,37 @@ List<PortalRow> parsePortalRows(String body) {
     );
   }
   return rows;
+}
+
+/// The filters the profile's own file names, for the chip strip to draw before the engine
+/// answers.
+///
+/// The engine is the live source, but on a cold start it takes seconds to answer and the
+/// strip must not sit empty. The file already carries the same `proxy-groups:`, so their
+/// names are shown at once and the engine's own answer replaces them when it arrives. The
+/// members and `now` are the engine's facts and are left empty here.
+List<Group> parsePortalGroups(String body) {
+  final text = body.trim();
+  if (text.isEmpty) return const [];
+  Object? document;
+  try {
+    document = loadYaml(text);
+  } catch (_) {
+    return const [];
+  }
+  if (document is! Map) return const [];
+  final groups = document['proxy-groups'];
+  if (groups is! List) return const [];
+  final seen = <String>{};
+  final result = <Group>[];
+  for (final item in groups) {
+    if (item is! Map) continue;
+    final name = '${item['name'] ?? ''}'.trim();
+    if (name.isEmpty || !seen.add(name)) continue;
+    if (isBuiltinOutboundName(name) || isPortalServiceNode(name)) continue;
+    result.add(Group(type: GroupType.Selector, name: name));
+  }
+  return result;
 }
 
 /// The simple portal's rows: the child's own servers, named by the child's document.
@@ -167,7 +236,7 @@ class PortalEngineRowsNotifier extends Notifier<Map<String, List<PortalRow>>> {
           ),
     ];
     if (rows.isEmpty) return;
-    state = {...state, profileId: rows};
+    state = {...state, '$profileId:${group.name}': rows};
   }
 }
 
@@ -238,11 +307,17 @@ enum RowsOwner {
 /// A name is only matched to a note when both sides are the same string after the flag is
 /// dropped: «🇪🇪 Эстония» and «Эстония» are the same server, «Эстония» and «Эстония 2» are not.
 class PortalNoteIndex {
-  const PortalNoteIndex(this._notes);
+  const PortalNoteIndex(this._notes, [this._protocols = const {}]);
 
-  const PortalNoteIndex.empty() : _notes = const {};
+  const PortalNoteIndex.empty() : _notes = const {}, _protocols = const {};
 
   final Map<String, String> _notes;
+
+  /// The full protocol chain of each server, from the same document as the notes: the
+  /// engine's YAML names only the bare protocol (`vless`, `hysteria2`), the chain —
+  /// `xhttp/tls/vless` — lives in the Xray document and is handed to the rows of both lists
+  /// the same way the notes are.
+  final Map<String, String> _protocols;
 
   static final _flag = RegExp(
     r'^[\u{1F1E6}-\u{1F1FF}\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\s]+',
@@ -254,12 +329,21 @@ class PortalNoteIndex {
       name.replaceFirst(_flag, '').replaceAll(RegExp(r'\s+'), ' ').trim();
 
   /// Builds the index from the second core's document, which is where the notes are.
-  factory PortalNoteIndex.ofServers(List<XrayServerConfig> servers) => PortalNoteIndex({
-        for (final server in servers)
-          if (server.description.isNotEmpty) keyOf(server.name): server.description,
-      });
+  factory PortalNoteIndex.ofServers(List<XrayServerConfig> servers) => PortalNoteIndex(
+        {
+          for (final server in servers)
+            if (server.description.isNotEmpty)
+              keyOf(server.name): server.description,
+        },
+        {
+          for (final server in servers)
+            if (server.protocol.isNotEmpty) keyOf(server.name): server.protocol,
+        },
+      );
 
   String noteFor(String name) => _notes[keyOf(name)] ?? '';
+
+  String protocolFor(String name) => _protocols[keyOf(name)] ?? '';
 
   bool get isEmpty => _notes.isEmpty;
 }
@@ -335,4 +419,52 @@ final profilePortalRowsProvider =
     // An unreadable profile is not a list of servers; the caller keeps what it had.
     return const [];
   }
+});
+
+/// The current profile's own filters, parsed from its file: the chip strip's first source
+/// before the engine has answered.
+final profilePortalGroupsProvider =
+    FutureProvider.autoDispose<List<Group>>((ref) async {
+  final profile = ref.watch(currentProfileProvider);
+  if (profile == null) return const [];
+  try {
+    final file = await profile.file;
+    if (!await file.exists()) return const [];
+    return parsePortalGroups(await file.readAsString());
+  } catch (_) {
+    return const [];
+  }
+});
+
+/// The servers the second core offers.
+///
+/// The subscription body is an array of full xray configurations and each element is one
+/// server, so the list is built from those elements — name, description and the config that
+/// would be started if it were chosen.
+final xrayServersProvider = FutureProvider.autoDispose<List<XrayServerConfig>>((
+  ref,
+) async {
+  final profile = ref.watch(currentProfileProvider);
+  if (profile == null) return const [];
+  final body = await profile.readXrayFormat();
+  if (body == null) return const [];
+  final parsed = parseXraySubscriptionResult(body);
+  final servers = parsed.servers;
+  // `ok` is the parse's own verdict, not a second guess at `servers.isNotEmpty`: the two
+  // agree today, and this is the one place that decides which of the two lines below runs.
+  if (parsed.ok) {
+    commonPrint.log(
+      'xray subscription: ${servers.length} servers, '
+      'first=${servers.take(3).map((s) => s.label).join(' | ')}',
+    );
+  } else if (parsed.problem != null) {
+    // An empty list is three different answers — an unreadable body, another schema, or a
+    // subscription with no nodes — so the reason is reported with the profile it was read
+    // for instead of dying in a bare `[]`.
+    commonPrint.log(
+      'xray subscription unreadable: profile=${profile.id} ${parsed.message}',
+      logLevel: LogLevel.warning,
+    );
+  }
+  return servers;
 });

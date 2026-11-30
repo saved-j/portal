@@ -16,6 +16,35 @@ void main() {
     }
   });
 
+  test('the thirty-second warning is present in every supported locale', () async {
+    for (final locale in AppLocalizations.delegate.supportedLocales) {
+      final appLocalizations = await AppLocalizations.load(locale);
+      expect(appLocalizations.autoPingThirtyConfirm, isNotEmpty);
+      expect(appLocalizations.autoPingThirtyConfirm, contains('30'));
+      expect(appLocalizations.autoPingThirtyAccept, isNotEmpty);
+      expect(appLocalizations.autoPingThirtyCancel, isNotEmpty);
+    }
+  });
+
+  test('the Russian thirty-second warning uses the owner\'s words', () async {
+    final ru = await AppLocalizations.load(const Locale('ru'));
+    expect(
+      ru.autoPingThirtyConfirm,
+      'Энергопотребление может сильно увеличиться, вы уверены что хотите '
+      'тестировать все сервера каждые 30 секунд?',
+    );
+    expect(ru.autoPingThirtyAccept, 'Я ПОНЯЛ');
+    expect(ru.autoPingThirtyCancel, 'НЕ НАДО');
+  });
+
+  test('Network subscription hint is actionable in Russian and English', () async {
+    final ru = await AppLocalizations.load(const Locale('ru'));
+    expect(ru.networkSubscriptionNeeded, contains('сплит-туннелей'));
+    expect(ru.networkSubscriptionNeeded, contains('у нас'));
+    final en = await AppLocalizations.load(const Locale('en'));
+    expect(en.networkSubscriptionNeeded, contains('Split tunnelling'));
+  });
+
   test('delegate recognizes only supported locales', () {
     expect(AppLocalizations.delegate.isSupported(const Locale('en')), isTrue);
     expect(AppLocalizations.delegate.isSupported(const Locale('de')), isFalse);

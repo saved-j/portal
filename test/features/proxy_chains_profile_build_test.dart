@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -76,7 +78,7 @@ void main() {
   late Directory root;
 
   setUpAll(() async {
-    root = Directory.systemTemp.createTempSync('proxy_chains_build');
+    root = scratchTempDir('proxy_chains_build');
     await useAppPaths(root);
     await AppLocalizations.load(const Locale('en'));
     globalState.packageInfo = PackageInfo(
@@ -87,7 +89,7 @@ void main() {
     );
   });
 
-  tearDownAll(() => root.deleteSync(recursive: true));
+  tearDownAll(() => trashDir(root));
 
   Future<(BuiltProfile, _MockCore)> build(SetupState state) async {
     final core = _MockCore();

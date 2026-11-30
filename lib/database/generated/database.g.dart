@@ -208,6 +208,21 @@ class $ProfilesTable extends Profiles
     defaultValue: const Constant(true),
   );
   @override
+  late final GeneratedColumnWithTypeConverter<
+    List<SubscriptionVariant>?,
+    String
+  >
+  subscriptionVariants =
+      GeneratedColumn<String>(
+        'subscription_variants',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<List<SubscriptionVariant>?>(
+        $ProfilesTable.$convertersubscriptionVariants,
+      );
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     type,
@@ -228,6 +243,7 @@ class $ProfilesTable extends Profiles
     overrides,
     providerHeaders,
     sendDeviceHeaders,
+    subscriptionVariants,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -435,6 +451,13 @@ class $ProfilesTable extends Profiles
         DriftSqlType.bool,
         data['${effectivePrefix}send_device_headers'],
       )!,
+      subscriptionVariants: $ProfilesTable.$convertersubscriptionVariants
+          .fromSql(
+            attachedDatabase.typeMapping.read(
+              DriftSqlType.string,
+              data['${effectivePrefix}subscription_variants'],
+            ),
+          ),
     );
   }
 
@@ -461,6 +484,8 @@ class $ProfilesTable extends Profiles
   $converterproviderHeadersn = NullAwareTypeConverter.wrap(
     $converterproviderHeaders,
   );
+  static TypeConverter<List<SubscriptionVariant>?, String?>
+  $convertersubscriptionVariants = const SubscriptionVariantsConverter();
 }
 
 class RawProfile extends DataClass implements Insertable<RawProfile> {
@@ -483,6 +508,7 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
   final ProfileOverrides? overrides;
   final Map<String, String>? providerHeaders;
   final bool sendDeviceHeaders;
+  final List<SubscriptionVariant>? subscriptionVariants;
   const RawProfile({
     required this.id,
     required this.type,
@@ -503,6 +529,7 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
     this.overrides,
     this.providerHeaders,
     required this.sendDeviceHeaders,
+    this.subscriptionVariants,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -566,6 +593,13 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
       );
     }
     map['send_device_headers'] = Variable<bool>(sendDeviceHeaders);
+    if (!nullToAbsent || subscriptionVariants != null) {
+      map['subscription_variants'] = Variable<String>(
+        $ProfilesTable.$convertersubscriptionVariants.toSql(
+          subscriptionVariants,
+        ),
+      );
+    }
     return map;
   }
 
@@ -608,6 +642,9 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
           ? const Value.absent()
           : Value(providerHeaders),
       sendDeviceHeaders: Value(sendDeviceHeaders),
+      subscriptionVariants: subscriptionVariants == null && nullToAbsent
+          ? const Value.absent()
+          : Value(subscriptionVariants),
     );
   }
 
@@ -648,6 +685,9 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
         json['providerHeaders'],
       ),
       sendDeviceHeaders: serializer.fromJson<bool>(json['sendDeviceHeaders']),
+      subscriptionVariants: serializer.fromJson<List<SubscriptionVariant>?>(
+        json['subscriptionVariants'],
+      ),
     );
   }
   @override
@@ -683,6 +723,9 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
         providerHeaders,
       ),
       'sendDeviceHeaders': serializer.toJson<bool>(sendDeviceHeaders),
+      'subscriptionVariants': serializer.toJson<List<SubscriptionVariant>?>(
+        subscriptionVariants,
+      ),
     };
   }
 
@@ -706,6 +749,8 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
     Value<ProfileOverrides?> overrides = const Value.absent(),
     Value<Map<String, String>?> providerHeaders = const Value.absent(),
     bool? sendDeviceHeaders,
+    Value<List<SubscriptionVariant>?> subscriptionVariants =
+        const Value.absent(),
   }) => RawProfile(
     id: id ?? this.id,
     type: type ?? this.type,
@@ -735,6 +780,9 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
         ? providerHeaders.value
         : this.providerHeaders,
     sendDeviceHeaders: sendDeviceHeaders ?? this.sendDeviceHeaders,
+    subscriptionVariants: subscriptionVariants.present
+        ? subscriptionVariants.value
+        : this.subscriptionVariants,
   );
   RawProfile copyWithCompanion(ProfilesCompanion data) {
     return RawProfile(
@@ -779,6 +827,9 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
       sendDeviceHeaders: data.sendDeviceHeaders.present
           ? data.sendDeviceHeaders.value
           : this.sendDeviceHeaders,
+      subscriptionVariants: data.subscriptionVariants.present
+          ? data.subscriptionVariants.value
+          : this.subscriptionVariants,
     );
   }
 
@@ -803,7 +854,8 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
           ..write('order: $order, ')
           ..write('overrides: $overrides, ')
           ..write('providerHeaders: $providerHeaders, ')
-          ..write('sendDeviceHeaders: $sendDeviceHeaders')
+          ..write('sendDeviceHeaders: $sendDeviceHeaders, ')
+          ..write('subscriptionVariants: $subscriptionVariants')
           ..write(')'))
         .toString();
   }
@@ -829,6 +881,7 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
     overrides,
     providerHeaders,
     sendDeviceHeaders,
+    subscriptionVariants,
   );
   @override
   bool operator ==(Object other) =>
@@ -852,7 +905,8 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
           other.order == this.order &&
           other.overrides == this.overrides &&
           other.providerHeaders == this.providerHeaders &&
-          other.sendDeviceHeaders == this.sendDeviceHeaders);
+          other.sendDeviceHeaders == this.sendDeviceHeaders &&
+          other.subscriptionVariants == this.subscriptionVariants);
 }
 
 class ProfilesCompanion extends UpdateCompanion<RawProfile> {
@@ -875,6 +929,7 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
   final Value<ProfileOverrides?> overrides;
   final Value<Map<String, String>?> providerHeaders;
   final Value<bool> sendDeviceHeaders;
+  final Value<List<SubscriptionVariant>?> subscriptionVariants;
   const ProfilesCompanion({
     this.id = const Value.absent(),
     this.type = const Value.absent(),
@@ -895,6 +950,7 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
     this.overrides = const Value.absent(),
     this.providerHeaders = const Value.absent(),
     this.sendDeviceHeaders = const Value.absent(),
+    this.subscriptionVariants = const Value.absent(),
   });
   ProfilesCompanion.insert({
     this.id = const Value.absent(),
@@ -916,6 +972,7 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
     this.overrides = const Value.absent(),
     this.providerHeaders = const Value.absent(),
     this.sendDeviceHeaders = const Value.absent(),
+    this.subscriptionVariants = const Value.absent(),
   }) : type = Value(type),
        label = Value(label),
        url = Value(url),
@@ -944,6 +1001,7 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
     Expression<String>? overrides,
     Expression<String>? providerHeaders,
     Expression<bool>? sendDeviceHeaders,
+    Expression<String>? subscriptionVariants,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -966,6 +1024,8 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
       if (overrides != null) 'overrides': overrides,
       if (providerHeaders != null) 'provider_headers': providerHeaders,
       if (sendDeviceHeaders != null) 'send_device_headers': sendDeviceHeaders,
+      if (subscriptionVariants != null)
+        'subscription_variants': subscriptionVariants,
     });
   }
 
@@ -989,6 +1049,7 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
     Value<ProfileOverrides?>? overrides,
     Value<Map<String, String>?>? providerHeaders,
     Value<bool>? sendDeviceHeaders,
+    Value<List<SubscriptionVariant>?>? subscriptionVariants,
   }) {
     return ProfilesCompanion(
       id: id ?? this.id,
@@ -1011,6 +1072,7 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
       overrides: overrides ?? this.overrides,
       providerHeaders: providerHeaders ?? this.providerHeaders,
       sendDeviceHeaders: sendDeviceHeaders ?? this.sendDeviceHeaders,
+      subscriptionVariants: subscriptionVariants ?? this.subscriptionVariants,
     );
   }
 
@@ -1090,6 +1152,13 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
     if (sendDeviceHeaders.present) {
       map['send_device_headers'] = Variable<bool>(sendDeviceHeaders.value);
     }
+    if (subscriptionVariants.present) {
+      map['subscription_variants'] = Variable<String>(
+        $ProfilesTable.$convertersubscriptionVariants.toSql(
+          subscriptionVariants.value,
+        ),
+      );
+    }
     return map;
   }
 
@@ -1114,7 +1183,8 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
           ..write('order: $order, ')
           ..write('overrides: $overrides, ')
           ..write('providerHeaders: $providerHeaders, ')
-          ..write('sendDeviceHeaders: $sendDeviceHeaders')
+          ..write('sendDeviceHeaders: $sendDeviceHeaders, ')
+          ..write('subscriptionVariants: $subscriptionVariants')
           ..write(')'))
         .toString();
   }
@@ -4850,6 +4920,7 @@ typedef $$ProfilesTableCreateCompanionBuilder =
       Value<ProfileOverrides?> overrides,
       Value<Map<String, String>?> providerHeaders,
       Value<bool> sendDeviceHeaders,
+      Value<List<SubscriptionVariant>?> subscriptionVariants,
     });
 typedef $$ProfilesTableUpdateCompanionBuilder =
     ProfilesCompanion Function({
@@ -4872,6 +4943,7 @@ typedef $$ProfilesTableUpdateCompanionBuilder =
       Value<ProfileOverrides?> overrides,
       Value<Map<String, String>?> providerHeaders,
       Value<bool> sendDeviceHeaders,
+      Value<List<SubscriptionVariant>?> subscriptionVariants,
     });
 
 final class $$ProfilesTableReferences
@@ -5069,6 +5141,16 @@ class $$ProfilesTableFilterComposer
   ColumnFilters<bool> get sendDeviceHeaders => $composableBuilder(
     column: $table.sendDeviceHeaders,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<
+    List<SubscriptionVariant>?,
+    List<SubscriptionVariant>,
+    String
+  >
+  get subscriptionVariants => $composableBuilder(
+    column: $table.subscriptionVariants,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   Expression<bool> rulesRefs(
@@ -5275,6 +5357,11 @@ class $$ProfilesTableOrderingComposer
     column: $table.sendDeviceHeaders,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get subscriptionVariants => $composableBuilder(
+    column: $table.subscriptionVariants,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ProfilesTableAnnotationComposer
@@ -5366,6 +5453,12 @@ class $$ProfilesTableAnnotationComposer
 
   GeneratedColumn<bool> get sendDeviceHeaders => $composableBuilder(
     column: $table.sendDeviceHeaders,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<List<SubscriptionVariant>?, String>
+  get subscriptionVariants => $composableBuilder(
+    column: $table.subscriptionVariants,
     builder: (column) => column,
   );
 
@@ -5524,6 +5617,8 @@ class $$ProfilesTableTableManager
                 Value<Map<String, String>?> providerHeaders =
                     const Value.absent(),
                 Value<bool> sendDeviceHeaders = const Value.absent(),
+                Value<List<SubscriptionVariant>?> subscriptionVariants =
+                    const Value.absent(),
               }) => ProfilesCompanion(
                 id: id,
                 type: type,
@@ -5544,6 +5639,7 @@ class $$ProfilesTableTableManager
                 overrides: overrides,
                 providerHeaders: providerHeaders,
                 sendDeviceHeaders: sendDeviceHeaders,
+                subscriptionVariants: subscriptionVariants,
               ),
           createCompanionCallback:
               ({
@@ -5568,6 +5664,8 @@ class $$ProfilesTableTableManager
                 Value<Map<String, String>?> providerHeaders =
                     const Value.absent(),
                 Value<bool> sendDeviceHeaders = const Value.absent(),
+                Value<List<SubscriptionVariant>?> subscriptionVariants =
+                    const Value.absent(),
               }) => ProfilesCompanion.insert(
                 id: id,
                 type: type,
@@ -5588,6 +5686,7 @@ class $$ProfilesTableTableManager
                 overrides: overrides,
                 providerHeaders: providerHeaders,
                 sendDeviceHeaders: sendDeviceHeaders,
+                subscriptionVariants: subscriptionVariants,
               ),
           withReferenceMapper: (p0) => p0
               .map(

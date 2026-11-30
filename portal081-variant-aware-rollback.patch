@@ -1,0 +1,669 @@
+diff --git a/lib/core/profile_rollback.dart b/lib/core/profile_rollback.dart
+index 0d530e8654747d6906696422b8a5bc98daed7b9c..65c3e06707ec542be1dfa3339451023cd4c76b60 100644
+--- a/lib/core/profile_rollback.dart
++++ b/lib/core/profile_rollback.dart
+@@ -8,9 +8,9 @@
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ 
+-import 'profile_generation.dart';
+ import 'profile_private_path.dart';
+ import 'profile_rollback_rotation.dart';
++import 'refresh_generation.dart';
+ 
+ export 'profile_rollback_rotation.dart' show RollbackFiles;
+ 
+@@ -19,21 +19,27 @@
+ ///
+ /// A refresh that is about to publish a *different* config first stores the
+ /// version it is replacing: the main file, the second core's sibling body, the
+-/// endpoint cache, and the profile metadata those files describe. The snapshot
+-/// is never the live copy — it is staged whole and swapped in only once every
+-/// byte is on disk, so the previous valid snapshot survives any interruption.
++/// endpoint cache, every `.simple.<id>.txt` variant, and the profile metadata
++/// those files describe. The snapshot is never the live copy — it is staged
++/// whole and swapped in only once every byte is on disk, so the previous valid
++/// snapshot survives any interruption.
+ class ProfileRollback {
+   const ProfileRollback({
+     required this.mainFile,
+     required this.meta,
+     this.xraySibling,
+     this.endpoints,
++    this.variants = const {},
+   });
+ 
+   final Uint8List mainFile;
+   final ProfileRollbackMeta meta;
+   final Uint8List? xraySibling;
+   final Uint8List? endpoints;
++
++  /// The `.simple.<id>.txt` variant bodies, keyed by variant id. The primary
++  /// xray variant's body is [xraySibling]; it is never listed here.
++  final Map<String, Uint8List> variants;
+ }
+ 
+ /// The metadata that describes one version, without the UI-only fields a
+@@ -47,6 +53,8 @@
+     this.lastUpdateDate,
+     this.subscriptionInfo,
+     this.providerHeaders = const {},
++    this.sendDeviceHeaders = true,
++    this.subscriptionVariants = const [],
+     this.revisionKey = '',
+     this.connectedAt,
+   });
+@@ -55,6 +63,7 @@
+     final info = json['subscriptionInfo'];
+     final lastUpdate = json['lastUpdateDateMicros'];
+     final headers = json['providerHeaders'];
++    final variants = json['subscriptionVariants'];
+     return ProfileRollbackMeta(
+       label: '${json['label'] ?? ''}',
+       url: '${json['url'] ?? ''}',
+@@ -72,6 +81,18 @@
+         if (headers is Map)
+           for (final entry in headers.entries) '${entry.key}': '${entry.value}',
+       },
++      sendDeviceHeaders: json['sendDeviceHeaders'] is bool
++          ? json['sendDeviceHeaders'] as bool
++          : true,
++      subscriptionVariants: variants is List
++          ? [
++              for (final item in variants)
++                if (item is Map)
++                  ?SubscriptionVariant.tryFromJson(
++                      Map<String, Object?>.from(item),
++                    ),
++            ]
++          : const [],
+       revisionKey: '${json['revisionKey'] ?? ''}',
+       connectedAt: json['connectedAtMicros'] is num
+           ? DateTime.fromMicrosecondsSinceEpoch(
+@@ -88,6 +109,14 @@
+   final DateTime? lastUpdateDate;
+   final SubscriptionInfo? subscriptionInfo;
+   final Map<String, String> providerHeaders;
++
++  /// Whether downloads carried the device id headers for the version this
++  /// snapshot describes. Restored as part of the accepted generation.
++  final bool sendDeviceHeaders;
++
++  /// The Simple variants this version knew, so a restore reproduces the same
++  /// variant list as the restored `.simple.<id>.txt` files.
++  final List<SubscriptionVariant> subscriptionVariants;
+ 
+   /// [rollbackRevisionKey] of the version this snapshot describes. A working
+   /// verdict must carry the same key to count for this snapshot.
+@@ -102,6 +131,10 @@
+     'lastUpdateDateMicros': lastUpdateDate?.microsecondsSinceEpoch,
+     'subscriptionInfo': subscriptionInfo?.toJson(),
+     'providerHeaders': providerHeaders,
++    'sendDeviceHeaders': sendDeviceHeaders,
++    'subscriptionVariants': [
++      for (final variant in subscriptionVariants) variant.toJson(),
++    ],
+     'revisionKey': revisionKey,
+     'connectedAtMicros': connectedAt?.microsecondsSinceEpoch,
+   };
+@@ -130,10 +163,15 @@
+ /// The generation is staged in a fresh directory and swapped into place only
+ /// after every byte is written, so a failure at any point leaves the previous
+ /// snapshot — or none — exactly as it was.
++///
++/// [nextVariants] names the incoming `.simple.<id>.txt` bodies (id → bytes), so
++/// a refresh whose only change is a variant body still produces distinguishable
++/// generations instead of an "indistinguishable" failure.
+ Future<void> snapshotProfileRollback(
+   Profile profile,
+   String profilePath, {
+   required RollbackFiles nextFiles,
++  Map<String, Uint8List> nextVariants = const {},
+   DateTime? connectedAt,
+   PrivatePathPolicy? privatePathPolicy,
+ }) async {
+@@ -157,6 +195,7 @@
+   final endpointsBytes = await endpoints.exists()
+       ? await endpoints.readAsBytes()
+       : null;
++  final liveVariants = await liveRollbackVariants(profilePath);
+   final meta = ProfileRollbackMeta(
+     label: profile.label,
+     url: profile.url,
+@@ -165,6 +204,8 @@
+     lastUpdateDate: profile.lastUpdateDate,
+     subscriptionInfo: profile.subscriptionInfo,
+     providerHeaders: profile.providerHeaders,
++    sendDeviceHeaders: profile.sendDeviceHeaders,
++    subscriptionVariants: profile.subscriptionVariants,
+     revisionKey: rollbackRevisionKey(profile),
+     connectedAt: connectedAt,
+   );
+@@ -190,6 +231,13 @@
+       ).writeAsBytes(endpointsBytes, flush: true);
+       await secure('${staging.path}/endpoints.json', false);
+     }
++    for (final entry in liveVariants.entries) {
++      final member = rollbackVariantMemberName(entry.key);
++      await File(
++        '${staging.path}/$member',
++      ).writeAsBytes(entry.value, flush: true);
++      await secure('${staging.path}/$member', false);
++    }
+     final metaFile = File('${staging.path}/meta.json');
+     await metaFile.writeAsString(jsonEncode(meta.toJson()), flush: true);
+     await secure(metaFile.path, false);
+@@ -199,12 +247,11 @@
+     await publishRollbackRotation(
+       profilePath,
+       staging.path,
+-      before: rollbackFileIdentity((
+-        main: mainBytes,
+-        xray: xrayBytes,
+-        endpoints: endpointsBytes,
+-      )),
+-      after: rollbackFileIdentity(nextFiles),
++      before: rollbackFileIdentity(
++        (main: mainBytes, xray: xrayBytes, endpoints: endpointsBytes),
++        variants: liveVariants,
++      ),
++      after: rollbackFileIdentity(nextFiles, variants: nextVariants),
+     );
+   } catch (_) {
+     if (!await moveToTrash(staging.path)) {
+@@ -253,11 +300,21 @@
+     return file.readAsBytes();
+   }
+ 
++  final variants = <String, Uint8List>{};
++  final entries = await dir.list(followLinks: false).toList();
++  for (final entity in entries) {
++    final name = File(entity.path).uri.pathSegments.last;
++    final id = rollbackVariantId(name);
++    if (id == null) continue;
++    variants[id] = await File(entity.path).readAsBytes();
++  }
++
+   return ProfileRollback(
+     mainFile: await mainFile.readAsBytes(),
+     meta: meta,
+     xraySibling: await read('xray'),
+     endpoints: await read('endpoints.json'),
++    variants: variants,
+   );
+ }
+ 
+@@ -311,9 +368,10 @@
+ }
+ 
+ /// Restores the stored version's files to the live profile, transactionally and
+-/// recoverably. The main file and any present siblings are published through
+-/// the generation journal (crash-recoverable); members the snapshot records as
+-/// absent are moved to the platform Trash (or quarantined), never deleted.
++/// recoverably. The main file, any present siblings and every recorded variant
++/// are published through the variant-aware generation journal (crash-
++/// recoverable); members the snapshot records as absent are moved to the
++/// platform Trash (or quarantined), never deleted.
+ /// Returns the applied snapshot, or null when there is none. On any failure the
+ /// live files are left as they were and the error propagates.
+ Future<ProfileRollback?> restoreProfileRollbackFiles(
+@@ -332,9 +390,10 @@
+   final stagedEndpoints = File(
+     '${target.path}.endpoints.json.restore.$suffix.tmp',
+   );
++  final stagedVariants = <String, File>{};
+   try {
+     await staging.safeWriteAsBytes(snapshot.mainFile);
+-    final members = <ProfileGenerationMember>[
++    final members = <({String live, String staged})>[
+       (live: target.path, staged: staging.path),
+     ];
+     if (snapshot.xraySibling != null) {
+@@ -348,7 +407,16 @@
+         staged: stagedEndpoints.path,
+       ));
+     }
+-    await publishProfileGeneration(members, quarantine: trash);
++    for (final entry in snapshot.variants.entries) {
++      final live = File(
++        '${target.path}.${rollbackVariantMemberName(entry.key)}',
++      );
++      final staged = File('${live.path}.restore.$suffix.tmp');
++      await staged.safeWriteAsBytes(entry.value);
++      stagedVariants[entry.key] = staged;
++      members.add((live: live.path, staged: staged.path));
++    }
++    await RefreshGeneration.publish(target.path, members);
+     // Members the snapshot records as absent are removed from the live set,
+     // reversibly. A member the trash refuses is left in place rather than lost.
+     if (snapshot.xraySibling == null) {
+@@ -369,8 +437,21 @@
+         );
+       }
+     }
++    final recordedVariantIds = snapshot.variants.keys.toSet();
++    for (final id in (await liveRollbackVariants(profilePath)).keys) {
++      if (recordedVariantIds.contains(id)) continue;
++      final live = File('${target.path}.${rollbackVariantMemberName(id)}');
++      if (await live.exists() && !await trash(live.path)) {
++        throw FileSystemException('could not quarantine variant', live.path);
++      }
++    }
+   } catch (_) {
+-    for (final file in [staging, stagedXray, stagedEndpoints]) {
++    for (final file in [
++      staging,
++      stagedXray,
++      stagedEndpoints,
++      ...stagedVariants.values,
++    ]) {
+       if (await file.exists()) {
+         await trash(file.path);
+       }
+diff --git a/lib/core/profile_rollback_rotation.dart b/lib/core/profile_rollback_rotation.dart
+index 03ccdb4b8ab9d8a778d277cca30e13e4e9347591..206b2f670eab64419cea15f0359ef5bac2a3527f 100644
+--- a/lib/core/profile_rollback_rotation.dart
++++ b/lib/core/profile_rollback_rotation.dart
+@@ -11,7 +11,28 @@
+   Uint8List? endpoints,
+ });
+ 
+-const _members = ['main', 'xray', 'endpoints.json', 'meta.json'];
++const _fixedMembers = ['main', 'xray', 'endpoints.json', 'meta.json'];
++
++/// The id token of a `.simple.<id>.txt` variant: flat, no path separators.
++final _variantId = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$');
++
++/// The snapshot member name a variant id is stored under.
++String rollbackVariantMemberName(String id) => 'simple.$id.txt';
++
++/// The variant id a snapshot member name names, or null when it is not one.
++String? rollbackVariantId(String memberName) {
++  const prefix = 'simple.';
++  const suffix = '.txt';
++  if (!memberName.startsWith(prefix) || !memberName.endsWith(suffix)) {
++    return null;
++  }
++  final id = memberName.substring(
++    prefix.length,
++    memberName.length - suffix.length,
++  );
++  return _variantId.hasMatch(id) ? id : null;
++}
++
+ int _serial = 0;
+ String _token() =>
+     '${pid}_${DateTime.now().microsecondsSinceEpoch}_${_serial++}';
+@@ -57,7 +78,31 @@
+   return true;
+ }
+ 
+-Map<String, Object> rollbackFileIdentity(RollbackFiles files) => {
++/// The live `.simple.<id>.txt` variant files beside [profilePath], keyed by id.
++/// A non-regular file in a variant slot fails closed rather than being skipped.
++Future<Map<String, Uint8List>> liveRollbackVariants(String profilePath) async {
++  final base = _base(profilePath);
++  final prefix = '$base.simple.';
++  const suffix = '.txt';
++  final variants = <String, Uint8List>{};
++  final entries = await File(profilePath).parent
++      .list(followLinks: false)
++      .toList();
++  for (final entity in entries) {
++    final name = _base(entity.path);
++    if (!name.startsWith(prefix) || !name.endsWith(suffix)) continue;
++    final id = rollbackVariantId(name.substring(base.length + 1));
++    if (id == null) continue;
++    await _expectType(entity.path, FileSystemEntityType.file);
++    variants[id] = await File(entity.path).readAsBytes();
++  }
++  return variants;
++}
++
++Map<String, Object> rollbackFileIdentity(
++  RollbackFiles files, {
++  Map<String, Uint8List> variants = const {},
++}) => {
+   'main': sha256.convert(files.main).toString(),
+   'xray': files.xray == null
+       ? 'absent'
+@@ -65,6 +110,8 @@
+   'endpoints.json': files.endpoints == null
+       ? 'absent'
+       : sha256.convert(files.endpoints!).toString(),
++  for (final MapEntry(:key, :value) in variants.entries)
++    rollbackVariantMemberName(key): sha256.convert(value).toString(),
+ };
+ 
+ Future<Map<String, Object>> _liveIdentity(String path) async {
+@@ -78,22 +125,26 @@
+ 
+   final main = await read('main');
+   if (main == null) throw StateError('live profile main absent');
+-  return rollbackFileIdentity((
+-    main: main,
+-    xray: await read('xray.txt'),
+-    endpoints: await read('endpoints.json'),
+-  ));
+-}
+-
+-/// Seal a fully staged snapshot. Presence flags and SHA-256 cover all four
+-/// members, including metadata; absence is an explicit, authenticated value.
++  return rollbackFileIdentity(
++    (
++      main: main,
++      xray: await read('xray.txt'),
++      endpoints: await read('endpoints.json'),
++    ),
++    variants: await liveRollbackVariants(path),
++  );
++}
++
++/// Seal a fully staged snapshot. Presence flags and SHA-256 cover the fixed
++/// members and every staged variant member, including metadata; absence is an
++/// explicit, authenticated value.
+ Future<void> sealRollbackSnapshot(String stage, String owner) async {
+   if (!_safe(owner) || !_safe(_base(stage))) {
+     throw ArgumentError('snapshot name');
+   }
+   await _expectType(stage, FileSystemEntityType.directory);
+   final rows = <String, Object>{};
+-  for (final member in _members) {
++  for (final member in _fixedMembers) {
+     final path = '$stage/$member';
+     final type = await _type(path);
+     if (type != FileSystemEntityType.file &&
+@@ -109,6 +160,21 @@
+       'sha256': present
+           ? sha256.convert(await File(path).readAsBytes()).toString()
+           : 'absent',
++    };
++  }
++  final entries = await Directory(stage).list(followLinks: false).toList();
++  for (final entity in entries) {
++    final member = _base(entity.path);
++    if (rollbackVariantId(member) == null) continue;
++    final type = await _type(entity.path);
++    if (type != FileSystemEntityType.file) {
++      throw FileSystemException('snapshot member is not regular', entity.path);
++    }
++    rows[member] = {
++      'present': true,
++      'sha256': sha256
++          .convert(await File(entity.path).readAsBytes())
++          .toString(),
+     };
+   }
+   final manifest = File('$stage/manifest.json');
+@@ -133,18 +199,25 @@
+       data['members'] is! Map) {
+     throw StateError('invalid rollback manifest');
+   }
+-  final rows = data['members'] as Map;
+-  if (rows.length != _members.length ||
+-      !rows.keys.toSet().containsAll(_members)) {
++  final rows = (data['members'] as Map).cast<Object, Object>();
++  final names = rows.keys.cast<String>().toList();
++  if (!_fixedMembers.every((name) => rows.containsKey(name)) ||
++      names.any(
++        (name) =>
++            !_fixedMembers.contains(name) && rollbackVariantId(name) == null,
++      )) {
+     throw StateError('invalid rollback members');
+   }
+   final entries = await Directory(path).list(followLinks: false).toList();
+   for (final entity in entries) {
+-    if (!['manifest.json', ..._members].contains(_base(entity.path))) {
++    final name = _base(entity.path);
++    if (name != 'manifest.json' &&
++        !_fixedMembers.contains(name) &&
++        rollbackVariantId(name) == null) {
+       throw StateError('unexpected rollback entry');
+     }
+   }
+-  for (final member in _members) {
++  for (final member in names) {
+     final row = rows[member];
+     if (row is! Map || row['present'] is! bool || row['sha256'] is! String) {
+       throw StateError('invalid rollback member');
+@@ -234,12 +307,19 @@
+     final before = Map<String, Object>.from(data['before'] as Map);
+     final after = Map<String, Object>.from(data['after'] as Map);
+     for (final identity in [before, after]) {
+-      if (identity.length != 3 ||
++      if (identity.isEmpty ||
+           !identity.keys.toSet().containsAll([
+             'main',
+             'xray',
+             'endpoints.json',
+           ]) ||
++          identity.keys.any(
++            (key) =>
++                key != 'main' &&
++                key != 'xray' &&
++                key != 'endpoints.json' &&
++                rollbackVariantId(key) == null,
++          ) ||
+           identity.values.any(
+             (value) =>
+                 value is! String ||
+diff --git a/lib/models/profile.dart b/lib/models/profile.dart
+index c4c0f99387f45f9a25038c11175eeff9ab9a6e86..880ce109ffeaeab9daa25ae351eb43eddd8b4814 100644
+--- a/lib/models/profile.dart
++++ b/lib/models/profile.dart
+@@ -645,15 +645,34 @@
+             : await sibling.exists()
+             ? await sibling.readAsBytes()
+             : null;
++        // The incoming generation's variant set: the body this refresh fetched
++        // for a changed or unchanged variant, and the saved body of a variant
++        // the panel did not answer again. Together they describe the exact
++        // `.simple.<id>.txt` state the refresh publishes.
++        final nextVariants = <String, Uint8List>{};
++        for (final (variant, body) in variants) {
++          if (variant.id == primaryXrayVariantId) continue;
++          final live = File(_variantFilePath(target.path, variant));
++          if (body != null) {
++            nextVariants[variant.id] = body;
++          } else if (await live.exists()) {
++            nextVariants[variant.id] = await live.readAsBytes();
++          }
++        }
++        // endpoints.json is published only when the main or xray body changed;
++        // otherwise the live cache is left as it was, and the rotation's
++        // "after" identity must say exactly that.
++        final nextEndpoints = (mainChanged || xrayChanged)
++            ? await stagedEndpoints.readAsBytes()
++            : await cache.exists()
++            ? await cache.readAsBytes()
++            : null;
+         await snapshotProfileRollback(
+           this,
+           target.path,
+           connectedAt: connectedAt,
+-          nextFiles: (
+-            main: nextMain,
+-            xray: nextXray,
+-            endpoints: await stagedEndpoints.readAsBytes(),
+-          ),
++          nextFiles: (main: nextMain, xray: nextXray, endpoints: nextEndpoints),
++          nextVariants: nextVariants,
+         );
+       }
+       await RefreshGeneration.publish(target.path, [
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index df7de29203b030843ce37992b91ee3a1af3b7f18..c0f30c35ffa1c1243dbe7aabbab1077500af4c93 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -1092,6 +1092,8 @@
+       autoUpdateDuration: snapshot.meta.autoUpdateDuration,
+       subscriptionInfo: snapshot.meta.subscriptionInfo,
+       providerHeaders: snapshot.meta.providerHeaders,
++      sendDeviceHeaders: snapshot.meta.sendDeviceHeaders,
++      subscriptionVariants: snapshot.meta.subscriptionVariants,
+     );
+     try {
+       await ref.read(profilesProvider.notifier).putAwaiting(restoredProfile);
+diff --git a/test/core/profile_rollback_variants_test.dart b/test/core/profile_rollback_variants_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..20980eb0d462cb5b3e740d543971b78b224f819c
+--- /dev/null
++++ b/test/core/profile_rollback_variants_test.dart
+@@ -0,0 +1,157 @@
++import 'dart:convert';
++import 'dart:io';
++import 'dart:typed_data';
++
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/core/profile_rollback.dart';
++import 'package:fl_clash/core/profile_rollback_rotation.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../helpers/scratch_temp.dart';
++
++Uint8List _bytes(String text) => Uint8List.fromList(utf8.encode(text));
++
++/// A reversible sibling quarantine: never deletes, only renames.
++Future<bool> _quarantine(String path) async {
++  final type = FileSystemEntity.typeSync(path);
++  if (type == FileSystemEntityType.notFound) return true;
++  final entity =
++      type == FileSystemEntityType.directory ? Directory(path) : File(path);
++  final quarantine = Directory('${entity.parent.path}/.trash');
++  await quarantine.create(recursive: true);
++  await entity.rename(
++    '${quarantine.path}/${entity.uri.pathSegments.last}.'
++    '${DateTime.now().microsecondsSinceEpoch}',
++  );
++  return true;
++}
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  late Directory tempDir;
++  setUpAll(() => tempDir = scratchTempDir('profile_rollback_variants_test'));
++  tearDownAll(() => trashDir(tempDir));
++
++  test('a snapshot seals and validates simple variant members', () async {
++    final path = '${tempDir.path}/variants.yaml';
++    final dir = Directory('$path.rollback');
++    await dir.create();
++    await File('${dir.path}/main').writeAsString('A');
++    await File('${dir.path}/meta.json').writeAsString('{}');
++    await File('${dir.path}/simple.wireguard-0.txt').writeAsString('wg body');
++    await sealRollbackSnapshot(dir.path, 'variants.yaml');
++    expect(await validateRollbackSnapshot(dir.path, 'variants.yaml'), isTrue);
++  });
++
++  test('restore writes back the snapshot variant files', () async {
++    final path = '${tempDir.path}/restore-variants.yaml';
++    await File(path).safeWriteAsBytes(_bytes('v1'));
++    await File('$path.simple.wireguard-0.txt').safeWriteAsBytes(_bytes('wg v1'));
++    await snapshotProfileRollback(
++      Profile.normal(label: 'v1'),
++      path,
++      nextFiles: (main: _bytes('v2'), xray: null, endpoints: null),
++      nextVariants: {'wireguard-0': _bytes('wg v2')},
++    );
++    await File(path).safeWriteAsBytes(_bytes('v2'));
++    await File('$path.simple.wireguard-0.txt').safeWriteAsBytes(_bytes('wg v2'));
++    await recoverRollbackRotations(tempDir.path);
++    await restoreProfileRollbackFiles(path, quarantine: _quarantine);
++    expect(await File('$path.simple.wireguard-0.txt').readAsString(), 'wg v1');
++  });
++
++  test('restore quarantines a live variant the snapshot does not record',
++      () async {
++    final path = '${tempDir.path}/extra-variants.yaml';
++    await File(path).safeWriteAsBytes(_bytes('v1'));
++    await snapshotProfileRollback(
++      Profile.normal(label: 'v1'),
++      path,
++      nextFiles: (main: _bytes('v2'), xray: null, endpoints: null),
++    );
++    await File(path).safeWriteAsBytes(_bytes('v2'));
++    await recoverRollbackRotations(tempDir.path);
++    // A variant added after the snapshot must be removed on restore.
++    await File('$path.simple.wireguard-0.txt').safeWriteAsBytes(_bytes('wg v2'));
++    await restoreProfileRollbackFiles(path, quarantine: _quarantine);
++    expect(await File('$path.simple.wireguard-0.txt').exists(), isFalse);
++  });
++
++  test('a variant-only refresh rotates instead of throwing indistinguishable',
++      () async {
++    final path = '${tempDir.path}/variant-only.yaml';
++    final profile = Profile.normal(label: 'v1');
++    await File(path).safeWriteAsBytes(_bytes('proxies: [v1]'));
++    await File('$path.xray.txt').safeWriteAsBytes(_bytes('xray v1'));
++    await File('$path.simple.wireguard-0.txt').safeWriteAsBytes(_bytes('wg v1'));
++    // First generation: snapshot v1, live moves to v2 with every member.
++    await snapshotProfileRollback(
++      profile,
++      path,
++      nextFiles: (
++        main: _bytes('proxies: [v2]'),
++        xray: _bytes('xray v2'),
++        endpoints: _bytes('{"n":2}'),
++      ),
++      nextVariants: {'wireguard-0': _bytes('wg v2')},
++    );
++    await File(path).safeWriteAsBytes(_bytes('proxies: [v2]'));
++    await File('$path.xray.txt').safeWriteAsBytes(_bytes('xray v2'));
++    await File('$path.simple.wireguard-0.txt').safeWriteAsBytes(_bytes('wg v2'));
++    await File('$path.endpoints.json').safeWriteAsBytes(_bytes('{"n":2}'));
++    await recoverRollbackRotations(tempDir.path);
++    expect(
++      utf8.decode((await loadProfileRollback(path))!.mainFile),
++      'proxies: [v1]',
++    );
++
++    // Variant-only refresh: main/xray/endpoints are byte-identical to live, so
++    // only the variant distinguishes the generations. This must not throw.
++    await snapshotProfileRollback(
++      profile,
++      path,
++      nextFiles: (
++        main: _bytes('proxies: [v2]'),
++        xray: _bytes('xray v2'),
++        endpoints: _bytes('{"n":2}'),
++      ),
++      nextVariants: {'wireguard-0': _bytes('wg v3')},
++    );
++    await File('$path.simple.wireguard-0.txt').safeWriteAsBytes(_bytes('wg v3'));
++    await recoverRollbackRotations(tempDir.path);
++    final saved = await loadProfileRollback(path);
++    expect(utf8.decode(saved!.mainFile), 'proxies: [v2]');
++    expect(utf8.decode(saved.variants['wireguard-0']!), 'wg v2');
++  });
++
++  test('snapshot meta records subscription variants and device-header flag',
++      () async {
++    final path = '${tempDir.path}/meta-variants.yaml';
++    const variant = SubscriptionVariant(
++      id: 'wireguard-0',
++      format: SimplePortalFormat.wireguard,
++      userAgent: 'ua',
++      serverCount: 2,
++    );
++    final profile = Profile.normal(label: 'v1').copyWith(
++      sendDeviceHeaders: false,
++      subscriptionVariants: [variant],
++    );
++    await File(path).safeWriteAsBytes(_bytes('v1'));
++    await File('$path.simple.wireguard-0.txt').safeWriteAsBytes(_bytes('wg v1'));
++    await snapshotProfileRollback(
++      profile,
++      path,
++      nextFiles: (main: _bytes('v2'), xray: null, endpoints: null),
++      nextVariants: {'wireguard-0': _bytes('wg v1')},
++    );
++    await File(path).safeWriteAsBytes(_bytes('v2'));
++    await recoverRollbackRotations(tempDir.path);
++    final saved = await loadProfileRollback(path);
++    expect(saved!.meta.sendDeviceHeaders, isFalse);
++    expect(saved.meta.subscriptionVariants, [variant]);
++    expect(utf8.decode(saved.variants['wireguard-0']!), 'wg v1');
++  });
++}

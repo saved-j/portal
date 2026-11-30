@@ -5,14 +5,18 @@ import android.app.Service
 import android.app.Service.STOP_FOREGROUND_REMOVE
 import android.content.Intent
 import android.os.Build
+import android.view.View
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import com.follow.clashx.common.Components
 import com.follow.clashx.common.GlobalState
+import com.follow.clashx.common.BroadcastAction
 import com.follow.clashx.common.QuickAction
 import com.follow.clashx.common.ensureNotificationChannel
 import com.follow.clashx.common.quickIntent
 import com.follow.clashx.common.receiveBroadcastFlow
 import com.follow.clashx.common.startForeground
+import com.follow.clashx.common.toPendingBroadcast
 import com.follow.clashx.common.toPendingIntent
 import com.follow.clashx.service.R
 import com.follow.clashx.service.ServiceConfig
@@ -51,7 +55,6 @@ internal class NotificationModule(
             GlobalState.NOTIFICATION_CHANNEL,
         ).apply {
             setSmallIcon(R.drawable.ic_service)
-            setContentTitle("FlClashX")
             setContentIntent(intent.toPendingIntent)
             setPriority(NotificationCompat.PRIORITY_LOW)
             setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -66,17 +69,119 @@ internal class NotificationModule(
 
     private val stopIntent by lazy { QuickAction.STOP.quickIntent.toPendingIntent }
 
+    // The test button is a broadcast, not an activity, so tapping it never brings the app
+    // to the foreground — the ping just runs in the service.
+    private val pingIntent by lazy { BroadcastAction.PING.toPendingBroadcast }
+
+    // In the simple portal the same slot cycles the xray node, also without the app.
+    private val nextIntent by lazy { BroadcastAction.NEXT_SERVER.toPendingBroadcast }
+
+    // Decodes the selected filter's own icon only when its source changes; a re-post of the
+    // same source on the 1-second stats tick reuses the cached bitmap (R-075).
+    private val iconCache = IconBitmapCache { src -> decodeRasterIcon(src) }
+
     private fun update(params: NotificationParams) {
+        // The collapsed card and the expanded shade draw the same two lines — FILTER, then
+        // SERVER — each on its own row. The profile name is gone: on a phone at an accessibility
+        // font scale it took the whole first line and the route overflowed its single row.
+        val expanded = RemoteViews(service.packageName, R.layout.notification_portal).apply {
+            setTextViewText(R.id.notif_filter, params.filter)
+            setViewVisibility(
+                R.id.notif_filter,
+                if (params.filter.isNotEmpty()) View.VISIBLE else View.GONE,
+            )
+            setTextViewText(R.id.notif_info, params.detail)
+            setViewVisibility(
+                R.id.notif_info,
+                if (params.detail.isNotEmpty()) View.VISIBLE else View.GONE,
+            )
+            setTextViewText(R.id.notif_server, params.server)
+            setViewVisibility(
+                R.id.notif_server,
+                if (params.server.isNotEmpty()) View.VISIBLE else View.GONE,
+            )
+            // A flagless selected filter shows its own icon when the native layer can decode a
+            // raster data URI, and keeps the generic funnel as the fallback (R-075). Never a
+            // first letter, never the subscription URL.
+            applyFilterIcon(R.id.notif_filter_icon, params)
+            setTextViewText(R.id.notif_latency, if (params.pingError.isNotEmpty()) params.pingError else params.latency)
+            if (params.pingError.isNotEmpty()) {
+                setTextColor(R.id.notif_latency, PING_ERROR_COLOR)
+            }
+            setViewVisibility(
+                R.id.notif_latency,
+                if (params.pingError.isNotEmpty() || params.latency.isNotEmpty()) View.VISIBLE else View.GONE,
+            )
+            setTextViewText(R.id.notif_stats, params.stats)
+            setViewVisibility(
+                R.id.notif_stats,
+                if (params.stats.isNotEmpty()) View.VISIBLE else View.GONE,
+            )
+            setTextViewText(R.id.notif_stop, params.stopText)
+            setTextColor(R.id.notif_stop, STOP_COLOR)
+            setOnClickPendingIntent(R.id.notif_stop, stopIntent)
+            setViewVisibility(
+                R.id.notif_stop,
+                if (params.showStopAction) View.VISIBLE else View.GONE,
+            )
+            setTextViewText(R.id.notif_ping, params.pingText)
+            setTextColor(R.id.notif_ping, PING_COLOR)
+            setOnClickPendingIntent(
+                R.id.notif_ping,
+                if (params.nextAction) nextIntent else pingIntent,
+            )
+            setViewVisibility(
+                R.id.notif_ping,
+                if (params.showPing && !params.pingInFlight) View.VISIBLE else View.GONE,
+            )
+            // While the Test's native request is pending the label yields to a small spinner,
+            // then comes back on success, error and timeout (R-083).
+            setViewVisibility(
+                R.id.notif_ping_progress,
+                if (params.showPing && params.pingInFlight) View.VISIBLE else View.GONE,
+            )
+        }
+        val collapsed = RemoteViews(service.packageName, R.layout.notification_portal_compact).apply {
+            setTextViewText(R.id.notif_compact_filter, params.filter)
+            setViewVisibility(
+                R.id.notif_compact_filter,
+                if (params.filter.isNotEmpty()) View.VISIBLE else View.GONE,
+            )
+            applyFilterIcon(R.id.notif_compact_filter_icon, params)
+            setTextViewText(R.id.notif_compact_server, params.server)
+            setViewVisibility(
+                R.id.notif_compact_server,
+                if (params.server.isNotEmpty()) View.VISIBLE else View.GONE,
+            )
+            // Two empty lines would leave a blank card; the app name is a label, not a profile.
+            if (params.filter.isEmpty() && params.server.isEmpty()) {
+                setTextViewText(R.id.notif_compact_server, APP_NAME)
+                setViewVisibility(R.id.notif_compact_server, View.VISIBLE)
+            }
+        }
         service.startForeground(
             with(notificationBuilder) {
-                setContentTitle(params.title)
+                // The title is the filter line, never the profile name; TalkBack and ROMs that
+                // ignore custom views still read the two lines.
+                setContentTitle(params.filter.ifEmpty { APP_NAME })
+                setContentText(params.server)
+                setCustomContentView(collapsed)
+                setCustomBigContentView(expanded)
                 clearActions()
-                if (params.showStopAction) {
-                    addAction(0, params.stopText, stopIntent)
-                }
                 build()
             },
         )
+    }
+
+    private fun RemoteViews.applyFilterIcon(iconId: Int, params: NotificationParams) {
+        setViewVisibility(iconId, if (params.showFilterIcon) View.VISIBLE else View.GONE)
+        if (!params.showFilterIcon) return
+        val iconBitmap = iconCache.resolve(params.filterIcon)
+        if (iconBitmap != null) {
+            setImageViewBitmap(iconId, iconBitmap)
+        } else {
+            setImageViewResource(iconId, R.drawable.ic_filter)
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -86,5 +191,12 @@ internal class NotificationModule(
         } else {
             service.stopForeground(true)
         }
+    }
+
+    private companion object {
+        const val APP_NAME = "FlClashX"
+        val STOP_COLOR = 0xFFFF6E6E.toInt()
+        val PING_COLOR = 0xFFFFC107.toInt()
+        val PING_ERROR_COLOR = 0xFFFF6E6E.toInt()
     }
 }

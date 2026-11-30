@@ -31,7 +31,7 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m4(detail) => "데이터를 지우지 못했습니다: ${detail}";
 
   static String m5(code) =>
-      "Windows에서 FlClashCore.exe 실행을 거부했습니다(오류 ${code}). Smart App Control이나 AppLocker와 같은 앱 제어 정책이 서명되지 않은 프로그램을 차단합니다. 해당 정책에서 FlClashX를 허용하거나 정책을 끈 후 다시 시도하세요.";
+      "Windows에서 FlClashCore.exe 실행을 거부했습니다(오류 ${code}). Smart App Control이나 AppLocker와 같은 앱 제어 정책이 서명되지 않은 프로그램을 차단합니다. 해당 정책에서 Portal를 허용하거나 정책을 끈 후 다시 시도하세요.";
 
   static String m6(name) =>
       "앱이 두 번 연속 시작을 완료하지 못했습니다. 반복을 끊기 위해 프로필 ${name}의 선택을 해제하고 자동 설정을 건너뛰었습니다. 언제든지 다시 선택할 수 있습니다.";
@@ -77,7 +77,13 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m25(label) => "${label}을(를) 입력하세요";
 
+  static String m26(reason) => "구독을 다운로드할 수 없습니다: ${reason}";
+
   static String m27(label) => "${label}이(가) 이미 있습니다";
+
+  static String m28(value) => "만료: ${value}";
+
+  static String m29(value) => "${value}까지";
 
   static String m30(address) => "외부 컨트롤러를 사용하면 ${address} 주소로 코어를 제어할 수 있습니다.";
 
@@ -152,6 +158,16 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m64(port) => "포트 ${port}";
 
+  static String m65(reason) => "이 모드를 사용할 수 없습니다: ${reason}";
+
+  static String m66(reason) => "두 모드 모두 사용할 수 없습니다: ${reason}";
+
+  static String m67(reason) => "포털을 열 수 없습니다: ${reason}";
+
+  static String m68(count) => "연속 실패 횟수: ${count}";
+
+  static String m69(reason) => "포털을 전환할 수 없습니다: ${reason}";
+
   static String m70(name) => "프로필 ${name}을(를) 추가했습니다";
 
   static String m71(days) => "${days}일";
@@ -218,36 +234,60 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m97(label) => "${label}은(는) 하나만 입력해야 합니다";
 
+  static String m98(value) => "정렬: ${value}";
+
   static String m99(value) => "${value} KB/s";
 
   static String m100(days) => "구독이 ${days}일 후에 만료됩니다";
 
-  static String m102(value) => "최고 ${value}";
+  static String m101(count) => "저장된 파일의 서버: ${count}";
 
-  static String m103(value) => "합계 ${value}";
+  static String m102(format) => "이 구독에는 ${format} 프로필이 없습니다.";
 
-  static String m104(transport) => "${transport} 요청 헤더";
+  static String m103(value) => "트래픽: ${value}";
 
-  static String m105(index, total) => "${index} / ${total}";
+  static String m104(value) => "최고 ${value}";
 
-  static String m106(time) =>
+  static String m105(value) => "합계 ${value}";
+
+  static String m106(transport) => "${transport} 요청 헤더";
+
+  static String m107(index, total) => "${index} / ${total}";
+
+  static String m108(time) =>
       "업데이트에 실패했습니다. 구독은 오프라인으로 계속 작동하며, 다음 시도는 ${time}입니다.";
 
-  static String m107(label) => "${label}은(는) URL이어야 합니다";
+  static String m109(label) => "${label}은(는) URL이어야 합니다";
 
-  static String m108(appName) => "${appName}의 VPN 연결을 허용하지 않았습니다";
+  static String m110(appName) => "${appName}의 VPN 연결을 허용하지 않았습니다";
 
-  static String m109(count) => "${Intl.plural(count, other: '${count}년 전')}";
+  static String m111(count) => "${Intl.plural(count, other: '${count}년 전')}";
 
-  static String m110(count) => "${Intl.plural(count, other: '${count}년 전')}";
+  static String m112(count) => "${Intl.plural(count, other: '${count}년 전')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
     "about": MessageLookupByLibrary.simpleMessage("정보"),
+    "aboutBuiltOn": MessageLookupByLibrary.simpleMessage("기반"),
+    "aboutChat": MessageLookupByLibrary.simpleMessage("💬 채팅"),
+    "aboutContributors": MessageLookupByLibrary.simpleMessage("기여자"),
+    "aboutCores": MessageLookupByLibrary.simpleMessage("코어"),
+    "aboutPortal": MessageLookupByLibrary.simpleMessage("포털"),
+    "aboutPortalNetworkCore": MessageLookupByLibrary.simpleMessage(
+      "포털 네트워크 코어",
+    ),
+    "aboutSite": MessageLookupByLibrary.simpleMessage("🌐 웹사이트"),
+    "aboutSubscribe": MessageLookupByLibrary.simpleMessage("💳 구독하기"),
+    "aboutTelegramSupport": MessageLookupByLibrary.simpleMessage(
+      "📱 Telegram 지원",
+    ),
+    "aboutVkSupport": MessageLookupByLibrary.simpleMessage("📱 VK 지원"),
     "accessControl": MessageLookupByLibrary.simpleMessage("접근 제어"),
+    "accessControlAllow": MessageLookupByLibrary.simpleMessage("Allow"),
     "accessControlAllowDesc": MessageLookupByLibrary.simpleMessage(
       "선택한 앱만 VPN을 거칩니다",
     ),
+    "accessControlDeny": MessageLookupByLibrary.simpleMessage("Deny"),
     "accessControlDesc": MessageLookupByLibrary.simpleMessage(
       "접근 제어는 프록시를 사용할 앱을 선택합니다.",
     ),
@@ -338,11 +378,28 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "autoInclude": MessageLookupByLibrary.simpleMessage("자동 포함"),
     "autoLaunch": MessageLookupByLibrary.simpleMessage("자동 실행"),
+    "autoPingAsInSubscription": MessageLookupByLibrary.simpleMessage(
+      "구독 설정과 동일",
+    ),
+    "autoPingDefault": MessageLookupByLibrary.simpleMessage("기본값"),
     "autoPingExplainedBody": MessageLookupByLibrary.simpleMessage(
       "주의 깊게 읽어 주세요.\n\n다른 앱과 달리 저희 앱은 터널을 통한 실제 지연을 측정합니다. 보기 좋은 숫자를 만들어 내지 않습니다.\n\n핑은 서버의 응답 속도일 뿐이며 처리량을 의미하지 않습니다. 응답은 빠르지만 대역폭이 매우 좁은 서버도 있습니다. 핑은 좋아도 속도가 나지 않습니다.\n\n지연 숫자가 좋지 않은 서버도 포기하지 말고 시험해 보세요.",
     ),
     "autoPingExplainedTitle": MessageLookupByLibrary.simpleMessage(
       "지연 자동 측정이 켜졌습니다",
+    ),
+    "autoPingHoldHint": MessageLookupByLibrary.simpleMessage(
+      "서버를 길게 눌러 해당 서버만 바로 테스트할 수 있습니다.",
+    ),
+    "autoPingOff": MessageLookupByLibrary.simpleMessage("꺼짐"),
+    "autoPingPeriod": MessageLookupByLibrary.simpleMessage("자동 ping 간격"),
+    "autoPingPeriodNote": MessageLookupByLibrary.simpleMessage(
+      "간격이 짧을수록 배터리를 더 많이 소모합니다. 각 주기마다 모든 서버에 요청합니다.",
+    ),
+    "autoPingThirtyAccept": MessageLookupByLibrary.simpleMessage("이해했습니다"),
+    "autoPingThirtyCancel": MessageLookupByLibrary.simpleMessage("하지 않겠습니다"),
+    "autoPingThirtyConfirm": MessageLookupByLibrary.simpleMessage(
+      "배터리 소모가 크게 늘어날 수 있습니다. 30초마다 모든 서버를 테스트하시겠습니까?",
     ),
     "autoRun": MessageLookupByLibrary.simpleMessage("자동 시작"),
     "autoRunDesc": MessageLookupByLibrary.simpleMessage(
@@ -436,6 +493,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "close": MessageLookupByLibrary.simpleMessage("닫기"),
     "closeConnections": MessageLookupByLibrary.simpleMessage("연결 종료"),
+    "closePortal": MessageLookupByLibrary.simpleMessage("포털 닫기"),
     "color": MessageLookupByLibrary.simpleMessage("색상"),
     "colorStyle": MessageLookupByLibrary.simpleMessage("색상 스타일"),
     "compact": MessageLookupByLibrary.simpleMessage("간결하게"),
@@ -463,6 +521,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "실시간 연결, 최근 요청, DNS 쿼리",
     ),
     "connections": MessageLookupByLibrary.simpleMessage("연결"),
+    "connectionsNotReset": MessageLookupByLibrary.simpleMessage(
+      "전환이 적용되었지만 기존 연결은 재설정되지 않았습니다.",
+    ),
     "connectivity": MessageLookupByLibrary.simpleMessage("연결 상태: "),
     "content": MessageLookupByLibrary.simpleMessage("내용"),
     "contentNotEmpty": MessageLookupByLibrary.simpleMessage("내용을 입력하세요"),
@@ -476,7 +537,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "core": MessageLookupByLibrary.simpleMessage("코어"),
     "coreBlockedByPolicyTip": m5,
     "coreBlockedBySmartAppControlTip": MessageLookupByLibrary.simpleMessage(
-      "서명되지 않아 Windows Smart App Control이 FlClashCore.exe를 차단했습니다. Windows 보안 → 앱 및 브라우저 컨트롤 → Smart App Control 설정에서 끔을 선택한 후 FlClashX를 다시 시작하세요. Smart App Control은 Windows를 다시 설치하지 않으면 다시 켤 수 없습니다.",
+      "서명되지 않아 Windows Smart App Control이 FlClashCore.exe를 차단했습니다. Windows 보안 → 앱 및 브라우저 컨트롤 → Smart App Control 설정에서 끔을 선택한 후 Portal를 다시 시작하세요. Smart App Control은 Windows를 다시 설치하지 않으면 다시 켤 수 없습니다.",
     ),
     "coreStatus": MessageLookupByLibrary.simpleMessage("코어 상태"),
     "crashDetected": MessageLookupByLibrary.simpleMessage("비정상 종료 감지됨"),
@@ -578,7 +639,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "discardChanges": MessageLookupByLibrary.simpleMessage("변경 사항을 취소하시겠습니까?"),
     "disclaimer": MessageLookupByLibrary.simpleMessage("면책 조항"),
     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
-      "FlClashX는 Mihomo 코어 기반의 무료 오픈소스 클라이언트입니다. 무엇을 하고, 무엇을 하지 않으며, 어떤 데이터를 수집하는지 간단히 안내합니다. “동의합니다”를 누르면 이 조건에 동의하는 것입니다.",
+      "Portal는 Mihomo 코어 기반의 무료 오픈소스 클라이언트입니다. 무엇을 하고, 무엇을 하지 않으며, 어떤 데이터를 수집하는지 간단히 안내합니다. “동의합니다”를 누르면 이 조건에 동의하는 것입니다.",
     ),
     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
       "소스 코드는 GPL-3.0 라이선스로 공개되어 있습니다. Mihomo 코어와 기타 제3자 구성 요소는 각자의 라이선스를 따릅니다. 수정되었거나 제3자가 배포한 빌드에 대해 작성자는 책임지지 않습니다.",
@@ -632,6 +693,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "emptyTip": m25,
     "en": MessageLookupByLibrary.simpleMessage("영어"),
     "enabled": MessageLookupByLibrary.simpleMessage("사용"),
+    "engineFormatStale": MessageLookupByLibrary.simpleMessage(
+      "구독이 업데이트되지 않았습니다. 포털은 기존 규칙으로 계속 작동합니다.",
+    ),
+    "engineFormatUnusable": m26,
     "error": MessageLookupByLibrary.simpleMessage("오류"),
     "errorDetails": MessageLookupByLibrary.simpleMessage("오류 세부 정보"),
     "es": MessageLookupByLibrary.simpleMessage("스페인어"),
@@ -663,6 +728,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "exitNodes": MessageLookupByLibrary.simpleMessage("출구 노드"),
     "expectedStatus": MessageLookupByLibrary.simpleMessage("예상 상태"),
     "expireTime": MessageLookupByLibrary.simpleMessage("만료 시간"),
+    "expiresLine": m28,
+    "expiresUntil": m29,
     "exportFile": MessageLookupByLibrary.simpleMessage("파일 내보내기"),
     "exportLogs": MessageLookupByLibrary.simpleMessage("로그 내보내기"),
     "exportSuccess": MessageLookupByLibrary.simpleMessage("내보내기 완료"),
@@ -693,7 +760,22 @@ class MessageLookup extends MessageLookupByLibrary {
       "파일이 수정되었습니다. 변경 사항을 저장하시겠습니까?",
     ),
     "filter": MessageLookupByLibrary.simpleMessage("필터"),
+    "filterExpiryDate": MessageLookupByLibrary.simpleMessage("만료일"),
+    "filterHongKong": MessageLookupByLibrary.simpleMessage("홍콩"),
+    "filterJapan": MessageLookupByLibrary.simpleMessage("일본"),
+    "filterRemainingTraffic": MessageLookupByLibrary.simpleMessage("남은 트래픽"),
+    "filterSingapore": MessageLookupByLibrary.simpleMessage("싱가포르"),
+    "filterSouthKorea": MessageLookupByLibrary.simpleMessage("한국"),
+    "filterTaiwan": MessageLookupByLibrary.simpleMessage("대만"),
+    "filterTrafficReset": MessageLookupByLibrary.simpleMessage("트래픽 초기화"),
+    "filterUnitedKingdom": MessageLookupByLibrary.simpleMessage("영국"),
+    "filterUnitedStates": MessageLookupByLibrary.simpleMessage("미국"),
+    "filterWebsiteNotices": MessageLookupByLibrary.simpleMessage("웹사이트 및 공지"),
     "filters": MessageLookupByLibrary.simpleMessage("필터"),
+    "filtersHint": MessageLookupByLibrary.simpleMessage(
+      "드래그하여 순서를 변경합니다. 끄면 숨겨집니다.",
+    ),
+    "filtersTitle": MessageLookupByLibrary.simpleMessage("필터"),
     "findProcessAlways": MessageLookupByLibrary.simpleMessage("항상"),
     "findProcessMode": MessageLookupByLibrary.simpleMessage("프로세스 찾기"),
     "findProcessStrict": MessageLookupByLibrary.simpleMessage("규칙에 필요할 때"),
@@ -715,12 +797,15 @@ class MessageLookup extends MessageLookupByLibrary {
       "코어를 강제로 다시 시작하시겠습니까?",
     ),
     "forkAuthor": MessageLookupByLibrary.simpleMessage("포크 작성자"),
+    "formatModeNetwork": MessageLookupByLibrary.simpleMessage("포털 네트워크"),
+    "formatModeSimple": MessageLookupByLibrary.simpleMessage("간편 모드"),
     "fr": MessageLookupByLibrary.simpleMessage("프랑스어"),
     "general": MessageLookupByLibrary.simpleMessage("일반"),
     "geoResources": MessageLookupByLibrary.simpleMessage("Geo"),
     "geoSkipped": m33,
     "geoUpdated": m34,
     "geodataLoader": MessageLookupByLibrary.simpleMessage("Geo 저메모리 모드"),
+    "getSubscriptionHere": MessageLookupByLibrary.simpleMessage("여기에서 구독 받기"),
     "global": MessageLookupByLibrary.simpleMessage("전역"),
     "go": MessageLookupByLibrary.simpleMessage("이동"),
     "goDownload": MessageLookupByLibrary.simpleMessage("다운로드"),
@@ -736,7 +821,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "hashByInUser": MessageLookupByLibrary.simpleMessage("인바운드 사용자별 해시"),
     "healthCheck": MessageLookupByLibrary.simpleMessage("상태 확인"),
     "helperCorruptTip": MessageLookupByLibrary.simpleMessage(
-      "헬퍼 서비스를 사용할 수 없어 TUN 모드를 켤 수 없습니다. FlClashX를 다시 설치하여 복구하세요.",
+      "헬퍼 서비스를 사용할 수 없어 TUN 모드를 켤 수 없습니다. Portal를 다시 설치하여 복구하세요.",
     ),
     "hex": MessageLookupByLibrary.simpleMessage("16진수"),
     "hideFromList": MessageLookupByLibrary.simpleMessage("목록에서 숨기기"),
@@ -791,6 +876,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "importFile": MessageLookupByLibrary.simpleMessage("파일에서 가져오기"),
     "importFromLink": MessageLookupByLibrary.simpleMessage("링크에서 가져오기"),
     "importUrl": MessageLookupByLibrary.simpleMessage("URL에서 가져오기"),
+    "inPortal": MessageLookupByLibrary.simpleMessage("포털 사용 중"),
     "inbound": MessageLookupByLibrary.simpleMessage("인바운드"),
     "includeInterface": MessageLookupByLibrary.simpleMessage("포함할 인터페이스"),
     "includeInterfaceDesc": MessageLookupByLibrary.simpleMessage(
@@ -804,7 +890,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "init": MessageLookupByLibrary.simpleMessage("초기화"),
     "initFailed": MessageLookupByLibrary.simpleMessage("시작 실패"),
     "initFailedTip": MessageLookupByLibrary.simpleMessage(
-      "FlClashX를 시작하는 중 오류가 발생하여 계속할 수 없습니다. 세부 정보를 복사하여 문제를 보고하세요. 문제가 계속되면 데이터를 지우면 대개 앱이 다시 시작됩니다.",
+      "Portal를 시작하는 중 오류가 발생하여 계속할 수 없습니다. 세부 정보를 복사하여 문제를 보고하세요. 문제가 계속되면 데이터를 지우면 대개 앱이 다시 시작됩니다.",
     ),
     "initiator": MessageLookupByLibrary.simpleMessage("요청자"),
     "initiatorShort": MessageLookupByLibrary.simpleMessage("출처"),
@@ -812,6 +898,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "프록시 그룹 이름을 입력하세요",
     ),
     "inputRuleContent": MessageLookupByLibrary.simpleMessage("규칙 내용을 입력하세요"),
+    "insertSubscriptionLink": MessageLookupByLibrary.simpleMessage(
+      "구독 링크를 붙여넣으세요",
+    ),
     "installedAppsPermissionDeniedMessage":
         MessageLookupByLibrary.simpleMessage(
           "앱 목록 권한이 거부되어 설치된 앱을 표시할 수 없습니다. 시스템 설정에서 직접 허용해 주세요.",
@@ -1010,6 +1099,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "minutesAgoShort": m52,
     "mixedPort": MessageLookupByLibrary.simpleMessage("혼합 포트"),
     "mode": MessageLookupByLibrary.simpleMessage("모드"),
+    "modeNetwork": MessageLookupByLibrary.simpleMessage("포털 네트워크"),
+    "modeSimple": MessageLookupByLibrary.simpleMessage("간편 모드"),
     "monochromeIcon": MessageLookupByLibrary.simpleMessage("모노크롬 아이콘"),
     "monochromeScheme": MessageLookupByLibrary.simpleMessage("모노크롬"),
     "monthsAgo": m53,
@@ -1038,6 +1129,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkSecret": MessageLookupByLibrary.simpleMessage("네트워크 시크릿"),
     "networkServerError": m59,
     "networkSpeed": MessageLookupByLibrary.simpleMessage("네트워크 속도"),
+    "networkSubscriptionNeeded": MessageLookupByLibrary.simpleMessage(
+      "분할 터널링에는 포털 네트워크를 지원하는 구독이 필요합니다. 저희에게서 받을 수 있습니다.",
+    ),
     "networkTakeover": MessageLookupByLibrary.simpleMessage("트래픽 가로채기"),
     "networkTimeoutError": MessageLookupByLibrary.simpleMessage(
       "요청 시간이 초과되었습니다. 네트워크나 프록시를 확인한 후 다시 시도하세요",
@@ -1048,6 +1142,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkType": MessageLookupByLibrary.simpleMessage("네트워크 유형"),
     "newProxyChain": MessageLookupByLibrary.simpleMessage("새 체인"),
     "nextMatch": MessageLookupByLibrary.simpleMessage("다음 결과"),
+    "nextServer": MessageLookupByLibrary.simpleMessage("Next server"),
     "no": MessageLookupByLibrary.simpleMessage("아니요"),
     "noData": MessageLookupByLibrary.simpleMessage("데이터 없음"),
     "noInfo": MessageLookupByLibrary.simpleMessage("정보 없음"),
@@ -1084,6 +1179,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "oneline": MessageLookupByLibrary.simpleMessage("한 줄"),
     "onlyStatisticsProxy": MessageLookupByLibrary.simpleMessage("프록시 트래픽만 집계"),
     "openLogsFolder": MessageLookupByLibrary.simpleMessage("로그 폴더 열기"),
+    "openPortal": MessageLookupByLibrary.simpleMessage("포털 열기"),
     "openVpnSettings": MessageLookupByLibrary.simpleMessage("VPN 설정 열기"),
     "optional": MessageLookupByLibrary.simpleMessage("선택 사항"),
     "options": MessageLookupByLibrary.simpleMessage("옵션"),
@@ -1126,17 +1222,27 @@ class MessageLookup extends MessageLookupByLibrary {
     "portHopping": MessageLookupByLibrary.simpleMessage("포트 호핑"),
     "portTip": m63,
     "portValue": m64,
+    "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
+      "포털을 거치지 않고 직접 연결",
+    ),
+    "portalModeUnavailable": m65,
+    "portalModesUnavailable": m66,
     "portalNoNodes": MessageLookupByLibrary.simpleMessage(
       "이 구독에는 간단 포털 서버가 없습니다",
     ),
     "portalNoRules": MessageLookupByLibrary.simpleMessage(
       "이 구독에는 포털 네트워크 규칙이 없습니다",
     ),
+    "portalOff": MessageLookupByLibrary.simpleMessage("포털 꺼짐"),
+    "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("포털 경유로 복원"),
+    "portalStartFailed": m67,
+    "portalStrikes": m68,
+    "portalSwitchFailed": m69,
     "ports": MessageLookupByLibrary.simpleMessage("포트"),
     "preChannelTip": MessageLookupByLibrary.simpleMessage(
-      "이 사전 출시 버전은 별도의 앱이라 FlClashX의 프로필을 볼 수 없습니다. 옮기려면 FlClashX의 백업 및 복원에서 백업을 만든 뒤 여기서 복원하거나, 링크로 구독을 다시 추가하세요.",
+      "이 사전 출시 버전은 별도의 앱이라 Portal의 프로필을 볼 수 없습니다. 옮기려면 Portal의 백업 및 복원에서 백업을 만든 뒤 여기서 복원하거나, 링크로 구독을 다시 추가하세요.",
     ),
-    "preChannelTipTitle": MessageLookupByLibrary.simpleMessage("FlClashX Pre"),
+    "preChannelTipTitle": MessageLookupByLibrary.simpleMessage("Portal Pre"),
     "preSharedKey": MessageLookupByLibrary.simpleMessage("사전 공유 키"),
     "preferred": MessageLookupByLibrary.simpleMessage("우선"),
     "prerequisites": MessageLookupByLibrary.simpleMessage("사전 요건"),
@@ -1475,10 +1581,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "보냈습니다. 다른 기기에서 가져오기를 확인하세요.",
     ),
     "sendFromPhonePageTitle": MessageLookupByLibrary.simpleMessage(
-      "FlClashX로 링크 보내기",
+      "Portal로 링크 보내기",
     ),
     "sendFromPhonePermissionDenied": MessageLookupByLibrary.simpleMessage(
-      "휴대폰에서 링크를 받으려면 FlClashX가 로컬 네트워크에 접근할 수 있도록 \'근처 기기\' 권한이 필요합니다. 앱 설정에서 켜 주세요.",
+      "휴대폰에서 링크를 받으려면 Portal가 로컬 네트워크에 접근할 수 있도록 \'근처 기기\' 권한이 필요합니다. 앱 설정에서 켜 주세요.",
     ),
     "sendFromPhoneTip": MessageLookupByLibrary.simpleMessage(
       "휴대폰 카메라로 코드를 스캔한 뒤 열린 페이지에 링크를 붙여 넣으세요. 두 기기가 같은 네트워크에 연결되어 있어야 합니다. Android 17 이상에서 페이지가 열리지 않으면 휴대폰 브라우저에 \'근처 기기\' 권한을 허용하세요.",
@@ -1513,7 +1619,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "shareLogs": MessageLookupByLibrary.simpleMessage("로그 공유"),
     "shareQrcodeTip": MessageLookupByLibrary.simpleMessage(
-      "다른 기기의 FlClashX로 스캔하면 이 프로필을 가져올 수 있습니다.",
+      "다른 기기의 Portal로 스캔하면 이 프로필을 가져올 수 있습니다.",
     ),
     "show": MessageLookupByLibrary.simpleMessage("표시"),
     "showLess": MessageLookupByLibrary.simpleMessage("접기"),
@@ -1554,6 +1660,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "socksPort": MessageLookupByLibrary.simpleMessage("SOCKS 포트"),
     "softStyle": MessageLookupByLibrary.simpleMessage("부드러움"),
     "sort": MessageLookupByLibrary.simpleMessage("정렬"),
+    "sortAsSubscription": MessageLookupByLibrary.simpleMessage("구독 순서"),
+    "sortByName": MessageLookupByLibrary.simpleMessage("이름순"),
+    "sortByPing": MessageLookupByLibrary.simpleMessage("지연순"),
+    "sortTooltip": m98,
     "source": MessageLookupByLibrary.simpleMessage("소스"),
     "specialProxy": MessageLookupByLibrary.simpleMessage("특수 프록시"),
     "specialRules": MessageLookupByLibrary.simpleMessage("특수 규칙"),
@@ -1568,10 +1678,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "stableImportRetry": MessageLookupByLibrary.simpleMessage("다시 시도"),
     "stableImportSkip": MessageLookupByLibrary.simpleMessage("가져오지 않고 계속"),
     "stableImportTip": MessageLookupByLibrary.simpleMessage(
-      "FlClashX Pre가 아직 FlClashX의 프로필과 설정을 가져오지 못했습니다. FlClashX가 실행 중이면 종료한 뒤 다시 시도하세요.",
+      "Portal Pre가 아직 Portal의 프로필과 설정을 가져오지 못했습니다. Portal가 실행 중이면 종료한 뒤 다시 시도하세요.",
     ),
     "stableImportTitle": MessageLookupByLibrary.simpleMessage(
-      "FlClashX 프로필 가져오기",
+      "Portal 프로필 가져오기",
     ),
     "stackMode": MessageLookupByLibrary.simpleMessage("스택 모드"),
     "stackTrace": MessageLookupByLibrary.simpleMessage("스택 트레이스"),
@@ -1582,6 +1692,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "start": MessageLookupByLibrary.simpleMessage("시작"),
     "startFromScratch": MessageLookupByLibrary.simpleMessage("처음부터 시작"),
     "startVpn": MessageLookupByLibrary.simpleMessage("VPN 시작 중…"),
+    "startVpnNetwork": MessageLookupByLibrary.simpleMessage(
+      "VPN이 분할 터널로 시작됩니다",
+    ),
+    "startVpnSimple": MessageLookupByLibrary.simpleMessage("VPN이 단순 모드로 시작됩니다"),
     "startupAndBackground": MessageLookupByLibrary.simpleMessage("시작 및 백그라운드"),
     "status": MessageLookupByLibrary.simpleMessage("상태"),
     "statusDesc": MessageLookupByLibrary.simpleMessage(
@@ -1596,6 +1710,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "style": MessageLookupByLibrary.simpleMessage("스타일"),
     "submit": MessageLookupByLibrary.simpleMessage("제출"),
+    "subscriptionConnectedSuccessfully": MessageLookupByLibrary.simpleMessage(
+      "연결 성공",
+    ),
     "subscriptionExpired": MessageLookupByLibrary.simpleMessage("구독이 만료되었습니다"),
     "subscriptionExpiresInDays": m100,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
@@ -1604,6 +1721,38 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionExpiresToday": MessageLookupByLibrary.simpleMessage(
       "구독이 오늘 만료됩니다",
     ),
+    "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
+      "이 버전은 아직 코어 시작으로 확인되지 않았습니다.",
+    ),
+    "subscriptionFormatCount": m101,
+    "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
+      "저장된 파일에 불완전하거나 지원되지 않는 노드 정의가 포함되어 있습니다.",
+    ),
+    "subscriptionFormatLaunched": MessageLookupByLibrary.simpleMessage(
+      "코어가 이 저장된 버전을 수락했습니다.",
+    ),
+    "subscriptionFormatMissing": MessageLookupByLibrary.simpleMessage(
+      "저장된 형식이 없습니다.",
+    ),
+    "subscriptionFormatNoNodes": MessageLookupByLibrary.simpleMessage(
+      "저장된 파일에 사용 가능한 노드 정의가 없습니다.",
+    ),
+    "subscriptionFormatNoRules": MessageLookupByLibrary.simpleMessage(
+      "이 파일에는 서버가 있지만 포털 네트워크용 라우팅 규칙이 없습니다.",
+    ),
+    "subscriptionFormatPlaceholder": MessageLookupByLibrary.simpleMessage(
+      "제공자가 App not supported 자리표시자를 반환했습니다.",
+    ),
+    "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
+      "이 버전으로 코어를 시작할 수 없습니다. 로그를 확인하세요.",
+    ),
+    "subscriptionFormatUnavailable": m102,
+    "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
+      "이 파일에는 공유 링크가 있지만 실행 가능한 X-Ray 구성이 없습니다.",
+    ),
+    "subscriptionFormatUnusable": MessageLookupByLibrary.simpleMessage(
+      "이 저장된 형식에 사용 가능한 서버가 없습니다.",
+    ),
     "subscriptionInfo": MessageLookupByLibrary.simpleMessage("구독 정보"),
     "subscriptionMihomoAbsent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / 고스트: 형식 제공 안 됨",
@@ -1611,6 +1760,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / 고스트: 형식 제공됨",
     ),
+    "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
+      "이전에 정상 작동한 구독을 복원할 수 없습니다.",
+    ),
+    "subscriptionRestoreQuestion": MessageLookupByLibrary.simpleMessage(
+      "이전에 정상 작동한 구독을 복원할까요?",
+    ),
+    "subscriptionRestoreUnavailable": MessageLookupByLibrary.simpleMessage(
+      "복원할 이전 정상 구독이 없습니다.",
+    ),
+    "subscriptionRollback": MessageLookupByLibrary.simpleMessage("되돌리기"),
+    "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+      "구독 업데이트에 실패했습니다. 마지막으로 승인된 설정을 유지합니다.",
+    ),
+    "subscriptionUsageModes": MessageLookupByLibrary.simpleMessage("구독 사용 대상:"),
     "subscriptionXrayAbsent": MessageLookupByLibrary.simpleMessage(
       "Xray: 형식 제공 안 됨",
     ),
@@ -1635,6 +1798,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "target": MessageLookupByLibrary.simpleMessage("대상"),
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("TCP 동시 연결"),
     "testInterval": MessageLookupByLibrary.simpleMessage("테스트 간격"),
+    "testShort": MessageLookupByLibrary.simpleMessage("Test"),
     "testUrl": MessageLookupByLibrary.simpleMessage("테스트 URL"),
     "testWhenUsed": MessageLookupByLibrary.simpleMessage("사용할 때 테스트"),
     "textScale": MessageLookupByLibrary.simpleMessage("글자 크기 조절"),
@@ -1651,8 +1815,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "themeStyleEnhanced": MessageLookupByLibrary.simpleMessage("향상됨"),
     "themeStyleOriginal": MessageLookupByLibrary.simpleMessage("오리지널"),
     "tight": MessageLookupByLibrary.simpleMessage("좁게"),
+    "tilePortal": MessageLookupByLibrary.simpleMessage("포털"),
     "time": MessageLookupByLibrary.simpleMessage("시간"),
     "timeout": MessageLookupByLibrary.simpleMessage("시간 초과"),
+    "timeoutLabel": MessageLookupByLibrary.simpleMessage("시간 초과"),
     "tintedStyle": MessageLookupByLibrary.simpleMessage("틴트"),
     "tip": MessageLookupByLibrary.simpleMessage("안내"),
     "toggle": MessageLookupByLibrary.simpleMessage("전환"),
@@ -1665,11 +1831,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("업로드량"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("TProxy 포트"),
     "traffic": MessageLookupByLibrary.simpleMessage("트래픽"),
-    "trafficPeak": m102,
-    "trafficTotal": m103,
+    "trafficLine": m103,
+    "trafficPeak": m104,
+    "trafficTotal": m105,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("트래픽 사용량"),
     "transport": MessageLookupByLibrary.simpleMessage("전송"),
-    "transportHeaders": m104,
+    "transportHeaders": m106,
     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
       "TUN 권한을 얻지 못해 끄기로 되돌렸습니다.",
@@ -1686,11 +1853,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "포털 네트워크는 트래픽을 나누어 앱마다 다른 국가를 거치게 합니다. 이를 동적 분할 터널링이라고 합니다.\n\n필요 없다면 \'간단 모드\'로 사용할 수 있으며, 거의 모든 트래픽이 한 국가를 거칩니다.\n\n여기에서 모드를 전환하세요.",
     ),
+    "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+      "앱별로 트래픽을 나누는 필터입니다. 필터마다 다른 서버를 지정할 수 있습니다. 타일을 좌우로 밀어 보세요.",
+    ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
       "타일 줄 왼쪽의 버튼으로 필터 목록이 열립니다. 필요 없는 필터는 여기에서 목록에서 빼서 끌 수 있습니다.",
     ),
+    "tutorialBody2Off": MessageLookupByLibrary.simpleMessage("필요 없는 필터를 끄세요."),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
-      "타일을 길게 누르면 해당 필터가 켜지고 꺼집니다. 이렇게 서비스별로 터널을 설정합니다.\n\n예를 들어 Telegram, YouTube, Instagram에만 터널을 켤 수 있습니다.",
+      "이 타일은 탭으로 필터를 켜고 길게 눌러 끕니다. 컴퓨터에서도 스마트폰과 같은 방식입니다. 타일을 탭하여 켜고 길게 눌러 끄세요. TV에서는 길게 누르지 않고 선택 키로 전환할 수 있습니다. TV에도 앱을 설치할 때 유용합니다.\n\n예를 들어 Telegram, YouTube, Instagram에만 터널을 켤 수 있습니다.",
     ),
     "tutorialBody4": MessageLookupByLibrary.simpleMessage(
       "타일을 두 번 탭하면 타일 모양이 바뀝니다.",
@@ -1698,27 +1869,47 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
       "\'포털 네트워크\'를 누르면 모든 필터를 한 화면에서 설정하는 페이지가 열립니다.",
     ),
-    "tutorialBody6": MessageLookupByLibrary.simpleMessage("그리고 마지막으로 — 시작입니다."),
+    "tutorialBody6": MessageLookupByLibrary.simpleMessage(
+      "포털을 탭하면 연결이 시작됩니다.\n\n앱이 근처 기기 검색 권한을 요청하면, 선택한 Wi-Fi에 연결할 때 연결을 자동으로 일시 중지하는 데 필요합니다.\n\nPortal은 지원되는 라우터에서도 사용할 수 있습니다. 프로젝트 링크는 \'정보\'에서 확인할 수 있습니다.",
+    ),
+    "tutorialBody6Desktop": MessageLookupByLibrary.simpleMessage(
+      "포털을 클릭하면 연결이 시작됩니다.\n\nPortal은 지원되는 라우터에서도 사용할 수 있습니다. 프로젝트 링크는 \'정보\'에서 확인할 수 있습니다.",
+    ),
     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
-      "주의 깊게 읽어 주세요.\n\n다른 앱과 달리 저희 앱은 터널을 통한 실제 지연을 측정합니다. 보기 좋은 숫자를 만들어 내지 않습니다.\n\n핑은 서버의 응답 속도일 뿐이며 처리량을 의미하지 않습니다. 응답은 빠르지만 대역폭이 매우 좁은 서버도 있습니다. 핑은 좋아도 속도가 나지 않습니다.\n\n지연 숫자가 좋지 않은 서버도 포기하지 말고 시험해 보세요.",
+      "번개를 누르면 이 모드의 모든 서버 지연을 측정합니다. 대시가 스피너로 바뀌고 곧 숫자가 됩니다.",
     ),
     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
+      "서버의 숫자는 터널을 통한 실제 지연입니다. 해당 행을 길게 눌러 그 서버만 측정하세요.",
+    ),
+    "tutorialBody9": MessageLookupByLibrary.simpleMessage(
       "타일로 어느 화면에서든 포털을 시작할 수 있습니다. 알림창을 열고 연필을 누른 뒤 내 앱까지 스크롤하여 \'Portal\'을 추가하세요.",
     ),
     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
-      "필터가 꺼졌습니다. 다시 길게 누르면 켜집니다.",
+      "필터가 꺼졌습니다. 타일을 탭하여 켜세요.",
+    ),
+    "tutorialChipOn": MessageLookupByLibrary.simpleMessage(
+      "The filter is on. Hold it to switch it off.",
     ),
     "tutorialNext": MessageLookupByLibrary.simpleMessage("다음"),
+    "tutorialOk": MessageLookupByLibrary.simpleMessage("확인"),
+    "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
+      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+    ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("건너뛰기"),
-    "tutorialStepOf": m105,
+    "tutorialStart": MessageLookupByLibrary.simpleMessage("튜토리얼"),
+    "tutorialStepOf": m107,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("포털 네트워크"),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("필터 목록"),
-    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("타일 길게 누르기"),
+    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("탭하여 필터 켜기"),
     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("타일 보기"),
     "tutorialTitle5": MessageLookupByLibrary.simpleMessage("모든 필터 한 번에"),
     "tutorialTitle6": MessageLookupByLibrary.simpleMessage("시작"),
-    "tutorialTitle7": MessageLookupByLibrary.simpleMessage("지연 자동 측정이 켜졌습니다"),
-    "tutorialTitle8": MessageLookupByLibrary.simpleMessage("알림창 타일"),
+    "tutorialTitle7": MessageLookupByLibrary.simpleMessage("지연 측정"),
+    "tutorialTitle8": MessageLookupByLibrary.simpleMessage("행에 표시된 숫자"),
+    "tutorialTitle9": MessageLookupByLibrary.simpleMessage("알림창 타일"),
+    "tutorialUnavailableSplitTunnel": MessageLookupByLibrary.simpleMessage(
+      "Your subscription does not support split-tunneling mode, so this mode is unavailable to you and this tutorial is not needed.",
+    ),
     "udpRelayMode": MessageLookupByLibrary.simpleMessage("UDP 릴레이 모드"),
     "udpTimeout": MessageLookupByLibrary.simpleMessage("UDP 시간 제한"),
     "udpTimeoutDesc": MessageLookupByLibrary.simpleMessage(
@@ -1778,7 +1969,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "updateExiting": MessageLookupByLibrary.simpleMessage(
       "업데이트를 완료하기 위해 종료하는 중…",
     ),
-    "updateFailedOffline": m106,
+    "updateFailedOffline": m108,
     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
       "열린 설치 프로그램에서 업데이트를 완료하세요.",
     ),
@@ -1802,7 +1993,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("업로드"),
     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("업로드 대역폭"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlTip": m107,
+    "urlTip": m109,
     "useHosts": MessageLookupByLibrary.simpleMessage("hosts 사용"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("시스템 hosts 사용"),
     "usedTraffic": MessageLookupByLibrary.simpleMessage("사용한 트래픽"),
@@ -1827,7 +2018,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VPN은 VpnService를 통해 모든 시스템 트래픽을 자동으로 라우팅합니다.",
     ),
-    "vpnPermissionNotGranted": m108,
+    "vpnPermissionNotGranted": m110,
     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
       "이 기기에서는 관리자가 VPN을 제한했습니다",
     ),
@@ -1838,8 +2029,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "시스템에 기록하면 시스템 시계도 설정합니다. Android에서는 무시됩니다.",
     ),
-    "yearsAgo": m109,
-    "yearsAgoShort": m110,
+    "yearsAgo": m111,
+    "yearsAgoShort": m112,
     "yes": MessageLookupByLibrary.simpleMessage("예"),
     "zhCN": MessageLookupByLibrary.simpleMessage("중국어 간체"),
   };

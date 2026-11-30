@@ -242,7 +242,18 @@ class ServiceStateMachineTest {
             ),
         )
 
-        assertEquals(NotificationParams("Work", "Disconnect"), params)
+        assertEquals(
+            NotificationParams(
+                // The notification is titled with the filter line, never the profile name.
+                filter = "",
+                stopText = "Disconnect",
+                pingText = "Ping",
+                // The action is read from the mode Dart wrote, never inferred from an empty
+                // ping target: an empty target is a network filter that still tests.
+                nextAction = false,
+            ),
+            params,
+        )
     }
 
     @Test
@@ -252,6 +263,128 @@ class ServiceStateMachineTest {
         )
 
         assertEquals(false, params.showStopAction)
+    }
+
+    @Test
+    fun `a failed shade test surfaces the localized failure line Dart carried`() = runTest {
+        val host = FakeHost(backgroundScope)
+        host.storedSharedState = configuredState().copy(pingFailedText = "Сбой")
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(host.storedSharedState)
+
+        machine.reportPingResult(ok = false)
+
+        assertEquals("Сбой", host.notificationParams.last().pingError)
+    }
+
+    @Test
+    fun `a failed shade test without a localized line falls back to a safe generic`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+
+        machine.reportPingResult(ok = false)
+
+        assertEquals("Test failed", host.notificationParams.last().pingError)
+    }
+
+    @Test
+    fun `a successful shade test clears the pending failure line`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        machine.reportPingResult(ok = false)
+
+        machine.reportPingResult(ok = true)
+
+        assertEquals("", host.notificationParams.last().pingError)
+    }
+
+    @Test
+    fun `a shade test starts in flight and posts the spinner before the request`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+
+        assertTrue(machine.beginPing())
+
+        assertTrue(host.notificationParams.last().pingInFlight)
+    }
+
+    @Test
+    fun `reporting a result clears the in-flight mark on success and on failure`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        machine.beginPing()
+
+        machine.reportPingResult(ok = true)
+        assertFalse(host.notificationParams.last().pingInFlight)
+
+        machine.beginPing()
+        machine.reportPingResult(ok = false)
+        assertFalse(host.notificationParams.last().pingInFlight)
+    }
+
+    @Test
+    fun `a successful shade test writes the measured number into the notification`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+
+        machine.reportPingResult(ok = true, latency = 828)
+
+        assertEquals("⚡ 828 ms", host.notificationParams.last().latency)
+        assertFalse(host.notificationParams.last().pingInFlight)
+    }
+
+    @Test
+    fun `a shade test that measured nothing leaves the latency alone`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState().copy(latency = "⚡ 214 ms"))
+
+        machine.reportPingResult(ok = true)
+
+        assertEquals("⚡ 214 ms", host.notificationParams.last().latency)
+    }
+
+    @Test
+    fun `a timed-out shade test leaves the latency alone`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState().copy(latency = "⚡ 214 ms"))
+
+        machine.reportPingResult(ok = true, latency = -1)
+
+        assertEquals("⚡ 214 ms", host.notificationParams.last().latency)
+    }
+
+    @Test
+    fun `a repeat tap while a test is in flight is refused and starts no second request`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+
+        assertTrue(machine.beginPing())
+        assertFalse(machine.beginPing())
+
+        machine.reportPingResult(ok = false)
+        assertTrue(machine.beginPing())
+    }
+
+    @Test
+    fun `notification params are not in flight by default`() {
+        val params = ServiceStateMachine.notificationParams(SharedState())
+
+        assertFalse(params.pingInFlight)
+    }
+
+    @Test
+    fun `notification params carry the in-flight mark to the expanded view`() {
+        val params = ServiceStateMachine.notificationParams(SharedState(), pingInFlight = true)
+
+        assertTrue(params.pingInFlight)
     }
 
     @Test
@@ -867,7 +1000,19 @@ class ServiceStateMachineTest {
             ),
         )
 
-        assertEquals(listOf(NotificationParams("Work", "Disconnect")), host.notificationParams)
+        assertEquals(
+            listOf(
+                NotificationParams(
+                    filter = "",
+                    stopText = "Disconnect",
+                    pingText = "Ping",
+                    // The action is read from the mode Dart wrote, never from an empty ping
+                    // target: an empty target is a network filter that still tests.
+                    nextAction = false,
+                ),
+            ),
+            host.notificationParams,
+        )
     }
 
     @Test

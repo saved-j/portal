@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'helpers/scratch_temp.dart';
+
 import 'package:fl_clash/core/xray_switch.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,12 +28,15 @@ proxy-groups:
 
 void main() {
   late File file;
+  late Directory dir;
 
   setUp(() async {
-    final dir = await Directory.systemTemp.createTemp('xray-switch');
+    dir = scratchTempDir('xray_switch');
     file = File('${dir.path}/config.yaml');
     await file.writeAsString(_config);
   });
+
+  tearDown(() => trashDir(dir));
 
   test('a node is read with every key the engine had', () async {
     final node = await nodeDefinitionFor(file.path, 'node-a');

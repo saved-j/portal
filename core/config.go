@@ -287,6 +287,8 @@ func applyConfig(params *SetupParams) error {
 	patchSelectGroup(cfg.Proxies, params.SelectedMap)
 	carried := carriedPicks()
 	currentConfig = cfg
+	delayProfileID.Store(params.ProfileID)
+	delayHistoryScope.Store(&params.HistoryScope)
 	hub.ApplyConfig(mihomoConfig(cfg))
 	afterApply(cfg)
 	patchSelectGroup(cfg.Proxies, params.SelectedMap)

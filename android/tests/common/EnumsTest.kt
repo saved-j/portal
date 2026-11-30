@@ -32,7 +32,7 @@ class EnumsTest {
     @Test
     fun `quick action names back the intent action suffixes`() {
         assertEquals(
-            listOf("STOP", "START", "TOGGLE"),
+            listOf("STOP", "START", "TOGGLE", "PING"),
             QuickAction.entries.map { it.name },
         )
     }
@@ -40,7 +40,7 @@ class EnumsTest {
     @Test
     fun `broadcast action names back the intent action suffixes`() {
         assertEquals(
-            listOf("VPN_START_REQUESTED", "VPN_REVOKED"),
+            listOf("VPN_START_REQUESTED", "VPN_REVOKED", "PING", "NEXT_SERVER"),
             BroadcastAction.entries.map { it.name },
         )
     }

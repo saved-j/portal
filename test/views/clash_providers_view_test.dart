@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
@@ -107,13 +109,11 @@ void main() {
   late Directory home;
 
   setUpAll(() async {
-    home = Directory.systemTemp.createTempSync('flclash-rule-sets-view-');
+    home = scratchTempDir('clash_providers_view');
     await useAppPaths(home);
   });
 
-  tearDownAll(() {
-    if (home.existsSync()) home.deleteSync(recursive: true);
-  });
+  tearDownAll(() => trashDir(home));
 
   testWidgets('a rule set shows its behavior beside its name and when its file '
       'last changed at the end', (tester) async {

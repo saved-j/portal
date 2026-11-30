@@ -4,6 +4,8 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
+import '../../helpers/scratch_temp.dart';
 import 'dart:typed_data';
 
 import 'package:fl_clash/core/desktop/transport.dart';
@@ -27,14 +29,14 @@ void main() {
   setUpAll(initEditorNative);
 
   setUp(() async {
-    directory = await Directory.systemTemp.createTemp('ipc');
+    directory = scratchTempDir('ipc_native');
     address = '${directory.path}/core.sock';
     transport = IpcCoreTransport(address: address);
   });
 
   tearDown(() async {
     await transport.close();
-    await directory.delete(recursive: true);
+    await trashDir(directory);
   });
 
   Future<Socket> connect() {

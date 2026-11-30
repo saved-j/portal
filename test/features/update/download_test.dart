@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
+import '../../helpers/scratch_temp.dart';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -64,14 +66,10 @@ void main() {
   late Directory root;
 
   setUp(() async {
-    root = await Directory.systemTemp.createTemp('flclashx_update_test');
+    root = scratchTempDir('update_download');
   });
 
-  tearDown(() async {
-    if (await root.exists()) {
-      await root.delete(recursive: true);
-    }
-  });
+  tearDown(() => trashDir(root));
 
   UpdateDownloader downloader(_FakeAdapter adapter) => UpdateDownloader(
     root: () async => root,

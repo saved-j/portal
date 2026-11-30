@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/models/models.dart';
@@ -22,16 +24,12 @@ void main() {
   late ProviderContainer container;
 
   setUpAll(() async {
-    tempDir = Directory.systemTemp.createTempSync('core_host_active');
+    tempDir = scratchTempDir('core_host_active');
     await useAppPaths(tempDir);
     registerFallbackValue(const InitParams(homeDir: '', version: 0));
   });
 
-  tearDownAll(() {
-    try {
-      tempDir.deleteSync(recursive: true);
-    } catch (_) {}
-  });
+  tearDownAll(() => trashDir(tempDir));
 
   setUp(() {
     core = _MockCore();

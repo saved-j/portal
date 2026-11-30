@@ -4,6 +4,30 @@ import 'package:flutter/widgets.dart';
 
 import 'inherited.dart';
 
+/// Supplies a back action only to the root view of a navigation destination.
+/// Pushed pages and sheets retain their own route's native back behavior.
+class RootPageBackScope extends StatelessWidget {
+  const RootPageBackScope({super.key, required this.onBack, required this.child});
+  final VoidCallback onBack;
+  final Widget child;
+  static VoidCallback? of(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<_RootPageBack>();
+    return scope != null && identical(scope.route, ModalRoute.of(context))
+        ? scope.onBack : null;
+  }
+  @override
+  Widget build(BuildContext context) => _RootPageBack(
+    route: ModalRoute.of(context), onBack: onBack, child: child,
+  );
+}
+class _RootPageBack extends InheritedWidget {
+  const _RootPageBack({required this.route, required this.onBack, required super.child});
+  final ModalRoute<dynamic>? route;
+  final VoidCallback onBack;
+  @override
+  bool updateShouldNotify(_RootPageBack old) => route != old.route || onBack != old.onBack;
+}
+
 class CommonPopScope extends StatelessWidget {
   final Widget child;
 

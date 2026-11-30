@@ -16,13 +16,12 @@ dependencies:
   - libayatana-appindicator3-1
   - libsecret-1-0
 
-# The Helper unit is written on demand by the app, not at install time, so only
-# its teardown belongs here; the binary is already gone when postrm runs. The unit is named
-# after the package identity (DesktopIdentity.helperUnit), not after the display name.
+# The on-demand Helper unit may outlive the package. On uninstall disable it,
+# then quarantine the unit for recovery rather than permanently unlinking it.
 postuninstall_scripts:
   - 'case "${1:-}" in remove|purge) ;; *) exit 0 ;; esac'
   - 'systemctl disable --now flclashx-helper.service >/dev/null 2>&1 || true'
-  - 'rm -f /etc/systemd/system/flclashx-helper.service'
+  - 'if [ -e /etc/systemd/system/flclashx-helper.service ]; then mkdir -p /etc/systemd/system/.portal-rollback && mv -- /etc/systemd/system/flclashx-helper.service "/etc/systemd/system/.portal-rollback/flclashx-helper.service.$(date +%s).$$"; fi'
   - 'systemctl daemon-reload >/dev/null 2>&1 || true'
 
 supported_mime_type:

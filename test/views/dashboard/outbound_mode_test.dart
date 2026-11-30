@@ -72,22 +72,22 @@ void main() {
     return (shape.borderRadius as BorderRadius).topLeft.x;
   }
 
-  testWidgets('the card shows every mode with its own glyph', (tester) async {
+  testWidgets('the card shows every available mode with its own glyph', (tester) async {
     await pump(tester, const OutboundModeCard());
 
     for (final (mode, glyph) in [
       (Mode.rule, AppGlyphs.rules),
       (Mode.global, AppGlyphs.proxies),
-      (Mode.direct, AppGlyphs.target),
     ]) {
       expect(
         find.descendant(of: buttonOf(mode), matching: find.byGlyph(glyph)),
         findsOneWidget,
       );
     }
+    expect(find.text(Mode.direct.label), findsNothing);
   });
 
-  testWidgets('a panel that forbids global mode leaves two buttons', (
+  testWidgets('a panel that forbids global mode leaves only Network', (
     tester,
   ) async {
     const profile = Profile(
@@ -101,7 +101,7 @@ void main() {
     await pump(tester, const OutboundModeCard());
 
     expect(find.text(Mode.rule.label), findsOneWidget);
-    expect(find.text(Mode.direct.label), findsOneWidget);
+    expect(find.text(Mode.direct.label), findsNothing);
     expect(find.text(Mode.global.label), findsNothing);
     await tester.pumpAndSettle();
   });
@@ -109,20 +109,24 @@ void main() {
   testWidgets('tapping a mode selects it and turns it into the pill', (
     tester,
   ) async {
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
     await pump(tester, const OutboundModeCard());
+    await tester.pumpAndSettle();
     final colorScheme = Theme.of(
       tester.element(find.byType(OutboundModeCard)),
     ).colorScheme;
     expect(decorationOf(tester, Mode.rule).color, colorScheme.primary);
-    final innerRadius = startRadiusOf(tester, Mode.direct);
+    final innerRadius = startRadiusOf(tester, Mode.global);
 
-    await tester.tap(buttonOf(Mode.direct));
+    await tester.tap(buttonOf(Mode.global));
     await tester.pumpAndSettle();
 
-    expect(container.read(patchClashConfigProvider).mode, Mode.direct);
-    expect(decorationOf(tester, Mode.direct).color, colorScheme.primary);
+    expect(container.read(patchClashConfigProvider).mode, Mode.global);
+    expect(decorationOf(tester, Mode.global).color, colorScheme.primary);
     expect(decorationOf(tester, Mode.rule).color, isNot(colorScheme.primary));
-    expect(startRadiusOf(tester, Mode.direct), greaterThan(innerRadius));
+    expect(startRadiusOf(tester, Mode.global), greaterThan(innerRadius));
   });
 
   testWidgets('the modes keep their fills with glass on', (tester) async {
@@ -130,6 +134,7 @@ void main() {
       tester,
       const LiquidGlassScope(enabled: true, child: OutboundModeCard()),
     );
+    await tester.pumpAndSettle();
     final colorScheme = Theme.of(
       tester.element(find.byType(OutboundModeCard)),
     ).colorScheme;
@@ -143,7 +148,8 @@ void main() {
       findsNothing,
     );
     expect(find.byType(LiquidGlass), findsOneWidget);
-    expect(decorationOf(tester, Mode.rule).color, colorScheme.primary);
+    expect(decorationOf(tester, Mode.global).color, colorScheme.primary);
+    expect(decorationOf(tester, Mode.rule).color, isNot(colorScheme.primary));
   });
 
   testWidgets('a pressed mode swells alone, over its neighbours', (
@@ -166,7 +172,6 @@ void main() {
 
     expect(swellOf(Mode.rule), greaterThan(1));
     expect(swellOf(Mode.global), moreOrLessEquals(1));
-    expect(swellOf(Mode.direct), moreOrLessEquals(1));
     final row = find
         .ancestor(
           of: buttonOf(Mode.rule),
@@ -176,9 +181,8 @@ void main() {
     expect(
       tester.renderObject(row),
       paints
-        ..rsuperellipse()
-        ..rsuperellipse()
-        ..rsuperellipse(color: colorScheme.primary),
+        ..rsuperellipse(color: colorScheme.primary)
+        ..rsuperellipse(),
     );
 
     await gesture.up();

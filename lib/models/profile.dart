@@ -8,11 +8,21 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/subscription_availability.dart';
 import 'package:fl_clash/core/panel_api.dart';
 import 'package:fl_clash/core/proxy_endpoints.dart';
+import 'package:fl_clash/core/refresh_content.dart';
+import 'package:fl_clash/core/refresh_generation.dart';
+import 'package:fl_clash/core/profile_rollback.dart';
+import 'package:fl_clash/core/profile_rollback_rotation.dart';
+import 'package:fl_clash/core/profile_restore.dart';
+import 'package:fl_clash/core/profile_rollback_working.dart';
+import 'package:fl_clash/core/profile_private_path.dart';
 import 'package:fl_clash/core/portal_feed.dart';
 import 'package:fl_clash/core/subscription_formats.dart';
+import 'package:fl_clash/core/subscription_health.dart' show wireGuardHealth;
+import 'package:fl_clash/core/wireguard_import.dart';
 import 'package:fl_clash/core/xray_subscription.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:yaml/yaml.dart';
 
 import 'clash_config.dart';
 import 'provider_headers.dart';
@@ -76,6 +86,91 @@ extension SubscriptionInfoExt on SubscriptionInfo {
       expire > 0 ? DateTime.fromMillisecondsSinceEpoch(expire * 1000) : null;
 }
 
+/// One distinct Simple-mode config a subscription URL serves, pinned to the
+/// exact user-agent that produced it.
+///
+/// A panel answers different clients with different documents; the discovery
+/// pass records each usable answer as its own variant so a later refresh can
+/// ask for that answer alone instead of sweeping every client name again. The
+/// [userAgent] is the *exact* string that succeeded — it is never inferred for
+/// a profile that predates discovery (a legacy profile has no variants at all).
+class SubscriptionVariant {
+  const SubscriptionVariant({
+    required this.id,
+    required this.format,
+    required this.userAgent,
+    required this.serverCount,
+  });
+
+  /// Stable within one profile; the primary xray variant is
+  /// [ProfileExtension.primaryXrayVariantId].
+  final String id;
+
+  /// Which Simple-mode engine this document feeds.
+  final SimplePortalFormat format;
+
+  /// The exact user-agent whose answer this variant stores.
+  final String userAgent;
+
+  /// How many runnable servers this variant carries, for default selection.
+  final int serverCount;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'format': format.name,
+    'userAgent': userAgent,
+    'serverCount': serverCount,
+  };
+
+  /// Json serialization entry point; throws on a record this build cannot read.
+  factory SubscriptionVariant.fromJson(Map<String, dynamic> json) {
+    final variant = tryFromJson(json);
+    if (variant == null) {
+      throw const FormatException('Invalid subscription variant');
+    }
+    return variant;
+  }
+
+  /// Null when the record is not a variant this build understands, so a
+  /// corrupt or future row is skipped rather than crashing the read.
+  static SubscriptionVariant? tryFromJson(Map<String, Object?> json) {
+    final id = json['id'];
+    if (id is! String || id.isEmpty) return null;
+    final format = SimplePortalFormat.values.asNameMap()[json['format']];
+    if (format == null) return null;
+    final userAgent = json['userAgent'];
+    return SubscriptionVariant(
+      id: id,
+      format: format,
+      userAgent: userAgent is String ? userAgent : '',
+      serverCount: (json['serverCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is SubscriptionVariant &&
+      other.id == id &&
+      other.format == format &&
+      other.userAgent == userAgent &&
+      other.serverCount == serverCount;
+
+  /// The same variant with a freshly counted [count] of runnable servers.
+  SubscriptionVariant copyWithServerCount(int count) => SubscriptionVariant(
+    id: id,
+    format: format,
+    userAgent: userAgent,
+    serverCount: count,
+  );
+
+  @override
+  int get hashCode => Object.hash(id, format, userAgent, serverCount);
+
+  @override
+  String toString() =>
+      'SubscriptionVariant(${format.name} via $userAgent, $serverCount servers)';
+}
+
 @freezed
 abstract class Profile with _$Profile {
   const factory Profile({
@@ -104,6 +199,11 @@ abstract class Profile with _$Profile {
 
     /// Whether downloads carry the device id headers a panel binds by.
     @Default(true) bool sendDeviceHeaders,
+
+    /// The distinct Simple-mode configs this URL serves, each pinned to the
+    /// exact user-agent that produced it. A legacy pre-080 profile has none:
+    /// its user-agent was never recorded and must not be invented.
+    @Default([]) List<SubscriptionVariant> subscriptionVariants,
   }) = _Profile;
 
   factory Profile.fromJson(Map<String, Object?> json) =>
@@ -163,13 +263,19 @@ extension ProfilesExt on List<Profile> {
 }
 
 extension ProfileExtension on Profile {
+  /// A test seam for the optional metadata probe; subscription downloads and
+  /// validation are still exercised without contacting a real panel.
+  @visibleForTesting
+  static Future<PanelSubscription?> Function(String, Map<String, String>)?
+  panelProbeForTesting;
+
   /// The name a person reads: the panel's title without its status sentence.
   ///
   /// Panels pack `portal-connect Статус Active 163.76 GiB | 0` into the title header, and
   /// that becomes the profile's label; showing it whole made the header and the card look
   /// broken. One getter cleans it for every screen at once.
   String get realLabel =>
-      label.takeFirstValid([headers.displayName, defaultLabel]);
+      headers.displayName.takeFirstValid([label, defaultLabel]);
 
   String get defaultLabel => url.webUri?.host ?? id.toString();
 
@@ -231,6 +337,7 @@ extension ProfileExtension on Profile {
   Future<Profile> update({
     required ValidateConfig validate,
     SubscriptionFetch? fetch,
+
     /// The same link, asked without any conversion on the way: the second core's probe has
     /// to see the body the panel sent, not the body the engine was handed.
     SubscriptionFetch? probeFetch,
@@ -258,6 +365,29 @@ extension ProfileExtension on Profile {
     } catch (error, trace) {
       firstError = error;
       firstTrace = trace;
+    }
+    // The panel may refuse a device it does not know: the same link is asked once more
+    // without the device headers before any fallback host is tried. The owner wants the
+    // device id by default; when the panel will not serve one, the link is asked without it.
+    if (sent.isNotEmpty) {
+      try {
+        return await _updateFrom(
+          url,
+          validate,
+          fetch,
+          const <String, String>{},
+          downloadTimeoutDuration,
+          isCurrent,
+          probeFetch ?? fetch,
+        );
+      } on ProfileUpdateSupersededException {
+        rethrow;
+      } catch (error) {
+        commonPrint.log(
+          'subscription without device headers also failed: ${compactError(error)}',
+          logLevel: LogLevel.warning,
+        );
+      }
     }
     final fallbacks = headers.fallbackUrlsOf(Uri.tryParse(url) ?? Uri());
     if (fallbacks.isEmpty) {
@@ -320,10 +450,24 @@ extension ProfileExtension on Profile {
       );
       rethrow;
     }
-    // The same link answers differently per client, so the second format is asked for
+    final status = response.statusCode ?? 0;
+    if (status < 200 || status >= 300) {
+      portalFeeds.note(PortalFeed.engine, ok: false, reason: 'http $status');
+      throw FormatException('Subscription HTTP $status');
+    }
+    // The same link answers differently per client, so the Simple variants are asked for
     // separately. A failure here must not fail the profile: the panel may simply not
     // serve one, and that is a red light, not an error.
-    final xray = await _fetchXrayBody(url, probeFetch, timeout);
+    // A profile imported before variant metadata existed keeps its original
+    // update path. The saved body reveals its format, not the exact client UA
+    // that produced it; neither invent an agent nor disable its Xray refresh.
+    final legacy = lastUpdateDate != null && subscriptionVariants.isEmpty;
+    final variants = legacy
+        ? const <_SimpleVariantBody>[]
+        : await _fetchSimpleVariants(url, probeFetch, timeout, headers);
+    final legacyXray = legacy
+        ? await _fetchLegacyXrayBody(url, probeFetch, timeout, headers)
+        : null;
     final disposition = response.headers.value('content-disposition');
     final userinfo = response.headers.value('subscription-userinfo');
     final providerHeaders = providerHeadersOf(response.headers.map);
@@ -339,30 +483,37 @@ extension ProfileExtension on Profile {
       if (!entry.value.startsWith('base64:')) continue;
       final decoded = _decodeProviderBase64(entry.value);
       if (decoded != null) {
-        commonPrint.log('sub header ${entry.key} decoded: ${decoded.length} chars');
+        commonPrint.log(
+          'sub header ${entry.key} decoded: ${decoded.length} chars',
+        );
       }
     }
     // The panel names its servers behind its own API, so the same link is asked once for the
     // names. A failure here is normal (a panel without that endpoint) and changes nothing.
-    unawaited(_probePanelNames(url));
-    final statusOk = (response.statusCode ?? 0) >= 200 && (response.statusCode ?? 0) < 300;
+    unawaited((panelProbeForTesting ?? _probePanelNames)(url, headers));
+    final statusOk =
+        (response.statusCode ?? 0) >= 200 && (response.statusCode ?? 0) < 300;
     try {
-      final saved = await copyWith(
-        label: label.takeFirstValid([
-          ProviderHeaders(providerHeaders).title,
-          getFileNameForDisposition(disposition),
-          defaultLabel,
-        ]),
-        subscriptionInfo: SubscriptionInfo.formHString(userinfo),
-        providerHeaders: providerHeaders,
-        autoUpdateDuration:
-            ProviderHeaders(providerHeaders).updateInterval ?? autoUpdateDuration,
-      ).saveFile(
-        await decompressDownload(response.data ?? Uint8List(0)),
-        validate: _guardEmptyBody(validate),
-        isCurrent: isCurrent,
-        xrayBody: xray,
-      );
+      final saved =
+          await copyWith(
+            label: label.takeFirstValid([
+              ProviderHeaders(providerHeaders).title,
+              getFileNameForDisposition(disposition),
+              defaultLabel,
+            ]),
+            subscriptionInfo: SubscriptionInfo.formHString(userinfo),
+            providerHeaders: providerHeaders,
+            autoUpdateDuration:
+                ProviderHeaders(providerHeaders).updateInterval ??
+                autoUpdateDuration,
+          ).saveFile(
+            await decompressDownload(response.data ?? Uint8List(0)),
+            validate: _guardEmptyBody(validate),
+            isCurrent: isCurrent,
+            xrayBody: legacy ? legacyXray : _primaryXrayBody(variants),
+            variants: [for (final item in variants) (item.variant, item.body)],
+            requireNodes: true,
+          );
       // The save is the engine feed's own verdict: the body parsed, the core accepted it and
       // the file was published. A refusal below is the other half of the same judgement.
       portalFeeds.note(
@@ -392,39 +543,245 @@ extension ProfileExtension on Profile {
   }
 
   /// The publishing rename is sync, so nothing runs between [isCurrent] and it.
+  ///
+  /// [xrayBody] is the primary Simple (xray) document, kept at the `.xray.txt`
+  /// sibling the Simple portal reads. [variants] carry every discovered Simple
+  /// variant — the primary included — each with its own saved file; a variant
+  /// whose body is null was not answered on this refresh and keeps its saved
+  /// file and its place in [Profile.subscriptionVariants].
   Future<Profile> saveFile(
     Uint8List bytes, {
     required ValidateConfig validate,
     bool Function()? isCurrent,
     Uint8List? xrayBody,
+    List<(SubscriptionVariant, Uint8List?)> variants = const [],
+    void Function()? onUnchanged,
+    bool requireNodes = false,
   }) async {
     final target = await _getFile(false);
-    // The engine never reveals addresses, so remember them while the body is here: this is
-    // what lets the server row time a TCP handshake later, with no engine involved.
-    final endpoints = parseProxyEndpoints(
-      utf8.decode(bytes, allowMalformed: true),
-    );
-    unawaited(saveProxyEndpoints(target.path, endpoints));
     final staging = File('${target.path}.$uniqueId.tmp');
+    final stagedXray = File('${target.path}.xray.txt.$uniqueId.tmp');
+    final stagedEndpoints = File('${target.path}.endpoints.json.$uniqueId.tmp');
+    // Every changed non-primary variant is staged here and published in the
+    // same journal transaction as the main file, `.xray.txt` and
+    // `.endpoints.json`, so a crash or a failed install restores the whole
+    // generation together instead of leaving a mixed one.
+    final variantWrites = <_StagedVariant>[];
+    final changedVariantMembers = <String>{};
     try {
+      await target.parent.create(recursive: true);
+      // Existing Windows service ACLs must be checked on the device before
+      // restricting live files. POSIX/Android profile files are app-private.
+      if (!Platform.isWindows) {
+        await secureProfilePrivatePath(target.parent.path, directory: true);
+      }
       await staging.safeWriteAsBytes(bytes);
+      if (!Platform.isWindows) {
+        await secureProfilePrivatePath(staging.path, directory: false);
+      }
       final message = await validate(staging.path, ageSecretKey);
       if (message.isNotEmpty) {
         throw MessageException(message);
       }
+      final accepted = await staging.readAsBytes();
+      if (requireNodes && !hasRefreshNodes(accepted)) {
+        throw const FormatException('Subscription has no provable nodes');
+      }
+      final sibling = File('${target.path}.xray.txt');
+      final newXray = _usableXrayBody(xrayBody) ? xrayBody : null;
+      final xrayChanged =
+          newXray != null &&
+          (!await sibling.exists() ||
+              !_sameBytes(await sibling.readAsBytes(), newXray));
+      final mainChanged =
+          !await target.exists() ||
+          !_sameBytes(await target.readAsBytes(), accepted);
+      for (final (variant, body) in variants) {
+        if (body == null || variant.id == primaryXrayVariantId) continue;
+        final live = File(_variantFilePath(target.path, variant));
+        if (!await live.exists() ||
+            !_sameBytes(await live.readAsBytes(), body)) {
+          final staged = File('${live.path}.$uniqueId.tmp');
+          await staged.create();
+          if (!Platform.isWindows) {
+            await secureProfilePrivatePath(staged.path, directory: false);
+          }
+          await staged.writeAsBytes(body, flush: true);
+          variantWrites.add(_StagedVariant(body, live, staged));
+          changedVariantMembers.add(rollbackVariantMemberName(variant.id));
+        }
+      }
+      if (!mainChanged && !xrayChanged && variantWrites.isEmpty) {
+        await _quarantine(staging);
+        onUnchanged?.call();
+        return this;
+      }
+      final endpoints = parseProxyEndpoints(
+        utf8.decode(accepted, allowMalformed: true),
+      );
+      final cache = File('${target.path}.endpoints.json');
+      await stagedEndpoints.safeWriteAsString(
+        jsonEncode({
+          for (final entry in endpoints.entries)
+            entry.key: entry.value.toJson(),
+        }),
+      );
+      if (!Platform.isWindows) {
+        await secureProfilePrivatePath(stagedEndpoints.path, directory: false);
+      }
+      if (xrayChanged) {
+        await stagedXray.safeWriteAsBytes(newXray);
+        if (!Platform.isWindows) {
+          await secureProfilePrivatePath(stagedXray.path, directory: false);
+        }
+      }
       if (isCurrent != null && !isCurrent()) {
         throw const ProfileUpdateSupersededException();
       }
-      staging.renameSync(target.path);
-      // Only a body that parsed replaces the one on disk. A panel that answers 200 with an
-      // error page, or a list that decodes to nothing, must never cost the owner a working
-      // subscription: the lights go dim, the old file stays.
-      await _saveXraySibling(target, xrayBody);
+      if (await hasProfileRestoreIntent(target.path)) {
+        throw StateError('pending restore must recover before refresh');
+      }
+      // Retain the outgoing generation only if the core actually connected
+      // with these exact bytes. A later unverified refresh must not replace the
+      // last known-working rollback target.
+      final connectedAt = await readLiveWorking(target.path, this);
+      if (connectedAt != null ||
+          await hasLiveConfigWorking(target.path, this)) {
+        final nextMain = mainChanged ? accepted : await target.readAsBytes();
+        final nextXray = xrayChanged
+            ? newXray
+            : await sibling.exists()
+            ? await sibling.readAsBytes()
+            : null;
+        final nextVariants = await liveRollbackVariants(target.path);
+        for (final (variant, body) in variants) {
+          if (variant.id != primaryXrayVariantId && body != null) {
+            nextVariants[variant.id] = body;
+          }
+        }
+        final nextEndpoints = (mainChanged || xrayChanged)
+            ? await stagedEndpoints.readAsBytes()
+            : await cache.exists()
+            ? await cache.readAsBytes()
+            : null;
+        final nextFiles = (
+          main: nextMain,
+          xray: nextXray,
+          endpoints: nextEndpoints,
+        );
+        final changedMembers = <String>{
+          if (mainChanged) 'main',
+          if (xrayChanged) 'xray',
+          ...changedVariantMembers,
+        };
+        final configMembers = <String, String>{
+          'network:mihomo': 'main',
+          'simple:xray:legacy': 'xray',
+          'simple:wireguard:legacy': 'main',
+          'simple:amneziawg:legacy': 'main',
+          for (final variant in subscriptionVariants)
+            'simple:${variant.format.name}:${variant.id}':
+                variant.id == primaryXrayVariantId
+                ? 'xray'
+                : rollbackVariantMemberName(variant.id),
+        };
+        for (final entry in configMembers.entries) {
+          if (!changedMembers.contains(entry.value) ||
+              !await readLiveConfigWorking(
+                target.path,
+                entry.key,
+                entry.value,
+              )) {
+            continue;
+          }
+          await snapshotProfileRollback(
+            this,
+            target.path,
+            nextFiles: nextFiles,
+            nextVariants: nextVariants,
+            configKey: entry.key,
+            configMember: entry.value,
+          );
+        }
+        // Keep the sealed, core-confirmed previous revision while newer
+        // revisions are tested. A subsequent refresh must not block the owner
+        // or rotate away an unconsumed Restore target.
+        if (!await hasPendingConfigRestore(target.path)) {
+          await snapshotProfileRollback(
+            this,
+            target.path,
+            connectedAt: connectedAt,
+            nextFiles: nextFiles,
+            nextVariants: nextVariants,
+          );
+        }
+      }
+      await RefreshGeneration.publish(target.path, [
+        if (mainChanged) (live: target.path, staged: staging.path),
+        if (xrayChanged) (live: sibling.path, staged: stagedXray.path),
+        if (mainChanged || xrayChanged)
+          (live: cache.path, staged: stagedEndpoints.path),
+        for (final write in variantWrites)
+          (live: write.live.path, staged: write.staged.path),
+      ]);
     } catch (_) {
-      await staging.safeDelete();
+      for (final file in [
+        staging,
+        stagedXray,
+        stagedEndpoints,
+        for (final write in variantWrites) write.staged,
+      ]) {
+        await _quarantine(file);
+      }
       rethrow;
     }
-    return copyWith(lastUpdateDate: DateTime.now());
+    for (final file in [
+      staging,
+      stagedXray,
+      stagedEndpoints,
+      for (final write in variantWrites) write.staged,
+    ]) {
+      await _quarantine(file);
+    }
+    final now = DateTime.now();
+    return copyWith(
+      lastUpdateDate: now == lastUpdateDate
+          ? now.add(const Duration(microseconds: 1))
+          : now,
+      subscriptionVariants: [for (final (variant, _) in variants) variant],
+    );
+  }
+
+  /// The saved file a variant's body lives in: the primary xray variant keeps
+  /// the `.xray.txt` name the Simple portal already reads, every other variant
+  /// gets its own `.simple.<id>.txt` sibling.
+  static String _variantFilePath(String base, SubscriptionVariant variant) =>
+      variant.id == primaryXrayVariantId
+      ? '$base.xray.txt'
+      : '$base.simple.${variant.id}.txt';
+
+  static bool _sameBytes(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static Future<void> _quarantine(File file) async {
+    try {
+      if (await file.exists()) {
+        final retained = Directory(
+          '${file.parent.parent.path}/refresh_quarantine',
+        );
+        await retained.create(recursive: true);
+        await file.rename(
+          '${retained.path}/${file.uri.pathSegments.last}.${DateTime.now().microsecondsSinceEpoch}',
+        );
+      }
+    } on FileSystemException {
+      // The staging file remains available for inspection; it is never removed.
+    }
   }
 
   /// Whether [body] is something the second core could actually run.
@@ -435,25 +792,32 @@ extension ProfileExtension on Profile {
   static bool _usableXrayBody(Uint8List? body) {
     if (body == null || body.isEmpty) return false;
     final text = utf8.decode(body, allowMalformed: true);
-    if (decodeClientConfig(text) != null) return true;
-    return parseShareLinks(text).isNotEmpty;
+    return parseShareLinks(text).isNotEmpty ||
+        parseXraySubscription(
+          text,
+        ).any((server) => server.address.isNotEmpty && server.port > 0);
   }
-
 
   /// Asks the panel's own API for the names it gives its servers, and logs what arrives.
   ///
   /// This is how the panel's own clients do it: same link, client identified by the user
   /// agent, JSON back. A failure changes nothing — the app still has its nodes.
-  static Future<PanelSubscription?> _probePanelNames(String subscriptionUrl) async {
+  static Future<PanelSubscription?> _probePanelNames(
+    String subscriptionUrl,
+    Map<String, String> headers,
+  ) async {
     try {
       final api = PanelApi(
         subscriptionUrl: subscriptionUrl,
         get: (url, headers) async {
-          final response = await request.getTextResponseForUrl(url, headers: headers);
+          final response = await request.getTextResponseForUrl(
+            url,
+            headers: headers,
+          );
           return response.data;
         },
       );
-      final panel = await api.fetch();
+      final panel = await api.fetch(headers: headers);
       if (panel == null) {
         commonPrint.log('panel resolve: no json at ${api.endpoint}');
         return null;
@@ -467,19 +831,6 @@ extension ProfileExtension on Profile {
       commonPrint.log('panel resolve failed: ${compactError(error)}');
       return null;
     }
-  }
-  /// The second core's body lives beside the profile, named after it.
-  ///
-  /// It is a sibling rather than a field in the profile record because it is a large
-  /// blob that only the Xray path reads; the record stays small enough to keep in memory.
-  Future<void> _saveXraySibling(File profileFile, Uint8List? body) async {
-    final sibling = File('${profileFile.path}.xray.txt');
-    if (!_usableXrayBody(body)) {
-      // Nothing usable arrived. The old body is kept: a subscription that worked five
-      // minutes ago beats an empty file, and the lights already say what is missing.
-      return;
-    }
-    await sibling.safeWriteAsBytes(body!);
   }
 
   /// True when this profile has a body for the second core, without reading it whole.
@@ -497,6 +848,7 @@ extension ProfileExtension on Profile {
 
   Future<String> get _xraySiblingPath async =>
       '${await appPath.getProfilePath(id.toString())}.xray.txt';
+
   /// Refuses to hand an empty download to the validator, which would otherwise accept a
   /// file that has nothing in it and replace a working config with a blank one.
   static ValidateConfig _guardEmptyBody(ValidateConfig validate) {
@@ -509,62 +861,144 @@ extension ProfileExtension on Profile {
     };
   }
 
-  /// Asks the same link for the second core's format.
+  /// The id of the primary Simple variant: its body is the `.xray.txt` the
+  /// Simple portal already reads.
+  static const primaryXrayVariantId = 'xray-0';
+
+  /// The saved body of one discovered Simple variant, or null when absent.
+  Future<String?> readVariantFormat(SubscriptionVariant variant) async {
+    final file = File(
+      _variantFilePath(await appPath.getProfilePath(id.toString()), variant),
+    );
+    if (!await file.exists()) return null;
+    return file.readAsString();
+  }
+
+  /// The Simple (xray) variant a chosen [variantId] names, or the most
+  /// runnable variant when there is no explicit choice ([variantId] null).
   ///
-  /// Which client name a panel accepts is its decision, and it answers 502 to the rest, so
-  /// the candidates are asked in turn until one returns nodes. The first success wins and
-  /// the rest are not tried, which keeps a working panel to a single extra request.
-  Future<Uint8List?> _fetchXrayBody(
+  /// A manually chosen id that no longer exists resolves to null — the choice
+  /// is never silently replaced by another variant. Resolving always stays
+  /// within this one profile; another profile's variants are never borrowed.
+  SubscriptionVariant? simpleVariantFor(
+    String? variantId, {
+    SimplePortalFormat format = SimplePortalFormat.xray,
+  }) {
+    final candidates = subscriptionVariants
+        .where((variant) => variant.format == format)
+        .toList();
+    if (candidates.isEmpty) return null;
+    if (variantId != null) {
+      for (final variant in candidates) {
+        if (variant.id == variantId) return variant;
+      }
+      return null;
+    }
+    var best = candidates.first;
+    for (final variant in candidates.skip(1)) {
+      if (variant.serverCount > best.serverCount) best = variant;
+    }
+    return best;
+  }
+
+  /// The first-import default across every runnable Simple protocol. A later
+  /// manual choice is stored in the slot and is never replaced by this ranking.
+  SubscriptionVariant? bestSimpleVariant() {
+    final candidates = subscriptionVariants.where(
+      (variant) => variant.serverCount > 0,
+    );
+    SubscriptionVariant? best;
+    for (final variant in candidates) {
+      if (best == null || variant.serverCount > best.serverCount) {
+        best = variant;
+      }
+    }
+    return best;
+  }
+
+  /// Asks the same link for every Simple-mode variant it serves.
+  ///
+  /// On the first import (a fresh profile with no saved variants) every
+  /// supported client name is asked once and each distinct usable answer
+  /// becomes a variant, pinned to the exact name that produced it. On every
+  /// later refresh only the saved names are asked — one request each, no
+  /// sweep. A failed, empty or malformed answer preserves the variant and its
+  /// live body.
+  Future<List<_SimpleVariantBody>> _fetchSimpleVariants(
     String url,
     SubscriptionFetch fetch,
     Duration timeout,
+    Map<String, String> deviceHeaders,
+  ) async {
+    if (subscriptionVariants.isNotEmpty) {
+      final results = await _refreshSavedVariants(
+        url,
+        fetch,
+        timeout,
+        deviceHeaders,
+      );
+      _noteXray(results);
+      return results;
+    }
+    final results = await _discoverVariants(url, fetch, timeout, deviceHeaders);
+    _noteXray(results);
+    return results;
+  }
+
+  // Only pre-080 subscriptions use this historical flow. Their chosen UA was
+  // never persisted, so preserve the old retry/notes behavior on refresh and
+  // leave subscriptionVariants empty; new imports use pinned variants above.
+  static final _legacyNotesAgents = <String, String>{};
+
+  Future<Uint8List?> _fetchLegacyXrayBody(
+    String url,
+    SubscriptionFetch fetch,
+    Duration timeout,
+    Map<String, String> deviceHeaders,
   ) async {
     var note = 'no client name was answered';
-    // A body that parses is not yet the best body: the panel writes its note for a server
-    // («Максимальная скорость») only for some client names, and the same list without notes
-    // parses exactly as well. The first parsable answer is kept, and the search continues
-    // while it carries no notes, so the list the owner sees is the one with the panel's own
-    // words under the names.
     Uint8List? withoutNotes;
-    // The name that carried the notes last time is asked first: a panel answers the same way
-    // for the same client, and this saves the extra requests on every update.
+    final host = Uri.tryParse(url)?.host ?? '';
+    final remembered = _legacyNotesAgents[host];
     final agents = [
-      if (_agentWithNotes(url) case final remembered?)
-        remembered,
-      ...xrayUserAgentCandidates.where((agent) => agent != _agentWithNotes(url)),
+      ?remembered,
+      ...xrayUserAgentCandidates.where((agent) => agent != remembered),
     ];
     for (final agent in agents) {
       try {
         final response = await fetch(
           url,
           timeout: timeout,
-          headers: {'User-Agent': agent},
+          headers: {...deviceHeaders, 'User-Agent': agent},
         );
-        // The panel compresses its answer and says so; a body read as raw bytes is not
-        // decoded by the client on the way in, so a gzip stream reached the parser as
-        // garbage and every candidate looked like "no format". Decode it here, where the
-        // header is still known.
+        final status = response.statusCode ?? 0;
+        if (status < 200 || status >= 300) {
+          note = 'http $status';
+          continue;
+        }
         final raw = response.data;
-        final body = raw == null ? null : _decodedBody(raw, response.headers.value('content-encoding'));
-        final text = body == null ? '' : utf8.decode(body, allowMalformed: true);
+        final body = raw == null
+            ? null
+            : _decodedBody(raw, response.headers.value('content-encoding'));
+        final text = body == null
+            ? ''
+            : utf8.decode(body, allowMalformed: true);
         final format = detectFormat(text);
-        final servers = format == SubscriptionFormat.xray ? _serverCountOf(text) : 0;
-        note = 'http ${response.statusCode} '
-            '${format?.name ?? 'no format'} '
+        final servers = body != null && format == SubscriptionFormat.xray
+            ? _xrayServerCount(body)
+            : 0;
+        note =
+            'http $status ${format?.name ?? 'no format'} '
             '${servers == 0 ? 'no servers' : '$servers servers'}';
         commonPrint.log(
-          'xray probe [$agent]: http=${response.statusCode} '
-          'bytes=${body?.length ?? 0} format=${format?.name ?? 'none'} '
-          'servers=$servers '
+          'xray probe [$agent]: http=$status bytes=${body?.length ?? 0} '
+          'format=${format?.name ?? 'none'} servers=$servers '
           'ct=${response.headers.value('content-type')} '
-          'ce=${response.headers.value('content-encoding')} '
-          'head=${text.length > 120 ? text.substring(0, 120).replaceAll('\n', ' ') : text}',
+          'ce=${response.headers.value('content-encoding')}',
         );
-        // The right shape is not yet an answer: a config with nothing to run is the "zero
-        // servers" case, and the simple portal has nothing to start with it.
         if (body != null && format == SubscriptionFormat.xray && servers > 0) {
-          if (_hasDescriptions(text)) {
-            _rememberAgentWithNotes(url, agent);
+          if (parseXraySubscription(text).any((server) => server.described)) {
+            _legacyNotesAgents[host] = agent;
             portalFeeds.note(PortalFeed.xray, ok: true);
             return body;
           }
@@ -576,30 +1010,308 @@ extension ProfileExtension on Profile {
       }
     }
     if (withoutNotes != null) {
-      // Notes were not served to any client name that answered: the list is still the panel's
-      // list, so it is used, and the rows simply have no comment under the name.
       portalFeeds.note(PortalFeed.xray, ok: true);
       return withoutNotes;
     }
-    // Every client name was asked and none answered with nodes: that is one failed attempt
-    // at this feed, and the second core's mode keeps its own count of them.
     portalFeeds.note(PortalFeed.xray, ok: false, reason: note);
     return null;
   }
 
-  /// How many servers a body of the second core's format actually holds.
+  /// Records one xray-feed attempt from the discovery or refresh results.
+  static void _noteXray(List<_SimpleVariantBody> results) {
+    final answered = results.any(
+      (item) =>
+          item.variant.format == SimplePortalFormat.xray && item.body != null,
+    );
+    portalFeeds.note(
+      PortalFeed.xray,
+      ok: answered,
+      reason: answered ? '' : 'no client name was answered',
+    );
+  }
+
+  /// Sweeps the supported client names once and keeps one variant per distinct
+  /// answer. Two names that answer with the same runnable document collapse into
+  /// one variant — a difference only in the display-only `meta` block does not
+  /// count — while any difference in credentials, transport or options keeps the
+  /// answers apart, so nothing runnable is ever folded into another config.
+  Future<List<_SimpleVariantBody>> _discoverVariants(
+    String url,
+    SubscriptionFetch fetch,
+    Duration timeout,
+    Map<String, String> deviceHeaders,
+  ) async {
+    final byBody = <String, _SimpleVariantBody>{};
+    for (final agent in xrayUserAgentCandidates) {
+      final answer = await _trySimpleAnswer(
+        url,
+        fetch,
+        timeout,
+        deviceHeaders,
+        agent,
+      );
+      if (answer == null) continue;
+      final key = _variantKey(answer.format, answer.body);
+      final found = _SimpleVariantBody(
+        variant: SubscriptionVariant(
+          id: '',
+          format: answer.format,
+          userAgent: agent,
+          serverCount: answer.serverCount,
+        ),
+        body: answer.body,
+      );
+      final existing = byBody[key];
+      byBody[key] = existing == null
+          ? found
+          : _mergeCosmeticDuplicate(existing, found);
+    }
+    final ordinals = <SimplePortalFormat, int>{};
+    return [
+      for (final item in byBody.values)
+        _SimpleVariantBody(
+          variant: SubscriptionVariant(
+            id:
+                '${item.variant.format.name}-'
+                '${ordinals.update(item.variant.format, (value) => value + 1, ifAbsent: () => 0)}',
+            format: item.variant.format,
+            userAgent: item.variant.userAgent,
+            serverCount: item.variant.serverCount,
+          ),
+          body: item.body,
+        ),
+    ];
+  }
+
+  /// Refreshes each saved variant with only its pinned agent. A variant the
+  /// panel no longer answers is kept, with its saved body untouched.
+  Future<List<_SimpleVariantBody>> _refreshSavedVariants(
+    String url,
+    SubscriptionFetch fetch,
+    Duration timeout,
+    Map<String, String> deviceHeaders,
+  ) async {
+    final refreshed = <_SimpleVariantBody>[];
+    for (final variant in subscriptionVariants) {
+      final answer = await _trySimpleAnswer(
+        url,
+        fetch,
+        timeout,
+        deviceHeaders,
+        variant.userAgent,
+      );
+      refreshed.add(
+        answer == null || answer.format != variant.format
+            ? _SimpleVariantBody(variant: variant)
+            : _SimpleVariantBody(
+                variant: variant.copyWithServerCount(answer.serverCount),
+                body: answer.body,
+              ),
+      );
+    }
+    return refreshed;
+  }
+
+  /// One download for [agent], accepted only as a runnable Simple document.
+  /// WireGuard INI is converted to the core's existing YAML representation.
+  Future<_ParsedSimpleBody?> _trySimpleAnswer(
+    String url,
+    SubscriptionFetch fetch,
+    Duration timeout,
+    Map<String, String> deviceHeaders,
+    String agent,
+  ) async {
+    try {
+      final response = await fetch(
+        url,
+        timeout: timeout,
+        headers: {...deviceHeaders, 'User-Agent': agent},
+      );
+      final status = response.statusCode ?? 0;
+      if (status < 200 || status >= 300) {
+        commonPrint.log('simple probe [$agent]: http $status');
+        return null;
+      }
+      final raw = response.data;
+      final body = raw == null
+          ? null
+          : _decodedBody(raw, response.headers.value('content-encoding'));
+      final text = body == null ? '' : utf8.decode(body, allowMalformed: true);
+      final parsed = body == null ? null : _parseSimpleBody(body, text);
+      commonPrint.log(
+        'simple probe [$agent]: http=$status bytes=${body?.length ?? 0} '
+        'format=${parsed?.format.name ?? 'none'} '
+        'servers=${parsed?.serverCount ?? 0}',
+      );
+      return parsed;
+    } catch (error) {
+      commonPrint.log('simple probe [$agent]: ${compactError(error)}');
+    }
+    return null;
+  }
+
+  static _ParsedSimpleBody? _parseSimpleBody(Uint8List body, String text) {
+    if (detectFormat(text) == SubscriptionFormat.xray) {
+      final count = _xrayServerCount(body);
+      if (count > 0) {
+        return _ParsedSimpleBody(SimplePortalFormat.xray, body, count);
+      }
+    }
+    try {
+      final yaml = wireGuardSubscriptionYaml(text) ?? text;
+      final health = wireGuardHealth(yaml);
+      if (!health.usable) return null;
+      final proxies = (loadYaml(yaml) as Map)['proxies'] as List;
+      final amnezia = proxies.any(
+        (node) => node is Map && node['amnezia-wg-option'] != null,
+      );
+      return _ParsedSimpleBody(
+        amnezia ? SimplePortalFormat.amneziawg : SimplePortalFormat.wireguard,
+        Uint8List.fromList(utf8.encode(yaml)),
+        health.serverCount,
+      );
+    } on FormatException {
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The body of the first xray variant, the one `.xray.txt` stores.
+  static Uint8List? _primaryXrayBody(List<_SimpleVariantBody> variants) {
+    for (final item in variants) {
+      if (item.variant.format == SimplePortalFormat.xray && item.body != null) {
+        return item.body;
+      }
+    }
+    return null;
+  }
+
+  /// How many runnable servers a Simple body actually holds. A link list and a
+  /// ready client config are both read; either counts, never both.
+  static int _xrayServerCount(Uint8List body) {
+    final text = utf8.decode(body, allowMalformed: true);
+    final servers = parseXraySubscription(text);
+    if (servers.isNotEmpty) return servers.length;
+    return parseShareLinks(text).length;
+  }
+
+  /// The identity of a variant body: what the core would actually run.
   ///
-  /// Two shapes are accepted and they parse differently: a list of share links, and a panel's
-  /// ready client config (one, or an array of them). Counting both here is what makes "zero
-  /// servers" a fact rather than a guess.
-  /// The client name that answered this host with the panel's notes, if one did before.
-  static final _notesAgents = <String, String>{};
+  /// An Xray client config is compared canonically — `meta` dropped, object
+  /// keys sorted, list order kept — because `meta` only feeds the display line:
+  /// the parser reads `serverDescription`/`serverFlag` there, and the document
+  /// handed to the engine drops the key, so two bodies differing only in it run
+  /// the same servers. Every other key, credentials and transport included,
+  /// stays. A share-link list, or any body that is not a JSON config, keeps byte
+  /// identity, and so does every WireGuard/AmneziaWG YAML body.
+  static String _variantKey(SimplePortalFormat format, Uint8List body) {
+    if (format == SimplePortalFormat.xray) {
+      final canonical = _canonicalXrayBody(body);
+      if (canonical != null) return '${format.name}:json:$canonical';
+    }
+    return '${format.name}:bytes:${base64Encode(body)}';
+  }
 
-  static String? _agentWithNotes(String url) =>
-      _notesAgents[Uri.tryParse(url)?.host ?? ''];
+  static String? _canonicalXrayBody(Uint8List body) {
+    try {
+      final decoded = jsonDecode(utf8.decode(body));
+      final items = decoded is List ? decoded : [decoded];
+      if (items.isEmpty || items.any((item) => item is! Map)) return null;
+      return jsonEncode([
+        for (final item in items) _canonicalXrayConfig(item as Map),
+      ]);
+    } catch (_) {
+      return null;
+    }
+  }
 
-  static void _rememberAgentWithNotes(String url, String agent) {
-    _notesAgents[Uri.tryParse(url)?.host ?? ''] = agent;
+  /// One config with the display-only `meta` removed. Nested objects keep their
+  /// own `meta` (only the top-level block is cosmetic), list order is preserved,
+  /// and object keys are sorted so key order alone never splits a document.
+  static Map<String, Object?> _canonicalXrayConfig(Map item) {
+    final entries = <MapEntry<String, Object?>>[
+      for (final entry in item.entries)
+        if (entry.key != 'meta')
+          MapEntry<String, Object?>('${entry.key}', _canonicalJson(entry.value)),
+    ]..sort((a, b) => a.key.compareTo(b.key));
+    return Map<String, Object?>.fromEntries(entries);
+  }
+
+  static Object? _canonicalJson(Object? value) {
+    if (value is Map) {
+      final entries = <MapEntry<String, Object?>>[
+        for (final entry in value.entries)
+          MapEntry<String, Object?>(
+            '${entry.key}',
+            _canonicalJson(entry.value),
+          ),
+      ]..sort((a, b) => a.key.compareTo(b.key));
+      return Map<String, Object?>.fromEntries(entries);
+    }
+    if (value is List) return [for (final item in value) _canonicalJson(item)];
+    return value;
+  }
+
+  /// The one variant two runnable-identical answers become. The first answer's
+  /// variant identity and place are kept; a body carrying the panel's
+  /// description wins, because that is the line the owner reads, and the
+  /// user-agent pinned to that body travels with it.
+  static _SimpleVariantBody _mergeCosmeticDuplicate(
+    _SimpleVariantBody a,
+    _SimpleVariantBody b,
+  ) {
+    final preferOther =
+        b.body != null &&
+        (a.body == null ||
+            (!_hasXrayNotes(a.body) && _hasXrayNotes(b.body)) ||
+            (!_hasDisplayMeta(a.body) && _hasDisplayMeta(b.body)));
+    final owner = preferOther ? b : a;
+    return _SimpleVariantBody(
+      variant: SubscriptionVariant(
+        id: a.variant.id,
+        format: a.variant.format,
+        userAgent: owner.body != null
+            ? owner.variant.userAgent
+            : a.variant.userAgent,
+        serverCount: owner.body != null
+            ? owner.variant.serverCount
+            : a.variant.serverCount,
+      ),
+      body: owner.body ?? a.body,
+    );
+  }
+
+  /// True when the body carries the panel's own description for a server.
+  static bool _hasXrayNotes(Uint8List? body) {
+    if (body == null) return false;
+    try {
+      return parseXraySubscription(
+        utf8.decode(body, allowMalformed: true),
+      ).any((server) => server.described);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// True when the body carries a display-only `meta` block with content (the
+  /// flag/description line). When two answers describe the same servers, the one
+  /// still carrying those fields is the richer body to keep.
+  static bool _hasDisplayMeta(Uint8List? body) {
+    if (body == null) return false;
+    try {
+      final decoded = jsonDecode(utf8.decode(body));
+      final items = decoded is List ? decoded : [decoded];
+      return items.any((item) {
+        if (item is! Map) return false;
+        final meta = item['meta'];
+        if (meta is! Map) return false;
+        return '${meta['serverDescription'] ?? ''}'.trim().isNotEmpty ||
+            '${meta['serverFlag'] ?? ''}'.trim().isNotEmpty;
+      });
+    } catch (_) {
+      return false;
+    }
   }
 
   /// The body with the compression the panel declared applied to it.
@@ -621,13 +1333,33 @@ extension ProfileExtension on Profile {
     }
     return body;
   }
+}
 
-  /// True when the panel wrote its own note for at least one server of this body.
-  static bool _hasDescriptions(String body) =>
-      parseXraySubscription(body).any((server) => server.described);
+/// A discovered or refreshed Simple variant and, when the panel answered, its
+/// decoded body. A null body means the variant was not answered this pass and
+/// its saved file is preserved.
+class _SimpleVariantBody {
+  const _SimpleVariantBody({required this.variant, this.body});
 
-  static int _serverCountOf(String body) =>
-      parseShareLinks(body).length + parseXraySubscription(body).length;
+  final SubscriptionVariant variant;
+  final Uint8List? body;
+}
+
+class _ParsedSimpleBody {
+  const _ParsedSimpleBody(this.format, this.body, this.serverCount);
+
+  final SimplePortalFormat format;
+  final Uint8List body;
+  final int serverCount;
+}
+
+/// A variant body being moved into place next to the main file.
+class _StagedVariant {
+  _StagedVariant(this.body, this.live, this.staged);
+
+  final Uint8List body;
+  final File live;
+  final File staged;
 }
 
 typedef SubscriptionFetch =

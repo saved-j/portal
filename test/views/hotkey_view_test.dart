@@ -135,10 +135,14 @@ void main() {
       );
       await _pumpView(tester, container);
 
-      for (final action in HotAction.values) {
+      for (final action in HotAction.values.where(
+        (action) => action != HotAction.directMode,
+      )) {
         await tester.scrollUntilVisible(find.text(action.label), 100);
         expect(find.text(action.label), findsOne, reason: action.name);
       }
+      // directMode is no longer offered as a bindable hotkey.
+      expect(find.text(HotAction.directMode.label), findsNothing);
       expect(
         find.text(currentAppLocalizations.hotkeyNotSet),
         findsAtLeastNWidgets(1),

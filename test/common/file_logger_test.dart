@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:archive/archive_io.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -12,12 +14,10 @@ void main() {
   late Directory root;
 
   setUp(() {
-    root = Directory.systemTemp.createTempSync('flclash-file-logger-');
+    root = scratchTempDir('file_logger');
   });
 
-  tearDown(() {
-    if (root.existsSync()) root.deleteSync(recursive: true);
-  });
+  tearDown(() => trashDir(root));
 
   Log log(String payload, [LogLevel level = LogLevel.info]) =>
       Log(payload: payload, logLevel: level, dateTime: '12:00:00');

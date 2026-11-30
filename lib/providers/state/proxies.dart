@@ -49,6 +49,15 @@ bool _selectableMember(Proxy proxy) => !isBuiltinOutboundName(proxy.name);
 
 bool _hasSelection(Proxy proxy) => proxy.now?.isNotEmpty ?? false;
 
+/// Process readiness is observable: the runtime clock can start before Xray binds.
+final desktopXrayPortProvider = Provider<int?>((ref) {
+  final source = DesktopXrayChild.readyPort;
+  void changed() => ref.invalidateSelf();
+  source.addListener(changed);
+  ref.onDispose(() => source.removeListener(changed));
+  return source.value;
+});
+
 @riverpod
 ProxyState proxyState(Ref ref) {
   final suspend = ref.watch(suspendProvider);
@@ -72,11 +81,27 @@ ProxyState proxyState(Ref ref) {
   final mixedPort = ref.watch(
     patchClashConfigProvider.select((state) => state.mixedPort),
   );
+  final mode = ref.watch(
+    patchClashConfigProvider.select((state) => state.mode),
+  );
+  // The simple portal's tunnel belongs to the Xray child, not the engine:
+  // the system proxy points at the child's loopback inlet, and the child's
+  // presence (not the engine's) is what keeps the proxy alive.
+  final simplePortal = system.isDesktop && mode == Mode.global;
+  final childPort = ref.watch(desktopXrayPortProvider);
   return ProxyState(
-    isStart: !suspend && isStart && coreAlive,
-    systemProxy: systemProxySelector.systemProxy,
+    // In the simple portal the child's port is the whole tunnel: while it is
+    // null (a restart between two ports) there is nothing to point the proxy
+    // at, and startProxy(0) would fail. Only a live port keeps the proxy on.
+    isStart: !suspend &&
+        isStart &&
+        (simplePortal ? childPort != null : coreAlive),
+    // The simple portal has no engine to answer for it: its only way to the
+    // tunnel is the system proxy pointing at the child's inlet, so the proxy
+    // must be on whenever the simple mode runs, whatever the network setting.
+    systemProxy: simplePortal || systemProxySelector.systemProxy,
     bassDomain: systemProxySelector.bypassDomain,
-    port: mixedPort,
+    port: simplePortal ? (childPort ?? 0) : mixedPort,
   );
 }
 

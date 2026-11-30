@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,15 +16,11 @@ void main() {
   late Directory root;
 
   setUpAll(() async {
-    root = Directory.systemTemp.createTempSync('path_test');
+    root = scratchTempDir('path');
     await useAppPaths(root);
   });
 
-  tearDownAll(() {
-    if (root.existsSync()) {
-      root.deleteSync(recursive: true);
-    }
-  });
+  tearDownAll(() => trashDir(root));
 
   test('provider directories match the paths handed to the core', () async {
     const proxiesUrl = 'https://example.com/a.yaml';

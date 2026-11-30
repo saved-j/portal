@@ -1,9 +1,55 @@
+import 'dart:async';
 import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/ui/icons/app_glyphs.dart';
 import 'package:fl_clash/views/views.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fl_clash/providers/providers.dart';
+
+/// Whether `label` is one of the window's own destinations: switching to it replaces the page
+/// instead of pushing a route, so there is nothing above the page to pop afterwards.
+bool isRootDestination(WidgetRef ref, PageLabel label) => ref
+    .read(navigationStateProvider)
+    .navigationItems
+    .any((item) => item.label == label);
+
+/// How a caller leaves the screen `openRootDestination` opened for it.
+///
+/// A pushed destination is popped where it was pushed — the caller's own navigator, which on a
+/// desktop is the page's, not the window's. A root destination replaced the page, so the way back
+/// is the dashboard the caller came from.
+VoidCallback closeRootDestination(
+  BuildContext context,
+  WidgetRef ref,
+  PageLabel label,
+) {
+  if (!isRootDestination(ref, label)) return Navigator.of(context).pop;
+  return () => ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
+}
+
+/// Reuse an existing desktop destination; retain the phone's route/back stack.
+Future<void> openRootDestination(
+  BuildContext context,
+  WidgetRef ref,
+  PageLabel label,
+  WidgetBuilder builder,
+) {
+  final root = isRootDestination(ref, label);
+  if (root) {
+    final done = Completer<void>();
+    late final ProviderSubscription<PageLabel> subscription;
+    subscription = ref.listenManual(currentPageLabelProvider, (_, next) {
+      if (next == label) return;
+      subscription.close();
+      if (!done.isCompleted) done.complete();
+    });
+    ref.read(currentPageLabelProvider.notifier).toPage(label);
+    return done.future;
+  }
+  return Navigator.of(context).push<void>(MaterialPageRoute(builder: builder));
+}
 
 class Navigation implements NavigationPort {
   static Navigation? _instance;
@@ -12,6 +58,7 @@ class Navigation implements NavigationPort {
   List<NavigationItem> getItems({
     bool openLogs = false,
     bool hasProxies = false,
+    bool portalNetwork = true,
   }) {
     return [
       NavigationItem(
@@ -20,12 +67,14 @@ class Navigation implements NavigationPort {
         builder: (_) =>
             const DashboardView(key: GlobalObjectKey(PageLabel.dashboard)),
       ),
+      // Portals are the network mode's server list; the simple portal has no
+      // groups to choose between, so the destination does not exist there.
       NavigationItem(
         glyph: AppGlyphs.proxies,
         label: PageLabel.proxies,
         builder: (_) =>
             const ProxiesView(key: GlobalObjectKey(PageLabel.proxies)),
-        modes: hasProxies
+        modes: hasProxies && portalNetwork
             ? [NavigationItemMode.mobile, NavigationItemMode.desktop]
             : [],
       ),
@@ -56,6 +105,12 @@ class Navigation implements NavigationPort {
         builder: (_) =>
             const ResourcesView(key: GlobalObjectKey(PageLabel.resources)),
         modes: [NavigationItemMode.more],
+      ),
+      NavigationItem(
+        glyph: AppGlyphs.appsList,
+        label: PageLabel.access,
+        builder: (_) =>
+            const AccessView(key: GlobalObjectKey(PageLabel.access)),
       ),
       NavigationItem(
         glyph: AppGlyphs.logs,

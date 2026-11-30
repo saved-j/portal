@@ -2,8 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import '../../common/path.dart';
 import '../../common/print.dart';
+import '../../models/common.dart';
+import 'measure_config_file.dart';
+import 'measure_process.dart';
 
 /// The Xray child on a desktop: a process, not a library.
 ///
@@ -21,10 +26,22 @@ class DesktopXrayChild {
 
   static Process? _process;
   static int? _port;
+  static final _readyPort = ValueNotifier<int?>(null);
+
+  /// Changes only when the inlet is ready, replaced, stopped, or its process exits.
+  static ValueListenable<int?> get readyPort => _readyPort;
+  static int? _apiPort;
   static String _document = '';
+  static num _lastUp = 0;
+  static num _lastDown = 0;
+  static bool _hasBaseline = false;
+  static final _sampleClock = Stopwatch();
 
   /// The loopback port the child listens on, null while it is not running.
   static int? get port => _port;
+
+  /// The port the child's Stats API listens on, null while it is not running.
+  static int? get apiPort => _apiPort;
 
   static bool get running => _process != null && _port != null;
 
@@ -45,36 +62,49 @@ class DesktopXrayChild {
     required List<String> tags,
     required String url,
     int timeoutMs = 8000,
+    Duration processDeadline = const Duration(seconds: 12),
   }) async {
     final binary = await _binaryPath();
     if (binary == null) {
       return (ok: false, message: 'the xray binary is missing', rows: '');
     }
-    final file = File('${await appPath.homeDirPath}/xray-measure.json');
     try {
-      await file.writeAsString(config);
-    } catch (error) {
-      return (ok: false, message: '$error', rows: '');
-    }
-    try {
-      final result = await Process.run(binary.path, [
-        'measure',
-        file.path,
-        url,
-        '$timeoutMs',
-        jsonEncode(tags),
-      ], workingDirectory: binary.parent.path);
-      final out = '${result.stdout}'.trim();
-      if (result.exitCode != 0 || !out.startsWith('{')) {
-        return (
-          ok: false,
-          message: out.isEmpty ? 'measure exited with ${result.exitCode}' : out,
-          rows: '',
+      // Each concurrent batch owns a separate file until its process has exited.
+      return await withTemporaryMeasureConfig(config, (path) async {
+        final result = await runMeasureProcess(
+          binary.path,
+          ['measure', path, url, '$timeoutMs', jsonEncode(tags)],
+          workingDirectory: binary.parent.path,
+          environment: _assetEnvironment(binary),
+          deadline: processDeadline,
         );
-      }
-      return (ok: true, message: '', rows: out);
-    } catch (error) {
-      return (ok: false, message: '$error', rows: '');
+        final out = result.stdout.trim();
+        if (result.timedOut) {
+          return (ok: false, message: 'measure process timed out', rows: '');
+        }
+        // The core may print its banner before the JSON rows.
+        final jsonStart = out.indexOf('{');
+        if (result.exitCode != 0 || jsonStart < 0) {
+          return (
+            ok: false,
+            message: 'measure exited with ${result.exitCode}',
+            rows: '',
+          );
+        }
+        return (ok: true, message: '', rows: out.substring(jsonStart));
+      });
+    } on MeasureCleanupException {
+      return (
+        ok: false,
+        message: 'measurement config could not be moved to Trash',
+        rows: '',
+      );
+    } catch (_) {
+      return (
+        ok: false,
+        message: 'measurement process or config write failed',
+        rows: '',
+      );
     }
   }
 
@@ -92,20 +122,29 @@ class DesktopXrayChild {
       return false;
     }
     final freePort = await _freePort();
-    final config = _withSocksInbound(document, freePort);
+    final apiPort = await _freePort();
+    final config = _withSocksInbound(document, freePort, apiPort);
     if (config == null) {
       commonPrint.log('desktop child: the document is not a JSON object');
       return false;
     }
     final file = File('${await appPath.homeDirPath}/xray-desktop.json');
-    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(config));
-    final process = await Process.start(binary.path, [
-      '-c',
-      file.path,
-    ], workingDirectory: binary.parent.path);
+    await file.writeAsString(
+      const JsonEncoder.withIndent('  ').convert(config),
+    );
+    final process = await Process.start(
+      binary.path,
+      ['-c', file.path],
+      workingDirectory: binary.parent.path,
+      environment: _assetEnvironment(binary),
+    );
     _process = process;
     _port = freePort;
+    _apiPort = apiPort;
     _document = document;
+    _lastUp = 0;
+    _lastDown = 0;
+    _hasBaseline = false;
     // The child's own lines go to the app log: a node that cannot be reached is the child's
     // answer, and it is the only place the reason exists.
     process.stdout
@@ -122,6 +161,19 @@ class DesktopXrayChild {
       await stop();
       return false;
     }
+    if (!identical(_process, process)) return false;
+    _readyPort.value = freePort;
+    unawaited(
+      process.exitCode.then((code) {
+        if (!identical(_process, process)) return;
+        _process = null;
+        _port = null;
+        _apiPort = null;
+        _document = '';
+        _readyPort.value = null;
+        commonPrint.log('desktop child: exited with code $code');
+      }),
+    );
     commonPrint.log('desktop child: listening on 127.0.0.1:$freePort');
     return true;
   }
@@ -130,13 +182,86 @@ class DesktopXrayChild {
     final process = _process;
     _process = null;
     _port = null;
+    _apiPort = null;
     _document = '';
+    _readyPort.value = null;
     if (process == null) return;
     process.kill();
     try {
       await process.exitCode.timeout(const Duration(seconds: 2));
     } on TimeoutException {
       process.kill(ProcessSignal.sigkill);
+    }
+  }
+
+  /// Reads the child's current throughput since the last read.
+  ///
+  /// The child counts the tunnel's bytes into a stats counter; the difference since the
+  /// previous read is the per-second speed the tray and dashboard show. Returns null when the
+  /// child is not running or the Stats API is unreachable.
+  static Future<Traffic?> readTraffic() async {
+    final apiPort = _apiPort;
+    if (apiPort == null) return null;
+    final binary = await _binaryPath();
+    if (binary == null) return null;
+    final uplink = await _queryStat(binary, apiPort, 'uplink');
+    final downlink = await _queryStat(binary, apiPort, 'downlink');
+    if (apiPort != _apiPort || uplink == null || downlink == null) return null;
+    if (!_hasBaseline) {
+      _lastUp = uplink;
+      _lastDown = downlink;
+      _hasBaseline = true;
+      _sampleClock
+        ..reset()
+        ..start();
+      return const Traffic();
+    }
+    final seconds = _sampleClock.elapsedMicroseconds / 1000000.0;
+    _sampleClock
+      ..reset()
+      ..start();
+    final up = uplink - _lastUp;
+    final down = downlink - _lastDown;
+    _lastUp = uplink;
+    _lastDown = downlink;
+    return Traffic(
+      up: up > 0 && seconds > 0 ? (up / seconds).round() : 0,
+      down: down > 0 && seconds > 0 ? (down / seconds).round() : 0,
+    );
+  }
+
+  /// The child's total bytes since it started.
+  static Traffic totalTraffic() => Traffic(up: _lastUp, down: _lastDown);
+
+  static Future<num?> _queryStat(
+    File binary,
+    int port,
+    String direction,
+  ) async {
+    try {
+      final result = await Process.run(binary.path, [
+        'api',
+        'stats',
+        '--server=127.0.0.1:$port',
+        '-name',
+        'inbound>>>portal-inlet>>>traffic>>>$direction',
+      ], workingDirectory: binary.parent.path);
+      final out = '${result.stdout}'.trim();
+      final jsonStart = out.indexOf('{');
+      if (result.exitCode != 0 || jsonStart < 0) return null;
+      final Object? decoded;
+      try {
+        decoded = jsonDecode(out.substring(jsonStart));
+      } catch (_) {
+        return null;
+      }
+      if (decoded is! Map<String, Object?>) return null;
+      final stat = decoded['stat'];
+      if (stat is! Map<String, Object?>) return null;
+      final value = stat['value'];
+      return value is num ? value : 0;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -166,8 +291,7 @@ class DesktopXrayChild {
       ..writeln('  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve')
       ..writeln('  - MATCH,PORTAL');
     if (mixedPort != null && mixedPort > 0) {
-      buffer
-        ..writeln('mixed-port: $mixedPort');
+      buffer..writeln('mixed-port: $mixedPort');
     }
     return buffer.toString();
   }
@@ -175,12 +299,15 @@ class DesktopXrayChild {
   static Map<String, Object?>? _withSocksInbound(
     String document,
     int port,
+    int apiPort,
   ) {
     final Object? decoded;
     try {
       decoded = jsonDecode(document);
     } catch (error) {
-      commonPrint.log('desktop child: cannot read the document: $compactError(error)');
+      commonPrint.log(
+        'desktop child: cannot read the document: $compactError(error)',
+      );
       return null;
     }
     if (decoded is! Map<String, Object?>) return null;
@@ -193,7 +320,41 @@ class DesktopXrayChild {
         'tag': 'portal-inlet',
       },
     ];
-    return {...decoded, 'inbounds': inbounds};
+    return {
+      ...decoded,
+      'inbounds': inbounds,
+      'stats': <String, Object?>{},
+      'api': <String, Object?>{
+        'tag': 'api',
+        'listen': '127.0.0.1:$apiPort',
+        'services': <Object?>['StatsService'],
+      },
+      'policy': <String, Object?>{
+        'system': <String, Object?>{
+          'statsInboundUplink': true,
+          'statsInboundDownlink': true,
+          'statsOutboundUplink': true,
+          'statsOutboundDownlink': true,
+        },
+      },
+    };
+  }
+
+  /// Full panel documents reference geosite/geoip. Flutter already bundles them;
+  /// point Xray at those assets rather than stripping the panel's DNS policy.
+  static Map<String, String> _assetEnvironment(File binary) {
+    final configured = Platform.environment['XRAY_LOCATION_ASSET'];
+    final candidates = [
+      if (configured != null) configured,
+      '${binary.parent.parent.path}/Frameworks/App.framework/Resources/flutter_assets/assets/xray',
+      '${binary.parent.path}/data/flutter_assets/assets/xray',
+      '${Directory.current.path}/assets/xray',
+    ];
+    for (final path in candidates) {
+      if (File('$path/geosite.dat').existsSync())
+        return {'XRAY_LOCATION_ASSET': path};
+    }
+    return const {};
   }
 
   static Future<File?> _binaryPath() async {

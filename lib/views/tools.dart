@@ -21,6 +21,7 @@ import 'config/custom_resources.dart';
 import 'developer.dart';
 import 'disclaimer.dart';
 import 'theme.dart';
+import 'tutorial/portal_tutorial.dart';
 
 class ToolsView extends ConsumerStatefulWidget {
   const ToolsView({super.key});
@@ -30,12 +31,30 @@ class ToolsView extends ConsumerStatefulWidget {
 }
 
 class _ToolViewState extends ConsumerState<ToolsView> {
-  Widget _buildNavigationMenuItem(NavigationItem navigationItem) {
-    return ListItem.open(
+  Widget _buildNavigationMenuItem(
+    NavigationItem navigationItem,
+    WidgetRef ref,
+    {required bool isRootDestination}
+  ) {
+    // A destination which is currently a root tab must be selected through
+    // the shared navigation state.  Otherwise the page view and sidebar keep
+    // showing their previous tab.  Hidden destinations remain Tools children:
+    // Tools is their corresponding sidebar tab on this layout.
+    if (!isRootDestination) {
+      return ListItem.open(
+        leading: GlyphIcon(navigationItem.glyph),
+        title: Text(navigationItem.label.label),
+        widget: navigationItem.builder(context),
+        forceFull: navigationItem.modes.contains(NavigationItemMode.moreFull),
+      );
+    }
+    return ListItem(
       leading: GlyphIcon(navigationItem.glyph),
       title: Text(navigationItem.label.label),
-      widget: navigationItem.builder(context),
-      forceFull: navigationItem.modes.contains(NavigationItemMode.moreFull),
+      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+      onTap: () => ref
+          .read(currentPageLabelProvider.notifier)
+          .toPage(navigationItem.label),
     );
   }
 
@@ -43,6 +62,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     return generateSection(
       title: context.appLocalizations.other,
       items: [
+        if (!system.isTV) const _TutorialItem(),
         const _DisclaimerItem(),
         if (enableDeveloperMode) const _DeveloperItem(),
         const _InfoItem(),
@@ -81,6 +101,11 @@ class _ToolViewState extends ConsumerState<ToolsView> {
       Consumer(
         builder: (_, ref, _) {
           final state = ref.watch(moreToolsSelectorStateProvider);
+          final rootDestinations = ref.watch(
+            currentNavigationItemsStateProvider.select(
+              (state) => state.value.map((item) => item.label).toSet(),
+            ),
+          );
           final controller = ref.watch(
             patchClashConfigProvider.select(
               (state) => state.externalController,
@@ -92,7 +117,11 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           return generateSection(
             items: [
               for (final item in state.navigationItems) ...[
-                _buildNavigationMenuItem(item),
+                _buildNavigationMenuItem(
+                  item,
+                  ref,
+                  isRootDestination: rootDestinations.contains(item.label),
+                ),
                 if (item.label == PageLabel.resources && controller.isNotEmpty)
                   const _DashboardItem(),
               ],
@@ -298,6 +327,52 @@ class _DeveloperItem extends StatelessWidget {
       leading: const GlyphIcon(AppGlyphs.cpu),
       title: Text(context.appLocalizations.developerMode),
       widget: const DeveloperView(),
+    );
+  }
+}
+
+class _TutorialItem extends ConsumerWidget {
+  const _TutorialItem();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The tour teaches split-tunnelling, which only a mihomo subscription has. Without one the
+    // item is greyed and explains itself instead of launching a tour with nothing to point at.
+    final hasMihomo = ref.watch(
+      availableModesProvider.select((modes) => modes.contains(Mode.rule)),
+    );
+    final item = Opacity(
+      opacity: hasMihomo ? 1.0 : 0.5,
+      child: ListItem(
+        leading: const GlyphIcon(AppGlyphs.sparkle),
+        title: Text(context.appLocalizations.tutorialStart),
+        onTap: hasMihomo
+            ? () {
+                // The tour runs over the working screen, framing its switch and tiles — not over
+                // this settings page. Leave it first so the controls the tour points at are the
+                // visible ones.
+                ref.read(currentPageLabelProvider.notifier).toPage(
+                  PageLabel.dashboard,
+                );
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  // The Tools page stays mounted after switching tabs.  Start
+                  // the overlay from Dashboard instead, so its targets and
+                  // the selected sidebar destination always describe the same
+                  // screen.
+                  final dashboardContext =
+                      GlobalObjectKey(PageLabel.dashboard).currentContext;
+                  if (dashboardContext != null && dashboardContext.mounted) {
+                    unawaited(showPortalTutorial(dashboardContext));
+                  }
+                });
+              }
+            : null,
+      ),
+    );
+    if (hasMihomo) return item;
+    return Tooltip(
+      message: context.appLocalizations.tutorialUnavailableSplitTunnel,
+      child: item,
     );
   }
 }

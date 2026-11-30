@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
+import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -16,6 +19,8 @@ import 'package:fl_clash/providers/route_state.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
+import 'package:fl_clash/views/dashboard/portal_controls.dart'
+    show engineDelayProvider;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -99,18 +104,23 @@ List<String> _crashesOf(ProviderContainer container) =>
 
 /// TUN is on by default, and authorizing it has no place in a test.
 const _tunOff = PatchClashConfig(tun: Tun(enable: false));
+/// The Network (Mihomo) engine path: the Simple portal skips the Core, so
+/// engine-behaviour tests pin the mode instead of inheriting the fresh-install
+/// Simple default.
+const _tunOffRule = PatchClashConfig(mode: Mode.rule, tun: Tun(enable: false));
 
 Future<ProviderContainer> _pumpCoreManager(
   WidgetTester tester,
   CoreHandlerInterface coreInterface, {
   List<Override> overrides = const [],
+  PatchClashConfig patchConfig = _tunOff,
 }) async {
   final container = ProviderContainer(
     overrides: [
       coreHandlerProvider.overrideWithValue(
         CoreController.scoped(coreInterface),
       ),
-      patchClashConfigProvider.overrideWithBuild((_, _) => _tunOff),
+      patchClashConfigProvider.overrideWithBuild((_, _) => patchConfig),
       ...overrides,
     ],
   );
@@ -163,17 +173,58 @@ void main() {
   setUpAll(() async {
     registerFallbackValue(const SetupParams(selectedMap: {}, testUrl: ''));
     await AppLocalizations.load(const Locale('en'));
-    profileSwitchTempDir = Directory.systemTemp.createTempSync(
-      'core_manager_test',
-    );
+    profileSwitchTempDir = scratchTempDir('core_manager');
     await useAppPaths(profileSwitchTempDir);
   });
 
-  tearDownAll(() {
-    try {
-      profileSwitchTempDir.deleteSync(recursive: true);
-    } catch (_) {}
-  });
+  tearDownAll(() => trashDir(profileSwitchTempDir));
+
+  testWidgets(
+    'native Auto group reports shift older slots instead of replacing',
+    (tester) async {
+      final core = _MockCoreHandlerInterface();
+      when(() => core.startLog()).thenAnswer((_) {});
+      when(() => core.stopLog()).thenAnswer((_) {});
+      final container = await _pumpCoreManager(
+        tester,
+        core,
+        patchConfig: const PatchClashConfig(
+          mode: Mode.rule,
+          tun: Tun(enable: false),
+        ),
+      );
+      container.read(engineDelayProvider);
+      final scope = container
+          .read(portalDelayReportsProvider.notifier)
+          .activate(null);
+      for (final id in const ['first', 'second', 'third']) {
+        coreEventManager.sendEvent(
+          CoreEvent(
+            type: CoreEventType.delay,
+            data: {
+              'name': 'Auto',
+              'url': 'https://example.invalid/204',
+              'value': 210,
+              'record-id': 'Auto|$id',
+              'history-scope': scope,
+              'generation': 1,
+            },
+          ),
+        );
+        await tester.pump();
+        expect(
+          container.read(portalDelayReportsProvider),
+          contains('Auto'),
+          reason:
+              'profile=${container.read(currentProfileIdProvider)} mode=${container.read(patchClashConfigProvider).mode} scope=$scope',
+        );
+      }
+      expect(container.read(engineDelayProvider)['Auto'], [210, 210, 210]);
+      await tester.pump(const Duration(milliseconds: 350));
+      debouncer.cancel(FunctionTag.updateDelay);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('duplicate crash events disconnect the core only once', (
     tester,
@@ -567,6 +618,7 @@ void main() {
       final container = await _pumpCoreManager(
         tester,
         coreInterface,
+        patchConfig: _tunOffRule,
         overrides: profileOverrides(),
       );
       globalState.container = container;
@@ -595,6 +647,7 @@ void main() {
       final container = await _pumpCoreManager(
         tester,
         coreInterface,
+        patchConfig: _tunOffRule,
         overrides: [
           initProvider.overrideWithBuild((_, _) => true),
           profilesProvider.overrideWith(() => TestProfiles([a, b, c])),

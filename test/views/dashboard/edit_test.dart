@@ -166,7 +166,7 @@ void main() {
     );
     expect(removeBadges, findsNWidgets(2));
     expect(find.byTooltip('Remove Network speed'), findsOneWidget);
-    expect(find.byTooltip('Remove Profile'), findsOneWidget);
+    expect(find.byTooltip('Remove Subscription'), findsOneWidget);
 
     await teardown(tester);
   });
@@ -429,7 +429,9 @@ void main() {
     expect(find.byType(DashboardEditor), findsOneWidget);
     expect(find.byTooltip('Add VPN'), findsNothing);
     final current = find.byType(CurrentOutboundCard);
-    expect(tester.getSize(current).width, 560);
+    // The cards fill the window minus the 16 pt side margins, not a fixed 560
+    // pt column (layout.dart dashboardMobileSideOf).
+    expect(tester.getSize(current).width, 588);
     expect(tester.getCenter(current).dx, closeTo(310, 0.01));
 
     final card = find.byType(ProfilesCard);
@@ -462,7 +464,7 @@ void main() {
     await teardown(tester);
   });
 
-  testWidgets('a landscape phone keeps the full grid until cards are picked', (
+  testWidgets('a landscape phone stays the stacked phone layout', (
     tester,
   ) async {
     seed(const [DashboardWidget.currentOutbound, DashboardWidget.profiles]);
@@ -470,7 +472,9 @@ void main() {
 
     expect(find.byTooltip('Edit dashboard'), findsOneWidget);
     expect(find.byType(DashboardEditor), findsNothing);
-    expect(find.byType(OutboundModeBar), findsOneWidget);
+    // A landscape phone is still a phone (shortest side < 640), so the wide
+    // mode bar is absent and the cards stay stacked.
+    expect(find.byType(OutboundModeBar), findsNothing);
 
     await teardown(tester);
   });

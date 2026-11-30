@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/features/update/update.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/app.dart';
@@ -30,7 +32,7 @@ class _Scripted extends UpdateController {
     : super(
         release: const {'tag_name': 'v0.5.1'},
         platform: _Platform(kind),
-        downloader: UpdateDownloader(root: () async => Directory.systemTemp),
+        downloader: UpdateDownloader(root: () async => scratchTempDir('update_dialog')),
         repository: 'pluralplay/FlClashX',
         pre: false,
         installBlocker: () => null,

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
@@ -70,14 +72,12 @@ void main() {
   setUpAll(() async {
     await initEditorNative();
     core = _MockCoreHandlerInterface();
-    home = Directory.systemTemp.createTempSync('flclash-providers-');
+    home = scratchTempDir('proxy_providers_view');
   });
 
   setUp(() => reset(core));
 
-  tearDownAll(() {
-    if (home.existsSync()) home.deleteSync(recursive: true);
-  });
+  tearDownAll(() => trashDir(home));
 
   File providerFile(String name, String content) {
     return File(join(home.path, '$name.yaml'))..writeAsStringSync(content);

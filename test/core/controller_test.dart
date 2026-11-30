@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/common/exception.dart';
@@ -9,6 +10,8 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
+
+import '../helpers/scratch_temp.dart';
 
 class MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
 
@@ -113,12 +116,12 @@ void main() {
       late String path;
 
       setUp(() {
-        dir = Directory.systemTemp.createTempSync('validate_profile_test');
+        dir = scratchTempDir('validate_profile_test');
         path = '${dir.path}/profile.yaml';
         when(() => mock.validateConfig(path)).thenAnswer((_) async => '');
       });
 
-      tearDown(() => dir.deleteSync(recursive: true));
+      tearDown(() => trashDir(dir));
 
       test('decrypts an age-encrypted config in place', () async {
         File(
@@ -150,6 +153,46 @@ void main() {
         expect(await controller.validateProfile(path, 'AGE-SECRET-KEY-1A'), '');
         verifyNever(() => mock.decryptConfig(any(), any()));
         expect(File(path).readAsStringSync(), 'proxies: []');
+      });
+
+      test('converts a decrypted WireGuard INI into a wireguard proxy', () async {
+        final privateKey = base64Encode(List<int>.filled(32, 1));
+        final publicKey = base64Encode(List<int>.filled(32, 2));
+        final ini = '[Interface]\nPrivateKey = $privateKey\nAddress = 10.9.0.2/32\n'
+            '[Peer]\nPublicKey = $publicKey\nEndpoint = synthetic.example:51820\n'
+            'AllowedIPs = 0.0.0.0/0\n';
+        File(path).writeAsStringSync('-----BEGIN AGE ENCRYPTED FILE-----\nYWdl\n');
+        when(
+          () => mock.decryptConfig(path, 'AGE-SECRET-KEY-1A'),
+        ).thenAnswer((_) async => ini);
+
+        expect(await controller.validateProfile(path, 'AGE-SECRET-KEY-1A'), '');
+
+        final saved = jsonDecode(File(path).readAsStringSync()) as Map;
+        final proxies = saved['proxies'] as List;
+        expect(proxies, hasLength(1));
+        expect((proxies.single as Map)['type'], 'wireguard');
+      });
+
+      test('converts a decrypted AmneziaWG INI with its options', () async {
+        final privateKey = base64Encode(List<int>.filled(32, 1));
+        final publicKey = base64Encode(List<int>.filled(32, 2));
+        final ini = '[Interface]\nPrivateKey = $privateKey\nAddress = 10.9.0.2/32\n'
+            'Version=3.1\nJC=3\n'
+            '[Peer]\nPublicKey = $publicKey\nEndpoint = synthetic.example:51820\n'
+            'AllowedIPs = 0.0.0.0/0\n';
+        File(path).writeAsStringSync('-----BEGIN AGE ENCRYPTED FILE-----\nYWdl\n');
+        when(
+          () => mock.decryptConfig(path, 'AGE-SECRET-KEY-1A'),
+        ).thenAnswer((_) async => ini);
+
+        expect(await controller.validateProfile(path, 'AGE-SECRET-KEY-1A'), '');
+
+        final saved = jsonDecode(File(path).readAsStringSync()) as Map;
+        final proxies = saved['proxies'] as List;
+        expect(proxies, hasLength(1));
+        expect((proxies.single as Map)['type'], 'wireguard');
+        expect((proxies.single as Map)['amnezia-wg-option'], isNotNull);
       });
     });
 

@@ -1,0 +1,1751 @@
+diff --git a/lib/core/refresh_generation.dart b/lib/core/refresh_generation.dart
+index 43dbfc6..92be05f 100644
+--- a/lib/core/refresh_generation.dart
++++ b/lib/core/refresh_generation.dart
+@@ -6,6 +6,33 @@ import 'dart:io';
+ class RefreshGeneration {
+   static final _busy = <String>{};
+ 
++  /// The most variant members one journal may name. The supported client names
++  /// are a short fixed list, so this is far beyond what a subscription can
++  /// produce; it only stops a corrupt journal from naming an unbounded set of
++  /// files during recovery.
++  static const maxVariantMembers = 64;
++
++  /// One variant id token: flat, no path separators that could escape the
++  /// profile's directory. A dot or slash is refused before any file is moved.
++  static final _variantId = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$');
++
++  /// The three members the journal has always known.
++  static bool _isFixedMember(String main, String live) =>
++      live == main || live == '$main.xray.txt' || live == '$main.endpoints.json';
++
++  /// A flat variant member: `<main>.simple.<id>.txt` in the same directory as
++  /// [main]. The id token keeps it flat and free of traversal; a symlink at the
++  /// live path is refused by the regular-file check before anything moves.
++  static bool _isVariantMember(String main, String live) {
++    final prefix = '$main.simple.';
++    if (!live.startsWith(prefix) || !live.endsWith('.txt')) return false;
++    final id = live.substring(prefix.length, live.length - '.txt'.length);
++    return _variantId.hasMatch(id);
++  }
++
++  static bool _isKnownMember(String main, String live) =>
++      _isFixedMember(main, live) || _isVariantMember(main, live);
++
+   static Future<void> recover(String main) async {
+     final pending = Directory('$main.refresh-pending');
+     if (!await pending.exists()) return;
+@@ -32,9 +59,7 @@ class RefreshGeneration {
+       final names = <String>[];
+       for (var i = 0; i < members.length; i++) {
+         final member = members[i];
+-        if (member.live != main &&
+-            member.live != '$main.xray.txt' &&
+-            member.live != '$main.endpoints.json') {
++        if (!_isKnownMember(main, member.live)) {
+           throw ArgumentError('Unexpected refresh member');
+         }
+         if (names.contains(member.live) ||
+@@ -93,11 +118,8 @@ class RefreshGeneration {
+     );
+     if (names is! List ||
+         names.isEmpty ||
+-        names.length > 3 ||
+-        names.any(
+-          (n) =>
+-              n != main && n != '$main.xray.txt' && n != '$main.endpoints.json',
+-        ) ||
++        names.length > 3 + maxVariantMembers ||
++        names.any((n) => n is! String || !_isKnownMember(main, n)) ||
+         names.toSet().length != names.length) {
+       throw StateError('Invalid refresh journal');
+     }
+diff --git a/lib/database/database.dart b/lib/database/database.dart
+index 3ff5cfb..7268262 100644
+--- a/lib/database/database.dart
++++ b/lib/database/database.dart
+@@ -53,7 +53,7 @@ class Database extends _$Database {
+   Database([QueryExecutor? executor]) : super(executor ?? _openConnection());
+ 
+   @override
+-  int get schemaVersion => 23;
++  int get schemaVersion => 24;
+ 
+   static LazyDatabase _openConnection() {
+     return LazyDatabase(() async {
+@@ -123,6 +123,9 @@ class Database extends _$Database {
+         if (from < 23) {
+           await _createTableIfMissing(m, ipQualities);
+         }
++        if (from < 24) {
++          await _addColumnIfMissing(m, profiles, profiles.subscriptionVariants);
++        }
+       }),
+       beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
+     );
+diff --git a/lib/database/generated/database.g.dart b/lib/database/generated/database.g.dart
+index 3db4aba..a1a185d 100644
+--- a/lib/database/generated/database.g.dart
++++ b/lib/database/generated/database.g.dart
+@@ -208,6 +208,21 @@ class $ProfilesTable extends Profiles
+     defaultValue: const Constant(true),
+   );
+   @override
++  late final GeneratedColumnWithTypeConverter<
++    List<SubscriptionVariant>?,
++    String
++  >
++  subscriptionVariants =
++      GeneratedColumn<String>(
++        'subscription_variants',
++        aliasedName,
++        true,
++        type: DriftSqlType.string,
++        requiredDuringInsert: false,
++      ).withConverter<List<SubscriptionVariant>?>(
++        $ProfilesTable.$convertersubscriptionVariants,
++      );
++  @override
+   List<GeneratedColumn> get $columns => [
+     id,
+     type,
+@@ -228,6 +243,7 @@ class $ProfilesTable extends Profiles
+     overrides,
+     providerHeaders,
+     sendDeviceHeaders,
++    subscriptionVariants,
+   ];
+   @override
+   String get aliasedName => _alias ?? actualTableName;
+@@ -435,6 +451,13 @@ class $ProfilesTable extends Profiles
+         DriftSqlType.bool,
+         data['${effectivePrefix}send_device_headers'],
+       )!,
++      subscriptionVariants: $ProfilesTable.$convertersubscriptionVariants
++          .fromSql(
++            attachedDatabase.typeMapping.read(
++              DriftSqlType.string,
++              data['${effectivePrefix}subscription_variants'],
++            ),
++          ),
+     );
+   }
+ 
+@@ -461,6 +484,8 @@ class $ProfilesTable extends Profiles
+   $converterproviderHeadersn = NullAwareTypeConverter.wrap(
+     $converterproviderHeaders,
+   );
++  static TypeConverter<List<SubscriptionVariant>?, String?>
++  $convertersubscriptionVariants = const SubscriptionVariantsConverter();
+ }
+ 
+ class RawProfile extends DataClass implements Insertable<RawProfile> {
+@@ -483,6 +508,7 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+   final ProfileOverrides? overrides;
+   final Map<String, String>? providerHeaders;
+   final bool sendDeviceHeaders;
++  final List<SubscriptionVariant>? subscriptionVariants;
+   const RawProfile({
+     required this.id,
+     required this.type,
+@@ -503,6 +529,7 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+     this.overrides,
+     this.providerHeaders,
+     required this.sendDeviceHeaders,
++    this.subscriptionVariants,
+   });
+   @override
+   Map<String, Expression> toColumns(bool nullToAbsent) {
+@@ -566,6 +593,13 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+       );
+     }
+     map['send_device_headers'] = Variable<bool>(sendDeviceHeaders);
++    if (!nullToAbsent || subscriptionVariants != null) {
++      map['subscription_variants'] = Variable<String>(
++        $ProfilesTable.$convertersubscriptionVariants.toSql(
++          subscriptionVariants,
++        ),
++      );
++    }
+     return map;
+   }
+ 
+@@ -608,6 +642,9 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+           ? const Value.absent()
+           : Value(providerHeaders),
+       sendDeviceHeaders: Value(sendDeviceHeaders),
++      subscriptionVariants: subscriptionVariants == null && nullToAbsent
++          ? const Value.absent()
++          : Value(subscriptionVariants),
+     );
+   }
+ 
+@@ -648,6 +685,9 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+         json['providerHeaders'],
+       ),
+       sendDeviceHeaders: serializer.fromJson<bool>(json['sendDeviceHeaders']),
++      subscriptionVariants: serializer.fromJson<List<SubscriptionVariant>?>(
++        json['subscriptionVariants'],
++      ),
+     );
+   }
+   @override
+@@ -683,6 +723,9 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+         providerHeaders,
+       ),
+       'sendDeviceHeaders': serializer.toJson<bool>(sendDeviceHeaders),
++      'subscriptionVariants': serializer.toJson<List<SubscriptionVariant>?>(
++        subscriptionVariants,
++      ),
+     };
+   }
+ 
+@@ -706,6 +749,8 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+     Value<ProfileOverrides?> overrides = const Value.absent(),
+     Value<Map<String, String>?> providerHeaders = const Value.absent(),
+     bool? sendDeviceHeaders,
++    Value<List<SubscriptionVariant>?> subscriptionVariants =
++        const Value.absent(),
+   }) => RawProfile(
+     id: id ?? this.id,
+     type: type ?? this.type,
+@@ -735,6 +780,9 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+         ? providerHeaders.value
+         : this.providerHeaders,
+     sendDeviceHeaders: sendDeviceHeaders ?? this.sendDeviceHeaders,
++    subscriptionVariants: subscriptionVariants.present
++        ? subscriptionVariants.value
++        : this.subscriptionVariants,
+   );
+   RawProfile copyWithCompanion(ProfilesCompanion data) {
+     return RawProfile(
+@@ -779,6 +827,9 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+       sendDeviceHeaders: data.sendDeviceHeaders.present
+           ? data.sendDeviceHeaders.value
+           : this.sendDeviceHeaders,
++      subscriptionVariants: data.subscriptionVariants.present
++          ? data.subscriptionVariants.value
++          : this.subscriptionVariants,
+     );
+   }
+ 
+@@ -803,7 +854,8 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+           ..write('order: $order, ')
+           ..write('overrides: $overrides, ')
+           ..write('providerHeaders: $providerHeaders, ')
+-          ..write('sendDeviceHeaders: $sendDeviceHeaders')
++          ..write('sendDeviceHeaders: $sendDeviceHeaders, ')
++          ..write('subscriptionVariants: $subscriptionVariants')
+           ..write(')'))
+         .toString();
+   }
+@@ -829,6 +881,7 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+     overrides,
+     providerHeaders,
+     sendDeviceHeaders,
++    subscriptionVariants,
+   );
+   @override
+   bool operator ==(Object other) =>
+@@ -852,7 +905,8 @@ class RawProfile extends DataClass implements Insertable<RawProfile> {
+           other.order == this.order &&
+           other.overrides == this.overrides &&
+           other.providerHeaders == this.providerHeaders &&
+-          other.sendDeviceHeaders == this.sendDeviceHeaders);
++          other.sendDeviceHeaders == this.sendDeviceHeaders &&
++          other.subscriptionVariants == this.subscriptionVariants);
+ }
+ 
+ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+@@ -875,6 +929,7 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+   final Value<ProfileOverrides?> overrides;
+   final Value<Map<String, String>?> providerHeaders;
+   final Value<bool> sendDeviceHeaders;
++  final Value<List<SubscriptionVariant>?> subscriptionVariants;
+   const ProfilesCompanion({
+     this.id = const Value.absent(),
+     this.type = const Value.absent(),
+@@ -895,6 +950,7 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+     this.overrides = const Value.absent(),
+     this.providerHeaders = const Value.absent(),
+     this.sendDeviceHeaders = const Value.absent(),
++    this.subscriptionVariants = const Value.absent(),
+   });
+   ProfilesCompanion.insert({
+     this.id = const Value.absent(),
+@@ -916,6 +972,7 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+     this.overrides = const Value.absent(),
+     this.providerHeaders = const Value.absent(),
+     this.sendDeviceHeaders = const Value.absent(),
++    this.subscriptionVariants = const Value.absent(),
+   }) : type = Value(type),
+        label = Value(label),
+        url = Value(url),
+@@ -944,6 +1001,7 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+     Expression<String>? overrides,
+     Expression<String>? providerHeaders,
+     Expression<bool>? sendDeviceHeaders,
++    Expression<String>? subscriptionVariants,
+   }) {
+     return RawValuesInsertable({
+       if (id != null) 'id': id,
+@@ -966,6 +1024,8 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+       if (overrides != null) 'overrides': overrides,
+       if (providerHeaders != null) 'provider_headers': providerHeaders,
+       if (sendDeviceHeaders != null) 'send_device_headers': sendDeviceHeaders,
++      if (subscriptionVariants != null)
++        'subscription_variants': subscriptionVariants,
+     });
+   }
+ 
+@@ -989,6 +1049,7 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+     Value<ProfileOverrides?>? overrides,
+     Value<Map<String, String>?>? providerHeaders,
+     Value<bool>? sendDeviceHeaders,
++    Value<List<SubscriptionVariant>?>? subscriptionVariants,
+   }) {
+     return ProfilesCompanion(
+       id: id ?? this.id,
+@@ -1011,6 +1072,7 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+       overrides: overrides ?? this.overrides,
+       providerHeaders: providerHeaders ?? this.providerHeaders,
+       sendDeviceHeaders: sendDeviceHeaders ?? this.sendDeviceHeaders,
++      subscriptionVariants: subscriptionVariants ?? this.subscriptionVariants,
+     );
+   }
+ 
+@@ -1090,6 +1152,13 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+     if (sendDeviceHeaders.present) {
+       map['send_device_headers'] = Variable<bool>(sendDeviceHeaders.value);
+     }
++    if (subscriptionVariants.present) {
++      map['subscription_variants'] = Variable<String>(
++        $ProfilesTable.$convertersubscriptionVariants.toSql(
++          subscriptionVariants.value,
++        ),
++      );
++    }
+     return map;
+   }
+ 
+@@ -1114,7 +1183,8 @@ class ProfilesCompanion extends UpdateCompanion<RawProfile> {
+           ..write('order: $order, ')
+           ..write('overrides: $overrides, ')
+           ..write('providerHeaders: $providerHeaders, ')
+-          ..write('sendDeviceHeaders: $sendDeviceHeaders')
++          ..write('sendDeviceHeaders: $sendDeviceHeaders, ')
++          ..write('subscriptionVariants: $subscriptionVariants')
+           ..write(')'))
+         .toString();
+   }
+@@ -4850,6 +4920,7 @@ typedef $$ProfilesTableCreateCompanionBuilder =
+       Value<ProfileOverrides?> overrides,
+       Value<Map<String, String>?> providerHeaders,
+       Value<bool> sendDeviceHeaders,
++      Value<List<SubscriptionVariant>?> subscriptionVariants,
+     });
+ typedef $$ProfilesTableUpdateCompanionBuilder =
+     ProfilesCompanion Function({
+@@ -4872,6 +4943,7 @@ typedef $$ProfilesTableUpdateCompanionBuilder =
+       Value<ProfileOverrides?> overrides,
+       Value<Map<String, String>?> providerHeaders,
+       Value<bool> sendDeviceHeaders,
++      Value<List<SubscriptionVariant>?> subscriptionVariants,
+     });
+ 
+ final class $$ProfilesTableReferences
+@@ -5071,6 +5143,16 @@ class $$ProfilesTableFilterComposer
+     builder: (column) => ColumnFilters(column),
+   );
+ 
++  ColumnWithTypeConverterFilters<
++    List<SubscriptionVariant>?,
++    List<SubscriptionVariant>,
++    String
++  >
++  get subscriptionVariants => $composableBuilder(
++    column: $table.subscriptionVariants,
++    builder: (column) => ColumnWithTypeConverterFilters(column),
++  );
++
+   Expression<bool> rulesRefs(
+     Expression<bool> Function($$RulesTableFilterComposer f) f,
+   ) {
+@@ -5275,6 +5357,11 @@ class $$ProfilesTableOrderingComposer
+     column: $table.sendDeviceHeaders,
+     builder: (column) => ColumnOrderings(column),
+   );
++
++  ColumnOrderings<String> get subscriptionVariants => $composableBuilder(
++    column: $table.subscriptionVariants,
++    builder: (column) => ColumnOrderings(column),
++  );
+ }
+ 
+ class $$ProfilesTableAnnotationComposer
+@@ -5369,6 +5456,12 @@ class $$ProfilesTableAnnotationComposer
+     builder: (column) => column,
+   );
+ 
++  GeneratedColumnWithTypeConverter<List<SubscriptionVariant>?, String>
++  get subscriptionVariants => $composableBuilder(
++    column: $table.subscriptionVariants,
++    builder: (column) => column,
++  );
++
+   Expression<T> rulesRefs<T extends Object>(
+     Expression<T> Function($$RulesTableAnnotationComposer a) f,
+   ) {
+@@ -5524,6 +5617,8 @@ class $$ProfilesTableTableManager
+                 Value<Map<String, String>?> providerHeaders =
+                     const Value.absent(),
+                 Value<bool> sendDeviceHeaders = const Value.absent(),
++                Value<List<SubscriptionVariant>?> subscriptionVariants =
++                    const Value.absent(),
+               }) => ProfilesCompanion(
+                 id: id,
+                 type: type,
+@@ -5544,6 +5639,7 @@ class $$ProfilesTableTableManager
+                 overrides: overrides,
+                 providerHeaders: providerHeaders,
+                 sendDeviceHeaders: sendDeviceHeaders,
++                subscriptionVariants: subscriptionVariants,
+               ),
+           createCompanionCallback:
+               ({
+@@ -5568,6 +5664,8 @@ class $$ProfilesTableTableManager
+                 Value<Map<String, String>?> providerHeaders =
+                     const Value.absent(),
+                 Value<bool> sendDeviceHeaders = const Value.absent(),
++                Value<List<SubscriptionVariant>?> subscriptionVariants =
++                    const Value.absent(),
+               }) => ProfilesCompanion.insert(
+                 id: id,
+                 type: type,
+@@ -5588,6 +5686,7 @@ class $$ProfilesTableTableManager
+                 overrides: overrides,
+                 providerHeaders: providerHeaders,
+                 sendDeviceHeaders: sendDeviceHeaders,
++                subscriptionVariants: subscriptionVariants,
+               ),
+           withReferenceMapper: (p0) => p0
+               .map(
+diff --git a/lib/database/profiles.dart b/lib/database/profiles.dart
+index 7f35e3d..98e0a02 100644
+--- a/lib/database/profiles.dart
++++ b/lib/database/profiles.dart
+@@ -47,6 +47,9 @@ class Profiles extends Table {
+   BoolColumn get sendDeviceHeaders =>
+       boolean().withDefault(const Constant(true))();
+ 
++  TextColumn get subscriptionVariants =>
++      text().map(const SubscriptionVariantsConverter()).nullable()();
++
+   @override
+   Set<Column> get primaryKey => {id};
+ }
+@@ -93,6 +96,33 @@ class SubscriptionInfoConverter
+   }
+ }
+ 
++class SubscriptionVariantsConverter
++    extends TypeConverter<List<SubscriptionVariant>?, String?> {
++  const SubscriptionVariantsConverter();
++
++  @override
++  List<SubscriptionVariant>? fromSql(String? fromDb) {
++    if (fromDb == null || fromDb.isEmpty) return const [];
++    try {
++      final decoded = json.decode(fromDb);
++      if (decoded is! List) return const [];
++      return [
++        for (final item in decoded)
++          if (item is Map)
++            ?SubscriptionVariant.tryFromJson(Map<String, Object?>.from(item)),
++      ];
++    } catch (_) {
++      return const [];
++    }
++  }
++
++  @override
++  String? toSql(List<SubscriptionVariant>? value) {
++    if (value == null || value.isEmpty) return null;
++    return json.encode([for (final variant in value) variant.toJson()]);
++  }
++}
++
+ @DriftAccessor(tables: [Profiles])
+ class ProfilesDao extends DatabaseAccessor<Database> with _$ProfilesDaoMixin {
+   ProfilesDao(super.attachedDatabase);
+@@ -180,6 +210,7 @@ extension RawProfilExt on RawProfile {
+       overrides: overrides ?? const ProfileOverrides(),
+       providerHeaders: providerHeaders ?? const {},
+       sendDeviceHeaders: sendDeviceHeaders,
++      subscriptionVariants: subscriptionVariants ?? const [],
+     );
+   }
+ }
+@@ -206,6 +237,9 @@ extension ProfilesCompanionExt on Profile {
+       overrides: Value(overrides),
+       providerHeaders: Value(providerHeaders.isEmpty ? null : providerHeaders),
+       sendDeviceHeaders: Value(sendDeviceHeaders),
++      subscriptionVariants: Value(
++        subscriptionVariants.isEmpty ? null : subscriptionVariants,
++      ),
+     );
+   }
+ }
+diff --git a/lib/models/generated/profile.freezed.dart b/lib/models/generated/profile.freezed.dart
+index dab059d..57ce67a 100644
+--- a/lib/models/generated/profile.freezed.dart
++++ b/lib/models/generated/profile.freezed.dart
+@@ -297,7 +297,10 @@ mixin _$Profile {
+ 
+  int get id; ProfileType get type; String get label; String? get currentGroupName; String get url; String get ageSecretKey; DateTime? get lastUpdateDate; Duration get autoUpdateDuration; SubscriptionInfo? get subscriptionInfo; bool get autoUpdate; Map<String, String> get selectedMap; Set<String> get unfoldSet; ExtendType get extendType; int? get scriptId; String? get matchTarget; int? get order;@JsonKey(fromJson: ProfileOverrides.safeFromJson) ProfileOverrides get overrides;/// The subscription's response headers, lower-cased, see [providerHeaderNames].
+  Map<String, String> get providerHeaders;/// Whether downloads carry the device id headers a panel binds by.
+- bool get sendDeviceHeaders;
++ bool get sendDeviceHeaders;/// The distinct Simple-mode configs this URL serves, each pinned to the
++/// exact user-agent that produced it. A legacy pre-080 profile has none:
++/// its user-agent was never recorded and must not be invented.
++ List<SubscriptionVariant> get subscriptionVariants;
+ /// Create a copy of Profile
+ /// with the given fields replaced by the non-null parameter values.
+ @JsonKey(includeFromJson: false, includeToJson: false)
+@@ -311,20 +314,20 @@ $ProfileCopyWith<Profile> get copyWith => _$ProfileCopyWithImpl<Profile>(this as
+ @override
+ bool operator ==(Object other) {
+   final _this = this as Profile;
+-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Profile&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.label, _this.label) || other.label == _this.label)&&(identical(other.currentGroupName, _this.currentGroupName) || other.currentGroupName == _this.currentGroupName)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.ageSecretKey, _this.ageSecretKey) || other.ageSecretKey == _this.ageSecretKey)&&(identical(other.lastUpdateDate, _this.lastUpdateDate) || other.lastUpdateDate == _this.lastUpdateDate)&&(identical(other.autoUpdateDuration, _this.autoUpdateDuration) || other.autoUpdateDuration == _this.autoUpdateDuration)&&(identical(other.subscriptionInfo, _this.subscriptionInfo) || other.subscriptionInfo == _this.subscriptionInfo)&&(identical(other.autoUpdate, _this.autoUpdate) || other.autoUpdate == _this.autoUpdate)&&const DeepCollectionEquality().equals(other.selectedMap, _this.selectedMap)&&const DeepCollectionEquality().equals(other.unfoldSet, _this.unfoldSet)&&(identical(other.extendType, _this.extendType) || other.extendType == _this.extendType)&&(identical(other.scriptId, _this.scriptId) || other.scriptId == _this.scriptId)&&(identical(other.matchTarget, _this.matchTarget) || other.matchTarget == _this.matchTarget)&&(identical(other.order, _this.order) || other.order == _this.order)&&(identical(other.overrides, _this.overrides) || other.overrides == _this.overrides)&&const DeepCollectionEquality().equals(other.providerHeaders, _this.providerHeaders)&&(identical(other.sendDeviceHeaders, _this.sendDeviceHeaders) || other.sendDeviceHeaders == _this.sendDeviceHeaders));
++  return identical(this, other) || (other.runtimeType == runtimeType&&other is Profile&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.label, _this.label) || other.label == _this.label)&&(identical(other.currentGroupName, _this.currentGroupName) || other.currentGroupName == _this.currentGroupName)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.ageSecretKey, _this.ageSecretKey) || other.ageSecretKey == _this.ageSecretKey)&&(identical(other.lastUpdateDate, _this.lastUpdateDate) || other.lastUpdateDate == _this.lastUpdateDate)&&(identical(other.autoUpdateDuration, _this.autoUpdateDuration) || other.autoUpdateDuration == _this.autoUpdateDuration)&&(identical(other.subscriptionInfo, _this.subscriptionInfo) || other.subscriptionInfo == _this.subscriptionInfo)&&(identical(other.autoUpdate, _this.autoUpdate) || other.autoUpdate == _this.autoUpdate)&&const DeepCollectionEquality().equals(other.selectedMap, _this.selectedMap)&&const DeepCollectionEquality().equals(other.unfoldSet, _this.unfoldSet)&&(identical(other.extendType, _this.extendType) || other.extendType == _this.extendType)&&(identical(other.scriptId, _this.scriptId) || other.scriptId == _this.scriptId)&&(identical(other.matchTarget, _this.matchTarget) || other.matchTarget == _this.matchTarget)&&(identical(other.order, _this.order) || other.order == _this.order)&&(identical(other.overrides, _this.overrides) || other.overrides == _this.overrides)&&const DeepCollectionEquality().equals(other.providerHeaders, _this.providerHeaders)&&(identical(other.sendDeviceHeaders, _this.sendDeviceHeaders) || other.sendDeviceHeaders == _this.sendDeviceHeaders)&&const DeepCollectionEquality().equals(other.subscriptionVariants, _this.subscriptionVariants));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+   final _this = this as Profile;
+-  return Object.hashAll([runtimeType,_this.id,_this.type,_this.label,_this.currentGroupName,_this.url,_this.ageSecretKey,_this.lastUpdateDate,_this.autoUpdateDuration,_this.subscriptionInfo,_this.autoUpdate,const DeepCollectionEquality().hash(_this.selectedMap),const DeepCollectionEquality().hash(_this.unfoldSet),_this.extendType,_this.scriptId,_this.matchTarget,_this.order,_this.overrides,const DeepCollectionEquality().hash(_this.providerHeaders),_this.sendDeviceHeaders]);
++  return Object.hashAll([runtimeType,_this.id,_this.type,_this.label,_this.currentGroupName,_this.url,_this.ageSecretKey,_this.lastUpdateDate,_this.autoUpdateDuration,_this.subscriptionInfo,_this.autoUpdate,const DeepCollectionEquality().hash(_this.selectedMap),const DeepCollectionEquality().hash(_this.unfoldSet),_this.extendType,_this.scriptId,_this.matchTarget,_this.order,_this.overrides,const DeepCollectionEquality().hash(_this.providerHeaders),_this.sendDeviceHeaders,const DeepCollectionEquality().hash(_this.subscriptionVariants)]);
+ }
+ 
+ @override
+ String toString() {
+   final _this = this as Profile;
+-  return 'Profile(id: ${_this.id}, type: ${_this.type}, label: ${_this.label}, currentGroupName: ${_this.currentGroupName}, url: ${_this.url}, ageSecretKey: ${_this.ageSecretKey}, lastUpdateDate: ${_this.lastUpdateDate}, autoUpdateDuration: ${_this.autoUpdateDuration}, subscriptionInfo: ${_this.subscriptionInfo}, autoUpdate: ${_this.autoUpdate}, selectedMap: ${_this.selectedMap}, unfoldSet: ${_this.unfoldSet}, extendType: ${_this.extendType}, scriptId: ${_this.scriptId}, matchTarget: ${_this.matchTarget}, order: ${_this.order}, overrides: ${_this.overrides}, providerHeaders: ${_this.providerHeaders}, sendDeviceHeaders: ${_this.sendDeviceHeaders})';
++  return 'Profile(id: ${_this.id}, type: ${_this.type}, label: ${_this.label}, currentGroupName: ${_this.currentGroupName}, url: ${_this.url}, ageSecretKey: ${_this.ageSecretKey}, lastUpdateDate: ${_this.lastUpdateDate}, autoUpdateDuration: ${_this.autoUpdateDuration}, subscriptionInfo: ${_this.subscriptionInfo}, autoUpdate: ${_this.autoUpdate}, selectedMap: ${_this.selectedMap}, unfoldSet: ${_this.unfoldSet}, extendType: ${_this.extendType}, scriptId: ${_this.scriptId}, matchTarget: ${_this.matchTarget}, order: ${_this.order}, overrides: ${_this.overrides}, providerHeaders: ${_this.providerHeaders}, sendDeviceHeaders: ${_this.sendDeviceHeaders}, subscriptionVariants: ${_this.subscriptionVariants})';
+ }
+ 
+ 
+@@ -335,7 +338,7 @@ abstract mixin class $ProfileCopyWith<$Res>  {
+   factory $ProfileCopyWith(Profile value, $Res Function(Profile) _then) = _$ProfileCopyWithImpl;
+ @useResult
+ $Res call({
+- int id, ProfileType type, String label, String? currentGroupName, String url, String ageSecretKey, DateTime? lastUpdateDate, Duration autoUpdateDuration, SubscriptionInfo? subscriptionInfo, bool autoUpdate, Map<String, String> selectedMap, Set<String> unfoldSet, ExtendType extendType, int? scriptId, String? matchTarget, int? order,@JsonKey(fromJson: ProfileOverrides.safeFromJson) ProfileOverrides overrides, Map<String, String> providerHeaders, bool sendDeviceHeaders
++ int id, ProfileType type, String label, String? currentGroupName, String url, String ageSecretKey, DateTime? lastUpdateDate, Duration autoUpdateDuration, SubscriptionInfo? subscriptionInfo, bool autoUpdate, Map<String, String> selectedMap, Set<String> unfoldSet, ExtendType extendType, int? scriptId, String? matchTarget, int? order,@JsonKey(fromJson: ProfileOverrides.safeFromJson) ProfileOverrides overrides, Map<String, String> providerHeaders, bool sendDeviceHeaders, List<SubscriptionVariant> subscriptionVariants
+ });
+ 
+ 
+@@ -352,7 +355,7 @@ class _$ProfileCopyWithImpl<$Res>
+ 
+ /// Create a copy of Profile
+ /// with the given fields replaced by the non-null parameter values.
+-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? type = null,Object? label = null,Object? currentGroupName = freezed,Object? url = null,Object? ageSecretKey = null,Object? lastUpdateDate = freezed,Object? autoUpdateDuration = null,Object? subscriptionInfo = freezed,Object? autoUpdate = null,Object? selectedMap = null,Object? unfoldSet = null,Object? extendType = null,Object? scriptId = freezed,Object? matchTarget = freezed,Object? order = freezed,Object? overrides = null,Object? providerHeaders = null,Object? sendDeviceHeaders = null,}) {
++@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? type = null,Object? label = null,Object? currentGroupName = freezed,Object? url = null,Object? ageSecretKey = null,Object? lastUpdateDate = freezed,Object? autoUpdateDuration = null,Object? subscriptionInfo = freezed,Object? autoUpdate = null,Object? selectedMap = null,Object? unfoldSet = null,Object? extendType = null,Object? scriptId = freezed,Object? matchTarget = freezed,Object? order = freezed,Object? overrides = null,Object? providerHeaders = null,Object? sendDeviceHeaders = null,Object? subscriptionVariants = null,}) {
+   return _then(Profile(
+ id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+ as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+@@ -373,7 +376,8 @@ as String?,order: freezed == order ? _self.order : order // ignore: cast_nullabl
+ as int?,overrides: null == overrides ? _self.overrides : overrides // ignore: cast_nullable_to_non_nullable
+ as ProfileOverrides,providerHeaders: null == providerHeaders ? _self.providerHeaders : providerHeaders // ignore: cast_nullable_to_non_nullable
+ as Map<String, String>,sendDeviceHeaders: null == sendDeviceHeaders ? _self.sendDeviceHeaders : sendDeviceHeaders // ignore: cast_nullable_to_non_nullable
+-as bool,
++as bool,subscriptionVariants: null == subscriptionVariants ? _self.subscriptionVariants : subscriptionVariants // ignore: cast_nullable_to_non_nullable
++as List<SubscriptionVariant>,
+   ));
+ }
+ /// Create a copy of Profile
+@@ -479,10 +483,10 @@ return $default(_that);case _:
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  ProfileType type,  String label,  String? currentGroupName,  String url,  String ageSecretKey,  DateTime? lastUpdateDate,  Duration autoUpdateDuration,  SubscriptionInfo? subscriptionInfo,  bool autoUpdate,  Map<String, String> selectedMap,  Set<String> unfoldSet,  ExtendType extendType,  int? scriptId,  String? matchTarget,  int? order, @JsonKey(fromJson: ProfileOverrides.safeFromJson)  ProfileOverrides overrides,  Map<String, String> providerHeaders,  bool sendDeviceHeaders)?  $default,{required TResult orElse(),}) {final _that = this;
++@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  ProfileType type,  String label,  String? currentGroupName,  String url,  String ageSecretKey,  DateTime? lastUpdateDate,  Duration autoUpdateDuration,  SubscriptionInfo? subscriptionInfo,  bool autoUpdate,  Map<String, String> selectedMap,  Set<String> unfoldSet,  ExtendType extendType,  int? scriptId,  String? matchTarget,  int? order, @JsonKey(fromJson: ProfileOverrides.safeFromJson)  ProfileOverrides overrides,  Map<String, String> providerHeaders,  bool sendDeviceHeaders,  List<SubscriptionVariant> subscriptionVariants)?  $default,{required TResult orElse(),}) {final _that = this;
+ switch (_that) {
+ case _Profile() when $default != null:
+-return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url,_that.ageSecretKey,_that.lastUpdateDate,_that.autoUpdateDuration,_that.subscriptionInfo,_that.autoUpdate,_that.selectedMap,_that.unfoldSet,_that.extendType,_that.scriptId,_that.matchTarget,_that.order,_that.overrides,_that.providerHeaders,_that.sendDeviceHeaders);case _:
++return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url,_that.ageSecretKey,_that.lastUpdateDate,_that.autoUpdateDuration,_that.subscriptionInfo,_that.autoUpdate,_that.selectedMap,_that.unfoldSet,_that.extendType,_that.scriptId,_that.matchTarget,_that.order,_that.overrides,_that.providerHeaders,_that.sendDeviceHeaders,_that.subscriptionVariants);case _:
+   return orElse();
+ 
+ }
+@@ -500,10 +504,10 @@ return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  ProfileType type,  String label,  String? currentGroupName,  String url,  String ageSecretKey,  DateTime? lastUpdateDate,  Duration autoUpdateDuration,  SubscriptionInfo? subscriptionInfo,  bool autoUpdate,  Map<String, String> selectedMap,  Set<String> unfoldSet,  ExtendType extendType,  int? scriptId,  String? matchTarget,  int? order, @JsonKey(fromJson: ProfileOverrides.safeFromJson)  ProfileOverrides overrides,  Map<String, String> providerHeaders,  bool sendDeviceHeaders)  $default,) {final _that = this;
++@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  ProfileType type,  String label,  String? currentGroupName,  String url,  String ageSecretKey,  DateTime? lastUpdateDate,  Duration autoUpdateDuration,  SubscriptionInfo? subscriptionInfo,  bool autoUpdate,  Map<String, String> selectedMap,  Set<String> unfoldSet,  ExtendType extendType,  int? scriptId,  String? matchTarget,  int? order, @JsonKey(fromJson: ProfileOverrides.safeFromJson)  ProfileOverrides overrides,  Map<String, String> providerHeaders,  bool sendDeviceHeaders,  List<SubscriptionVariant> subscriptionVariants)  $default,) {final _that = this;
+ switch (_that) {
+ case _Profile():
+-return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url,_that.ageSecretKey,_that.lastUpdateDate,_that.autoUpdateDuration,_that.subscriptionInfo,_that.autoUpdate,_that.selectedMap,_that.unfoldSet,_that.extendType,_that.scriptId,_that.matchTarget,_that.order,_that.overrides,_that.providerHeaders,_that.sendDeviceHeaders);case _:
++return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url,_that.ageSecretKey,_that.lastUpdateDate,_that.autoUpdateDuration,_that.subscriptionInfo,_that.autoUpdate,_that.selectedMap,_that.unfoldSet,_that.extendType,_that.scriptId,_that.matchTarget,_that.order,_that.overrides,_that.providerHeaders,_that.sendDeviceHeaders,_that.subscriptionVariants);case _:
+   throw StateError('Unexpected subclass');
+ 
+ }
+@@ -520,10 +524,10 @@ return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  ProfileType type,  String label,  String? currentGroupName,  String url,  String ageSecretKey,  DateTime? lastUpdateDate,  Duration autoUpdateDuration,  SubscriptionInfo? subscriptionInfo,  bool autoUpdate,  Map<String, String> selectedMap,  Set<String> unfoldSet,  ExtendType extendType,  int? scriptId,  String? matchTarget,  int? order, @JsonKey(fromJson: ProfileOverrides.safeFromJson)  ProfileOverrides overrides,  Map<String, String> providerHeaders,  bool sendDeviceHeaders)?  $default,) {final _that = this;
++@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  ProfileType type,  String label,  String? currentGroupName,  String url,  String ageSecretKey,  DateTime? lastUpdateDate,  Duration autoUpdateDuration,  SubscriptionInfo? subscriptionInfo,  bool autoUpdate,  Map<String, String> selectedMap,  Set<String> unfoldSet,  ExtendType extendType,  int? scriptId,  String? matchTarget,  int? order, @JsonKey(fromJson: ProfileOverrides.safeFromJson)  ProfileOverrides overrides,  Map<String, String> providerHeaders,  bool sendDeviceHeaders,  List<SubscriptionVariant> subscriptionVariants)?  $default,) {final _that = this;
+ switch (_that) {
+ case _Profile() when $default != null:
+-return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url,_that.ageSecretKey,_that.lastUpdateDate,_that.autoUpdateDuration,_that.subscriptionInfo,_that.autoUpdate,_that.selectedMap,_that.unfoldSet,_that.extendType,_that.scriptId,_that.matchTarget,_that.order,_that.overrides,_that.providerHeaders,_that.sendDeviceHeaders);case _:
++return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url,_that.ageSecretKey,_that.lastUpdateDate,_that.autoUpdateDuration,_that.subscriptionInfo,_that.autoUpdate,_that.selectedMap,_that.unfoldSet,_that.extendType,_that.scriptId,_that.matchTarget,_that.order,_that.overrides,_that.providerHeaders,_that.sendDeviceHeaders,_that.subscriptionVariants);case _:
+   return null;
+ 
+ }
+@@ -535,7 +539,7 @@ return $default(_that.id,_that.type,_that.label,_that.currentGroupName,_that.url
+ @JsonSerializable()
+ 
+ class _Profile implements Profile {
+-  const _Profile({required this.id, this.type = ProfileType.file, this.label = '', this.currentGroupName, this.url = '', this.ageSecretKey = '', this.lastUpdateDate, required this.autoUpdateDuration, this.subscriptionInfo, this.autoUpdate = true,  Map<String, String> selectedMap = const {},  Set<String> unfoldSet = const {}, this.extendType = ExtendType.standard, this.scriptId, this.matchTarget, this.order, @JsonKey(fromJson: ProfileOverrides.safeFromJson) this.overrides = const ProfileOverrides(),  Map<String, String> providerHeaders = const {}, this.sendDeviceHeaders = true}): _selectedMap = selectedMap,_unfoldSet = unfoldSet,_providerHeaders = providerHeaders;
++  const _Profile({required this.id, this.type = ProfileType.file, this.label = '', this.currentGroupName, this.url = '', this.ageSecretKey = '', this.lastUpdateDate, required this.autoUpdateDuration, this.subscriptionInfo, this.autoUpdate = true,  Map<String, String> selectedMap = const {},  Set<String> unfoldSet = const {}, this.extendType = ExtendType.standard, this.scriptId, this.matchTarget, this.order, @JsonKey(fromJson: ProfileOverrides.safeFromJson) this.overrides = const ProfileOverrides(),  Map<String, String> providerHeaders = const {}, this.sendDeviceHeaders = true,  List<SubscriptionVariant> subscriptionVariants = const []}): _selectedMap = selectedMap,_unfoldSet = unfoldSet,_providerHeaders = providerHeaders,_subscriptionVariants = subscriptionVariants;
+   factory _Profile.fromJson(Map<String, dynamic> json) => _$ProfileFromJson(json);
+ 
+ @override final  int id;
+@@ -578,6 +582,19 @@ class _Profile implements Profile {
+ 
+ /// Whether downloads carry the device id headers a panel binds by.
+ @override@JsonKey() final  bool sendDeviceHeaders;
++/// The distinct Simple-mode configs this URL serves, each pinned to the
++/// exact user-agent that produced it. A legacy pre-080 profile has none:
++/// its user-agent was never recorded and must not be invented.
++ final  List<SubscriptionVariant> _subscriptionVariants;
++/// The distinct Simple-mode configs this URL serves, each pinned to the
++/// exact user-agent that produced it. A legacy pre-080 profile has none:
++/// its user-agent was never recorded and must not be invented.
++@override@JsonKey() List<SubscriptionVariant> get subscriptionVariants {
++  if (_subscriptionVariants is EqualUnmodifiableListView) return _subscriptionVariants;
++  // ignore: implicit_dynamic_type
++  return EqualUnmodifiableListView(_subscriptionVariants);
++}
++
+ 
+ /// Create a copy of Profile
+ /// with the given fields replaced by the non-null parameter values.
+@@ -592,18 +609,18 @@ Map<String, dynamic> toJson() {
+ 
+ @override
+ bool operator ==(Object other) {
+-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Profile&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.label, label) || other.label == label)&&(identical(other.currentGroupName, currentGroupName) || other.currentGroupName == currentGroupName)&&(identical(other.url, url) || other.url == url)&&(identical(other.ageSecretKey, ageSecretKey) || other.ageSecretKey == ageSecretKey)&&(identical(other.lastUpdateDate, lastUpdateDate) || other.lastUpdateDate == lastUpdateDate)&&(identical(other.autoUpdateDuration, autoUpdateDuration) || other.autoUpdateDuration == autoUpdateDuration)&&(identical(other.subscriptionInfo, subscriptionInfo) || other.subscriptionInfo == subscriptionInfo)&&(identical(other.autoUpdate, autoUpdate) || other.autoUpdate == autoUpdate)&&const DeepCollectionEquality().equals(other.selectedMap, _selectedMap)&&const DeepCollectionEquality().equals(other.unfoldSet, _unfoldSet)&&(identical(other.extendType, extendType) || other.extendType == extendType)&&(identical(other.scriptId, scriptId) || other.scriptId == scriptId)&&(identical(other.matchTarget, matchTarget) || other.matchTarget == matchTarget)&&(identical(other.order, order) || other.order == order)&&(identical(other.overrides, overrides) || other.overrides == overrides)&&const DeepCollectionEquality().equals(other.providerHeaders, _providerHeaders)&&(identical(other.sendDeviceHeaders, sendDeviceHeaders) || other.sendDeviceHeaders == sendDeviceHeaders));
++    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Profile&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.label, label) || other.label == label)&&(identical(other.currentGroupName, currentGroupName) || other.currentGroupName == currentGroupName)&&(identical(other.url, url) || other.url == url)&&(identical(other.ageSecretKey, ageSecretKey) || other.ageSecretKey == ageSecretKey)&&(identical(other.lastUpdateDate, lastUpdateDate) || other.lastUpdateDate == lastUpdateDate)&&(identical(other.autoUpdateDuration, autoUpdateDuration) || other.autoUpdateDuration == autoUpdateDuration)&&(identical(other.subscriptionInfo, subscriptionInfo) || other.subscriptionInfo == subscriptionInfo)&&(identical(other.autoUpdate, autoUpdate) || other.autoUpdate == autoUpdate)&&const DeepCollectionEquality().equals(other.selectedMap, _selectedMap)&&const DeepCollectionEquality().equals(other.unfoldSet, _unfoldSet)&&(identical(other.extendType, extendType) || other.extendType == extendType)&&(identical(other.scriptId, scriptId) || other.scriptId == scriptId)&&(identical(other.matchTarget, matchTarget) || other.matchTarget == matchTarget)&&(identical(other.order, order) || other.order == order)&&(identical(other.overrides, overrides) || other.overrides == overrides)&&const DeepCollectionEquality().equals(other.providerHeaders, _providerHeaders)&&(identical(other.sendDeviceHeaders, sendDeviceHeaders) || other.sendDeviceHeaders == sendDeviceHeaders)&&const DeepCollectionEquality().equals(other.subscriptionVariants, _subscriptionVariants));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+-    return Object.hashAll([runtimeType,id,type,label,currentGroupName,url,ageSecretKey,lastUpdateDate,autoUpdateDuration,subscriptionInfo,autoUpdate,const DeepCollectionEquality().hash(_selectedMap),const DeepCollectionEquality().hash(_unfoldSet),extendType,scriptId,matchTarget,order,overrides,const DeepCollectionEquality().hash(_providerHeaders),sendDeviceHeaders]);
++    return Object.hashAll([runtimeType,id,type,label,currentGroupName,url,ageSecretKey,lastUpdateDate,autoUpdateDuration,subscriptionInfo,autoUpdate,const DeepCollectionEquality().hash(_selectedMap),const DeepCollectionEquality().hash(_unfoldSet),extendType,scriptId,matchTarget,order,overrides,const DeepCollectionEquality().hash(_providerHeaders),sendDeviceHeaders,const DeepCollectionEquality().hash(_subscriptionVariants)]);
+ }
+ 
+ @override
+ String toString() {
+-    return 'Profile(id: $id, type: $type, label: $label, currentGroupName: $currentGroupName, url: $url, ageSecretKey: $ageSecretKey, lastUpdateDate: $lastUpdateDate, autoUpdateDuration: $autoUpdateDuration, subscriptionInfo: $subscriptionInfo, autoUpdate: $autoUpdate, selectedMap: $selectedMap, unfoldSet: $unfoldSet, extendType: $extendType, scriptId: $scriptId, matchTarget: $matchTarget, order: $order, overrides: $overrides, providerHeaders: $providerHeaders, sendDeviceHeaders: $sendDeviceHeaders)';
++    return 'Profile(id: $id, type: $type, label: $label, currentGroupName: $currentGroupName, url: $url, ageSecretKey: $ageSecretKey, lastUpdateDate: $lastUpdateDate, autoUpdateDuration: $autoUpdateDuration, subscriptionInfo: $subscriptionInfo, autoUpdate: $autoUpdate, selectedMap: $selectedMap, unfoldSet: $unfoldSet, extendType: $extendType, scriptId: $scriptId, matchTarget: $matchTarget, order: $order, overrides: $overrides, providerHeaders: $providerHeaders, sendDeviceHeaders: $sendDeviceHeaders, subscriptionVariants: $subscriptionVariants)';
+ }
+ 
+ 
+@@ -614,7 +631,7 @@ abstract mixin class _$ProfileCopyWith<$Res> implements $ProfileCopyWith<$Res> {
+   factory _$ProfileCopyWith(_Profile value, $Res Function(_Profile) _then) = __$ProfileCopyWithImpl;
+ @override @useResult
+ $Res call({
+- int id, ProfileType type, String label, String? currentGroupName, String url, String ageSecretKey, DateTime? lastUpdateDate, Duration autoUpdateDuration, SubscriptionInfo? subscriptionInfo, bool autoUpdate, Map<String, String> selectedMap, Set<String> unfoldSet, ExtendType extendType, int? scriptId, String? matchTarget, int? order,@JsonKey(fromJson: ProfileOverrides.safeFromJson) ProfileOverrides overrides, Map<String, String> providerHeaders, bool sendDeviceHeaders
++ int id, ProfileType type, String label, String? currentGroupName, String url, String ageSecretKey, DateTime? lastUpdateDate, Duration autoUpdateDuration, SubscriptionInfo? subscriptionInfo, bool autoUpdate, Map<String, String> selectedMap, Set<String> unfoldSet, ExtendType extendType, int? scriptId, String? matchTarget, int? order,@JsonKey(fromJson: ProfileOverrides.safeFromJson) ProfileOverrides overrides, Map<String, String> providerHeaders, bool sendDeviceHeaders, List<SubscriptionVariant> subscriptionVariants
+ });
+ 
+ 
+@@ -631,7 +648,7 @@ class __$ProfileCopyWithImpl<$Res>
+ 
+ /// Create a copy of Profile
+ /// with the given fields replaced by the non-null parameter values.
+-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? type = null,Object? label = null,Object? currentGroupName = freezed,Object? url = null,Object? ageSecretKey = null,Object? lastUpdateDate = freezed,Object? autoUpdateDuration = null,Object? subscriptionInfo = freezed,Object? autoUpdate = null,Object? selectedMap = null,Object? unfoldSet = null,Object? extendType = null,Object? scriptId = freezed,Object? matchTarget = freezed,Object? order = freezed,Object? overrides = null,Object? providerHeaders = null,Object? sendDeviceHeaders = null,}) {
++@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? type = null,Object? label = null,Object? currentGroupName = freezed,Object? url = null,Object? ageSecretKey = null,Object? lastUpdateDate = freezed,Object? autoUpdateDuration = null,Object? subscriptionInfo = freezed,Object? autoUpdate = null,Object? selectedMap = null,Object? unfoldSet = null,Object? extendType = null,Object? scriptId = freezed,Object? matchTarget = freezed,Object? order = freezed,Object? overrides = null,Object? providerHeaders = null,Object? sendDeviceHeaders = null,Object? subscriptionVariants = null,}) {
+   return _then(_Profile(
+ id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+ as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+@@ -652,7 +669,8 @@ as String?,order: freezed == order ? _self.order : order // ignore: cast_nullabl
+ as int?,overrides: null == overrides ? _self.overrides : overrides // ignore: cast_nullable_to_non_nullable
+ as ProfileOverrides,providerHeaders: null == providerHeaders ? _self._providerHeaders : providerHeaders // ignore: cast_nullable_to_non_nullable
+ as Map<String, String>,sendDeviceHeaders: null == sendDeviceHeaders ? _self.sendDeviceHeaders : sendDeviceHeaders // ignore: cast_nullable_to_non_nullable
+-as bool,
++as bool,subscriptionVariants: null == subscriptionVariants ? _self._subscriptionVariants : subscriptionVariants // ignore: cast_nullable_to_non_nullable
++as List<SubscriptionVariant>,
+   ));
+ }
+ 
+diff --git a/lib/models/generated/profile.g.dart b/lib/models/generated/profile.g.dart
+index 0845a40..2df0942 100644
+--- a/lib/models/generated/profile.g.dart
++++ b/lib/models/generated/profile.g.dart
+@@ -68,6 +68,11 @@ _Profile _$ProfileFromJson(Map<String, dynamic> json) => _Profile(
+       ) ??
+       const {},
+   sendDeviceHeaders: json['sendDeviceHeaders'] as bool? ?? true,
++  subscriptionVariants:
++      (json['subscriptionVariants'] as List<dynamic>?)
++          ?.map((e) => SubscriptionVariant.fromJson(e as Map<String, dynamic>))
++          .toList() ??
++      const [],
+ );
+ 
+ Map<String, dynamic> _$ProfileToJson(_Profile instance) => <String, dynamic>{
+@@ -90,6 +95,7 @@ Map<String, dynamic> _$ProfileToJson(_Profile instance) => <String, dynamic>{
+   'overrides': instance.overrides,
+   'providerHeaders': instance.providerHeaders,
+   'sendDeviceHeaders': instance.sendDeviceHeaders,
++  'subscriptionVariants': instance.subscriptionVariants,
+ };
+ 
+ const _$ProfileTypeEnumMap = {
+diff --git a/lib/models/profile.dart b/lib/models/profile.dart
+index 1851ea6..df4ec93 100644
+--- a/lib/models/profile.dart
++++ b/lib/models/profile.dart
+@@ -80,6 +80,91 @@ extension SubscriptionInfoExt on SubscriptionInfo {
+       expire > 0 ? DateTime.fromMillisecondsSinceEpoch(expire * 1000) : null;
+ }
+ 
++/// One distinct Simple-mode config a subscription URL serves, pinned to the
++/// exact user-agent that produced it.
++///
++/// A panel answers different clients with different documents; the discovery
++/// pass records each usable answer as its own variant so a later refresh can
++/// ask for that answer alone instead of sweeping every client name again. The
++/// [userAgent] is the *exact* string that succeeded — it is never inferred for
++/// a profile that predates discovery (a legacy profile has no variants at all).
++class SubscriptionVariant {
++  const SubscriptionVariant({
++    required this.id,
++    required this.format,
++    required this.userAgent,
++    required this.serverCount,
++  });
++
++  /// Stable within one profile; the primary xray variant is
++  /// [ProfileExtension.primaryXrayVariantId].
++  final String id;
++
++  /// Which Simple-mode engine this document feeds.
++  final SimplePortalFormat format;
++
++  /// The exact user-agent whose answer this variant stores.
++  final String userAgent;
++
++  /// How many runnable servers this variant carries, for default selection.
++  final int serverCount;
++
++  Map<String, Object?> toJson() => {
++    'id': id,
++    'format': format.name,
++    'userAgent': userAgent,
++    'serverCount': serverCount,
++  };
++
++  /// Json serialization entry point; throws on a record this build cannot read.
++  factory SubscriptionVariant.fromJson(Map<String, dynamic> json) {
++    final variant = tryFromJson(json);
++    if (variant == null) {
++      throw const FormatException('Invalid subscription variant');
++    }
++    return variant;
++  }
++
++  /// Null when the record is not a variant this build understands, so a
++  /// corrupt or future row is skipped rather than crashing the read.
++  static SubscriptionVariant? tryFromJson(Map<String, Object?> json) {
++    final id = json['id'];
++    if (id is! String || id.isEmpty) return null;
++    final format = SimplePortalFormat.values.asNameMap()[json['format']];
++    if (format == null) return null;
++    final userAgent = json['userAgent'];
++    return SubscriptionVariant(
++      id: id,
++      format: format,
++      userAgent: userAgent is String ? userAgent : '',
++      serverCount: (json['serverCount'] as num?)?.toInt() ?? 0,
++    );
++  }
++
++  @override
++  bool operator ==(Object other) =>
++      other is SubscriptionVariant &&
++      other.id == id &&
++      other.format == format &&
++      other.userAgent == userAgent &&
++      other.serverCount == serverCount;
++
++  /// The same variant with a freshly counted [count] of runnable servers.
++  SubscriptionVariant copyWithServerCount(int count) => SubscriptionVariant(
++    id: id,
++    format: format,
++    userAgent: userAgent,
++    serverCount: count,
++  );
++
++  @override
++  int get hashCode => Object.hash(id, format, userAgent, serverCount);
++
++  @override
++  String toString() =>
++      'SubscriptionVariant(${format.name} via $userAgent, $serverCount servers)';
++}
++
+ @freezed
+ abstract class Profile with _$Profile {
+   const factory Profile({
+@@ -108,6 +193,11 @@ abstract class Profile with _$Profile {
+ 
+     /// Whether downloads carry the device id headers a panel binds by.
+     @Default(true) bool sendDeviceHeaders,
++
++    /// The distinct Simple-mode configs this URL serves, each pinned to the
++    /// exact user-agent that produced it. A legacy pre-080 profile has none:
++    /// its user-agent was never recorded and must not be invented.
++    @Default([]) List<SubscriptionVariant> subscriptionVariants,
+   }) = _Profile;
+ 
+   factory Profile.fromJson(Map<String, Object?> json) =>
+@@ -359,10 +449,19 @@ extension ProfileExtension on Profile {
+       portalFeeds.note(PortalFeed.engine, ok: false, reason: 'http $status');
+       throw FormatException('Subscription HTTP $status');
+     }
+-    // The same link answers differently per client, so the second format is asked for
++    // The same link answers differently per client, so the Simple variants are asked for
+     // separately. A failure here must not fail the profile: the panel may simply not
+     // serve one, and that is a red light, not an error.
+-    final xray = await _fetchXrayBody(url, probeFetch, timeout, headers);
++    // A profile imported before variant metadata existed keeps its original
++    // update path. The saved body reveals its format, not the exact client UA
++    // that produced it; neither invent an agent nor disable its Xray refresh.
++    final legacy = lastUpdateDate != null && subscriptionVariants.isEmpty;
++    final variants = legacy
++        ? const <_SimpleVariantBody>[]
++        : await _fetchSimpleVariants(url, probeFetch, timeout, headers);
++    final legacyXray = legacy
++        ? await _fetchLegacyXrayBody(url, probeFetch, timeout, headers)
++        : null;
+     final disposition = response.headers.value('content-disposition');
+     final userinfo = response.headers.value('subscription-userinfo');
+     final providerHeaders = providerHeadersOf(response.headers.map);
+@@ -405,7 +504,8 @@ extension ProfileExtension on Profile {
+             await decompressDownload(response.data ?? Uint8List(0)),
+             validate: _guardEmptyBody(validate),
+             isCurrent: isCurrent,
+-            xrayBody: xray,
++            xrayBody: legacy ? legacyXray : _primaryXrayBody(variants),
++            variants: [for (final item in variants) (item.variant, item.body)],
+             requireNodes: true,
+           );
+       // The save is the engine feed's own verdict: the body parsed, the core accepted it and
+@@ -437,11 +537,18 @@ extension ProfileExtension on Profile {
+   }
+ 
+   /// The publishing rename is sync, so nothing runs between [isCurrent] and it.
++  ///
++  /// [xrayBody] is the primary Simple (xray) document, kept at the `.xray.txt`
++  /// sibling the Simple portal reads. [variants] carry every discovered Simple
++  /// variant — the primary included — each with its own saved file; a variant
++  /// whose body is null was not answered on this refresh and keeps its saved
++  /// file and its place in [Profile.subscriptionVariants].
+   Future<Profile> saveFile(
+     Uint8List bytes, {
+     required ValidateConfig validate,
+     bool Function()? isCurrent,
+     Uint8List? xrayBody,
++    List<(SubscriptionVariant, Uint8List?)> variants = const [],
+     void Function()? onUnchanged,
+     bool requireNodes = false,
+   }) async {
+@@ -449,6 +556,11 @@ extension ProfileExtension on Profile {
+     final staging = File('${target.path}.$uniqueId.tmp');
+     final stagedXray = File('${target.path}.xray.txt.$uniqueId.tmp');
+     final stagedEndpoints = File('${target.path}.endpoints.json.$uniqueId.tmp');
++    // Every changed non-primary variant is staged here and published in the
++    // same journal transaction as the main file, `.xray.txt` and
++    // `.endpoints.json`, so a crash or a failed install restores the whole
++    // generation together instead of leaving a mixed one.
++    final variantWrites = <_StagedVariant>[];
+     try {
+       await staging.safeWriteAsBytes(bytes);
+       final message = await validate(staging.path, ageSecretKey);
+@@ -468,7 +580,17 @@ extension ProfileExtension on Profile {
+       final mainChanged =
+           !await target.exists() ||
+           !_sameBytes(await target.readAsBytes(), accepted);
+-      if (!mainChanged && !xrayChanged) {
++      for (final (variant, body) in variants) {
++        if (body == null || variant.id == primaryXrayVariantId) continue;
++        final live = File(_variantFilePath(target.path, variant));
++        if (!await live.exists() ||
++            !_sameBytes(await live.readAsBytes(), body)) {
++          final staged = File('${live.path}.$uniqueId.tmp');
++          await staged.writeAsBytes(body, flush: true);
++          variantWrites.add(_StagedVariant(body, live, staged));
++        }
++      }
++      if (!mainChanged && !xrayChanged && variantWrites.isEmpty) {
+         await _quarantine(staging);
+         onUnchanged?.call();
+         return this;
+@@ -514,14 +636,26 @@ extension ProfileExtension on Profile {
+         if (xrayChanged) (live: sibling.path, staged: stagedXray.path),
+         if (mainChanged || xrayChanged)
+           (live: cache.path, staged: stagedEndpoints.path),
++        for (final write in variantWrites)
++          (live: write.live.path, staged: write.staged.path),
+       ]);
+     } catch (_) {
+-      for (final file in [staging, stagedXray, stagedEndpoints]) {
++      for (final file in [
++        staging,
++        stagedXray,
++        stagedEndpoints,
++        for (final write in variantWrites) write.staged,
++      ]) {
+         await _quarantine(file);
+       }
+       rethrow;
+     }
+-    for (final file in [staging, stagedXray, stagedEndpoints]) {
++    for (final file in [
++      staging,
++      stagedXray,
++      stagedEndpoints,
++      for (final write in variantWrites) write.staged,
++    ]) {
+       await _quarantine(file);
+     }
+     final now = DateTime.now();
+@@ -529,9 +663,18 @@ extension ProfileExtension on Profile {
+       lastUpdateDate: now == lastUpdateDate
+           ? now.add(const Duration(microseconds: 1))
+           : now,
++      subscriptionVariants: [for (final (variant, _) in variants) variant],
+     );
+   }
+ 
++  /// The saved file a variant's body lives in: the primary xray variant keeps
++  /// the `.xray.txt` name the Simple portal already reads, every other variant
++  /// gets its own `.simple.<id>.txt` sibling.
++  static String _variantFilePath(String base, SubscriptionVariant variant) =>
++      variant.id == primaryXrayVariantId
++      ? '$base.xray.txt'
++      : '$base.simple.${variant.id}.txt';
++
+   static bool _sameBytes(List<int> a, List<int> b) {
+     if (a.length != b.length) return false;
+     for (var i = 0; i < a.length; i++) {
+@@ -633,31 +776,66 @@ extension ProfileExtension on Profile {
+     };
+   }
+ 
+-  /// Asks the same link for the second core's format.
++  /// The id of the primary Simple variant: its body is the `.xray.txt` the
++  /// Simple portal already reads.
++  static const primaryXrayVariantId = 'xray-0';
++
++  /// The saved body of one discovered Simple variant, or null when absent.
++  Future<String?> readVariantFormat(SubscriptionVariant variant) async {
++    final file = File(
++      _variantFilePath(await appPath.getProfilePath(id.toString()), variant),
++    );
++    if (!await file.exists()) return null;
++    return file.readAsString();
++  }
++
++  /// Asks the same link for every Simple-mode variant it serves.
+   ///
+-  /// Which client name a panel accepts is its decision, and it answers 502 to the rest, so
+-  /// the candidates are asked in turn until one returns nodes. The first success wins and
+-  /// the rest are not tried, which keeps a working panel to a single extra request.
+-  Future<Uint8List?> _fetchXrayBody(
++  /// On the first import (a fresh profile with no saved variants) every
++  /// supported client name is asked once and each distinct usable answer
++  /// becomes a variant, pinned to the exact name that produced it. On every
++  /// later refresh only the saved names are asked — one request each, no
++  /// sweep. A failed, empty or malformed answer preserves the variant and its
++  /// live body.
++  Future<List<_SimpleVariantBody>> _fetchSimpleVariants(
++    String url,
++    SubscriptionFetch fetch,
++    Duration timeout,
++    Map<String, String> deviceHeaders,
++  ) async {
++    if (subscriptionVariants.isNotEmpty) {
++      final results = await _refreshSavedVariants(
++        url,
++        fetch,
++        timeout,
++        deviceHeaders,
++      );
++      _noteXray(results);
++      return results;
++    }
++    final results = await _discoverVariants(url, fetch, timeout, deviceHeaders);
++    _noteXray(results);
++    return results;
++  }
++
++  // Only pre-080 subscriptions use this historical flow. Their chosen UA was
++  // never persisted, so preserve the old retry/notes behavior on refresh and
++  // leave subscriptionVariants empty; new imports use pinned variants above.
++  static final _legacyNotesAgents = <String, String>{};
++
++  Future<Uint8List?> _fetchLegacyXrayBody(
+     String url,
+     SubscriptionFetch fetch,
+     Duration timeout,
+     Map<String, String> deviceHeaders,
+   ) async {
+     var note = 'no client name was answered';
+-    // A body that parses is not yet the best body: the panel writes its note for a server
+-    // («Максимальная скорость») only for some client names, and the same list without notes
+-    // parses exactly as well. The first parsable answer is kept, and the search continues
+-    // while it carries no notes, so the list the owner sees is the one with the panel's own
+-    // words under the names.
+     Uint8List? withoutNotes;
+-    // The name that carried the notes last time is asked first: a panel answers the same way
+-    // for the same client, and this saves the extra requests on every update.
++    final host = Uri.tryParse(url)?.host ?? '';
++    final remembered = _legacyNotesAgents[host];
+     final agents = [
+-      if (_agentWithNotes(url) case final remembered?) remembered,
+-      ...xrayUserAgentCandidates.where(
+-        (agent) => agent != _agentWithNotes(url),
+-      ),
++      ?remembered,
++      ...xrayUserAgentCandidates.where((agent) => agent != remembered),
+     ];
+     for (final agent in agents) {
+       try {
+@@ -666,15 +844,11 @@ extension ProfileExtension on Profile {
+           timeout: timeout,
+           headers: {...deviceHeaders, 'User-Agent': agent},
+         );
+-        if ((response.statusCode ?? 0) < 200 ||
+-            (response.statusCode ?? 0) >= 300) {
+-          note = 'http ${response.statusCode}';
++        final status = response.statusCode ?? 0;
++        if (status < 200 || status >= 300) {
++          note = 'http $status';
+           continue;
+         }
+-        // The panel compresses its answer and says so; a body read as raw bytes is not
+-        // decoded by the client on the way in, so a gzip stream reached the parser as
+-        // garbage and every candidate looked like "no format". Decode it here, where the
+-        // header is still known.
+         final raw = response.data;
+         final body = raw == null
+             ? null
+@@ -683,25 +857,21 @@ extension ProfileExtension on Profile {
+             ? ''
+             : utf8.decode(body, allowMalformed: true);
+         final format = detectFormat(text);
+-        final servers = format == SubscriptionFormat.xray
+-            ? _serverCountOf(text)
++        final servers = body != null && format == SubscriptionFormat.xray
++            ? _xrayServerCount(body)
+             : 0;
+         note =
+-            'http ${response.statusCode} '
+-            '${format?.name ?? 'no format'} '
++            'http $status ${format?.name ?? 'no format'} '
+             '${servers == 0 ? 'no servers' : '$servers servers'}';
+         commonPrint.log(
+-          'xray probe [$agent]: http=${response.statusCode} '
+-          'bytes=${body?.length ?? 0} format=${format?.name ?? 'none'} '
+-          'servers=$servers '
++          'xray probe [$agent]: http=$status bytes=${body?.length ?? 0} '
++          'format=${format?.name ?? 'none'} servers=$servers '
+           'ct=${response.headers.value('content-type')} '
+           'ce=${response.headers.value('content-encoding')}',
+         );
+-        // The right shape is not yet an answer: a config with nothing to run is the "zero
+-        // servers" case, and the simple portal has nothing to start with it.
+         if (body != null && format == SubscriptionFormat.xray && servers > 0) {
+-          if (_hasDescriptions(text)) {
+-            _rememberAgentWithNotes(url, agent);
++          if (parseXraySubscription(text).any((server) => server.described)) {
++            _legacyNotesAgents[host] = agent;
+             portalFeeds.note(PortalFeed.xray, ok: true);
+             return body;
+           }
+@@ -713,32 +883,157 @@ extension ProfileExtension on Profile {
+       }
+     }
+     if (withoutNotes != null) {
+-      // Notes were not served to any client name that answered: the list is still the panel's
+-      // list, so it is used, and the rows simply have no comment under the name.
+       portalFeeds.note(PortalFeed.xray, ok: true);
+       return withoutNotes;
+     }
+-    // Every client name was asked and none answered with nodes: that is one failed attempt
+-    // at this feed, and the second core's mode keeps its own count of them.
+     portalFeeds.note(PortalFeed.xray, ok: false, reason: note);
+     return null;
+   }
+ 
+-  /// How many servers a body of the second core's format actually holds.
+-  ///
+-  /// Two shapes are accepted and they parse differently: a list of share links, and a panel's
+-  /// ready client config (one, or an array of them). Counting both here is what makes "zero
+-  /// servers" a fact rather than a guess.
+-  /// The client name that answered this host with the panel's notes, if one did before.
+-  static final _notesAgents = <String, String>{};
++  /// Records one xray-feed attempt from the discovery or refresh results.
++  static void _noteXray(List<_SimpleVariantBody> results) {
++    final answered = results.any((item) => item.body != null);
++    portalFeeds.note(
++      PortalFeed.xray,
++      ok: answered,
++      reason: answered ? '' : 'no client name was answered',
++    );
++  }
+ 
+-  static String? _agentWithNotes(String url) =>
+-      _notesAgents[Uri.tryParse(url)?.host ?? ''];
++  /// Sweeps the supported client names once and keeps one variant per distinct
++  /// answer. Two names that answer with the exact same document collapse into
++  /// one variant; any difference in credentials, transport or options keeps the
++  /// answers apart, so nothing runnable is ever folded into another config.
++  Future<List<_SimpleVariantBody>> _discoverVariants(
++    String url,
++    SubscriptionFetch fetch,
++    Duration timeout,
++    Map<String, String> deviceHeaders,
++  ) async {
++    final byBody = <String, _SimpleVariantBody>{};
++    var ordinal = 0;
++    for (final agent in xrayUserAgentCandidates) {
++      final body = await _tryXrayAnswer(
++        url,
++        fetch,
++        timeout,
++        deviceHeaders,
++        agent,
++      );
++      if (body == null) continue;
++      final key = _xrayBodyKey(body);
++      if (byBody.containsKey(key)) continue;
++      byBody[key] = _SimpleVariantBody(
++        variant: SubscriptionVariant(
++          id: 'xray-${ordinal++}',
++          format: SimplePortalFormat.xray,
++          userAgent: agent,
++          serverCount: _xrayServerCount(body),
++        ),
++        body: body,
++      );
++    }
++    return byBody.values.toList();
++  }
+ 
+-  static void _rememberAgentWithNotes(String url, String agent) {
+-    _notesAgents[Uri.tryParse(url)?.host ?? ''] = agent;
++  /// Refreshes each saved variant with only its pinned agent. A variant the
++  /// panel no longer answers is kept, with its saved body untouched.
++  Future<List<_SimpleVariantBody>> _refreshSavedVariants(
++    String url,
++    SubscriptionFetch fetch,
++    Duration timeout,
++    Map<String, String> deviceHeaders,
++  ) async {
++    final refreshed = <_SimpleVariantBody>[];
++    for (final variant in subscriptionVariants) {
++      final body = await _tryXrayAnswer(
++        url,
++        fetch,
++        timeout,
++        deviceHeaders,
++        variant.userAgent,
++      );
++      refreshed.add(
++        body == null
++            ? _SimpleVariantBody(variant: variant)
++            : _SimpleVariantBody(
++                variant: variant.copyWithServerCount(_xrayServerCount(body)),
++                body: body,
++              ),
++      );
++    }
++    return refreshed;
+   }
+ 
++  /// One download for [agent], decoded and accepted only when it is a runnable
++  /// Simple (xray) document with at least one server. Null otherwise.
++  Future<Uint8List?> _tryXrayAnswer(
++    String url,
++    SubscriptionFetch fetch,
++    Duration timeout,
++    Map<String, String> deviceHeaders,
++    String agent,
++  ) async {
++    try {
++      final response = await fetch(
++        url,
++        timeout: timeout,
++        headers: {...deviceHeaders, 'User-Agent': agent},
++      );
++      final status = response.statusCode ?? 0;
++      if (status < 200 || status >= 300) {
++        commonPrint.log('xray probe [$agent]: http $status');
++        return null;
++      }
++      final raw = response.data;
++      final body = raw == null
++          ? null
++          : _decodedBody(raw, response.headers.value('content-encoding'));
++      final text = body == null ? '' : utf8.decode(body, allowMalformed: true);
++      final format = detectFormat(text);
++      final servers = body != null && format == SubscriptionFormat.xray
++          ? _xrayServerCount(body)
++          : 0;
++      commonPrint.log(
++        'xray probe [$agent]: http=$status bytes=${body?.length ?? 0} '
++        'format=${format?.name ?? 'none'} servers=$servers',
++      );
++      if (body != null && format == SubscriptionFormat.xray && servers > 0) {
++        return body;
++      }
++    } catch (error) {
++      commonPrint.log('xray probe [$agent]: ${compactError(error)}');
++    }
++    return null;
++  }
++
++  /// The body of the first xray variant, the one `.xray.txt` stores.
++  static Uint8List? _primaryXrayBody(List<_SimpleVariantBody> variants) {
++    for (final item in variants) {
++      if (item.variant.format == SimplePortalFormat.xray && item.body != null) {
++        return item.body;
++      }
++    }
++    return null;
++  }
++
++  /// How many runnable servers a Simple body actually holds. A link list and a
++  /// ready client config are both read; either counts, never both.
++  static int _xrayServerCount(Uint8List body) {
++    final text = utf8.decode(body, allowMalformed: true);
++    final servers = parseXraySubscription(text);
++    if (servers.isNotEmpty) return servers.length;
++    return parseShareLinks(text).length;
++  }
++
++  /// A value-based identity for a body: the decoded bytes themselves. Two
++  /// client names answering with the *same* document collapse into one variant;
++  /// any difference in credentials, transport or options keeps the answers
++  /// apart. This is the conservative strategy — it never merges two bodies it
++  /// cannot prove byte-identical, so no runnable config is ever lost to a
++  /// fingerprint that ignored what made it distinct.
++  static String _xrayBodyKey(Uint8List body) => base64Encode(body);
++
+   /// The body with the compression the panel declared applied to it.
+   ///
+   /// Byte responses are handed over as they arrived: gzip is not decoded for us, and the
+@@ -758,13 +1053,25 @@ extension ProfileExtension on Profile {
+     }
+     return body;
+   }
++}
++
++/// A discovered or refreshed Simple variant and, when the panel answered, its
++/// decoded body. A null body means the variant was not answered this pass and
++/// its saved file is preserved.
++class _SimpleVariantBody {
++  const _SimpleVariantBody({required this.variant, this.body});
++
++  final SubscriptionVariant variant;
++  final Uint8List? body;
++}
+ 
+-  /// True when the panel wrote its own note for at least one server of this body.
+-  static bool _hasDescriptions(String body) =>
+-      parseXraySubscription(body).any((server) => server.described);
++/// A variant body being moved into place next to the main file.
++class _StagedVariant {
++  _StagedVariant(this.body, this.live, this.staged);
+ 
+-  static int _serverCountOf(String body) =>
+-      parseShareLinks(body).length + parseXraySubscription(body).length;
++  final Uint8List body;
++  final File live;
++  final File staged;
+ }
+ 
+ typedef SubscriptionFetch =
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index 2fe38e7..7e40b95 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -424,6 +424,7 @@ class ProfilesAction extends _$ProfilesAction {
+         providerHeaders: updated.providerHeaders,
+         autoUpdateDuration:
+             updated.headers.updateInterval ?? latest.autoUpdateDuration,
++        subscriptionVariants: updated.subscriptionVariants,
+       );
+       try {
+         // The snapshot is not offered as an undo until the matching metadata
+diff --git a/test/core/refresh_generation_variant_test.dart b/test/core/refresh_generation_variant_test.dart
+new file mode 100644
+index 0000000..fd07677
+--- /dev/null
++++ b/test/core/refresh_generation_variant_test.dart
+@@ -0,0 +1,123 @@
++import 'dart:io';
++
++import 'package:fl_clash/core/refresh_generation.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../helpers/scratch_temp.dart';
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++
++  late Directory root;
++
++  setUpAll(() async {
++    root = scratchTempDir('refresh_generation_variant_test');
++  });
++
++  tearDownAll(() => trashDir(root));
++
++  String mainPath(String name) => '${root.path}/$name';
++  String variantLive(String main, String id) => '$main.simple.$id.txt';
++
++  test('a flat variant member is installed in the same transaction', () async {
++    final main = mainPath('profile-1');
++    await File('$main.stage-main').writeAsString('new-main');
++    await File('$main.simple.xray-1.txt.stage').writeAsString('new-variant');
++
++    await RefreshGeneration.publish(main, [
++      (live: main, staged: '$main.stage-main'),
++      (
++        live: variantLive(main, 'xray-1'),
++        staged: '$main.simple.xray-1.txt.stage',
++      ),
++    ]);
++
++    expect(await File(main).readAsString(), 'new-main');
++    expect(
++      await File(variantLive(main, 'xray-1')).readAsString(),
++      'new-variant',
++    );
++  });
++
++  test('a fault after an extra member restores every previous byte', () async {
++    final main = mainPath('profile-2');
++    await File(main).writeAsString('old-main');
++    await File('$main.xray.txt').writeAsString('old-xray');
++    await File(variantLive(main, 'xray-1')).writeAsString('old-variant');
++    await File('$main.stage-main').writeAsString('new-main');
++    await File('$main.xray.txt.stage').writeAsString('new-xray');
++    await File('$main.simple.xray-1.txt.stage').writeAsString('new-variant');
++
++    await expectLater(
++      RefreshGeneration.publish(
++        main,
++        [
++          (live: main, staged: '$main.stage-main'),
++          (live: '$main.xray.txt', staged: '$main.xray.txt.stage'),
++          (
++            live: variantLive(main, 'xray-1'),
++            staged: '$main.simple.xray-1.txt.stage',
++          ),
++        ],
++        afterInstall: (count) async {
++          if (count == 3) throw StateError('synthetic publication fault');
++        },
++      ),
++      throwsStateError,
++    );
++
++    // The whole generation is back to its previous bytes: the extra variant
++    // member is restored along with the fixed members, none of them lost.
++    expect(await File(main).readAsString(), 'old-main');
++    expect(await File('$main.xray.txt').readAsString(), 'old-xray');
++    expect(
++      await File(variantLive(main, 'xray-1')).readAsString(),
++      'old-variant',
++    );
++  });
++
++  test('the same live target is refused for any member', () async {
++    final main = mainPath('profile-3');
++    await File('$main.stage-main').writeAsString('x');
++    await File('$main.simple.xray-1.txt.stage').writeAsString('x');
++
++    await expectLater(
++      RefreshGeneration.publish(main, [
++        (live: variantLive(main, 'xray-1'), staged: '$main.stage-main'),
++        (
++          live: variantLive(main, 'xray-1'),
++          staged: '$main.simple.xray-1.txt.stage',
++        ),
++      ]),
++      throwsStateError,
++    );
++  });
++
++  test('a variant member that traverses the directory is refused', () async {
++    final main = mainPath('profile-4');
++    await File('$main.stage-main').writeAsString('x');
++
++    await expectLater(
++      RefreshGeneration.publish(main, [
++        (live: '$main.simple.../../evil.txt', staged: '$main.stage-main'),
++      ]),
++      throwsArgumentError,
++    );
++  });
++
++  test('a symlink at a variant member is refused', () async {
++    final main = mainPath('profile-5');
++    final victim = '${root.path}/victim.txt';
++    await File(victim).writeAsString('victim');
++    final live = variantLive(main, 'xray-1');
++    await Link(live).create(victim);
++    await File('$main.simple.xray-1.txt.stage').writeAsString('x');
++
++    await expectLater(
++      RefreshGeneration.publish(main, [
++        (live: live, staged: '$main.simple.xray-1.txt.stage'),
++      ]),
++      throwsA(isA<FileSystemException>()),
++    );
++  });
++}
+diff --git a/test/models/subscription_variants_test.dart b/test/models/subscription_variants_test.dart
+new file mode 100644
+index 0000000..3b8e122
+--- /dev/null
++++ b/test/models/subscription_variants_test.dart
+@@ -0,0 +1,318 @@
++import 'dart:convert';
++import 'dart:io';
++import 'dart:typed_data';
++
++import 'package:dio/dio.dart';
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../helpers/app_paths.dart';
++import '../helpers/scratch_temp.dart';
++
++const _url = 'https://sub.example.com/multi';
++
++/// A Network (engine) body the panel serves to the mihomo name.
++String _clashBody() =>
++    'proxies:\n'
++    '  - name: n\n'
++    '    type: ss\n'
++    '    server: 1.1.1.1\n'
++    '    port: 443\n'
++    'proxy-groups:\n'
++    '  - name: GLOBAL\n'
++    '    type: select\n'
++    '    proxies: [n]\n'
++    'rules:\n'
++    '  - MATCH,GLOBAL\n';
++
++/// A Simple (xray) body the panel serves to one client name.
++String _vless(String host, String name) => _vlessLink(host: host, name: name);
++
++/// A vless link with an explicit uuid and transport, so two answers can share
++/// an endpoint while differing in credentials or transport.
++String _vlessLink({
++  required String host,
++  String name = 'node',
++  String uuid = '3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce',
++  String type = 'ws',
++}) => 'vless://$uuid@$host:443?type=$type#$name\n';
++
++Response<Uint8List> _answer(String body) => Response(
++  requestOptions: RequestOptions(path: _url),
++  statusCode: 200,
++  data: Uint8List.fromList(utf8.encode(body)),
++);
++
++Response<Uint8List> _status(int status) => Response(
++  requestOptions: RequestOptions(path: _url),
++  statusCode: status,
++);
++
++/// Serves the engine body without a user-agent and one Simple body per client
++/// name, recording every user-agent it is asked for.
++class _Fetcher {
++  _Fetcher({required this.simple, this.fail = const {}});
++
++  /// Client name -> Simple body, the two distinct variants the panel serves.
++  final Map<String, String> simple;
++
++  /// Client names that answer a non-2xx on refresh, to exercise preservation.
++  final Set<String> fail;
++
++  final requestedAgents = <String>[];
++
++  Future<Response<Uint8List>> call(
++    String url, {
++    Duration timeout = downloadTimeoutDuration,
++    Map<String, String> headers = const {},
++  }) async {
++    final agent = headers['User-Agent'];
++    if (agent == null) {
++      return _answer(_clashBody());
++    }
++    requestedAgents.add(agent);
++    if (fail.contains(agent)) return _status(502);
++    final body = simple[agent];
++    if (body == null) return _status(502);
++    return _answer(body);
++  }
++}
++
++Future<String> _ok(String path, String key) async => '';
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++
++  late Directory tempDir;
++
++  setUpAll(() async {
++    tempDir = scratchTempDir('subscription_variants_test');
++    await useAppPaths(tempDir);
++  });
++
++  tearDownAll(() => trashDir(tempDir));
++
++  // The panel's own names probe would make a live HTTP request; the test seam
++  // replaces it with a no-op so no external request is ever made.
++  var probeCalls = 0;
++  setUp(() {
++    probeCalls = 0;
++    ProfileExtension.panelProbeForTesting = (_, _) async {
++      probeCalls++;
++      return null;
++    };
++  });
++  tearDown(() => ProfileExtension.panelProbeForTesting = null);
++
++  Profile profile() =>
++      Profile.normal(label: 'multi', url: _url, sendDeviceHeaders: false);
++
++  test(
++    'first import discovers two distinct simple variants, each pinned to its agent',
++    () async {
++      final fetch = _Fetcher(
++        simple: {
++          'Happ/2.9.1': _vless('a.example', 'A'),
++          'v2rayNG/1.8.5': _vless('b.example', 'B'),
++        },
++      );
++
++      final updated = await profile().update(validate: _ok, fetch: fetch.call);
++
++      final variants = updated.subscriptionVariants;
++      expect(variants, hasLength(2));
++      expect(variants.map((v) => v.format).toSet(), {SimplePortalFormat.xray});
++      expect(variants.map((v) => v.userAgent).toSet(), {
++        'Happ/2.9.1',
++        'v2rayNG/1.8.5',
++      });
++
++      // The primary variant is the saved .xray.txt the simple portal reads.
++      final primary = variants.firstWhere((v) => v.userAgent == 'Happ/2.9.1');
++      expect(primary.id, ProfileExtension.primaryXrayVariantId);
++      expect(await updated.readXrayFormat(), _vless('a.example', 'A'));
++
++      // The second distinct variant survives in its own file.
++      final secondary = variants.firstWhere(
++        (v) => v.userAgent == 'v2rayNG/1.8.5',
++      );
++      expect(
++        await updated.readVariantFormat(secondary),
++        _vless('b.example', 'B'),
++      );
++    },
++  );
++
++  test('refresh asks only the pinned agents and keeps every variant', () async {
++    final first = _Fetcher(
++      simple: {
++        'Happ/2.9.1': _vless('a.example', 'A'),
++        'v2rayNG/1.8.5': _vless('b.example', 'B'),
++      },
++    );
++    final accepted = await profile().update(validate: _ok, fetch: first.call);
++
++    final refresh = _Fetcher(
++      simple: {
++        'Happ/2.9.1': _vless('a.example', 'A2'),
++        'v2rayNG/1.8.5': _vless('b.example', 'B2'),
++      },
++    );
++    final refreshed = await accepted.update(validate: _ok, fetch: refresh.call);
++
++    // No sweep: exactly the two saved agents were asked, nothing else.
++    expect(refresh.requestedAgents, hasLength(2));
++    expect(refresh.requestedAgents.toSet(), {'Happ/2.9.1', 'v2rayNG/1.8.5'});
++
++    final variants = refreshed.subscriptionVariants;
++    expect(variants, hasLength(2));
++    expect(variants.map((v) => v.userAgent).toSet(), {
++      'Happ/2.9.1',
++      'v2rayNG/1.8.5',
++    });
++    final secondary = variants.firstWhere(
++      (v) => v.userAgent == 'v2rayNG/1.8.5',
++    );
++    expect(
++      await refreshed.readVariantFormat(secondary),
++      _vless('b.example', 'B2'),
++    );
++  });
++
++  test(
++    'a failed pinned refresh preserves the variant and the live files',
++    () async {
++      final first = _Fetcher(
++        simple: {
++          'Happ/2.9.1': _vless('a.example', 'A'),
++          'v2rayNG/1.8.5': _vless('b.example', 'B'),
++        },
++      );
++      final accepted = await profile().update(validate: _ok, fetch: first.call);
++
++      final refresh = _Fetcher(
++        simple: {
++          'Happ/2.9.1': _vless('a.example', 'A2'),
++          'v2rayNG/1.8.5': _vless('b.example', 'B2'),
++        },
++        fail: {'v2rayNG/1.8.5'},
++      );
++      final refreshed = await accepted.update(
++        validate: _ok,
++        fetch: refresh.call,
++      );
++
++      // The failing variant still has its saved body, not a dropped file.
++      final variants = refreshed.subscriptionVariants;
++      expect(variants, hasLength(2));
++      final secondary = variants.firstWhere(
++        (v) => v.userAgent == 'v2rayNG/1.8.5',
++      );
++      expect(
++        await refreshed.readVariantFormat(secondary),
++        _vless('b.example', 'B'),
++      );
++    },
++  );
++
++  test('a saved pre-080 profile refreshes Xray by its old flow', () async {
++    final legacy = profile().copyWith(lastUpdateDate: DateTime.now());
++    final path = await appPath.getProfilePath(legacy.id.toString());
++    await File(path).parent.create(recursive: true);
++    await File(path).writeAsString(_clashBody());
++    await File('$path.xray.txt').writeAsString(_vless('old.example', 'Old'));
++
++    final fetch = _Fetcher(
++      simple: {
++        'Happ/2.9.1': _vless('a.example', 'A'),
++        'v2rayNG/1.8.5': _vless('b.example', 'B'),
++      },
++    );
++
++    final updated = await legacy.update(validate: _ok, fetch: fetch.call);
++
++    // Existing subscriptions still try the historical candidates. A successful
++    // answer replaces their Xray body without inventing persisted UA metadata.
++    expect(fetch.requestedAgents, contains('Happ/2.9.1'));
++    expect(await updated.readXrayFormat(), _vless('a.example', 'A'));
++    expect(updated.subscriptionVariants, isEmpty);
++  });
++
++  test(
++    'the panel names probe is a no-op, no external request is made',
++    () async {
++      final fetch = _Fetcher(simple: {'Happ/2.9.1': _vless('a.example', 'A')});
++
++      await profile().update(validate: _ok, fetch: fetch.call);
++
++      // The seam was asked instead of the real probe, and it answered nothing.
++      expect(probeCalls, 1);
++    },
++  );
++
++  test(
++    'same endpoint with different credentials survives as two variants',
++    () async {
++      final fetch = _Fetcher(
++        simple: {
++          'Happ/2.9.1': _vlessLink(
++            host: 'shared.example',
++            uuid: '00000000-0000-0000-0000-000000000001',
++            name: 'A',
++          ),
++          'v2rayNG/1.8.5': _vlessLink(
++            host: 'shared.example',
++            uuid: '00000000-0000-0000-0000-000000000002',
++            name: 'B',
++          ),
++        },
++      );
++
++      final updated = await profile().update(validate: _ok, fetch: fetch.call);
++
++      expect(updated.subscriptionVariants, hasLength(2));
++    },
++  );
++
++  test(
++    'same endpoint with a different transport survives as two variants',
++    () async {
++      final fetch = _Fetcher(
++        simple: {
++          'Happ/2.9.1': _vlessLink(
++            host: 'shared.example',
++            type: 'ws',
++            name: 'A',
++          ),
++          'v2rayNG/1.8.5': _vlessLink(
++            host: 'shared.example',
++            type: 'grpc',
++            name: 'B',
++          ),
++        },
++      );
++
++      final updated = await profile().update(validate: _ok, fetch: fetch.call);
++
++      expect(updated.subscriptionVariants, hasLength(2));
++    },
++  );
++
++  test(
++    'truly identical bodies across client names dedupe to one variant',
++    () async {
++      final fetch = _Fetcher(
++        simple: {
++          'Happ/2.9.1': _vlessLink(host: 'shared.example', name: 'X'),
++          'v2rayNG/1.8.5': _vlessLink(host: 'shared.example', name: 'X'),
++        },
++      );
++
++      final updated = await profile().update(validate: _ok, fetch: fetch.call);
++
++      expect(updated.subscriptionVariants, hasLength(1));
++    },
++  );
++}

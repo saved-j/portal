@@ -5,6 +5,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/core/spill.dart';
+import 'package:fl_clash/core/wireguard_import.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
@@ -117,6 +118,14 @@ class CoreController {
         await _interface.decryptConfig(path, ageSecretKey),
       );
     }
+    // A WireGuard/AmneziaWG INI that reached the validator — raw or just
+    // decrypted from AGE armor — is converted here too, so the download path's
+    // conversion is not the only way it can be accepted. The YAML-only core
+    // validator would otherwise reject the INI it can run once converted.
+    final wireGuard = wireGuardSubscriptionYaml(await file.readAsString());
+    if (wireGuard != null) {
+      await file.safeWriteAsString(wireGuard);
+    }
     final message = await validateConfig(path);
     if (message.isEmpty) {
       return message;
@@ -158,11 +167,13 @@ class CoreController {
   Future<Uint8List?> fetchSubscription(
     String url, {
     String userAgent = '',
+    Map<String, String> headers = const {},
     void Function(Map<String, List<String>> headers)? onHeaders,
   }) {
     return _interface.fetchSubscription(
       url,
       userAgent: userAgent,
+      headers: headers,
       onHeaders: onHeaders,
     );
   }
@@ -203,22 +214,43 @@ class CoreController {
     return result;
   }
 
-  Future<List<Group>> getProxiesGroups({
+  /// One core answer, split into the UI-sorted groups and the raw proxy data it came from.
+  ///
+  /// The raw map preserves the ORIGINAL member order the subscription declared, which the
+  /// name/latency sort of [getProxiesGroups] reorders. Callers that need both — sorted groups
+  /// for the list and original order for the fallback — must read them from the SAME snapshot,
+  /// never a second fetch, or a config change between two RPCs would mix generations.
+  Future<({List<Group> groups, ProxiesData raw})> getProxiesGroupsWithRaw({
     required ProxiesSortType sortType,
     required DelayMap delayMap,
     required Map<String, String> selectedMap,
     required String defaultTestUrl,
   }) async {
-    final proxiesData = await _interface.getProxies();
-    return toGroupsTask(
+    final raw = await _interface.getProxies();
+    final groups = await toGroupsTask(
       ComputeGroupsState(
-        proxiesData: proxiesData,
+        proxiesData: raw,
         sortType: sortType,
         delayMap: delayMap,
         selectedMap: selectedMap,
         defaultTestUrl: defaultTestUrl,
       ),
     );
+    return (groups: groups, raw: raw);
+  }
+
+  Future<List<Group>> getProxiesGroups({
+    required ProxiesSortType sortType,
+    required DelayMap delayMap,
+    required Map<String, String> selectedMap,
+    required String defaultTestUrl,
+  }) async {
+    return (await getProxiesGroupsWithRaw(
+      sortType: sortType,
+      delayMap: delayMap,
+      selectedMap: selectedMap,
+      defaultTestUrl: defaultTestUrl,
+    )).groups;
   }
 
   Future<ChangeProxyResult> changeProxy(ChangeProxyParams changeProxyParams) {
@@ -350,6 +382,13 @@ class CoreController {
     return _interface.asyncTestDelay(url, proxyName, timeout);
   }
 
+  Future<bool> forceNativeUrlTest({void Function()? onSent}) =>
+      _interface.forceNativeUrlTest(onSent: onSent);
+
+  Future<ForceNativeUrlTestGroupResult> forceNativeUrlTestGroup(
+    String groupName,
+  ) => _interface.forceNativeUrlTestGroup(groupName);
+
   Future<OutboundIpResult?> outboundIp(OutboundIpParams params) =>
       _interface.outboundIp(params);
 
@@ -377,8 +416,10 @@ class CoreController {
     return _interface.getProxyDefinition(name);
   }
 
-  Future<String> buildProfile(SetupBase base) async {
-    return readSpilledText(await _interface.buildProfile(base));
+  Future<String> buildProfile(SetupBase base, {int? autoPingInterval}) async {
+    return readSpilledText(
+      await _interface.buildProfile(base, autoPingInterval: autoPingInterval),
+    );
   }
 
   Future<({ProfileBase base, String path})> getProfileBase(int id) async {

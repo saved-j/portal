@@ -65,13 +65,15 @@ void main() {
   testWidgets('lists the links and the people behind the fork', (tester) async {
     await pump(tester);
 
-    expect(find.text('Original repository'), findsOneWidget);
+    expect(find.text('Built on'), findsOneWidget);
+    expect(find.text('github.com/saved-j/portal'), findsOneWidget);
     expect(find.text('github.com/chen08209/FlClash'), findsOneWidget);
-    expect(find.text('github.com/MetaCubeX/mihomo'), findsOneWidget);
-    expect(find.text('t.me/flclashx'), findsOneWidget);
+    expect(find.text('github.com/XTLS/Xray-core'), findsOneWidget);
+    expect(find.text('t.me/portalconnect'), findsOneWidget);
     expect(find.text('Fork author'), findsOneWidget);
     expect(find.text('pluralplay'), findsOneWidget);
-    expect(find.byType(CircleAvatar), findsOneWidget);
+    expect(find.text('saved-j'), findsOneWidget);
+    expect(find.byType(CircleAvatar), findsNWidgets(2));
     expect(find.text('x_kit_'), findsNothing);
     expect(tester.takeException(), isNull);
   });

@@ -6,11 +6,14 @@ enum class QuickAction {
     STOP,
     START,
     TOGGLE,
+    PING,
 }
 
 enum class BroadcastAction {
     VPN_START_REQUESTED,
     VPN_REVOKED,
+    PING,
+    NEXT_SERVER,
 }
 
 enum class AccessControlMode {

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:drift/native.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
@@ -705,7 +707,7 @@ tun:
 
     setUp(() async {
       await AppLocalizations.load(const Locale('en'));
-      home = Directory.systemTemp.createTempSync('flclash-custom-import-');
+      home = scratchTempDir('custom_import');
       await useAppPaths(home);
       testDatabase = db.Database(NativeDatabase.memory());
       db.database = testDatabase;
@@ -762,7 +764,7 @@ tun:
     tearDown(() async {
       container.dispose();
       await testDatabase.close();
-      home.deleteSync(recursive: true);
+      await trashDir(home);
     });
 
     test('replaces the profile and adds what it brings to the app', () async {

@@ -162,7 +162,13 @@ void main() {
         ..dio.httpClientAdapter = _HostAdapter({
           'api.github.com': () => json([
             {'tag_name': 'v0.5.1', 'prerelease': false},
-            {'tag_name': 'v0.5.1-pre.10', 'prerelease': true},
+            {
+              'tag_name': 'v0.5.1-pre.10',
+              'prerelease': true,
+              'assets': [
+                {'name': 'Portal.dmg'},
+              ],
+            },
           ]),
         });
 
@@ -183,14 +189,21 @@ void main() {
               ),
           'https://api.github.com/repos/$repository/releases?per_page=100&page=2':
               () => json([
-                {'tag_name': 'v0.5.1-pre.10', 'prerelease': true},
+                {
+                  'tag_name': 'v0.5.1-pre.10',
+                  'prerelease': true,
+                  'assets': [
+                    {'name': 'Portal.dmg'},
+                  ],
+                },
               ]),
         });
 
       expect((await request.checkForUpdate())?['tag_name'], 'v0.5.1-pre.10');
     });
 
-    test('a pre-release build falls back to the feed past the quota', () async {
+    test('a pre-release build is not offered past the quota without assets',
+        () async {
       installed('pre', '0.5.1-pre.9');
       final request = Request()
         ..dio.httpClientAdapter = _HostAdapter({
@@ -201,14 +214,23 @@ void main() {
           ),
         });
 
-      expect((await request.checkForUpdate())?['tag_name'], 'v0.5.1-pre.10');
+      // Only the API names the platform assets; the feed does not, so a
+      // quota-limited API cannot confirm a build serves this platform.
+      expect(await request.checkForUpdate(), isNull);
     });
 
     test('a stable build keeps to the latest release', () async {
       installed('stable', '0.5.0');
       final request = Request()
         ..dio.httpClientAdapter = _HostAdapter({
-          'api.github.com': () => json({'tag_name': 'v0.5.1'}),
+          'api.github.com': () => json([
+            {
+              'tag_name': 'v0.5.1',
+              'assets': [
+                {'name': 'Portal.dmg'},
+              ],
+            },
+          ]),
         });
 
       expect((await request.checkForUpdate())?['tag_name'], 'v0.5.1');

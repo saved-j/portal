@@ -31,7 +31,7 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m4(detail) => "清除数据失败：${detail}";
 
   static String m5(code) =>
-      "Windows 拒绝运行 PortalCore.exe（错误 ${code}）。智能应用控制、AppLocker 等应用控制策略会拦截未签名程序，请在该策略中放行 FlClashX 或关闭策略后重试。";
+      "Windows 拒绝运行 PortalCore.exe（错误 ${code}）。智能应用控制、AppLocker 等应用控制策略会拦截未签名程序，请在该策略中放行 Portal 或关闭策略后重试。";
 
   static String m6(name) =>
       "应用连续两次未能完成启动。为打断崩溃循环，已取消选中配置 ${name}，并跳过本次自动配置，你可以随时重新选中它。";
@@ -234,25 +234,29 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m100(days) => "您的订阅将在 ${days} 天后到期";
 
-  static String m101(value) => "流量：${value}";
+  static String m101(count) => "已保存文件中的服务器：${count}";
 
-  static String m102(value) => "峰值 ${value}";
+  static String m102(format) => "此订阅没有 ${format} 配置。";
 
-  static String m103(value) => "累计 ${value}";
+  static String m103(value) => "流量：${value}";
 
-  static String m104(transport) => "${transport} 请求头";
+  static String m104(value) => "峰值 ${value}";
 
-  static String m105(index, total) => "第 ${index} 步，共 ${total} 步";
+  static String m105(value) => "累计 ${value}";
 
-  static String m106(time) => "更新失败。订阅将继续离线工作，下次尝试时间 ${time}。";
+  static String m106(transport) => "${transport} 请求头";
 
-  static String m107(label) => "${label}必须为URL";
+  static String m107(index, total) => "第 ${index} 步，共 ${total} 步";
 
-  static String m108(appName) => "你没有允许 ${appName} 建立 VPN 连接";
+  static String m108(time) => "更新失败。订阅将继续离线工作，下次尝试时间 ${time}。";
 
-  static String m109(count) => "${count} 年前";
+  static String m109(label) => "${label}必须为URL";
 
-  static String m110(count) => "${count} 年前";
+  static String m110(appName) => "你没有允许 ${appName} 建立 VPN 连接";
+
+  static String m111(count) => "${count} 年前";
+
+  static String m112(count) => "${count} 年前";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -270,9 +274,11 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "aboutVkSupport": MessageLookupByLibrary.simpleMessage("📱 VK 支持"),
     "accessControl": MessageLookupByLibrary.simpleMessage("访问控制"),
+    "accessControlAllow": MessageLookupByLibrary.simpleMessage("Allow"),
     "accessControlAllowDesc": MessageLookupByLibrary.simpleMessage(
       "只允许选中应用进入VPN",
     ),
+    "accessControlDeny": MessageLookupByLibrary.simpleMessage("Deny"),
     "accessControlDesc": MessageLookupByLibrary.simpleMessage(
       "访问控制决定哪些应用使用代理。",
     ),
@@ -374,6 +380,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "autoPingPeriod": MessageLookupByLibrary.simpleMessage("自动测试间隔"),
     "autoPingPeriodNote": MessageLookupByLibrary.simpleMessage(
       "间隔越短，耗电越多：每个周期都会询问每个服务器。",
+    ),
+    "autoPingThirtyAccept": MessageLookupByLibrary.simpleMessage("我明白了"),
+    "autoPingThirtyCancel": MessageLookupByLibrary.simpleMessage("不必了"),
+    "autoPingThirtyConfirm": MessageLookupByLibrary.simpleMessage(
+      "耗电量可能会大幅增加，您确定要每 30 秒测试所有服务器吗？",
     ),
     "autoRun": MessageLookupByLibrary.simpleMessage("自动运行"),
     "autoRunDesc": MessageLookupByLibrary.simpleMessage("自动运行会在打开应用时启动代理。"),
@@ -491,7 +502,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "core": MessageLookupByLibrary.simpleMessage("内核"),
     "coreBlockedByPolicyTip": m5,
     "coreBlockedBySmartAppControlTip": MessageLookupByLibrary.simpleMessage(
-      "Windows 智能应用控制拦截了未签名的 PortalCore.exe。请打开 Windows 安全中心 → 应用和浏览器控制 → 智能应用控制设置，选择「关闭」后重新启动 FlClashX。智能应用控制关闭后无法再开启，除非重装 Windows。",
+      "Windows 智能应用控制拦截了未签名的 PortalCore.exe。请打开 Windows 安全中心 → 应用和浏览器控制 → 智能应用控制设置，选择「关闭」后重新启动 Portal。智能应用控制关闭后无法再开启，除非重装 Windows。",
     ),
     "coreStatus": MessageLookupByLibrary.simpleMessage("核心状态"),
     "crashDetected": MessageLookupByLibrary.simpleMessage("检测到崩溃"),
@@ -579,7 +590,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "discardChanges": MessageLookupByLibrary.simpleMessage("是否放弃更改？"),
     "disclaimer": MessageLookupByLibrary.simpleMessage("免责声明"),
     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
-      "Portal 是基于 FlClashX、搭载 Prizrak 内核的免费开源客户端。下面简要说明它做什么、不做什么以及收集哪些数据。点击“我同意”即表示接受这些条款。",
+      "Portal 是基于 Portal、搭载 Prizrak 内核的免费开源客户端。下面简要说明它做什么、不做什么以及收集哪些数据。点击“我同意”即表示接受这些条款。",
     ),
     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
       "源代码以 GPL-3.0 许可证开放。Prizrak 内核及其他第三方组件使用各自的许可证。作者不对经修改或由第三方分发的版本负责。",
@@ -727,6 +738,8 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "forceRestartCoreTip": MessageLookupByLibrary.simpleMessage("您确定要强制重启核心吗？"),
     "forkAuthor": MessageLookupByLibrary.simpleMessage("分支作者"),
+    "formatModeNetwork": MessageLookupByLibrary.simpleMessage("门户网络"),
+    "formatModeSimple": MessageLookupByLibrary.simpleMessage("简单模式"),
     "fr": MessageLookupByLibrary.simpleMessage("法语"),
     "general": MessageLookupByLibrary.simpleMessage("常规"),
     "geoResources": MessageLookupByLibrary.simpleMessage("Geo"),
@@ -747,7 +760,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "hashByInUser": MessageLookupByLibrary.simpleMessage("按入站用户哈希"),
     "healthCheck": MessageLookupByLibrary.simpleMessage("健康检查"),
     "helperCorruptTip": MessageLookupByLibrary.simpleMessage(
-      "Helper 服务不可用，无法启用 TUN 模式，请重新安装 FlClashX。",
+      "Helper 服务不可用，无法启用 TUN 模式，请重新安装 Portal。",
     ),
     "hex": MessageLookupByLibrary.simpleMessage("十六进制"),
     "hideFromList": MessageLookupByLibrary.simpleMessage("从列表中隐藏"),
@@ -808,7 +821,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "init": MessageLookupByLibrary.simpleMessage("初始化"),
     "initFailed": MessageLookupByLibrary.simpleMessage("启动失败"),
     "initFailedTip": MessageLookupByLibrary.simpleMessage(
-      "FlClashX 启动时出错，无法继续运行。可以复制错误详情用于反馈；如果问题反复出现，清除数据后通常可以重新启动。",
+      "Portal 启动时出错，无法继续运行。可以复制错误详情用于反馈；如果问题反复出现，清除数据后通常可以重新启动。",
     ),
     "initiator": MessageLookupByLibrary.simpleMessage("发起方"),
     "initiatorShort": MessageLookupByLibrary.simpleMessage("发起"),
@@ -999,6 +1012,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "minutesAgoShort": m52,
     "mixedPort": MessageLookupByLibrary.simpleMessage("混合端口"),
     "mode": MessageLookupByLibrary.simpleMessage("模式"),
+    "modeNetwork": MessageLookupByLibrary.simpleMessage("门户网络"),
+    "modeSimple": MessageLookupByLibrary.simpleMessage("简单模式"),
     "monochromeIcon": MessageLookupByLibrary.simpleMessage("单色图标"),
     "monochromeScheme": MessageLookupByLibrary.simpleMessage("单色"),
     "monthsAgo": m53,
@@ -1025,6 +1040,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkSecret": MessageLookupByLibrary.simpleMessage("网络密码"),
     "networkServerError": m59,
     "networkSpeed": MessageLookupByLibrary.simpleMessage("网络速度"),
+    "networkSubscriptionNeeded": MessageLookupByLibrary.simpleMessage(
+      "分隧道需要支持门户网络的订阅。您可以从我们这里获取。",
+    ),
     "networkTakeover": MessageLookupByLibrary.simpleMessage("网络接管"),
     "networkTimeoutError": MessageLookupByLibrary.simpleMessage(
       "请求超时，请检查网络或代理后重试",
@@ -1035,6 +1053,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkType": MessageLookupByLibrary.simpleMessage("网络类型"),
     "newProxyChain": MessageLookupByLibrary.simpleMessage("新建代理链"),
     "nextMatch": MessageLookupByLibrary.simpleMessage("下一个匹配"),
+    "nextServer": MessageLookupByLibrary.simpleMessage("Next server"),
     "no": MessageLookupByLibrary.simpleMessage("否"),
     "noData": MessageLookupByLibrary.simpleMessage("暂无数据"),
     "noInfo": MessageLookupByLibrary.simpleMessage("暂无信息"),
@@ -1120,9 +1139,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalSwitchFailed": m69,
     "ports": MessageLookupByLibrary.simpleMessage("端口"),
     "preChannelTip": MessageLookupByLibrary.simpleMessage(
-      "此预发布版是独立的应用，无法读取 FlClashX 的配置。要迁移配置，请在 FlClashX 的“备份与恢复”中创建备份并在此处恢复，或通过链接重新添加订阅。",
+      "此预发布版是独立的应用，无法读取 Portal 的配置。要迁移配置，请在 Portal 的“备份与恢复”中创建备份并在此处恢复，或通过链接重新添加订阅。",
     ),
-    "preChannelTipTitle": MessageLookupByLibrary.simpleMessage("FlClashX Pre"),
+    "preChannelTipTitle": MessageLookupByLibrary.simpleMessage("Portal Pre"),
     "preSharedKey": MessageLookupByLibrary.simpleMessage("预共享密钥"),
     "preferred": MessageLookupByLibrary.simpleMessage("首选"),
     "prerequisites": MessageLookupByLibrary.simpleMessage("前置条件"),
@@ -1437,10 +1456,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "已发送，请在另一台设备上确认导入。",
     ),
     "sendFromPhonePageTitle": MessageLookupByLibrary.simpleMessage(
-      "把链接发送到 FlClashX",
+      "把链接发送到 Portal",
     ),
     "sendFromPhonePermissionDenied": MessageLookupByLibrary.simpleMessage(
-      "从手机接收链接需要「附近的设备」权限，FlClashX 才能访问局域网。请在应用设置中开启。",
+      "从手机接收链接需要「附近的设备」权限，Portal 才能访问局域网。请在应用设置中开启。",
     ),
     "sendFromPhoneTip": MessageLookupByLibrary.simpleMessage(
       "用手机相机扫描二维码，在打开的页面里粘贴链接。两台设备需要连在同一个网络。如果在 Android 17 及以上版本无法打开页面，请给手机浏览器开启「附近的设备」权限。",
@@ -1469,7 +1488,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "shareLinksInvalid": MessageLookupByLibrary.simpleMessage("无法从链接中读取代理"),
     "shareLogs": MessageLookupByLibrary.simpleMessage("分享日志"),
     "shareQrcodeTip": MessageLookupByLibrary.simpleMessage(
-      "在另一台设备上用 FlClashX 扫码即可导入此配置。",
+      "在另一台设备上用 Portal 扫码即可导入此配置。",
     ),
     "show": MessageLookupByLibrary.simpleMessage("显示"),
     "showLess": MessageLookupByLibrary.simpleMessage("收起"),
@@ -1522,11 +1541,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "stableImportRetry": MessageLookupByLibrary.simpleMessage("重试"),
     "stableImportSkip": MessageLookupByLibrary.simpleMessage("不迁移，继续"),
     "stableImportTip": MessageLookupByLibrary.simpleMessage(
-      "FlClashX Pre 暂时无法读取 FlClashX 的配置和设置。如果 FlClashX 正在运行，请退出后重试。",
+      "Portal Pre 暂时无法读取 Portal 的配置和设置。如果 Portal 正在运行，请退出后重试。",
     ),
-    "stableImportTitle": MessageLookupByLibrary.simpleMessage(
-      "迁移 FlClashX 的配置",
-    ),
+    "stableImportTitle": MessageLookupByLibrary.simpleMessage("迁移 Portal 的配置"),
     "stackMode": MessageLookupByLibrary.simpleMessage("栈模式"),
     "stackTrace": MessageLookupByLibrary.simpleMessage("堆栈信息"),
     "standard": MessageLookupByLibrary.simpleMessage("标准"),
@@ -1536,6 +1553,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "start": MessageLookupByLibrary.simpleMessage("启动"),
     "startFromScratch": MessageLookupByLibrary.simpleMessage("从零开始"),
     "startVpn": MessageLookupByLibrary.simpleMessage("正在启动VPN…"),
+    "startVpnNetwork": MessageLookupByLibrary.simpleMessage("VPN 正在以分离隧道模式启动"),
+    "startVpnSimple": MessageLookupByLibrary.simpleMessage("VPN 正在以简单模式启动"),
     "startupAndBackground": MessageLookupByLibrary.simpleMessage("启动与后台"),
     "status": MessageLookupByLibrary.simpleMessage("状态"),
     "statusDesc": MessageLookupByLibrary.simpleMessage("关闭 DNS 后将使用系统 DNS。"),
@@ -1548,11 +1567,46 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "style": MessageLookupByLibrary.simpleMessage("风格"),
     "submit": MessageLookupByLibrary.simpleMessage("提交"),
+    "subscriptionConnectedSuccessfully": MessageLookupByLibrary.simpleMessage(
+      "连接成功",
+    ),
     "subscriptionExpired": MessageLookupByLibrary.simpleMessage("您的订阅已到期"),
     "subscriptionExpiresInDays": m100,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage("订阅即将到期"),
     "subscriptionExpiresToday": MessageLookupByLibrary.simpleMessage(
       "您的订阅今天到期",
+    ),
+    "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
+      "尚未确认此版本能成功启动核心。",
+    ),
+    "subscriptionFormatCount": m101,
+    "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
+      "已保存文件包含不完整或不支持的节点配置。",
+    ),
+    "subscriptionFormatLaunched": MessageLookupByLibrary.simpleMessage(
+      "核心已接受此版本的文件。",
+    ),
+    "subscriptionFormatMissing": MessageLookupByLibrary.simpleMessage(
+      "没有已保存的格式。",
+    ),
+    "subscriptionFormatNoNodes": MessageLookupByLibrary.simpleMessage(
+      "已保存文件中没有可用的节点配置。",
+    ),
+    "subscriptionFormatNoRules": MessageLookupByLibrary.simpleMessage(
+      "文件包含服务器，但缺少门户网络的路由规则。",
+    ),
+    "subscriptionFormatPlaceholder": MessageLookupByLibrary.simpleMessage(
+      "服务商返回了 App not supported 占位配置。",
+    ),
+    "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
+      "核心无法使用此版本启动。请查看日志。",
+    ),
+    "subscriptionFormatUnavailable": m102,
+    "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
+      "文件包含节点分享链接，但不是当前客户端可运行的 X-Ray 配置。",
+    ),
+    "subscriptionFormatUnusable": MessageLookupByLibrary.simpleMessage(
+      "已保存的格式中没有可用服务器。",
     ),
     "subscriptionInfo": MessageLookupByLibrary.simpleMessage("订阅信息"),
     "subscriptionMihomoAbsent": MessageLookupByLibrary.simpleMessage(
@@ -1561,6 +1615,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / 幻影：格式可用",
     ),
+    "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
+      "无法恢复上一个可用的订阅。",
+    ),
+    "subscriptionRestoreQuestion": MessageLookupByLibrary.simpleMessage(
+      "恢复上一个可用的订阅吗？",
+    ),
+    "subscriptionRestoreUnavailable": MessageLookupByLibrary.simpleMessage(
+      "没有可恢复的上一个可用订阅。",
+    ),
+    "subscriptionRollback": MessageLookupByLibrary.simpleMessage("回退"),
+    "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+      "订阅更新失败。已保留上次有效的配置。",
+    ),
+    "subscriptionUsageModes": MessageLookupByLibrary.simpleMessage("订阅用于："),
     "subscriptionXrayAbsent": MessageLookupByLibrary.simpleMessage(
       "Xray：格式不可用",
     ),
@@ -1583,6 +1651,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "target": MessageLookupByLibrary.simpleMessage("目标"),
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("TCP并发"),
     "testInterval": MessageLookupByLibrary.simpleMessage("测试间隔"),
+    "testShort": MessageLookupByLibrary.simpleMessage("Test"),
     "testUrl": MessageLookupByLibrary.simpleMessage("测速链接"),
     "testWhenUsed": MessageLookupByLibrary.simpleMessage("使用时测试"),
     "textScale": MessageLookupByLibrary.simpleMessage("文本缩放"),
@@ -1613,12 +1682,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("上传总量"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("Tproxy端口"),
     "traffic": MessageLookupByLibrary.simpleMessage("流量"),
-    "trafficLine": m101,
-    "trafficPeak": m102,
-    "trafficTotal": m103,
+    "trafficLine": m103,
+    "trafficPeak": m104,
+    "trafficTotal": m105,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("流量统计"),
     "transport": MessageLookupByLibrary.simpleMessage("传输协议"),
-    "transportHeaders": m104,
+    "transportHeaders": m106,
     "tun": MessageLookupByLibrary.simpleMessage("虚拟网卡"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
       "虚拟网卡授权失败，已关闭。",
@@ -1633,35 +1702,59 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "门户网络可以拆分流量，让不同应用走不同国家。这就是动态分流（split tunnelling）。\n\n如果不需要，可以使用「简单模式」：几乎所有流量都经由一个国家。\n\n在此切换模式。",
     ),
+    "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+      "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",
+    ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
       "磁贴行左侧的按钮打开筛选器列表。在这里可以关闭不需要的筛选器，把它们从列表中移除。",
     ),
+    "tutorialBody2Off": MessageLookupByLibrary.simpleMessage("关闭不需要的筛选器。"),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
-      "长按磁贴可以开启或关闭该筛选器——这样就能只为某些服务设置隧道。\n\n例如，只让 Telegram、YouTube 和 Instagram 走隧道。",
+      "这些磁贴可以通过点击开启筛选器、长按关闭筛选器，在电脑上和手机上操作相同。点击即可开启，长按则关闭。在 TV 上用选择键切换，无需长按——如果您也想在电视上安装本应用。\n\n例如，只让 Telegram、YouTube 和 Instagram 走隧道。",
     ),
     "tutorialBody4": MessageLookupByLibrary.simpleMessage("双击磁贴可以切换磁贴的外观。"),
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
       "点击「门户网络」会打开一个页面，在那里可以一次性设置全部筛选器。",
     ),
-    "tutorialBody6": MessageLookupByLibrary.simpleMessage("最后——启动。"),
+    "tutorialBody6": MessageLookupByLibrary.simpleMessage(
+      "点按门户即可开始连接。\n\n如果应用请求搜索附近设备的权限，这项权限用于在连接到所选 Wi-Fi 网络时自动暂停连接。\n\nPortal 也可在受支持的路由器上使用。项目链接见「关于」。",
+    ),
+    "tutorialBody6Desktop": MessageLookupByLibrary.simpleMessage(
+      "点击门户即可开始连接。\n\nPortal 也可在受支持的路由器上使用。项目链接见「关于」。",
+    ),
     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
-      "请仔细阅读。\n\n与其他应用不同，我们通过隧道测量真实延迟，而不是只给你好看的数字。\n\nPing 只是服务器的响应速度，并不代表吞吐量。服务器可能响应很快，但通道非常窄：延迟好看，速度却没有。\n\n所以不要因为某些服务器延迟不好看就放弃它们——也试试它们。",
+      "按下闪电：应用会测量此模式下所有服务器的延迟。破折号会变成转圈，然后变成数字。",
     ),
     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
+      "服务器的数字是通过隧道的真实延迟。长按一行即可只测量该服务器。",
+    ),
+    "tutorialBody9": MessageLookupByLibrary.simpleMessage(
       "磁贴可以从任何界面启动门户：打开通知栏，点铅笔，滚动到自己的应用，添加「Portal」。",
     ),
-    "tutorialChipOff": MessageLookupByLibrary.simpleMessage("筛选器已关闭。再次长按即可开启。"),
+    "tutorialChipOff": MessageLookupByLibrary.simpleMessage("筛选器已关闭。点击磁贴即可开启。"),
+    "tutorialChipOn": MessageLookupByLibrary.simpleMessage(
+      "The filter is on. Hold it to switch it off.",
+    ),
     "tutorialNext": MessageLookupByLibrary.simpleMessage("下一步"),
+    "tutorialOk": MessageLookupByLibrary.simpleMessage("确定"),
+    "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
+      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+    ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("跳过"),
-    "tutorialStepOf": m105,
+    "tutorialStart": MessageLookupByLibrary.simpleMessage("教程"),
+    "tutorialStepOf": m107,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("门户网络"),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("筛选器列表"),
-    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("长按磁贴"),
+    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("点击开启筛选器"),
     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("磁贴样式"),
     "tutorialTitle5": MessageLookupByLibrary.simpleMessage("一次设置全部筛选器"),
     "tutorialTitle6": MessageLookupByLibrary.simpleMessage("启动"),
-    "tutorialTitle7": MessageLookupByLibrary.simpleMessage("延迟自动检测已开启"),
-    "tutorialTitle8": MessageLookupByLibrary.simpleMessage("通知栏磁贴"),
+    "tutorialTitle7": MessageLookupByLibrary.simpleMessage("测量延迟"),
+    "tutorialTitle8": MessageLookupByLibrary.simpleMessage("行上的数字"),
+    "tutorialTitle9": MessageLookupByLibrary.simpleMessage("通知栏磁贴"),
+    "tutorialUnavailableSplitTunnel": MessageLookupByLibrary.simpleMessage(
+      "Your subscription does not support split-tunneling mode, so this mode is unavailable to you and this tutorial is not needed.",
+    ),
     "udpRelayMode": MessageLookupByLibrary.simpleMessage("UDP 中继模式"),
     "udpTimeout": MessageLookupByLibrary.simpleMessage("UDP 超时"),
     "udpTimeoutDesc": MessageLookupByLibrary.simpleMessage(
@@ -1707,7 +1800,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "下载被重定向到 GitHub 以外的地址。",
     ),
     "updateExiting": MessageLookupByLibrary.simpleMessage("正在退出以完成更新…"),
-    "updateFailedOffline": m106,
+    "updateFailedOffline": m108,
     "updateHandedOff": MessageLookupByLibrary.simpleMessage("请在打开的安装程序中完成更新。"),
     "updateHide": MessageLookupByLibrary.simpleMessage("隐藏"),
     "updateInstall": MessageLookupByLibrary.simpleMessage("安装"),
@@ -1727,7 +1820,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("上传"),
     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("上行带宽"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlTip": m107,
+    "urlTip": m109,
     "useHosts": MessageLookupByLibrary.simpleMessage("使用Hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("使用系统Hosts"),
     "usedTraffic": MessageLookupByLibrary.simpleMessage("已用流量"),
@@ -1750,7 +1843,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VPN 通过 VpnService 自动路由系统所有流量。",
     ),
-    "vpnPermissionNotGranted": m108,
+    "vpnPermissionNotGranted": m110,
     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
       "此设备的管理员限制了 VPN",
     ),
@@ -1761,8 +1854,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "写入系统会同时设置系统时钟，Android 上不生效。",
     ),
-    "yearsAgo": m109,
-    "yearsAgoShort": m110,
+    "yearsAgo": m111,
+    "yearsAgoShort": m112,
     "yes": MessageLookupByLibrary.simpleMessage("是"),
     "zhCN": MessageLookupByLibrary.simpleMessage("中文简体"),
   };

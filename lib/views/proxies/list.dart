@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/outbound.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 
 import '../dashboard/portal_controls.dart';
+import '../tutorial/tutorial_bus.dart';
 import 'card.dart';
 import 'common.dart';
 
@@ -637,6 +639,16 @@ class ListHeader extends ConsumerWidget {
     final isDelayTesting = ref.watch(
       delayTestingGroupsProvider.select((state) => state.contains(groupName)),
     );
+    final inMemoryBypassed = ref.watch(
+      portalBypassProvider.select((state) => state.containsKey(groupName)),
+    );
+    final pendingByGroup = ref.watch(portalPendingProvider);
+    final picked = pendingByGroup[groupName] != null;
+    // The resolved pick the subtitle shows, so the 'DIRECT' line and the grey/red state agree.
+    final selectedName =
+        ref.watch(selectedProxyNameProvider(groupName)) ?? group.now ?? '';
+    final bypassed =
+        inMemoryBypassed || (isBuiltinOutboundName(selectedName) && !picked);
     final colorScheme = context.colorScheme;
     final level = floating > 0
         ? SurfaceLevel.floatingOf(colorScheme)
@@ -662,16 +674,21 @@ class ListHeader extends ConsumerWidget {
                   HapticFeedback.mediumImpact();
                   ref.read(portalBypassProvider.notifier).toggle(ref, group);
                 },
-                child: Row(
-                  children: [
-                    _GroupIcon(src: group.icon, name: groupName),
-                    Flexible(
-                      child: _GroupSummary(
-                        groupName: groupName,
-                        description: group.serverDescription,
+                child: Opacity(
+                  // A filter in DIRECT is not live: its icon and name go grey, exactly as the
+                  // chip does on the portal screen, so the list and the dashboard agree.
+                  opacity: bypassed ? 0.45 : 1,
+                  child: Row(
+                    children: [
+                      _GroupIcon(src: group.icon, name: groupName),
+                      Flexible(
+                        child: _GroupSummary(
+                          groupName: groupName,
+                          description: group.serverDescription,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -680,11 +697,13 @@ class ListHeader extends ConsumerWidget {
               isExpand: isExpand,
               isDelayTesting: isDelayTesting,
               onDelayTest: () {
+                TutorialBus.fire(TutorialEvent.groupPinged);
                 ref
                     .read(proxiesActionProvider.notifier)
                     .delayTestPageGroup(groupName);
               },
               onToggle: () {
+                TutorialBus.fire(TutorialEvent.filterExpanded);
                 onChange(groupName);
               },
             ),
@@ -692,6 +711,9 @@ class ListHeader extends ConsumerWidget {
         ),
       ),
       onPressed: () {
+        // Tapping the header body expands/collapses the group exactly as the chevron does,
+        // so the tour counts it as the same expand/collapse interaction, not only the chevron.
+        TutorialBus.fire(TutorialEvent.filterExpanded);
         onChange(groupName);
       },
     );
@@ -866,9 +888,18 @@ class _GroupActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bypassed = ref.watch(
+    final inMemoryBypassed = ref.watch(
       portalBypassProvider.select((state) => state.containsKey(group.name)),
     );
+    final pendingByGroup = ref.watch(portalPendingProvider);
+    final picked = pendingByGroup[group.name] != null;
+    // A filter already routed to DIRECT is a bypass by definition: the power icon shows it red
+    // and grey before anyone touches it. The truth is the resolved pick the subtitle shows,
+    // not the raw group.now, so the icon and the 'DIRECT' line can never disagree.
+    final selectedName =
+        ref.watch(selectedProxyNameProvider(group.name)) ?? group.now ?? '';
+    final bypassed =
+        inMemoryBypassed || (isBuiltinOutboundName(selectedName) && !picked);
     return TonalButtonTheme(
       size: TonalButtonSize.compact,
       child: Row(
@@ -881,11 +912,18 @@ class _GroupActions extends ConsumerWidget {
                 : context.appLocalizations.portalBypassFilter,
             onPressed: () {
               HapticFeedback.selectionClick();
+              TutorialBus.fire(TutorialEvent.filterToggled);
               ref.read(portalBypassProvider.notifier).toggle(ref, group);
             },
-            icon: GlyphIcon(
-              AppGlyphs.power,
-              color: bypassed ? context.colorScheme.primary : null,
+            icon: Icon(
+              Icons.power_settings_new,
+              size: TonalButtonSize.compact.icon,
+              // Green while the filter runs, red when it is out of the portal (DIRECT): the
+              // power icon tells the owner whether this filter is live, the opposite of a
+              // plain on/off. Matches the portal chip: a bypassed filter is dimmed.
+              color: bypassed
+                  ? context.colorScheme.error
+                  : const Color(0xFF00F5A0),
             ),
           ),
           const SizedBox(width: 6),

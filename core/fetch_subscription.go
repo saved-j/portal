@@ -10,8 +10,9 @@ import (
 
 // fetchSubscriptionParams is one request on behalf of the app.
 type fetchSubscriptionParams struct {
-	URL       string `json:"url"`
-	UserAgent string `json:"userAgent"`
+	URL       string            `json:"url"`
+	UserAgent string            `json:"userAgent"`
+	Headers   map[string]string `json:"headers"`
 }
 
 // fetchSubscriptionReply is the whole answer: the body and the headers it came with.
@@ -37,6 +38,11 @@ func handleFetchSubscription(params fetchSubscriptionParams) (fetchSubscriptionR
 	}
 	if params.UserAgent != "" {
 		request.Header.Set("User-Agent", params.UserAgent)
+	}
+	for _, key := range []string{"x-hwid", "x-device-os", "x-ver-os", "x-device-model"} {
+		if value := params.Headers[key]; value != "" {
+			request.Header.Set(key, value)
+		}
 	}
 	client := &http.Client{Timeout: 45 * time.Second}
 	response, err := client.Do(request)

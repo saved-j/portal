@@ -27,6 +27,7 @@ abstract interface class CoreRpcChannel {
     required CoreMethod method,
     Object? arguments,
     Duration? timeout,
+    void Function()? onSent,
   });
 
   Future<void> close();
@@ -68,6 +69,7 @@ final class CoreRpcClient implements CoreRpcChannel {
     required CoreMethod method,
     Object? arguments,
     Duration? timeout,
+    void Function()? onSent,
   }) async {
     if (_closeOperation != null) {
       throw const CoreMethodException(
@@ -96,6 +98,8 @@ final class CoreRpcClient implements CoreRpcChannel {
           CoreMethodCall(id: id, method: method, arguments: arguments),
         ),
       );
+      // The request has actually left for Core, before any result can come back.
+      onSent?.call();
       return await _awaitResponse(
             method: method,
             completer: completer,

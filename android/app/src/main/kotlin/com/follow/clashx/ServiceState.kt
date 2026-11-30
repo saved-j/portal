@@ -52,6 +52,14 @@ object ServiceState {
 
     fun syncSharedState(state: SharedState) = machine.syncSharedState(state)
 
+    /// Surfaces a failed shade Test in the notification (or clears a pending one on success),
+    /// writing the measured number back on success so the shade shows a fresh latency.
+    fun reportPingResult(ok: Boolean, latency: Int? = null) =
+        machine.reportPingResult(ok, latency)
+
+    /// Starts a shade Test if none is in flight; the answer says whether the caller owns it.
+    fun beginPing(): Boolean = machine.beginPing()
+
     internal fun captureRequestToken(): RunRequest = machine.captureRequestToken()
 
     internal suspend fun handleServiceLost(token: RunRequest) = machine.handleServiceLost(token)

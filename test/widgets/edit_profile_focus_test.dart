@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
@@ -126,15 +128,11 @@ void main() {
   late Directory tempDir;
 
   setUpAll(() async {
-    tempDir = Directory.systemTemp.createTempSync('edit_profile_focus_test');
+    tempDir = scratchTempDir('edit_profile_focus');
     await useAppPaths(tempDir);
   });
 
-  tearDownAll(() {
-    try {
-      tempDir.deleteSync(recursive: true);
-    } catch (_) {}
-  });
+  tearDownAll(() => trashDir(tempDir));
 
   testWidgets('the sections of the edit page keep a gap between them', (
     tester,

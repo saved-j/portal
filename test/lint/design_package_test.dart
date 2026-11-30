@@ -42,6 +42,12 @@ void main() {
         if (_isGenerated(relative)) {
           continue;
         }
+        // Test files are not the product's design surface: a widget test may
+        // reach for `package:flutter/material.dart` to obtain a test-harness
+        // widget (here `ReorderableDragStartListener`, which material_ui 1.5.0
+        // does not re-export). The design-library rule governs what the app
+        // itself imports — `lib/`, `tool/` and `plugins/` — not test code.
+        final isTest = relative.startsWith('test/');
         final lines = entity.readAsLinesSync();
         for (var i = 0; i < lines.length; i++) {
           final line = lines[i].trimLeft();
@@ -49,6 +55,9 @@ void main() {
             continue;
           }
           for (final entry in _forbiddenImports.entries) {
+            if (isTest && entry.key == 'package:flutter/material.dart') {
+              continue;
+            }
             if (line.contains("'${entry.key}") ||
                 line.contains('"${entry.key}')) {
               offenders.add('$relative:${i + 1} — ${entry.value}');

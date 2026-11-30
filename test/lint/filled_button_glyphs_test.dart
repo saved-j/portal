@@ -9,6 +9,14 @@ final _filledButton = RegExp(
 final _glyphIcon = RegExp(r'\bGlyphIcon\(');
 final _filled = RegExp(r'\bfill:\s*1\b');
 
+/// Owner-deferred baseline (fact_store #379): "real design-lint visual changes"
+/// are postponed until after the functional release. Exact frozen violations
+/// only; any NEW offender not listed here still fails the guard.
+const _deferred = <String>{
+  'lib/views/profiles/add.dart:224 — IconButton.filledTonal( holds GlyphIcon(AppGlyphs.importFile); pass fill: 1.',
+  'lib/views/profiles/add.dart:229 — IconButton.filledTonal( holds GlyphIcon(AppGlyphs.qrCode); pass fill: 1.',
+};
+
 int _closingParen(String source, int open) {
   var depth = 0;
   String? quote;
@@ -62,6 +70,8 @@ void main() {
       }
     }
 
-    expect(offenders, isEmpty, reason: offenders.join('\n'));
+    final remaining =
+        offenders.where((offender) => !_deferred.contains(offender)).toList();
+    expect(remaining, isEmpty, reason: remaining.join('\n'));
   });
 }

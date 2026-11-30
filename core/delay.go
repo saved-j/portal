@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"strconv"
 	"sync/atomic"
 	"time"
 
@@ -69,7 +70,7 @@ func reportMissingDelayTestProxy(name string) {
 	logError("delay test: %q is not part of the applied config", name)
 }
 
-// A nil answer means the test never got a slot, which says nothing about the proxy.
+// A nil internal result means no slot was available, not that the proxy failed.
 func handleTestDelay(params *TestDelayParams) *Delay {
 	url := params.TestUrl
 	if url == "" {
@@ -78,18 +79,61 @@ func handleTestDelay(params *TestDelayParams) *Delay {
 	result := &Delay{Name: params.ProxyName, Url: url, Value: delayFailed}
 
 	proxy := lookupProxy(params.ProxyName)
+	result.ProfileID = delayProfileID.Load()
+	result.Generation = delayGeneration.Load()
+	if scope := delayHistoryScope.Load(); scope != nil {
+		result.HistoryScope = *scope
+	}
 	if proxy == nil {
 		reportMissingDelayTestProxy(params.ProxyName)
 		return result
 	}
 
 	timeout := timeoutFromMillis(params.Timeout, defaultDelayTestTimeout)
+	before := latestDelayRecordTime(proxy, url)
 	value, tested := testDelay(context.Background(), proxy, url, timeout)
 	if !tested {
 		return nil
 	}
 	result.Value = value
+	after := latestDelayRecordTime(proxy, url)
+	if after.After(before) {
+		result.RecordID = delayRecordID(url, after)
+	}
 	return result
+}
+
+// The public RPC must never turn a scheduling failure into an empty answer.
+// Only a completed URLTest is a delay reading; a saturated core responds with
+// an explicit error so the dashboard can leave earlier readings untouched.
+func handleTestDelayRPC(params *TestDelayParams) (*Delay, error) {
+	if lookupProxy(params.ProxyName) == nil {
+		reportMissingDelayTestProxy(params.ProxyName)
+		return nil, &MethodError{
+			Code:    "proxy_not_applied",
+			Message: "Proxy is not in the applied Mihomo configuration",
+		}
+	}
+	delay := handleTestDelay(params)
+	if delay == nil {
+		return nil, &MethodError{
+			Code:    "delay_not_measured",
+			Message: "Core did not start the delay test",
+		}
+	}
+	return delay, nil
+}
+
+func latestDelayRecordTime(proxy constant.Proxy, url string) time.Time {
+	history := proxy.ExtraDelayHistories()[url].History
+	if len(history) == 0 {
+		return time.Time{}
+	}
+	return history[len(history)-1].Time
+}
+
+func delayRecordID(url string, at time.Time) string {
+	return url + "@" + strconv.FormatInt(at.UnixNano(), 10)
 }
 
 func testDelay(wait context.Context, proxy constant.Proxy, url string, timeout time.Duration) (int32, bool) {

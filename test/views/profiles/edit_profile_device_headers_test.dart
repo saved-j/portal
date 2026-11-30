@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
@@ -34,15 +36,11 @@ void main() {
   late Directory tempDir;
 
   setUpAll(() async {
-    tempDir = Directory.systemTemp.createTempSync('edit_profile_device');
+    tempDir = scratchTempDir('edit_profile_device');
     await useAppPaths(tempDir);
   });
 
-  tearDownAll(() {
-    try {
-      tempDir.deleteSync(recursive: true);
-    } catch (_) {}
-  });
+  tearDownAll(() => trashDir(tempDir));
 
   Finder row() =>
       find.widgetWithText(FormRow, currentAppLocalizations.sendDeviceHeaders);

@@ -17,20 +17,23 @@ class PanelApi {
   final Future<String?> Function(String url, Map<String, String> headers) get;
 
   /// The endpoint the panel's clients call, on the same host as the subscription.
-  Uri get endpoint => Uri.parse(subscriptionUrl).replace(
-        path: '/api/subscription/resolve',
-        query: '',
-      );
+  Uri get endpoint => Uri.parse(
+    subscriptionUrl,
+  ).replace(path: '/api/subscription/resolve', query: '');
 
   /// Asks for the named server list.
   ///
   /// The client is identified by the user agent, exactly as a subscription download is;
   /// that is what makes the panel answer with the named JSON rather than an error.
-  Future<PanelSubscription?> fetch({String userAgent = 'Incy/3.9.9'}) async {
-    final body = await get(
-      endpoint.toString(),
-      {'User-Agent': userAgent, 'Accept': 'application/json'},
-    );
+  Future<PanelSubscription?> fetch({
+    String userAgent = 'Incy/3.9.9',
+    Map<String, String> headers = const {},
+  }) async {
+    final body = await get(endpoint.toString(), {
+      ...headers,
+      'User-Agent': userAgent,
+      'Accept': 'application/json',
+    });
     if (body == null || body.trim().isEmpty) return null;
     try {
       final decoded = jsonDecode(body);
@@ -61,11 +64,22 @@ class PanelSubscription {
     return PanelSubscription(
       servers: [
         for (final item in list)
-          if (item is Map) PanelServer.fromJson(Map<String, dynamic>.from(item)),
+          if (item is Map)
+            PanelServer.fromJson(Map<String, dynamic>.from(item)),
       ],
-      trafficLimit: _firstInt(json, ['trafficLimit', 'total', 'limit', 'TRAFFIC_LIMIT']),
+      trafficLimit: _firstInt(json, [
+        'trafficLimit',
+        'total',
+        'limit',
+        'TRAFFIC_LIMIT',
+      ]),
       trafficUsed: _firstInt(json, ['trafficUsed', 'used', 'TRAFFIC_USED']),
-      expiresAt: _firstDate(json, ['expiresAt', 'expires', 'expire', 'Expires']),
+      expiresAt: _firstDate(json, [
+        'expiresAt',
+        'expires',
+        'expire',
+        'Expires',
+      ]),
     );
   }
 
@@ -93,13 +107,17 @@ class PanelServer {
   final int? port;
 
   static PanelServer fromJson(Map<String, dynamic> json) => PanelServer(
-        name: _firstString(json, ['serverName', 'SERVER_NAME', 'name', 'title']) ?? '',
-        flag: _firstString(json, ['serverFlag', 'SERVER_FLAG', 'flag', 'emoji']) ?? '',
-        description:
-            _firstString(json, ['description', 'desc', 'subtitle', 'note']) ?? '',
-        address: _firstString(json, ['address', 'host', 'server']) ?? '',
-        port: _firstInt(json, ['port']),
-      );
+    name:
+        _firstString(json, ['serverName', 'SERVER_NAME', 'name', 'title']) ??
+        '',
+    flag:
+        _firstString(json, ['serverFlag', 'SERVER_FLAG', 'flag', 'emoji']) ??
+        '',
+    description:
+        _firstString(json, ['description', 'desc', 'subtitle', 'note']) ?? '',
+    address: _firstString(json, ['address', 'host', 'server']) ?? '',
+    port: _firstInt(json, ['port']),
+  );
 
   /// `🇪🇪 Эстония · Максимальная скорость`, the row the owner reads.
   String get label {

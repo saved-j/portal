@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+
 import 'package:fl_clash/common/app_data.dart';
 import 'package:fl_clash/common/boot_guard.dart';
 import 'package:fl_clash/common/common.dart';
@@ -10,11 +12,15 @@ import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/core/desktop/xray_child.dart';
 import 'package:fl_clash/core/auto_ping_interval.dart';
 import 'package:fl_clash/core/portal_document.dart';
-import 'package:fl_clash/core/portal_feed.dart';
+import 'package:fl_clash/core/profile_restore.dart';
+import 'package:fl_clash/core/profile_rollback.dart';
+import 'package:fl_clash/core/profile_rollback_rotation.dart';
+import 'package:fl_clash/core/profile_rollback_working.dart';
+import 'package:fl_clash/core/subscription_health.dart';
 import 'package:dio/dio.dart' show Headers, RequestOptions, Response;
 import 'package:fl_clash/core/subscription_formats.dart';
-import 'package:fl_clash/core/update_backoff.dart';
 import 'package:fl_clash/core/xray_subscription.dart';
+import 'package:fl_clash/core/wireguard_import.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/proxy_chains/store.dart';
@@ -28,6 +34,8 @@ import 'package:fl_clash/providers/actions/system_exit.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
+import 'package:fl_clash/views/tutorial/tutorial_bus.dart'
+    show tourSimulatesSimple;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show compute, listEquals;
 import 'package:flutter/services.dart';
@@ -35,6 +43,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' show basename, join;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:yaml/yaml.dart';
 
 part 'actions/common.dart';
 part 'actions/managed.dart';

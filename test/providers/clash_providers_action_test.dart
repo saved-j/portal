@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:drift/native.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
@@ -60,13 +62,11 @@ void main() {
   late Exception? reloadError;
 
   setUpAll(() async {
-    home = Directory.systemTemp.createTempSync('flclash-providers-action-');
+    home = scratchTempDir('clash_providers_action');
     await useAppPaths(home);
   });
 
-  tearDownAll(() {
-    if (home.existsSync()) home.deleteSync(recursive: true);
-  });
+  tearDownAll(() => trashDir(home));
 
   setUp(() async {
     testDatabase = db.Database(NativeDatabase.memory());
@@ -101,8 +101,7 @@ void main() {
     compiles = [];
     reloads = [];
     reloadError = null;
-    final cacheRoot = Directory(await appPath.providerCacheRootPath);
-    if (cacheRoot.existsSync()) cacheRoot.deleteSync(recursive: true);
+    await trashDir(Directory(await appPath.providerCacheRootPath));
     final core = _MockCoreHandlerInterface();
     when(() => core.updateExternalProvider(any())).thenAnswer((
       invocation,

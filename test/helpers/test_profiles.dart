@@ -21,6 +21,13 @@ class TestProfiles extends Profiles {
     state = next;
   }
 
+  /// An awaited [put] without a database: the test override applies to state
+  /// and completes, so the restore coordinator can await its metadata commit.
+  @override
+  Future<void> putAwaiting(Profile profile) async {
+    put(profile);
+  }
+
   @override
   Future<void> del(int id) async {
     state = state.where((profile) => profile.id != id).toList();

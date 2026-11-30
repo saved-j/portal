@@ -179,7 +179,7 @@ final class TrayStateProvider
   }
 }
 
-String _$trayStateHash() => r'b6cdae023d0318da3ee6bb0d74ff790611640456';
+String _$trayStateHash() => r'8a024383d9b037a5184ab81c506364b34a292cd5';
 
 /// Measured delays of the proxies the tray lists, by group and then proxy
 /// name. Resolved like a proxy card, so a nested group shows its selection.
@@ -437,7 +437,7 @@ final class SharedStateProvider
   }
 }
 
-String _$sharedStateHash() => r'5846421731e6f6572eb9c99ccf20371ecdf68d7a';
+String _$sharedStateHash() => r'a87661aaa75693d629b46e59a8973b267fc72ed2';
 
 @ProviderFor(vpnRouteAddress)
 final vpnRouteAddressProvider = VpnRouteAddressProvider._();

@@ -3,11 +3,12 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 /// The name setup.dart gives a Windows or Linux pre-release's executable.
-const preExecutableName = 'FlClashXPre';
+const preExecutableName = 'PortalPre';
 
 bool isPreExecutable(String executable) {
   final context = executable.contains(r'\') ? p.windows : p.posix;
-  return context.basenameWithoutExtension(executable) == preExecutableName;
+  final name = context.basenameWithoutExtension(executable);
+  return name == preExecutableName || name == 'FlClashXPre';
 }
 
 final bool isPreDesktopApp =

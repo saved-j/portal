@@ -888,7 +888,7 @@ class CommonScaffoldState extends State<CommonScaffold>
   @override
   Widget build(BuildContext context) {
     assert(widget.title != null || widget.titleWidget != null);
-    final backAction = widget.backAction;
+    final backAction = widget.backAction ?? RootPageBackScope.of(context);
     final form = _SheetForm.of(
       context,
       searchState: widget.searchState,

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:drift/drift.dart';
 import 'package:fl_clash/common/app_data.dart';
 import 'package:fl_clash/common/common.dart';
@@ -16,13 +18,11 @@ void main() {
   late Directory home;
 
   setUpAll(() async {
-    home = Directory.systemTemp.createTempSync('flclash-app-data-');
+    home = scratchTempDir('app_data');
     await useAppPaths(home);
   });
 
-  tearDownAll(() {
-    if (home.existsSync()) home.deleteSync(recursive: true);
-  });
+  tearDownAll(() => trashDir(home));
 
   test('clears what a startup failure left behind without the Core', () async {
     await mockPreferences();

@@ -36,9 +36,38 @@ String portalChildDocument(
   required String selected,
   /// How often the core re-times every node. Null means no schedule at all: the document then
   /// carries no observatory, because a placeholder period would be a schedule nobody asked for.
-  Duration? probeInterval = const Duration(seconds: 60),
+  /// Auto-ping is retired, so this is always null in practice — the default is null rather than
+  /// a concrete period, so a future call that forgets the parameter cannot silently re-enable
+  /// the core's own background timing.
+  Duration? probeInterval,
   String probeUrl = 'https://www.gstatic.com/generate_204',
 }) {
+  final chosen = xrayServerFor(servers, selected);
+  if (chosen != null && xrayBalancerTag(chosen.config) != null) {
+    // Auto is a routing policy, not an alias for its first proxy. Keep the panel's
+    // selectors, strategy, fallback and observatory together.
+    final document = Map<String, Object?>.from(chosen.config);
+    // The panel times its own balancer with its own probe. A panel that probes plain http on
+    // port 80 gets no answer on a network that filters it, and then leastLoad never receives a
+    // single RTT sample: the group keeps its first member and the dashboard calls the group
+    // dead while the tunnel carries traffic. The mechanism stays the panel's; the destination
+    // becomes the url this app already measures its rows with.
+    final burst = document['burstObservatory'];
+    if (burst is Map) {
+      final ping = burst['pingConfig'];
+      if (ping is Map) {
+        document['burstObservatory'] = <String, Object?>{
+          ...Map<String, Object?>.from(burst),
+          'pingConfig': <String, Object?>{
+            ...Map<String, Object?>.from(ping),
+            'destination': probeUrl,
+            if (probeInterval != null) 'interval': '${probeInterval.inSeconds}s',
+          },
+        };
+      }
+    }
+    return const JsonEncoder.withIndent(' ').convert(document);
+  }
   final outbounds = <Map<String, Object?>>[];
   final seen = <String, int>{};
   for (var index = 0; index < servers.length; index++) {
@@ -103,6 +132,20 @@ String portalChildDocument(
   return const JsonEncoder.withIndent(' ').convert(document);
 }
 
+/// The restart path requires the current probe URL explicitly. Keeping it required prevents
+/// a node switch from silently reverting the balancer observatory to the default endpoint.
+String portalRestartChildDocument(
+  List<XrayServerConfig> servers, {
+  required String selected,
+  required String probeUrl,
+  Duration? probeInterval,
+}) => portalChildDocument(
+  servers,
+  selected: selected,
+  probeUrl: probeUrl,
+  probeInterval: probeInterval,
+);
+
 /// The name [tag] belongs to in a document built by [portalChildDocument], or null.
 ///
 /// The order of the tag indexes is the order of the subscription, so the list the app keeps and
@@ -112,10 +155,9 @@ String? portalNameForTag(List<XrayServerConfig> servers, String tag) {
   if (name == null) return null;
   // Checked against the list rather than trusted: a tag from a document built on an older
   // subscription must not put its figure on a row of the newer one.
-  for (final server in servers) {
-    if (server.name == name) return name;
-  }
-  return null;
+  // The visible delay map is keyed by name; attributing either of two equal names would
+  // put one node's RTT on both rows. Wait for an identity-aware row model instead.
+  return servers.where((server) => server.name == name).length == 1 ? name : null;
 }
 
 /// The name a tag carries, with no list to check it against.

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/core/spill.dart';
 import 'package:fl_clash/models/models.dart';
@@ -16,13 +18,13 @@ void main() {
   late Directory spillDirectory;
 
   setUp(() async {
-    home = Directory.systemTemp.createTempSync('spill_test');
+    home = scratchTempDir('spill');
     await useAppPaths(home);
     spillDirectory = Directory(join(home.path, coreSpillDirectoryName))
       ..createSync();
   });
 
-  tearDown(() => home.deleteSync(recursive: true));
+  tearDown(() => trashDir(home));
 
   File spill(Directory directory, Map<String, Object?> envelope) {
     return File(join(directory.path, '1.json'))

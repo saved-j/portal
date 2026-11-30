@@ -1,0 +1,371 @@
+diff --git a/lib/core/subscription_formats.dart b/lib/core/subscription_formats.dart
+index 6427c1d..8458f5b 100644
+--- a/lib/core/subscription_formats.dart
++++ b/lib/core/subscription_formats.dart
+@@ -13,7 +13,7 @@ enum SubscriptionFormat {
+   /// Clash / mihomo YAML: proxies, proxy-groups and the routing rules.
+   mihomo,
+ 
+-  /// A list of share links (vless://, vmess://, trojan://) in plain text or base64.
++  /// A VLESS link list runnable by the bundled Xray subscription converter.
+   xray,
+ }
+ 
+@@ -98,8 +98,15 @@ SubscriptionFormat? detectFormat(String body) {
+   final decoded = _maybeBase64(text);
+   for (final source in [text, decoded]) {
+     if (source == null) continue;
+-    if (RegExp(r'^(vless|vmess|trojan|ss|hysteria2?|tuic)://', multiLine: true)
+-        .hasMatch(source)) {
++    final lines = source
++        .split(RegExp(r'\r?\n'))
++        .map((line) => line.trim())
++        .where((line) => line.isNotEmpty)
++        .toList();
++    // The second core's link converter currently builds a runnable document
++    // only for VLESS. A mixed list belongs to the engine converter; advertising
++    // it here would silently hide its other servers from Simple mode.
++    if (lines.isNotEmpty && lines.every((line) => line.startsWith('vless://'))) {
+       return SubscriptionFormat.xray;
+     }
+   }
+diff --git a/lib/core/wireguard_import.dart b/lib/core/wireguard_import.dart
+index 75863bf..d412214 100644
+--- a/lib/core/wireguard_import.dart
++++ b/lib/core/wireguard_import.dart
+@@ -256,3 +256,15 @@ String wireGuardProfileYaml(String source, {String name = 'WireGuard'}) {
+     'rules': ['MATCH,GLOBAL'],
+   });
+ }
++
++/// Returns a core-ready document for a raw subscription INI, or null for a
++/// different body format. A WireGuard-shaped but incomplete INI fails closed.
++String? wireGuardSubscriptionYaml(String source, {String name = 'WireGuard'}) {
++  final lines = source.replaceFirst('\uFEFF', '').split(RegExp(r'\r?\n'));
++  final first = lines.map((line) => line.trim()).firstWhere(
++    (line) => line.isNotEmpty && !line.startsWith('#') && !line.startsWith(';'),
++    orElse: () => '',
++  );
++  if (first.toLowerCase() != '[interface]') return null;
++  return wireGuardProfileYaml(source, name: name);
++}
+diff --git a/lib/models/profile.dart b/lib/models/profile.dart
+index 7e8dfb4..e01bdab 100644
+--- a/lib/models/profile.dart
++++ b/lib/models/profile.dart
+@@ -163,6 +163,11 @@ extension ProfilesExt on List<Profile> {
+ }
+ 
+ extension ProfileExtension on Profile {
++  /// A test seam for the optional metadata probe; subscription downloads and
++  /// validation are still exercised without contacting a real panel.
++  @visibleForTesting
++  static Future<PanelSubscription?> Function(String, Map<String, String>)?
++      panelProbeForTesting;
+   /// The name a person reads: the panel's title without its status sentence.
+   ///
+   /// Panels pack `portal-connect Статус Active 163.76 GiB | 0` into the title header, and
+@@ -370,7 +375,7 @@ extension ProfileExtension on Profile {
+     }
+     // The panel names its servers behind its own API, so the same link is asked once for the
+     // names. A failure here is normal (a panel without that endpoint) and changes nothing.
+-    unawaited(_probePanelNames(url, headers));
++    unawaited((panelProbeForTesting ?? _probePanelNames)(url, headers));
+     final statusOk =
+         (response.statusCode ?? 0) >= 200 && (response.statusCode ?? 0) < 300;
+     try {
+@@ -602,8 +607,7 @@ extension ProfileExtension on Profile {
+           'bytes=${body?.length ?? 0} format=${format?.name ?? 'none'} '
+           'servers=$servers '
+           'ct=${response.headers.value('content-type')} '
+-          'ce=${response.headers.value('content-encoding')} '
+-          'head=${text.length > 120 ? text.substring(0, 120).replaceAll('\n', ' ') : text}',
++          'ce=${response.headers.value('content-encoding')}',
+         );
+         // The right shape is not yet an answer: a config with nothing to run is the "zero
+         // servers" case, and the simple portal has nothing to start with it.
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index 7ec8eb7..90b88e8 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -871,8 +871,15 @@ class ProfilesAction extends _$ProfilesAction {
+           headers: headers,
+         );
+     final body = response.data;
+-    if (body == null || body.isEmpty) return response;
++    if (body == null || body.isEmpty) {
++      throw const FormatException('Empty subscription response');
++    }
+     final text = utf8.decode(body, allowMalformed: true);
++    final wireGuard = wireGuardSubscriptionYaml(text);
++    if (wireGuard != null) {
++      response.data = Uint8List.fromList(utf8.encode(wireGuard));
++      return response;
++    }
+     // Clash YAML is what the engine runs as it is; a list of links is converted once.
+     //
+     // An Xray *client config* is not converted, on purpose: its servers are the second core's
+diff --git a/test/core/wireguard_import_test.dart b/test/core/wireguard_import_test.dart
+index c052845..9c79827 100644
+--- a/test/core/wireguard_import_test.dart
++++ b/test/core/wireguard_import_test.dart
+@@ -1,6 +1,7 @@
+ import 'dart:convert';
+ 
+ import 'package:fl_clash/core/wireguard_import.dart';
++import 'package:fl_clash/core/subscription_formats.dart';
+ import 'package:test/test.dart';
+ 
+ void main() {
+@@ -43,7 +44,8 @@ PersistentKeepalive = 25
+         jsonDecode(wireGuardProfileYaml(conf(''), name: 'Synthetic')) as Map;
+     expect((document['proxies'] as List).single, proxy);
+     expect(document['rules'], ['MATCH,GLOBAL']);
+-    final reserved = jsonDecode(wireGuardProfileYaml(conf(''), name: 'GLOBAL')) as Map;
++    final reserved =
++        jsonDecode(wireGuardProfileYaml(conf(''), name: 'GLOBAL')) as Map;
+     expect((reserved['proxies'] as List).single['name'], 'WireGuard');
+   });
+ 
+@@ -93,4 +95,37 @@ PersistentKeepalive = 25
+       throwsFormatException,
+     );
+   });
++
++  test('remote INI is converted only when its WireGuard shape is complete', () {
++    final standard = wireGuardSubscriptionYaml(conf(''), name: 'Remote');
++    expect((jsonDecode(standard!) as Map)['proxies'], hasLength(1));
++    final amnezia = wireGuardSubscriptionYaml(conf('Version=3.1\nJC=3'));
++    expect(
++      ((jsonDecode(amnezia!) as Map)['proxies'] as List).single,
++      containsPair('amnezia-wg-option', isNotNull),
++    );
++    expect(wireGuardSubscriptionYaml(''), isNull);
++    expect(wireGuardSubscriptionYaml('[Interface] is a heading'), isNull);
++    expect(
++      () => wireGuardSubscriptionYaml('[Interface]\nPrivateKey = $privateKey'),
++      throwsFormatException,
++    );
++    expect(
++      () => wireGuardSubscriptionYaml(
++        conf('').replaceAll('PublicKey', 'OtherKey'),
++      ),
++      throwsFormatException,
++    );
++  });
++
++  test('Xray format detection only advertises runnable link lists', () {
++    expect(detectFormat('vless://id@synthetic.example:443#Node'), SubscriptionFormat.xray);
++    for (final scheme in ['vmess', 'trojan', 'ss', 'ssr', 'anytls', 'hysteria2', 'tuic']) {
++      expect(detectFormat('$scheme://synthetic'), isNull);
++    }
++    expect(
++      detectFormat('vless://id@synthetic.example:443#Node\nvmess://other'),
++      isNull,
++    );
++  });
+ }
+diff --git a/test/providers/wireguard_url_test.dart b/test/providers/wireguard_url_test.dart
+new file mode 100644
+index 0000000..0010ea6
+--- /dev/null
++++ b/test/providers/wireguard_url_test.dart
+@@ -0,0 +1,171 @@
++import 'dart:convert';
++import 'dart:io';
++import 'dart:typed_data';
++
++import 'package:dio/dio.dart';
++import 'package:fl_clash/core/controller.dart';
++import 'package:fl_clash/core/interface.dart';
++import 'package:fl_clash/core/subscription_health.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/action.dart';
++import 'package:fl_clash/providers/config.dart';
++import 'package:fl_clash/providers/core.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:mocktail/mocktail.dart';
++import 'package:yaml/yaml.dart';
++
++import '../helpers/app_paths.dart';
++
++class _MockCore extends Mock implements CoreHandlerInterface {}
++
++class _TestProfilesAction extends ProfilesAction {
++  Future<Profile> fetchProfile(Profile profile) => download(profile);
++}
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  late Directory home;
++  late ProviderContainer container;
++  late _MockCore core;
++  late String body;
++  late String xrayBody;
++  const url = 'https://example.invalid/synthetic-wg';
++  final privateKey = base64Encode(List<int>.filled(32, 1));
++  final publicKey = base64Encode(List<int>.filled(32, 2));
++
++  String conf(String extra) =>
++      '''
++[Interface]
++PrivateKey = $privateKey
++Address = 10.9.0.2/32
++$extra
++[Peer]
++PublicKey = $publicKey
++Endpoint = synthetic.example:51820
++AllowedIPs = 0.0.0.0/0
++''';
++
++  setUpAll(() async {
++    final root = Directory(
++      Platform.environment['SCRATCH_DIR'] ?? '.dart_tool/test_scratch',
++    );
++    await root.create(recursive: true);
++    home = root.createTempSync('portal-wg-url-');
++    await useAppPaths(home);
++  });
++  tearDownAll(() async {
++    if (Platform.isMacOS) {
++      final moved = await Process.run('/usr/bin/trash', [home.path]);
++      expect(moved.exitCode, 0, reason: '${moved.stderr}');
++      expect(await home.exists(), isFalse);
++    } else {
++      final quarantine = Directory('${home.parent.path}/.trash');
++      await quarantine.create(recursive: true);
++      await home.rename(
++        '${quarantine.path}/${home.uri.pathSegments.where((s) => s.isNotEmpty).last}'
++        '.${DateTime.now().microsecondsSinceEpoch}',
++      );
++      expect(await home.exists(), isFalse);
++    }
++  });
++  setUp(() {
++    ProfileExtension.panelProbeForTesting = (_, _) async => null;
++    addTearDown(() => ProfileExtension.panelProbeForTesting = null);
++    core = _MockCore();
++    when(
++      () => core.fetchSubscription(
++        any(),
++        userAgent: any(named: 'userAgent'),
++        headers: any(named: 'headers'),
++        onHeaders: any(named: 'onHeaders'),
++      ),
++    ).thenAnswer((_) async => null);
++    when(() => core.validateConfig(any())).thenAnswer((invocation) async {
++      final saved = await File(
++        invocation.positionalArguments.single as String,
++      ).readAsString();
++      return (loadYaml(saved) as Map)['proxies'] is List ? '' : 'invalid';
++    });
++    container = ProviderContainer(
++      overrides: [
++        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
++        profilesActionProvider.overrideWith(_TestProfilesAction.new),
++      ],
++    );
++    addTearDown(container.dispose);
++    body = conf('');
++    xrayBody = '';
++    container.read(profilesActionProvider.notifier).fetch =
++        (
++          requested, {
++          timeout = const Duration(seconds: 1),
++          headers = const {},
++        }) async {
++          expect(requested, url);
++          final text = headers.containsKey('User-Agent') ? xrayBody : body;
++          return Response<Uint8List>(
++            requestOptions: RequestOptions(path: requested),
++            statusCode: 200,
++            data: Uint8List.fromList(utf8.encode(text)),
++          );
++        };
++  });
++
++  test(
++    'URL import and refresh retain WG mode, URL, and independent Xray sibling',
++    () async {
++      xrayBody =
++          'vless://3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce@synthetic.example:443#Sibling';
++    final action = container.read(profilesActionProvider.notifier) as _TestProfilesAction;
++    final initial = await action.fetchProfile(
++        Profile.normal(url: url, sendDeviceHeaders: false),
++      );
++      final saved = await (await initial.file).readAsString();
++      expect(initial.url, url);
++      expect(wireGuardHealth(saved).usable, isTrue);
++      expect(xrayHealth(await initial.readXrayFormat()).usable, isTrue);
++      expect((loadYaml(saved) as Map)['proxies'], hasLength(1));
++      container
++          .read(portalProfileSlotsProvider.notifier)
++          .selectSimple(initial.id, SimplePortalFormat.wireguard);
++    final refreshed = await action.fetchProfile(initial);
++      expect(refreshed.url, url);
++      expect(await (await refreshed.file).readAsString(), saved);
++      expect(
++        container.read(portalProfileSlotsProvider).simpleProfileFormat,
++        SimplePortalFormat.wireguard,
++      );
++      expect(
++        container.read(portalProfileSlotsProvider).networkProfileId,
++        isNull,
++      );
++      body = '[Interface]\nPrivateKey = $privateKey';
++    await expectLater(action.fetchProfile(refreshed), throwsFormatException);
++      expect(await (await refreshed.file).readAsString(), saved);
++      expect(xrayHealth(await refreshed.readXrayFormat()).usable, isTrue);
++    },
++  );
++
++  test('AmneziaWG URL body becomes a Simple-mode document', () async {
++    body = conf('Version=3.1\nJC=3');
++    final profile = await (container.read(profilesActionProvider.notifier)
++            as _TestProfilesAction)
++        .fetchProfile(Profile.normal(url: url, sendDeviceHeaders: false));
++    final saved = await (await profile.file).readAsString();
++    expect(wireGuardHealth(saved).usable, isTrue);
++    expect(
++      ((loadYaml(saved) as Map)['proxies'] as List).single,
++      containsPair('amnezia-wg-option', isNotNull),
++    );
++    container
++        .read(portalProfileSlotsProvider.notifier)
++        .selectSimple(profile.id, SimplePortalFormat.amneziawg);
++    expect(
++      container.read(portalProfileSlotsProvider).simpleProfileFormat,
++      SimplePortalFormat.amneziawg,
++    );
++    expect(container.read(portalProfileSlotsProvider).networkProfileId, isNull);
++  });
++}
+diff --git a/test/subscription_formats_test.dart b/test/subscription_formats_test.dart
+index 2c1feb2..d034100 100644
+--- a/test/subscription_formats_test.dart
++++ b/test/subscription_formats_test.dart
+@@ -11,15 +11,19 @@ void main() {
+     );
+   });
+ 
+-  test('plain share links are recognised as the xray format', () {
++  test('only complete VLESS link lists are recognised as the xray format', () {
+     expect(
+-      detectFormat('vless://uuid@host:443?type=ws#node\nvmess://abc\n'),
++      detectFormat('vless://uuid@host:443?type=ws#node\n'),
+       SubscriptionFormat.xray,
+     );
++    expect(
++      detectFormat('vless://uuid@host:443?type=ws#node\nvmess://abc\n'),
++      isNull,
++    );
+   });
+ 
+   test('base64 share links are decoded before deciding', () {
+-    final inner = 'vless://uuid@host:443?type=ws#node\ntrojan://pass@host:443#n2\n';
++    final inner = 'vless://uuid@host:443?type=ws#node\n';
+     final encoded = base64Encode(utf8.encode(inner));
+     expect(detectFormat(encoded), SubscriptionFormat.xray);
+   });

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/legacy_import.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,12 +14,12 @@ void main() {
   late String home;
 
   setUp(() {
-    root = Directory.systemTemp.createTempSync('legacy_import_test');
+    root = scratchTempDir('legacy_import');
     legacyHome = join(root.path, 'com.follow.clash');
     home = join(root.path, 'com.follow.clashx');
   });
 
-  tearDown(() => root.deleteSync(recursive: true));
+  tearDown(() => trashDir(root));
 
   Map<String, Object?> flClashX04() => {
     'proxiesStyle': {'cardType': 'oneline'},

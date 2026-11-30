@@ -1,6 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fl_clash/core/profile_generation.dart';
+import 'package:fl_clash/core/profile_restore.dart';
+import 'package:fl_clash/core/profile_rollback_rotation.dart';
+
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:fl_clash/common/boot_guard.dart';
 import 'package:fl_clash/common/boot_record.dart';
@@ -19,6 +23,8 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/pages/stable_import.dart';
 import 'package:fl_clash/views/disclaimer.dart';
 import 'package:fl_clash/views/navigation.dart';
+import 'package:fl_clash/views/profiles/subscription_lights.dart'
+    show readSubscriptionHealth;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -104,6 +110,8 @@ class Bootstrap {
       askRetry: askStableImportRetry,
       abandon: abandonStableImport,
     );
+    await recoverProfileGenerations(await appPath.profilesPath);
+    await recoverRollbackRotations(await appPath.profilesPath);
     globalState.packageInfo = await PackageInfo.fromPlatform();
     var config = await migration.run();
     _bootDecision = await bootGuard.evaluate(
@@ -138,6 +146,46 @@ class Bootstrap {
         );
     final profiles = await database.profilesDao.query().get();
     container.read(profilesProvider.notifier).reorder(profiles);
+    // Reconcile any manual restore interrupted mid-transaction. The metadata
+    // commit is the commit point: a committed restore rolls the files forward
+    // to the snapshot, an uncommitted one rolls them back, so the profile files
+    // and their row never present different generations to the running route.
+    await recoverProfileRestoreIntents(
+      await appPath.profilesPath,
+      readMetadataDigest: (profilePath) async {
+        final name = File(profilePath).uri.pathSegments.last;
+        final idText = name.endsWith('.yaml')
+            ? name.substring(0, name.length - '.yaml'.length)
+            : name;
+        final id = int.tryParse(idText);
+        if (id == null) return null;
+        final row = await database.profilesDao.get(id);
+        if (row == null) return null;
+        return restoreMetadataDigest(row);
+      },
+    );
+    final migrated = await migrateLegacyPortalSlots(container, profiles, (
+      profile,
+    ) async {
+      final health = await readSubscriptionHealth(profile);
+      return (
+        network: health.mihomo.usable,
+        simple: health.xray.usable
+            ? SimplePortalFormat.xray
+            : health.wireguard.usable
+            ? (health.amnezia
+                  ? SimplePortalFormat.amneziawg
+                  : SimplePortalFormat.wireguard)
+            : null,
+      );
+    });
+    reconcilePortalMode(container, profiles.map((profile) => profile.id));
+    if (migrated ||
+        container.read(patchClashConfigProvider).mode !=
+            config.patchClashConfig.mode ||
+        container.read(currentProfileIdProvider) != config.currentProfileId) {
+      await preferences.saveConfig(container.read(configProvider));
+    }
     await AppLocalizations.load(
       getLocaleForString(config.appSettingProps.locale) ??
           WidgetsBinding.instance.platformDispatcher.locale,

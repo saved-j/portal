@@ -32,6 +32,7 @@ class _RecordingCoreHandler extends CoreHandlerInterface {
     required CoreMethod method,
     Object? arguments,
     Duration? timeout,
+    void Function()? onSent,
   }) async {
     calls[method] = arguments;
     final result = switch (method) {
@@ -128,6 +129,7 @@ class _FailingConfigCoreHandler extends _RecordingCoreHandler {
     required CoreMethod method,
     Object? arguments,
     Duration? timeout,
+    void Function()? onSent,
   }) async {
     if (method == CoreMethod.getConfig) {
       throw const CoreMethodException(
@@ -150,6 +152,7 @@ class _EmptyConfigCoreHandler extends _RecordingCoreHandler {
     required CoreMethod method,
     Object? arguments,
     Duration? timeout,
+    void Function()? onSent,
   }) async {
     if (method == CoreMethod.getConfig) {
       return null;
@@ -163,6 +166,21 @@ class _EmptyConfigCoreHandler extends _RecordingCoreHandler {
 }
 
 void main() {
+  test(
+    'base-profile build sends the chosen native interval to the Go merge',
+    () async {
+      final core = _RecordingCoreHandler();
+      await core.buildProfile(
+        const SetupBase(path: '/profile.yaml', overlay: '{}'),
+        autoPingInterval: 60,
+      );
+      expect(
+        core.calls[CoreMethod.buildProfile],
+        containsPair('auto-ping-interval', 60),
+      );
+    },
+  );
+
   test('method call keeps structured arguments', () async {
     final fixture =
         json.decode(

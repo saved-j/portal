@@ -47,6 +47,9 @@ class Profiles extends Table {
   BoolColumn get sendDeviceHeaders =>
       boolean().withDefault(const Constant(true))();
 
+  TextColumn get subscriptionVariants =>
+      text().map(const SubscriptionVariantsConverter()).nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -90,6 +93,33 @@ class SubscriptionInfoConverter
   String? toSql(SubscriptionInfo? value) {
     if (value == null) return null;
     return json.encode(value.toJson());
+  }
+}
+
+class SubscriptionVariantsConverter
+    extends TypeConverter<List<SubscriptionVariant>?, String?> {
+  const SubscriptionVariantsConverter();
+
+  @override
+  List<SubscriptionVariant>? fromSql(String? fromDb) {
+    if (fromDb == null || fromDb.isEmpty) return const [];
+    try {
+      final decoded = json.decode(fromDb);
+      if (decoded is! List) return const [];
+      return [
+        for (final item in decoded)
+          if (item is Map)
+            ?SubscriptionVariant.tryFromJson(Map<String, Object?>.from(item)),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  String? toSql(List<SubscriptionVariant>? value) {
+    if (value == null || value.isEmpty) return null;
+    return json.encode([for (final variant in value) variant.toJson()]);
   }
 }
 
@@ -180,6 +210,7 @@ extension RawProfilExt on RawProfile {
       overrides: overrides ?? const ProfileOverrides(),
       providerHeaders: providerHeaders ?? const {},
       sendDeviceHeaders: sendDeviceHeaders,
+      subscriptionVariants: subscriptionVariants ?? const [],
     );
   }
 }
@@ -206,6 +237,9 @@ extension ProfilesCompanionExt on Profile {
       overrides: Value(overrides),
       providerHeaders: Value(providerHeaders.isEmpty ? null : providerHeaders),
       sendDeviceHeaders: Value(sendDeviceHeaders),
+      subscriptionVariants: Value(
+        subscriptionVariants.isEmpty ? null : subscriptionVariants,
+      ),
     );
   }
 }

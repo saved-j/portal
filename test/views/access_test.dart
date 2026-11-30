@@ -303,7 +303,10 @@ void main() {
 
       expect(container.read(accessControlStateProvider).enable, isTrue);
       expect(find.text(l10n.accessControlDisabledDesc), findsNothing);
-      expect(find.text(l10n.accessControlNotAllowDesc), findsOneWidget);
+      // The deny/allow selector replaces the removed hint row (owner: counters
+      // moved into the buttons).
+      expect(find.text('${l10n.accessControlDeny} 0'), findsOneWidget);
+      expect(find.text('${l10n.accessControlAllow} 0'), findsOneWidget);
 
       await teardownView(tester);
     });
@@ -319,12 +322,14 @@ void main() {
       await pumpAccessView(tester);
       final l10n = AppLocalizations.current;
 
-      expect(find.text(l10n.accessControlNotAllowDesc), findsOneWidget);
-      expect(find.text(l10n.accessControlSelectedCount(1)), findsOneWidget);
+      // The deny/allow selector carries the counts (owner: counters moved
+      // into the buttons, hint row removed).
+      expect(find.text('${l10n.accessControlDeny} 1'), findsOneWidget);
+      expect(find.text('${l10n.accessControlAllow} 0'), findsOneWidget);
 
       await tester.tap(find.text('Chat'));
       await tester.pump();
-      expect(find.text(l10n.accessControlSelectedCount(2)), findsOneWidget);
+      expect(find.text('${l10n.accessControlDeny} 2'), findsOneWidget);
 
       container
           .read(accessControlStateProvider.notifier)
@@ -332,8 +337,8 @@ void main() {
             (state) => state.copyWith(mode: AccessControlMode.acceptSelected),
           );
       await tester.pump();
-      expect(find.text(l10n.accessControlAllowDesc), findsOneWidget);
-      expect(find.text(l10n.accessControlSelectedCount(0)), findsOneWidget);
+      expect(find.text('${l10n.accessControlAllow} 0'), findsOneWidget);
+      expect(find.text('${l10n.accessControlDeny} 2'), findsOneWidget);
 
       await teardownView(tester);
     });

@@ -30,6 +30,7 @@ enum CoreMethod {
   getTotalTraffic,
   resetTraffic,
   asyncTestDelay,
+  forceNativeUrlTest,
   outboundIp,
   serviceCheck,
   getConnections,

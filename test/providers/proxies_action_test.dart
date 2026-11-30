@@ -1264,6 +1264,447 @@ void main() {
       expect(container.read(delayTestingGroupsProvider), isEmpty);
     });
 
+    group('native URLTest bolts', () {
+      test(
+        'a URLTest page group re-picks natively once, with every member and no per-node sweep',
+        () async {
+          when(() => core.forceNativeUrlTestGroup(any())).thenAnswer(
+            (_) async => const ForceNativeUrlTestGroupResult(
+              measured: true,
+              repicked: true,
+              from: 'HK-01',
+              to: 'HK-02',
+            ),
+          );
+          final container = _delayContainer(buildContainer);
+          container.read(groupsProvider.notifier).update(
+            (_) => [
+              const Group(
+                type: GroupType.URLTest,
+                name: 'Auto',
+                now: 'HK-01',
+                all: [_proxy, Proxy(name: 'HK-02', type: 'ss')],
+                testUrl: _testUrl,
+              ),
+            ],
+          );
+          // The search filter is ignored for the native re-pick: it covers
+          // every member, not just the matching row.
+          container.read(queryProvider(QueryTag.proxies).notifier).value =
+              'HK-01';
+
+          await actionOf(container).delayTestPageGroup('Auto');
+
+          verify(() => core.forceNativeUrlTestGroup('Auto')).called(1);
+          verifyNever(() => core.asyncTestDelay(any(), any(), any()));
+          verifyNever(() => core.forceNativeUrlTest());
+          expect(container.read(delayTestingGroupsProvider), isEmpty);
+        },
+      );
+
+      test(
+        'a selector resolving to an unpinned URLTest names that group natively',
+        () async {
+          when(() => core.forceNativeUrlTestGroup(any())).thenAnswer(
+            (_) async => const ForceNativeUrlTestGroupResult(
+              measured: true,
+              repicked: false,
+            ),
+          );
+          const profile = Profile(
+            id: 1,
+            autoUpdateDuration: Duration.zero,
+            selectedMap: {'Filter': 'Auto'},
+          );
+          final container = _delayContainer(
+            () => buildContainer(profile: profile),
+          );
+          container.read(groupsProvider.notifier).update(
+            (_) => [
+              const Group(
+                type: GroupType.Selector,
+                name: 'Filter',
+                all: [Proxy(name: 'Auto', type: 'url-test')],
+              ),
+              const Group(
+                type: GroupType.URLTest,
+                name: 'Auto',
+                now: 'HK-01',
+                all: [_proxy, Proxy(name: 'HK-02', type: 'ss')],
+              ),
+            ],
+          );
+
+          await actionOf(container).delayTestPageGroup('Filter');
+
+          verify(() => core.forceNativeUrlTestGroup('Auto')).called(1);
+          verifyNever(() => core.asyncTestDelay(any(), any(), any()));
+        },
+      );
+
+      test(
+        'a pinned URLTest page group health-checks natively, never re-picked',
+        () async {
+          when(() => core.forceNativeUrlTestGroup(any())).thenAnswer(
+            (_) async => const ForceNativeUrlTestGroupResult(
+              measured: true,
+              repicked: false,
+              from: 'HK-02',
+              to: 'HK-02',
+            ),
+          );
+          final container = _delayContainer(buildContainer);
+          container.read(groupsProvider.notifier).update(
+            (_) => [
+              const Group(
+                type: GroupType.URLTest,
+                name: 'Auto',
+                now: 'HK-02',
+                fixed: 'HK-02',
+                all: [_proxy, Proxy(name: 'HK-02', type: 'ss')],
+                testUrl: _testUrl,
+              ),
+            ],
+          );
+
+          await actionOf(container).delayTestPageGroup('Auto');
+
+          verify(() => core.forceNativeUrlTestGroup('Auto')).called(1);
+          verifyNever(() => core.asyncTestDelay(any(), any(), any()));
+          verifyNever(() => core.changeProxy(any()));
+          verifyNever(() => core.forceNativeUrlTest());
+          expect(container.read(delayTestingGroupsProvider), isEmpty);
+        },
+      );
+
+      test(
+        'a selector resolving to a pinned URLTest health-checks that group natively',
+        () async {
+          when(() => core.forceNativeUrlTestGroup(any())).thenAnswer(
+            (_) async => const ForceNativeUrlTestGroupResult(
+              measured: true,
+              repicked: false,
+              from: 'HK-02',
+              to: 'HK-02',
+            ),
+          );
+          const profile = Profile(
+            id: 1,
+            autoUpdateDuration: Duration.zero,
+            selectedMap: {'Filter': 'Auto'},
+          );
+          final container = _delayContainer(
+            () => buildContainer(profile: profile),
+          );
+          container.read(groupsProvider.notifier).update(
+            (_) => [
+              const Group(
+                type: GroupType.Selector,
+                name: 'Filter',
+                all: [Proxy(name: 'Auto', type: 'url-test')],
+              ),
+              const Group(
+                type: GroupType.URLTest,
+                name: 'Auto',
+                now: 'HK-02',
+                fixed: 'HK-02',
+                all: [_proxy, Proxy(name: 'HK-02', type: 'ss')],
+              ),
+            ],
+          );
+
+          await actionOf(container).delayTestPageGroup('Filter');
+
+          verify(() => core.forceNativeUrlTestGroup('Auto')).called(1);
+          verifyNever(() => core.asyncTestDelay(any(), any(), any()));
+          verifyNever(() => core.changeProxy(any()));
+        },
+      );
+
+      test(
+        'a normal selector in Network asks Mihomo to test only that filter',
+        () async {
+          when(() => core.forceNativeUrlTestGroup(any())).thenAnswer(
+            (_) async => const ForceNativeUrlTestGroupResult(
+              measured: true,
+              repicked: false,
+            ),
+          );
+          final container = _delayContainer(buildContainer);
+          container.read(patchClashConfigProvider.notifier).update(
+            (state) => state.copyWith(mode: Mode.rule),
+          );
+          container.read(groupsProvider.notifier).update(
+            (_) => [
+              const Group(
+                type: GroupType.Selector,
+                name: 'Filter',
+                now: 'HK-01',
+                all: [_proxy, Proxy(name: 'HK-02', type: 'ss')],
+                testUrl: _testUrl,
+              ),
+            ],
+          );
+
+          await actionOf(container).delayTestPageGroup('Filter');
+
+          verify(() => core.forceNativeUrlTestGroup('Filter')).called(1);
+          verifyNever(() => core.forceNativeUrlTest());
+          verifyNever(() => core.asyncTestDelay(any(), any(), any()));
+          expect(container.read(delayTestingGroupsProvider), isEmpty);
+        },
+      );
+
+      test(
+        'Network hotkey tests requested filters in Mihomo without a Dart node sweep',
+        () async {
+          when(() => core.forceNativeUrlTestGroup(any())).thenAnswer(
+            (_) async => const ForceNativeUrlTestGroupResult(
+              measured: true,
+              repicked: false,
+            ),
+          );
+          final container = _delayContainer(buildContainer);
+          container.read(patchClashConfigProvider.notifier).update(
+            (state) => state.copyWith(mode: Mode.rule),
+          );
+          final requested = [
+            const Group(type: GroupType.Selector, name: 'A', all: [_proxy]),
+            const Group(type: GroupType.Selector, name: 'B', all: [_proxy]),
+          ];
+          container.read(groupsProvider.notifier).update((_) => requested);
+
+          await actionOf(container).delayTestGroups(requested);
+
+          verify(() => core.forceNativeUrlTestGroup('A')).called(1);
+          verify(() => core.forceNativeUrlTestGroup('B')).called(1);
+          verifyNever(() => core.forceNativeUrlTest());
+          verifyNever(() => core.asyncTestDelay(any(), any(), any()));
+          expect(container.read(delayTestingGroupsProvider), isEmpty);
+        },
+      );
+
+      test(
+        'a measured=false scoped answer fails closed, never logged as success',
+        () async {
+          when(() => core.forceNativeUrlTestGroup(any())).thenAnswer(
+            (_) async => const ForceNativeUrlTestGroupResult(
+              measured: false,
+              repicked: false,
+            ),
+          );
+          final container = _delayContainer(buildContainer);
+          container.read(groupsProvider.notifier).update(
+            (_) => [
+              const Group(
+                type: GroupType.URLTest,
+                name: 'Auto',
+                now: 'HK-01',
+                all: [_proxy],
+                testUrl: _testUrl,
+              ),
+            ],
+          );
+
+          await actionOf(container).delayTestPageGroup('Auto');
+
+          verify(() => core.forceNativeUrlTestGroup('Auto')).called(1);
+          verifyNever(() => core.asyncTestDelay(any(), any(), any()));
+          expect(container.read(delayTestingGroupsProvider), isEmpty);
+        },
+      );
+
+      test(
+        'a native page-group bolt holds its testing mark until the core answers',
+        () async {
+          final release = Completer<ForceNativeUrlTestGroupResult>();
+          when(() => core.forceNativeUrlTestGroup(any())).thenAnswer(
+            (_) => release.future,
+          );
+          final container = _delayContainer(buildContainer);
+          container.read(groupsProvider.notifier).update(
+            (_) => [
+              const Group(
+                type: GroupType.URLTest,
+                name: 'Auto',
+                now: 'HK-01',
+                all: [_proxy],
+                testUrl: _testUrl,
+              ),
+            ],
+          );
+
+          final run = actionOf(container).delayTestPageGroup('Auto');
+          await Future<void>.delayed(Duration.zero);
+          expect(container.read(delayTestingGroupsProvider), {'Auto'});
+
+          release.complete(
+            const ForceNativeUrlTestGroupResult(
+              measured: true,
+              repicked: false,
+            ),
+          );
+          await run;
+
+          expect(container.read(delayTestingGroupsProvider), isEmpty);
+        },
+      );
+
+      test(
+        'the all-groups bolt makes one native URLTest call in rule mode',
+        () async {
+          when(() => core.forceNativeUrlTest()).thenAnswer((_) async => true);
+          final container = _delayContainer(buildContainer);
+          container.read(patchClashConfigProvider.notifier).update(
+            (state) => state.copyWith(mode: Mode.rule),
+          );
+          container.read(groupsProvider.notifier).update(
+            (_) => [
+              const Group(
+                type: GroupType.Selector,
+                name: 'Proxy',
+                hidden: false,
+                all: [_proxy],
+              ),
+            ],
+          );
+
+          await actionOf(container).delayTestAllGroups();
+
+          verify(() => core.forceNativeUrlTest()).called(1);
+          verifyNever(() => core.forceNativeUrlTestGroup(any()));
+          verifyNever(() => core.asyncTestDelay(any(), any(), any()));
+          expect(container.read(delayTestingGroupsProvider), isEmpty);
+        },
+      );
+
+      test(
+        'the all-groups bolt keeps the per-node sweep in simple/Xray mode',
+        () async {
+          when(() => core.asyncTestDelay(_testUrl, any(), any())).thenAnswer(
+            (invocation) async => Delay(
+              name: invocation.positionalArguments[1] as String,
+              url: _testUrl,
+              value: 10,
+            ),
+          );
+          final container = _delayContainer(buildContainer);
+          container.read(groupsProvider.notifier).update(
+            (_) => [_group('Proxy', const [_proxy])],
+          );
+
+          await actionOf(container).delayTestAllGroups();
+
+          verify(() => core.asyncTestDelay(_testUrl, 'HK-01', any())).called(1);
+          verifyNever(() => core.forceNativeUrlTest());
+          verifyNever(() => core.forceNativeUrlTestGroup(any()));
+        },
+      );
+
+      test(
+        'the all-groups bolt surfaces a false native acknowledgement',
+        () async {
+          when(() => core.forceNativeUrlTest()).thenAnswer((_) async => false);
+          final container = _delayContainer(buildContainer);
+          container.read(patchClashConfigProvider.notifier).update(
+            (state) => state.copyWith(mode: Mode.rule),
+          );
+          container.read(groupsProvider.notifier).update(
+            (_) => [
+              const Group(
+                type: GroupType.Selector,
+                name: 'Proxy',
+                hidden: false,
+                all: [_proxy],
+              ),
+            ],
+          );
+
+          await actionOf(container).delayTestAllGroups();
+
+          verify(() => core.forceNativeUrlTest()).called(1);
+          verifyNever(() => core.asyncTestDelay(any(), any(), any()));
+          expect(container.read(delayTestingGroupsProvider), isEmpty);
+        },
+      );
+
+      test(
+        'the all-groups bolt surfaces a missing native acknowledgement',
+        () async {
+          when(() => core.forceNativeUrlTest()).thenThrow(
+            const CoreMethodException(code: 'no_response', message: 'no answer'),
+          );
+          final container = _delayContainer(buildContainer);
+          container.read(patchClashConfigProvider.notifier).update(
+            (state) => state.copyWith(mode: Mode.rule),
+          );
+          container.read(groupsProvider.notifier).update(
+            (_) => [
+              const Group(
+                type: GroupType.Selector,
+                name: 'Proxy',
+                hidden: false,
+                all: [_proxy],
+              ),
+            ],
+          );
+
+          await actionOf(container).delayTestAllGroups();
+
+          verify(() => core.forceNativeUrlTest()).called(1);
+          verifyNever(() => core.asyncTestDelay(any(), any(), any()));
+          expect(container.read(delayTestingGroupsProvider), isEmpty);
+        },
+      );
+
+      test(
+        'an individual server row still measures per node',
+        () async {
+          when(() => core.asyncTestDelay(_testUrl, any(), any())).thenAnswer(
+            (_) async => const Delay(name: 'HK-01', url: _testUrl, value: 10),
+          );
+          final container = _delayContainer(buildContainer);
+
+          await actionOf(container).proxyDelayTest(_proxy);
+
+          verify(() => core.asyncTestDelay(_testUrl, 'HK-01', any())).called(1);
+          verifyNever(() => core.forceNativeUrlTest());
+          verifyNever(() => core.forceNativeUrlTestGroup(any()));
+        },
+      );
+
+      test(
+        'the all-groups bolt fires the native check in rule mode with no visible groups',
+        () async {
+          when(() => core.forceNativeUrlTest()).thenAnswer((_) async => true);
+          final container = _delayContainer(buildContainer);
+          container.read(patchClashConfigProvider.notifier).update(
+            (state) => state.copyWith(mode: Mode.rule),
+          );
+
+          await actionOf(container).delayTestAllGroups();
+
+          verify(() => core.forceNativeUrlTest()).called(1);
+          verifyNever(() => core.asyncTestDelay(any(), any(), any()));
+          verifyNever(() => core.forceNativeUrlTestGroup(any()));
+          expect(container.read(delayTestingGroupsProvider), isEmpty);
+        },
+      );
+
+      test(
+        'the all-groups bolt stays a no-op in simple/Xray mode with no visible groups',
+        () async {
+          final container = _delayContainer(buildContainer);
+
+          await actionOf(container).delayTestAllGroups();
+
+          verifyNever(() => core.forceNativeUrlTest());
+          verifyNever(() => core.asyncTestDelay(any(), any(), any()));
+          verifyNever(() => core.forceNativeUrlTestGroup(any()));
+        },
+      );
+    });
+
     test('stops the run once the transport is gone', () async {
       var calls = 0;
       when(() => core.asyncTestDelay(_testUrl, any(), any())).thenAnswer((

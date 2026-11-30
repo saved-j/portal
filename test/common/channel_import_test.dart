@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/channel_import.dart';
+import 'package:fl_clash/common/trash.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart';
@@ -15,7 +18,7 @@ void main() {
   late int released;
 
   setUp(() async {
-    root = await Directory.systemTemp.createTemp('channel_import_test');
+    root = scratchTempDir('channel_import');
     stable = join(root.path, 'com.follow.clashx');
     pre = join(root.path, 'com.follow.clashx.pre');
     preferencesCopied = 0;
@@ -32,7 +35,7 @@ void main() {
     await Directory(pre).create(recursive: true);
   });
 
-  tearDown(() => root.delete(recursive: true));
+  tearDown(() => trashDir(root));
 
   StableSource source({
     bool hasOwnPreferences = false,
@@ -275,7 +278,7 @@ void main() {
   });
 
   test('copies nothing when the stable app has no data', () async {
-    await File(join(stable, 'database.sqlite')).delete();
+    await moveToTrash(join(stable, 'database.sqlite'));
 
     expect(await copyStableData(source()), StableImport.skipped);
     expect(Directory(pre).listSync(), isEmpty);
@@ -284,7 +287,7 @@ void main() {
   test('a begun import stays pending when the stable data goes', () async {
     expect(await copyStableData(source(busy: true)), StableImport.deferred);
     await File(join(pre, 'profiles')).writeAsString('partial');
-    await File(join(stable, 'database.sqlite')).delete();
+    await moveToTrash(join(stable, 'database.sqlite'));
 
     expect(await copyStableData(source()), StableImport.deferred);
     expect(read('profiles'), 'partial');

@@ -386,7 +386,7 @@ void main() {
       await tester.pumpWidget(_app((_, _) async => _residential));
       await tester.pump();
 
-      await tester.tap(find.byTooltip('Change server'));
+      await tester.tap(find.byTooltip('Change portal'));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(ProxiesView), findsNothing);
 
@@ -403,7 +403,7 @@ void main() {
         ),
       ];
       await tester.pump();
-      await tester.tap(find.byTooltip('Change server'));
+      await tester.tap(find.byTooltip('Change portal'));
       await tester.pumpAndSettle();
 
       expect(find.byType(ProxiesView), findsOneWidget);

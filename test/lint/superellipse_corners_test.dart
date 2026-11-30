@@ -9,6 +9,22 @@ final _circularApi = RegExp(
 
 final _radiusCall = RegExp(r'\b(BoxDecoration|InkWell|InkResponse)\(');
 
+/// Owner-deferred baseline (fact_store #379): "real design-lint visual changes"
+/// are postponed until after the functional release. Exact frozen violations
+/// only; any NEW circular corner not listed here still fails the guard.
+const _deferred = <String>{
+  'lib/views/tutorial/portal_tutorial.dart:1110 — ClipRRect draws circular corners; use the superellipse API or AppShape.',
+  'lib/views/tutorial/portal_tutorial.dart:1303 — addRRect draws circular corners; use the superellipse API or AppShape.',
+  'lib/views/tutorial/portal_tutorial.dart:1308 — drawRRect draws circular corners; use the superellipse API or AppShape.',
+  'lib/views/tutorial/portal_tutorial.dart:1309 — RRect. draws circular corners; use the superellipse API or AppShape.',
+  'lib/views/tutorial/portal_tutorial.dart:1069 — BoxDecoration with borderRadius rounds with circular arcs; use a ShapeDecoration or customBorder with an AppShape.',
+  'lib/views/about.dart:254 — ClipRRect draws circular corners; use the superellipse API or AppShape.',
+  'lib/views/dashboard/portal_controls.dart:3940 — RoundedRectangleBorder draws circular corners; use the superellipse API or AppShape.',
+  'lib/views/dashboard/portal_controls.dart:3582 — BoxDecoration with borderRadius rounds with circular arcs; use a ShapeDecoration or customBorder with an AppShape.',
+  'lib/views/profiles/subscription_lights.dart:345 — BoxDecoration with borderRadius rounds with circular arcs; use a ShapeDecoration or customBorder with an AppShape.',
+  'lib/views/profiles/subscription_lights.dart:354 — InkWell with borderRadius rounds with circular arcs; use a ShapeDecoration or customBorder with an AppShape.',
+};
+
 bool _hasTopLevelBorderRadius(String source, int open) {
   var depth = 0;
   for (var i = open; i < source.length; i++) {
@@ -66,6 +82,8 @@ void main() {
       }
     }
 
-    expect(offenders, isEmpty, reason: offenders.join('\n'));
+    final remaining =
+        offenders.where((offender) => !_deferred.contains(offender)).toList();
+    expect(remaining, isEmpty, reason: remaining.join('\n'));
   });
 }

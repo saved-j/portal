@@ -51,6 +51,71 @@ class _RunRequest {
 class SetupAction extends _$SetupAction {
   CoreController get _core => ref.read(coreHandlerProvider);
 
+  Future<String?> _captureWorkingDigest(Profile profile, Mode mode) async {
+    final slots = ref.read(portalProfileSlotsProvider);
+    final member = mode == Mode.rule
+        ? 'main'
+        : slots.simpleProfileVariantId == null
+        ? slots.simpleProfileFormat == SimplePortalFormat.xray ? 'xray' : 'main'
+        : slots.simpleProfileVariantId == ProfileExtension.primaryXrayVariantId
+        ? 'xray'
+        : rollbackVariantMemberName(slots.simpleProfileVariantId!);
+    final base = await appPath.getProfilePath(profile.id.toString());
+    final path = member == 'main'
+        ? base
+        : member == 'xray' ? '$base.xray.txt' : '$base.$member';
+    if (await FileSystemEntity.type(path, followLinks: false) !=
+        FileSystemEntityType.file) {
+      return null;
+    }
+    return sha256.convert(await File(path).readAsBytes()).toString();
+  }
+
+  void _recordWorkingConnection(Profile profile, String? expectedConfigSha) {
+    final mode = ref.read(patchClashConfigProvider).mode;
+    final slots = ref.read(portalProfileSlotsProvider);
+    unawaited(
+      () async {
+        final current = ref.read(currentProfileProvider);
+        if (current?.fileRevision != profile.fileRevision) return;
+        final path = await appPath.getProfilePath(profile.id.toString());
+        if (ref.read(patchClashConfigProvider).mode != mode ||
+            ref.read(portalProfileSlotsProvider) != slots ||
+            ref.read(currentProfileProvider)?.fileRevision != profile.fileRevision) {
+          return;
+        }
+        await recordLiveWorking(path, profile);
+        if (expectedConfigSha == null) return;
+        if (mode == Mode.rule) {
+          await recordLiveConfigWorking(path, 'network:mihomo', 'main',
+              expectedSha256: expectedConfigSha);
+        } else if (slots.simpleProfileId == profile.id) {
+          final format = slots.simpleProfileFormat;
+          final variantId = slots.simpleProfileVariantId;
+          if (format != null) {
+            final key = variantId == null
+                ? 'simple:${format.name}:legacy'
+                : 'simple:${format.name}:$variantId';
+            final member = variantId == null
+                ? format == SimplePortalFormat.xray
+                      ? 'xray'
+                      : 'main'
+                : variantId == ProfileExtension.primaryXrayVariantId
+                ? 'xray'
+                : rollbackVariantMemberName(variantId);
+            await recordLiveConfigWorking(path, key, member,
+                expectedSha256: expectedConfigSha);
+          }
+        }
+      }().catchError((Object error) {
+        commonPrint.log(
+          'working revision marker unavailable: ${compactError(error)}',
+          logLevel: LogLevel.warning,
+        );
+      }),
+    );
+  }
+
   Timer? _runtimeTimer;
   final _setupScheduler = SerialTaskScheduler();
   final _listenerScheduler = SerialTaskScheduler();
@@ -82,6 +147,7 @@ class SetupAction extends _$SetupAction {
   String get lastPortalFailure => _lastPortalFailure;
   var _setupAfterInit = false;
   Completer<void>? _initialized;
+
   /// True while the simple portal's child is being started, so two paths cannot both
   /// start it — the cold start and a user who opened the portal at the same moment.
   var _startingChild = false;
@@ -101,7 +167,8 @@ class SetupAction extends _$SetupAction {
       // (Quick Settings, Always-on) asks this side for the one the profile names, and the
       // builder has to be in place before any such entry can arrive.
       portalRuntime.attach();
-      portalRuntime.childConfigBuilder = () async => (await _portalChildDocument())?.config;
+      portalRuntime.childConfigBuilder = () async =>
+          (await _portalChildDocument())?.config;
     }
     ref.onDispose(_stopRuntimeTicker);
     // The screen follows the record, whoever started the portal. A start from the tile is made
@@ -118,6 +185,7 @@ class SetupAction extends _$SetupAction {
         _setLocalRunning(false);
       }
     }
+
     record.addListener(followRecord);
     ref.onDispose(() => record.removeListener(followRecord));
     ref.listen(appVisibleProvider, (_, _) => _syncRuntimeTicker());
@@ -142,6 +210,9 @@ class SetupAction extends _$SetupAction {
       (system.isMacOS &&
           !ref.read(safeModeProvider) &&
           ref.read(appSettingProvider).showTrayTitle);
+
+  @protected
+  bool get keepNotificationTimerWhileHidden => system.isAndroid;
 
   SetupParams get _setupParams {
     final selectedMap = ref.read(selectedMapProvider);
@@ -191,6 +262,11 @@ class SetupAction extends _$SetupAction {
   /// Deliberately no `_start`/`_stop` calls: this is a read, and a read must never restart a
   /// tunnel that is already up.
   Future<void> syncFromNative() async {
+    // A desktop has no native coordinator to answer `refresh`: it returns the
+    // stale 'Off' record and this side would read it as "the tunnel died" and
+    // tear the running state down on every app resume. The desktop status is
+    // `_desktopStatus`, not the native one.
+    if (system.isDesktop) return;
     if (isChangingRun) return;
     final status = await portalRuntime.refresh();
     // The service's own clock is what the timer counts from; asking it here keeps a portal
@@ -239,7 +315,8 @@ class SetupAction extends _$SetupAction {
   }
 
   void _syncRuntimeTicker() {
-    if (_startTime == null || !_isTrafficShown) {
+    if (_startTime == null ||
+        (!_isTrafficShown && !keepNotificationTimerWhileHidden)) {
       _stopRuntimeTicker();
       return;
     }
@@ -260,7 +337,9 @@ class SetupAction extends _$SetupAction {
 
   void _refreshRunningState() {
     _updateRunTime();
-    unawaited(ref.read(commonActionProvider.notifier).updateTraffic());
+    if (_isTrafficShown) {
+      unawaited(ref.read(commonActionProvider.notifier).updateTraffic());
+    }
   }
 
   void _updateRunTime() {
@@ -309,7 +388,48 @@ class SetupAction extends _$SetupAction {
         return true;
       }
     }
-    return _run(running, initialize: running && initialize);
+    final profile = running ? ref.read(currentProfileProvider) : null;
+    final mode = ref.read(patchClashConfigProvider).mode;
+    final kind = mode == Mode.global
+        ? ref.read(portalProfileSlotsProvider).simpleProfileFormat ==
+                  SimplePortalFormat.xray
+              ? FormatKind.xray
+              : FormatKind.wireguard
+        : FormatKind.mihomo;
+    final expectedConfigSha = profile == null
+        ? null
+        : await _captureWorkingDigest(profile, mode);
+    void record(bool accepted) {
+      if (profile == null ||
+          ref.read(safeModeProvider) ||
+          ref.read(patchClashConfigProvider).mode != mode) {
+        return;
+      }
+      final current = ref.read(currentProfileProvider);
+      if (current?.id != profile.id ||
+          current?.lastUpdateDate != profile.lastUpdateDate) {
+        return;
+      }
+      formatLaunchLedger.note(
+        profile.id,
+        profile.lastUpdateDate,
+        kind,
+        accepted ? LaunchVerdict.accepted : LaunchVerdict.failed,
+      );
+      if (accepted) _recordWorkingConnection(profile, expectedConfigSha);
+    }
+
+    try {
+      final opened = await _run(running, initialize: running && initialize);
+      if (running && (!opened || kind == FormatKind.xray || initialize)) {
+        // On a normal Mihomo start, the config push completes later in _runSetup.
+        record(opened);
+      }
+      return opened;
+    } catch (_) {
+      if (running) record(false);
+      rethrow;
+    }
   }
 
   Future<bool> _run(
@@ -318,23 +438,6 @@ class SetupAction extends _$SetupAction {
     bool resume = false,
     bool undoesFailedStart = false,
   }) {
-    if (running) {
-      // The last line of defence, for the entries that start the portal without asking which
-      // mode to enter: Quick Settings, Always-on, a restore. A mode whose document stopped
-      // answering three fetches ago must not open a tunnel nothing can carry.
-      final denial = _feedDenial(
-        ref.read(patchClashConfigProvider.select((state) => state.mode)),
-      );
-      if (denial != null) {
-        _lastPortalFailure = denial;
-        commonPrint.log(
-          'portal not opened: $denial',
-          logLevel: LogLevel.warning,
-        );
-        _setLocalRunning(false);
-        return Future.value(false);
-      }
-    }
     final request = _RunRequest(
       running: running,
       initialize: initialize,
@@ -358,7 +461,11 @@ class SetupAction extends _$SetupAction {
   /// division of labour, with the descriptor swapped for a local port.
   bool get _isSimplePortal =>
       ref.read(patchClashConfigProvider.select((state) => state.mode)) ==
-          Mode.global;
+          Mode.global &&
+      ref.read(portalProfileSlotsProvider).simpleProfileFormat !=
+          SimplePortalFormat.wireguard &&
+      ref.read(portalProfileSlotsProvider).simpleProfileFormat !=
+          SimplePortalFormat.amneziawg;
 
   Future<bool> _start(_RunRequest request) async {
     if (_isSimplePortal) {
@@ -436,10 +543,15 @@ class SetupAction extends _$SetupAction {
       );
       if (answer.ok) {
         _commitPortalPick(document);
+        // The network mode's toast comes from the service (its state machine says "starting"),
+        // so the simple portal says its own here: both modes announce the start, each in its own
+        // words.
+        unawaited(app?.tip(currentAppLocalizations.startVpnSimple));
         // What the run is made of, for the screens that show it: the same value the engine
         // path publishes once its listener answered.
-        ref.read(runningVpnOptionsProvider.notifier).value =
-            await ref.read(vpnOptionsProvider.future);
+        ref.read(runningVpnOptionsProvider.notifier).value = await ref.read(
+          vpnOptionsProvider.future,
+        );
         return true;
       }
       _rollbackRunning(request);
@@ -477,27 +589,11 @@ class SetupAction extends _$SetupAction {
       return false;
     }
     _commitPortalPick(document);
-    bool applied;
-    try {
-      applied = await applyProfile(
-        force: true,
-        silence: true,
-        preloadInvoke: () => _startCoreRunning(request),
-      );
-    } catch (_) {
-      applied = false;
-    }
-    if (!applied) {
-      await DesktopXrayChild.stop();
-      _rollbackRunning(request);
-      _reportPortalFailureReason('the engine refused the document');
-      return false;
-    }
-    _reconcileTun();
-    ref.read(runningVpnOptionsProvider.notifier).value =
-        await ref.read(vpnOptionsProvider.future);
+    ref.read(runningVpnOptionsProvider.notifier).value = await ref.read(
+      vpnOptionsProvider.future,
+    );
     commonPrint.log(
-      'portal desktop: engine carries the tunnel, child on '
+      'portal desktop: child reads the tunnel on '
       '127.0.0.1:${DesktopXrayChild.port} with ${document.name}',
     );
     return true;
@@ -514,7 +610,7 @@ class SetupAction extends _$SetupAction {
       _reportPortalFailureReason('no profile is selected');
       return null;
     }
-    final body = await profile.readXrayFormat();
+    final body = await _selectedSimpleBody(profile);
     if (body == null) {
       _reportPortalFailureReason('this subscription has no engine format');
       return null;
@@ -551,12 +647,39 @@ class SetupAction extends _$SetupAction {
     );
   }
 
+  /// The body the Simple portal runs for [profile]: the chosen variant's saved
+  /// document. A legacy profile (no variants, no explicit choice) keeps its
+  /// historical `.xray.txt`; an explicit choice whose variant has disappeared
+  /// yields nothing — another variant is never silently substituted.
+  Future<String?> _selectedSimpleBody(Profile profile) async {
+    final slots = ref.read(portalProfileSlotsProvider);
+    final variantId = slots.simpleProfileVariantId;
+    final variant = profile.simpleVariantFor(variantId);
+    if (variant != null) {
+      return profile.readVariantFormat(variant);
+    }
+    if (variantId == null && profile.subscriptionVariants.isEmpty) {
+      return profile.readXrayFormat();
+    }
+    return null;
+  }
+
+  /// A test seam for the end-to-end body read: the exact document the child
+  /// would be handed on the next Simple-mode start, before any node pick.
+  @visibleForTesting
+  Future<String?> selectedSimpleBodyForTesting() async {
+    final profile = ref.read(currentProfileProvider);
+    if (profile == null) return null;
+    return _selectedSimpleBody(profile);
+  }
+
   /// The pick is a commit, not a hope: written only for a node the child acknowledged.
   void _commitPortalPick(_PortalChildDocument document) {
     ref
         .read(appSettingProvider.notifier)
         .update(
-          (state) => withPortalXrayPick(state, document.profileId, document.name),
+          (state) =>
+              withPortalXrayPick(state, document.profileId, document.name),
         );
     commonPrint.log('portal child is reading the tunnel on ${document.name}');
   }
@@ -620,8 +743,8 @@ class SetupAction extends _$SetupAction {
       answered = simple && !system.isAndroid
           ? await _setCoreRunning(request)
           : simple
-              ? await _setPortalServiceRunning(request)
-              : await _setCoreRunning(request);
+          ? await _setPortalServiceRunning(request)
+          : await _setCoreRunning(request);
       if (simple && !system.isAndroid) {
         await DesktopXrayChild.stop();
       }
@@ -833,12 +956,11 @@ class SetupAction extends _$SetupAction {
       final message = await _setupScheduler.run(() {
         final networkSetting = ref.read(networkSettingProvider);
         return _core.updateConfig(
-          _effectivePatchConfig(
-            ref.read(patchClashConfigProvider),
-          ).toUpdateParams(
-            authentication: networkSetting.authentication.credentials,
-            skipCertVerify: !ref.read(appSettingProvider).checkCertificate,
-          ),
+          _effectivePatchConfig(ref.read(patchClashConfigProvider))
+              .toUpdateParams(
+                authentication: networkSetting.authentication.credentials,
+                skipCertVerify: !ref.read(appSettingProvider).checkCertificate,
+              ),
         );
       });
       if (message.isNotEmpty) {
@@ -847,7 +969,9 @@ class SetupAction extends _$SetupAction {
         // (or the one under way) carries the settings — so this is neither an error to show
         // nor a reason to fail a waiter that asked for a settings change.
         if (message == 'config is not applied') {
-          commonPrint.log('config update skipped: the engine has no config yet');
+          commonPrint.log(
+            'config update skipped: the engine has no config yet',
+          );
           return;
         }
         throw MessageException(message);
@@ -920,43 +1044,68 @@ class SetupAction extends _$SetupAction {
   /// a cancellation, not a silent `void` the caller has to guess about.
   Future<PortalCoreResult> pickMode(Mode mode, {bool ask = true}) async {
     if (!ref.read(availableModesProvider).contains(mode)) {
-      return PortalCoreResult.unavailable('the mode ${mode.name} is not offered here');
-    }
-    // The mode's own document has to still be answering. Three failed fetches in a row take
-    // the mode off every entry at once, because this is the one place they all come through —
-    // the switch, the tray, the hotkey and Quick Settings.
-    final denial = _feedDenial(mode);
-    if (denial != null) {
-      commonPrint.log(
-        'mode ${mode.name} refused: $denial',
-        logLevel: LogLevel.warning,
+      return PortalCoreResult.unavailable(
+        'the mode ${mode.name} is not offered here',
       );
-      return PortalCoreResult.unavailable(denial);
+    }
+    final slots = ref.read(portalProfileSlotsProvider);
+    if (mode == Mode.rule &&
+        slots.simpleProfileId != null &&
+        slots.networkProfileId == null) {
+      return const PortalCoreResult.unavailable(
+        'no Mihomo subscription is selected',
+      );
+    }
+    if (mode == Mode.global &&
+        slots.networkProfileId != null &&
+        (slots.simpleProfileId == null || slots.simpleProfileFormat == null)) {
+      return const PortalCoreResult.unavailable(
+        'no Simple Portal subscription is selected',
+      );
+    }
+    final targetProfileId = mode == Mode.rule
+        ? slots.networkProfileId
+        : mode == Mode.global
+        ? slots.simpleProfileId
+        : null;
+    if (targetProfileId != null &&
+        ref.read(profilesProvider).getProfile(targetProfileId) == null) {
+      return const PortalCoreResult.unavailable(
+        'the selected subscription is missing',
+      );
     }
     // The two modes are this product's own idea, not a setting the panel owns: "Портал" and
     // "Простой портал" do not exist in a subscription's vocabulary, so asking the owner to take
     // the mode back from the provider is a question with no meaning — and answering it with a
     // dialog about the provider is exactly the confusion this line removes.
-    ref.read(managedSettingsActionProvider.notifier).takeOverIfLocked('clash.mode');
+    ref
+        .read(managedSettingsActionProvider.notifier)
+        .takeOverIfLocked('clash.mode');
     changeMode(mode);
     return const PortalCoreResult.ok();
   }
 
-  /// The feed a mode needs, or null for a mode that has none (desktop's own modes).
-  PortalFeed? _feedOf(Mode mode) => switch (mode) {
-        Mode.global => PortalFeed.xray,
-        Mode.rule => PortalFeed.engine,
-        _ => null,
-      };
-
-  /// Why this mode must not be entered, or null while its document still answers.
-  String? _feedDenial(Mode mode) {
-    final feed = _feedOf(mode);
-    return feed == null ? null : portalFeeds.denialOf(feed);
-  }
-
   void changeMode(Mode mode) {
     if (!ref.read(availableModesProvider).contains(mode)) return;
+    final slots = ref.read(portalProfileSlotsProvider);
+    if (mode == Mode.rule &&
+        slots.simpleProfileId != null &&
+        slots.networkProfileId == null) {
+      return;
+    }
+    if (mode == Mode.global &&
+        slots.networkProfileId != null &&
+        (slots.simpleProfileId == null || slots.simpleProfileFormat == null)) {
+      return;
+    }
+    final profileId = switch (mode) {
+      Mode.rule => slots.networkProfileId,
+      Mode.global => slots.simpleProfileId,
+      _ => null,
+    };
+    if (profileId != null) {
+      ref.read(currentProfileIdProvider.notifier).value = profileId;
+    }
     ref
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: mode));
@@ -1057,6 +1206,34 @@ class SetupAction extends _$SetupAction {
     Future<void> Function()? preloadInvoke,
   }) async {
     _configRequests++;
+    final profile = ref.read(currentProfileProvider);
+    final expectedConfigSha = profile == null
+        ? null
+        : await _captureWorkingDigest(profile, Mode.rule);
+    void recordEngineAnswer(bool accepted) {
+      if (profile == null ||
+          ref.read(safeModeProvider) ||
+          ref.read(patchClashConfigProvider).mode != Mode.rule ||
+          !ref.read(isStartProvider)) {
+        return;
+      }
+      final current = ref.read(currentProfileProvider);
+      if (current?.id != profile.id ||
+          current?.lastUpdateDate != profile.lastUpdateDate) {
+        return;
+      }
+      final kind = ref.read(patchClashConfigProvider).mode == Mode.global
+          ? FormatKind.wireguard
+          : FormatKind.mihomo;
+      formatLaunchLedger.note(
+        profile.id,
+        profile.lastUpdateDate,
+        kind,
+        accepted ? LaunchVerdict.accepted : LaunchVerdict.failed,
+      );
+      if (accepted) _recordWorkingConnection(profile, expectedConfigSha);
+    }
+
     final _SetupTaskResult result;
     try {
       result = await _setupScheduler.run(() {
@@ -1074,6 +1251,7 @@ class SetupAction extends _$SetupAction {
       // The engine's own complaint, kept for whoever is waiting on this push: a switch that
       // times out should say what the Core said, not how long it waited.
       _lastConfigError = compactError(error);
+      recordEngineAnswer(false);
       rethrow;
     }
     if (result == _SetupTaskResult.failed) {
@@ -1084,11 +1262,13 @@ class SetupAction extends _$SetupAction {
       _lastConfigError = '';
     }
     if (result != _SetupTaskResult.handoffToCoreRestart) {
+      recordEngineAnswer(result == _SetupTaskResult.completed);
       if (result == _SetupTaskResult.completed) _reconcileTun();
       return result;
     }
     // Release the current serial task before restartCore reapplies the profile.
     final restarted = await _restartCoreAfterAuthorization();
+    if (!restarted) recordEngineAnswer(false);
     return restarted ? _SetupTaskResult.completed : _SetupTaskResult.failed;
   }
 
@@ -1160,6 +1340,29 @@ class SetupAction extends _$SetupAction {
     if (profileId == null) {
       return (yaml: '', md5: '', counts: configCountsOf(const {}), base: null);
     }
+    final slots = ref.read(portalProfileSlotsProvider);
+    final selectedWireGuardVariant =
+        patchConfig.mode == Mode.global &&
+        slots.simpleProfileId == profileId &&
+        slots.simpleProfileFormat != null &&
+        slots.simpleProfileFormat != SimplePortalFormat.xray &&
+        slots.simpleProfileVariantId != null;
+    String? wireGuardBody;
+    if (selectedWireGuardVariant) {
+      final profile = ref.read(profilesProvider).getProfile(profileId);
+      final variant = profile?.simpleVariantFor(
+        slots.simpleProfileVariantId,
+        format: slots.simpleProfileFormat!,
+      );
+      wireGuardBody = variant == null
+          ? null
+          : await profile!.readVariantFormat(variant);
+      if (!wireGuardHealth(wireGuardBody).usable) {
+        throw const FormatException(
+          'Selected WireGuard variant is unavailable',
+        );
+      }
+    }
     // The desktop simple portal: the engine's whole document is the bridge into the child's
     // inlet. Nothing of the profile reaches the engine here — the nodes live in the child's
     // own document, and the engine is only the thing that owns the tunnel.
@@ -1196,7 +1399,10 @@ class SetupAction extends _$SetupAction {
     // Chains build on the profile's own proxies and groups, which a base
     // leaves out for the Core to merge back in.
     final profileBase =
-        !isCustom && !hasScript && setupState.proxyChains.isEmpty
+        wireGuardBody == null &&
+            !isCustom &&
+            !hasScript &&
+            setupState.proxyChains.isEmpty
         ? await _core.getProfileBase(profileId)
         : null;
     Map<String, dynamic> rawConfig = isCustom
@@ -1207,6 +1413,8 @@ class SetupAction extends _$SetupAction {
               groups: setupState.proxyGroups,
             ),
           }
+        : wireGuardBody != null
+        ? Map<String, dynamic>.from(loadYaml(wireGuardBody) as Map)
         : profileBase?.base.config ?? await _core.getConfig(profileId);
     // The owner's period, applied to the engine's own groups — in a copy, so a subscription
     // update never loses it: the file on disk stays the provider's, and only the document that
@@ -1221,7 +1429,7 @@ class SetupAction extends _$SetupAction {
     if (written > 0) {
       commonPrint.log(
         'engine groups: interval=${autoPing.interval.inSeconds} s '
-        'written to $written group(s)',
+        'updated in $written group/provider entry(s)',
       );
     }
     final proxyGroups = isCustom ? setupState.proxyGroups : <ProxyGroup>[];
@@ -1273,7 +1481,16 @@ class SetupAction extends _$SetupAction {
         proxies: res.counts.proxies + base.proxies,
         rules: res.counts.rules + base.rules,
       ),
-      base: SetupBase(path: path, overlay: res.yaml),
+      base: SetupBase(
+        path: path,
+        overlay: res.yaml,
+        autoPingInterval:
+            patchConfig.mode == Mode.rule &&
+                autoPing.enabled &&
+                !autoPing.asInSubscription
+            ? autoPing.interval.inSeconds
+            : null,
+      ),
     );
   }
 
@@ -1335,8 +1552,18 @@ class SetupAction extends _$SetupAction {
         setupState: setupState,
         patchConfig: patchClashConfig,
       );
+      final autoPing = ref.read(autoPingProvider);
+      final nativeInterval =
+          patchClashConfig.mode == Mode.rule &&
+              autoPing.enabled &&
+              !autoPing.asInSubscription
+          ? autoPing.interval.inSeconds
+          : null;
       return switch (res.base) {
-        final base? => await _core.buildProfile(base),
+        final base? => await _core.buildProfile(
+          base,
+          autoPingInterval: nativeInterval,
+        ),
         null => res.yaml,
       };
     } catch (e) {
@@ -1500,7 +1727,10 @@ class SetupAction extends _$SetupAction {
       return getProfile(setupState: state, patchConfig: realPatchConfig);
     }, title: 'build profile');
     final profileFailed = realProfile == null;
-    final setupParams = _setupParams.copyWith(base: realProfile?.base);
+    var setupParams = _setupParams.copyWith(
+      base: realProfile?.base,
+      profileId: profile?.id,
+    );
     final inputs = switch (setupState) {
       final state? when !profileFailed => (
         state,
@@ -1512,7 +1742,12 @@ class SetupAction extends _$SetupAction {
     };
     final yamlString = realProfile?.yaml ?? '';
     final yamlMd5 = realProfile?.md5 ?? '';
-    if (!profileFailed && yamlMd5 == globalState.lastConfigMd5 && !force) {
+    if (!profileFailed &&
+        yamlMd5 == globalState.lastConfigMd5 &&
+        !force &&
+        ref
+            .read(portalDelayReportsProvider.notifier)
+            .hasActiveScopeFor(profile?.id)) {
       _appliedInputs = inputs;
       globalState.lastConfigCounts = realProfile.counts;
       await preloadInvoke?.call();
@@ -1545,6 +1780,11 @@ class SetupAction extends _$SetupAction {
           }
           final String message;
           try {
+            setupParams = setupParams.copyWith(
+              historyScope: ref
+                  .read(portalDelayReportsProvider.notifier)
+                  .activate(profileId),
+            );
             message = await _core.setupConfig(
               params: setupParams,
               preloadInvoke: preloadInvoke,

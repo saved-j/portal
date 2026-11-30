@@ -241,7 +241,13 @@ class BuildCache {
     try {
       temporaryFile.renameSync(recordFile.path);
     } on FileSystemException {
-      if (recordFile.existsSync()) recordFile.deleteSync();
+      // Retain the incumbent record instead of deleting it: it is renamed
+      // aside, reversibly, before the new record is placed.
+      if (recordFile.existsSync()) {
+        recordFile.renameSync(
+          '${recordFile.path}.retained.${DateTime.now().microsecondsSinceEpoch}',
+        );
+      }
       temporaryFile.renameSync(recordFile.path);
     }
   }

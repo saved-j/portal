@@ -529,12 +529,12 @@ void main() {
       await select(_profile(1, special: 'noglobal'));
 
       expect(container.read(patchClashConfigProvider).mode, Mode.rule);
-      expect(container.read(availableModesProvider), [Mode.rule, Mode.direct]);
+      expect(container.read(availableModesProvider), [Mode.rule]);
       container.read(setupActionProvider.notifier).changeMode(Mode.global);
       expect(container.read(patchClashConfigProvider).mode, Mode.rule);
 
       await select(_profile(2));
-      expect(container.read(availableModesProvider), Mode.values);
+      expect(container.read(availableModesProvider), [Mode.rule, Mode.global]);
     },
   );
 

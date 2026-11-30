@@ -5,8 +5,9 @@ go 1.27.0
 // v0.4.29 plus the darwin dscacheutil reap, see third_party/README.md.
 replace github.com/metacubex/sing-tun => ./third_party/sing-tun
 
-// Portal: single core = Prizrak-Core (mihomo fork with finalmask, XHTTP, ML-DSA, prizrak-utls).
-replace github.com/metacubex/mihomo => github.com/legiz-ru/Prizrak-Core v1.19.34-r3
+// Portal: single core = Prizrak-Core (mihomo fork with finalmask, XHTTP, ML-DSA, prizrak-utls),
+// vendored locally so its health-check queue can be patched (strict FIFO, no coalescing).
+replace github.com/metacubex/mihomo => ./third_party/prizrak-core
 
 require (
 	github.com/Microsoft/go-winio v0.6.2

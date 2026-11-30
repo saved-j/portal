@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -393,8 +395,8 @@ void main() {
   });
 
   test('the bundled dashboard does not reuse an older UI directory', () async {
-    final home = Directory.systemTemp.createTempSync('dashboard_migration');
-    addTearDown(() => home.deleteSync(recursive: true));
+    final home = scratchTempDir('dashboard_migration');
+    addTearDown(() => trashDir(home));
     final legacyUi = Directory(join(home.path, 'ui'))..createSync();
     final legacyIndex = File(join(legacyUi.path, 'index.html'))
       ..writeAsStringSync('<html>MetaCubeXD</html>');
@@ -886,14 +888,10 @@ void main() {
     const name = 'remote';
 
     setUp(() {
-      tempDir = Directory.systemTemp.createTempSync('task_test_providers');
+      tempDir = scratchTempDir('task_test_providers');
     });
 
-    tearDown(() {
-      if (tempDir.existsSync()) {
-        tempDir.deleteSync(recursive: true);
-      }
-    });
+    tearDown(() => trashDir(tempDir));
 
     Future<({String legacyPath, String newPath})> runMigration() async {
       final providerDir = join(

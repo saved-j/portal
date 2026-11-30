@@ -1,5 +1,4 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
@@ -14,7 +13,6 @@ import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
 class _RecordingProfilesAction extends ProfilesAction {
-  final batches = <List<String>>[];
   final singles = <String>[];
   final ageSecretKeys = <String>[];
   final deviceHeaderChoices = <bool>[];
@@ -31,21 +29,11 @@ class _RecordingProfilesAction extends ProfilesAction {
     deviceHeaderChoices.add(sendDeviceHeaders);
     return null;
   }
-
-  @override
-  Future<void> addProfilesFromLinks(List<String> links) async =>
-      batches.add(links);
 }
-
-Finder _field(String title) => find.descendant(
-  of: find.widgetWithText(FormRow, title),
-  matching: find.byType(TextFormField),
-);
 
 ProviderContainer _containerFor(
   WidgetTester tester, {
   ProfilesAction? profilesAction,
-  List<Profile> profiles = const [],
 }) {
   const size = Size(1400, 1000);
   tester.view.physicalSize = size;
@@ -55,7 +43,7 @@ ProviderContainer _containerFor(
 
   final container = ProviderContainer(
     overrides: [
-      profilesProvider.overrideWith(() => TestProfiles(profiles)),
+      profilesProvider.overrideWith(() => TestProfiles(const [])),
       if (profilesAction != null)
         profilesActionProvider.overrideWith(() => profilesAction),
     ],
@@ -86,139 +74,64 @@ Future<void> _openMenu(WidgetTester tester, ProviderContainer container) async {
   await tester.pumpAndSettle();
 }
 
-void main() {
-  testWidgets('offers the QR code, file, link, and custom entries', (
-    tester,
-  ) async {
-    final container = _containerFor(tester);
+Future<void> _submitLink(WidgetTester tester, String link) async {
+  await tester.enterText(find.byType(TextField), link);
+  await tester.pump();
+  await tester.tap(find.text(currentAppLocalizations.add));
+  await tester.pumpAndSettle();
+}
 
+void main() {
+  testWidgets('offers the paste, file, QR, and custom entries', (tester) async {
+    final container = _containerFor(tester);
     await _openMenu(tester, container);
 
     final l10n = currentAppLocalizations;
-    expect(find.text(l10n.qrcode), findsOne);
-    expect(find.text(l10n.file), findsOne);
-    expect(find.text(l10n.link), findsOne);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byTooltip(l10n.paste), findsOne);
+    expect(find.byTooltip(l10n.file), findsOne);
+    expect(find.byTooltip(l10n.qrcode), findsOne);
+    expect(find.text(l10n.add), findsOne);
     expect(find.text(l10n.customProfile), findsOne);
     expect(tester.takeException(), null);
   });
 
-  testWidgets('a batch link import skips existing profiles and adds the rest', (
-    tester,
-  ) async {
-    final action = _RecordingProfilesAction();
-    final container = _containerFor(
-      tester,
-      profilesAction: action,
-      profiles: [Profile.normal(url: 'https://example.com/old')],
-    );
-
-    await _openMenu(tester, container);
-
-    final l10n = currentAppLocalizations;
-    await tester.tap(find.text(l10n.link));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip(l10n.batchImport));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byType(TextField),
-      'https://example.com/a\nhttps://example.com/old\nhttps://example.com/b',
-    );
-    await tester.pump();
-    await tester.tap(find.text(l10n.submit));
-    await tester.pumpAndSettle();
-
-    expect(action.batches, [
-      ['https://example.com/a', 'https://example.com/b'],
-    ]);
-    expect(tester.takeException(), null);
-  });
-
-  testWidgets('the link import takes a proxy share link', (tester) async {
+  testWidgets('the link field takes a proxy share link', (tester) async {
     final action = _RecordingProfilesAction();
     final container = _containerFor(tester, profilesAction: action);
-
     await _openMenu(tester, container);
 
-    final l10n = currentAppLocalizations;
-    await tester.tap(find.text(l10n.link));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      _field(l10n.link),
-      'trojan://pass@example.com:443#HK',
-    );
-    await tester.pump();
-    await tester.tap(find.text(l10n.submit));
-    await tester.pumpAndSettle();
+    await _submitLink(tester, 'trojan://pass@example.com:443#HK');
 
     expect(action.singles, ['trojan://pass@example.com:443#HK']);
     expect(tester.takeException(), null);
   });
 
-  testWidgets('the link import passes the age secret key along', (
+  testWidgets('the link field adds a subscription URL with default headers', (
     tester,
   ) async {
     final action = _RecordingProfilesAction();
     final container = _containerFor(tester, profilesAction: action);
-
     await _openMenu(tester, container);
 
-    final l10n = currentAppLocalizations;
-    await tester.tap(find.text(l10n.link));
-    await tester.pumpAndSettle();
-    await tester.enterText(_field(l10n.link), 'https://example.com/sub');
-    await tester.enterText(_field(l10n.ageSecretKey), ' AGE-SECRET-KEY-1A ');
-    await tester.pump();
-    await tester.tap(find.text(l10n.submit));
-    await tester.pumpAndSettle();
+    await _submitLink(tester, 'https://example.com/sub');
 
     expect(action.singles, ['https://example.com/sub']);
-    expect(action.ageSecretKeys, ['AGE-SECRET-KEY-1A']);
+    expect(action.ageSecretKeys, ['']);
     expect(action.deviceHeaderChoices, [true]);
     expect(tester.takeException(), null);
   });
 
-  testWidgets('the link import lets the device id be kept back', (
+  testWidgets('the link field rejects what is neither kind of link', (
     tester,
   ) async {
     final action = _RecordingProfilesAction();
     final container = _containerFor(tester, profilesAction: action);
-
     await _openMenu(tester, container);
 
-    final l10n = currentAppLocalizations;
-    await tester.tap(find.text(l10n.link));
-    await tester.pumpAndSettle();
-    await tester.enterText(_field(l10n.link), 'https://example.com/sub');
-    await tester.tap(find.widgetWithText(FormRow, l10n.sendDeviceHeaders));
-    await tester.pump();
-    await tester.tap(find.text(l10n.submit));
-    await tester.pumpAndSettle();
+    await _submitLink(tester, 'wireguard://key@example.com:51820');
 
-    expect(action.singles, ['https://example.com/sub']);
-    expect(action.deviceHeaderChoices, [false]);
-    expect(tester.takeException(), null);
-  });
-
-  testWidgets('the link import rejects what is neither kind of link', (
-    tester,
-  ) async {
-    final action = _RecordingProfilesAction();
-    final container = _containerFor(tester, profilesAction: action);
-
-    await _openMenu(tester, container);
-
-    final l10n = currentAppLocalizations;
-    await tester.tap(find.text(l10n.link));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      _field(l10n.link),
-      'wireguard://key@example.com:51820',
-    );
-    await tester.pump();
-    await tester.tap(find.text(l10n.submit));
-    await tester.pumpAndSettle();
-
-    expect(find.text(l10n.invalidLinkTip), findsOne);
+    expect(find.text(currentAppLocalizations.invalidLinkTip), findsOne);
     expect(action.singles, isEmpty);
     expect(tester.takeException(), null);
   });

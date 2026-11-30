@@ -212,7 +212,149 @@ void main() {
     });
   });
 
+  group('boot mode reconciliation', () {
+    test('legacy selected profile migrates to a compatible remaining subscription', () async {
+      final profiles = [
+        Profile.normal(url: 'https://example.invalid/old').copyWith(id: 11),
+        Profile.normal(url: 'https://example.invalid/simple').copyWith(id: 22),
+      ];
+      container.read(currentProfileIdProvider.notifier).value = 11;
+      await migrateLegacyPortalSlots(container, profiles, (profile) async => (
+        network: false,
+        simple: profile.id == 22 ? SimplePortalFormat.xray : null,
+      ));
+      reconcilePortalMode(container, profiles.map((profile) => profile.id));
+      expect(container.read(portalProfileSlotsProvider).simpleProfileId, 22);
+      expect(container.read(portalProfileSlotsProvider).networkProfileId, isNull);
+      expect(container.read(patchClashConfigProvider).mode, Mode.global);
+      expect(container.read(currentProfileIdProvider), 22);
+    });
+
+    test('a surviving Simple slot replaces a stale saved Network mode and legacy ID', () {
+      container.read(currentProfileIdProvider.notifier).value = 11;
+      container.read(portalProfileSlotsProvider.notifier).restore((
+        networkProfileId: 11,
+        simpleProfileId: 22,
+        simpleProfileFormat: SimplePortalFormat.xray,
+        simpleProfileVariantId: null,
+      ));
+      container.read(patchClashConfigProvider.notifier).update(
+        (config) => config.copyWith(mode: Mode.rule),
+      );
+
+      reconcilePortalMode(container, [22]);
+
+      expect(container.read(patchClashConfigProvider).mode, Mode.global);
+      expect(container.read(currentProfileIdProvider), 22);
+    });
+  });
+
   group('writeConfig', () {
+    test('choosing another Simple subscription never switches the active core', () {
+      final ref = container.read(Provider<Ref>((ref) => ref));
+      writeConfig(
+        ref,
+        const Config(
+          themeProps: ThemeProps(),
+          currentProfileId: 11,
+          networkProfileId: 11,
+          simpleProfileId: 11,
+          simpleProfileFormat: SimplePortalFormat.xray,
+          simpleProfileVariantId: null,
+        ),
+      );
+      container.read(portalProfileSlotsProvider.notifier).selectSimple(
+        22,
+        SimplePortalFormat.xray,
+      );
+      final saved = container.read(configProvider);
+      expect(saved.networkProfileId, 11);
+      expect(saved.simpleProfileId, 22);
+      expect(saved.simpleProfileFormat, SimplePortalFormat.xray);
+      expect(saved.currentProfileId, 11);
+    });
+
+    test('choosing Network subscription leaves the Simple slot and core intact', () {
+      final ref = container.read(Provider<Ref>((ref) => ref));
+      writeConfig(
+        ref,
+        const Config(
+          themeProps: ThemeProps(),
+          currentProfileId: 22,
+          networkProfileId: 11,
+          simpleProfileId: 22,
+          simpleProfileFormat: SimplePortalFormat.xray,
+          simpleProfileVariantId: null,
+        ),
+      );
+      container.read(portalProfileSlotsProvider.notifier).selectNetwork(33);
+      final saved = container.read(configProvider);
+      expect(saved.networkProfileId, 33);
+      expect(saved.simpleProfileId, 22);
+      expect(saved.simpleProfileFormat, SimplePortalFormat.xray);
+      expect(saved.currentProfileId, 22);
+    });
+
+    test('deleting a dual-format subscription clears both slots', () {
+      final ref = container.read(Provider<Ref>((ref) => ref));
+      writeConfig(
+        ref,
+        const Config(
+          themeProps: ThemeProps(),
+          currentProfileId: 11,
+          networkProfileId: 11,
+          simpleProfileId: 11,
+          simpleProfileFormat: SimplePortalFormat.xray,
+          simpleProfileVariantId: null,
+        ),
+      );
+      container.read(portalProfileSlotsProvider.notifier).forgetProfile(11);
+      final saved = container.read(configProvider);
+      expect(saved.networkProfileId, isNull);
+      expect(saved.simpleProfileId, isNull);
+      expect(saved.simpleProfileFormat, isNull);
+    });
+
+    test('deleting the Network subscription preserves the separate Simple slot', () {
+      final ref = container.read(Provider<Ref>((ref) => ref));
+      writeConfig(
+        ref,
+        const Config(
+          themeProps: ThemeProps(),
+          currentProfileId: 11,
+          networkProfileId: 11,
+          simpleProfileId: 22,
+          simpleProfileFormat: SimplePortalFormat.xray,
+          simpleProfileVariantId: null,
+        ),
+      );
+      container.read(portalProfileSlotsProvider.notifier).forgetProfile(11);
+      final saved = container.read(configProvider);
+      expect(saved.networkProfileId, isNull);
+      expect(saved.simpleProfileId, 22);
+      expect(saved.simpleProfileFormat, SimplePortalFormat.xray);
+    });
+
+    test('restores distinct portal slots without replacing the active profile', () {
+      final ref = container.read(Provider<Ref>((ref) => ref));
+      writeConfig(
+        ref,
+        const Config(
+          themeProps: ThemeProps(),
+          currentProfileId: 11,
+          networkProfileId: 11,
+          simpleProfileId: 22,
+          simpleProfileFormat: SimplePortalFormat.xray,
+          simpleProfileVariantId: null,
+        ),
+      );
+      final saved = container.read(configProvider);
+      expect(saved.networkProfileId, 11);
+      expect(saved.simpleProfileId, 22);
+      expect(saved.simpleProfileFormat, SimplePortalFormat.xray);
+      expect(saved.currentProfileId, 11);
+    });
+
     test('restores an open controller with the secret it was given', () {
       final ref = container.read(Provider<Ref>((ref) => ref));
 
@@ -234,14 +376,27 @@ void main() {
 
   group('buildConfigOverrides', () {
     test('produces correct overrides', () {
-      const config = Config(themeProps: ThemeProps(), currentProfileId: 7);
+      const config = Config(
+        themeProps: ThemeProps(),
+        currentProfileId: 7,
+        networkProfileId: 7,
+        simpleProfileId: 8,
+        simpleProfileFormat: SimplePortalFormat.xray,
+        simpleProfileVariantId: null,
+      );
       final overrides = buildConfigOverrides(config);
-      expect(overrides.length, 11);
+      expect(overrides.length, 12);
 
       final overrideContainer = ProviderContainer(overrides: overrides);
       addTearDown(overrideContainer.dispose);
 
       expect(overrideContainer.read(currentProfileIdProvider), 7);
+      expect(overrideContainer.read(portalProfileSlotsProvider), (
+        networkProfileId: 7,
+        simpleProfileId: 8,
+        simpleProfileFormat: SimplePortalFormat.xray,
+        simpleProfileVariantId: null,
+      ));
       expect(
         overrideContainer.read(patchClashConfigProvider),
         config.patchClashConfig,

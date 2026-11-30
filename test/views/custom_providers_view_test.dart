@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
@@ -59,8 +61,8 @@ void main() {
   late ProviderContainer container;
 
   setUpAll(() async {
-    final home = Directory.systemTemp.createTempSync('custom_providers');
-    addTearDown(() => home.deleteSync(recursive: true));
+    final home = scratchTempDir('custom_providers_view');
+    addTearDown(() => trashDir(home));
     await useAppPaths(home);
   });
 

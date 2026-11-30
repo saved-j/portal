@@ -26,6 +26,7 @@ import 'package:path/path.dart' show dirname;
 import 'package:riverpod/riverpod.dart';
 
 import '../helpers/app_paths.dart';
+import '../helpers/scratch_temp.dart';
 import '../helpers/setup_actions.dart';
 import '../helpers/test_profiles.dart';
 
@@ -33,6 +34,11 @@ class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
 
 const _oldUrl = 'https://sub.example.com/old';
 const _newUrl = 'https://sub.example.com/new';
+
+/// A subscription body that carries one node, so the refresh path's non-empty
+/// check accepts it. The tag keeps each test's answer distinguishable.
+String _nodeBody(String tag) =>
+    'proxies:\n  - name: n\n    type: ss\n    server: 1.1.1.1\n    port: 443 # $tag';
 
 /// Answers [_newUrl] at once and [_oldUrl] only when [answer] is called.
 class _HeldFetch {
@@ -45,7 +51,7 @@ class _HeldFetch {
     Map<String, String> headers = const {},
   }) {
     if (url != _oldUrl) {
-      return Future.value(_answer(url, 'proxies: [] # new'));
+      return Future.value(_answer(url, _nodeBody('new')));
     }
     started.complete();
     return _response.future;
@@ -71,8 +77,8 @@ typedef _HeldDownload = ({
 Future<_HeldDownload> _holdDownload() async {
   TestWidgetsFlutterBinding.ensureInitialized();
   await AppLocalizations.load(const Locale('en'));
-  final root = await Directory.systemTemp.createTemp('profiles_action_');
-  addTearDown(() => root.delete(recursive: true));
+  final root = scratchTempDir('profiles_action');
+  addTearDown(() => trashDir(root));
   await useAppPaths(root);
   final profile = Profile.normal(
     label: 'Sub',
@@ -105,6 +111,7 @@ Future<_HeldDownload> _holdDownload() async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('ProfilesAction', () {
     test('keeps edited profile data when remote update fails', () async {
       final original = Profile.normal(label: 'old label', url: 'bad-url');
@@ -145,7 +152,8 @@ void main() {
         }
         return [
           await for (final entity in directory.list())
-            entity.path.split(Platform.pathSeparator).last,
+            if (entity.path.endsWith('.yaml'))
+              entity.path.split(Platform.pathSeparator).last,
         ];
       }
 
@@ -163,12 +171,12 @@ void main() {
         await held.action.updateProfile(next);
         expect(held.setupAction.applyCount, 1);
 
-        held.fetch.answer('proxies: [] # old');
+        held.fetch.answer(_nodeBody('old'));
         await stale;
 
         final profile = held.container.read(profilesProvider).single;
         expect(profile.url, next.url);
-        expect(await saved(), 'proxies: [] # new');
+        expect(await saved(), _nodeBody('new'));
         expect(held.setupAction.applyCount, 1);
         expect(await profileFiles(), ['${held.profile.id}.yaml']);
       });
@@ -184,7 +192,7 @@ void main() {
             );
         held.container.read(profilesProvider.notifier).put(edited);
 
-        held.fetch.answer('proxies: [] # stale');
+        held.fetch.answer(_nodeBody('stale'));
         await pending;
 
         final profile = held.container.read(profilesProvider).single;
@@ -207,7 +215,7 @@ void main() {
               ),
             );
 
-        held.fetch.answer('proxies: [] # stale');
+        held.fetch.answer(_nodeBody('stale'));
         await pending;
 
         final profile = held.container.read(profilesProvider).single;
@@ -224,13 +232,13 @@ void main() {
             .read(profilesProvider.notifier)
             .put(held.profile.copyWith(label: 'Renamed'));
 
-        held.fetch.answer('proxies: [] # landed');
+        held.fetch.answer(_nodeBody('landed'));
         await pending;
 
         final profile = held.container.read(profilesProvider).single;
         expect(profile.label, 'Renamed');
         expect(profile.lastUpdateDate, isNotNull);
-        expect(await saved(), 'proxies: [] # landed');
+        expect(await saved(), _nodeBody('landed'));
         expect(held.setupAction.applyCount, 1);
       });
 
@@ -247,10 +255,10 @@ void main() {
               held.profile.copyWith(lastUpdateDate: DateTime(2026, 10, 27, 12)),
             );
 
-        held.fetch.answer('proxies: [] # landed');
+        held.fetch.answer(_nodeBody('landed'));
         await pending;
 
-        expect(await saved(), 'proxies: [] # landed');
+        expect(await saved(), _nodeBody('landed'));
         expect(held.setupAction.applyCount, 1);
       });
 
@@ -262,7 +270,7 @@ void main() {
         await held.fetch.started.future;
         await held.action.deleteProfile(held.profile.id);
 
-        held.fetch.answer('proxies: [] # stale');
+        held.fetch.answer(_nodeBody('stale'));
         await pending;
 
         expect(held.container.read(profilesProvider), isEmpty);
@@ -409,8 +417,8 @@ void main() {
       })
     >
     heldScriptUpdate() async {
-      final root = await Directory.systemTemp.createTemp('scripts_action_');
-      addTearDown(() => root.delete(recursive: true));
+      final root = scratchTempDir('scripts_action');
+      addTearDown(() => trashDir(root));
       await useAppPaths(root);
       final container = scriptsContainer(
         Profile.normal(),
@@ -778,6 +786,9 @@ void main() {
           commonActionProvider.overrideWith(_RaceCommonAction.new),
           coreActionProvider.overrideWith(_TestCoreAction.new),
           setupActionProvider.overrideWith(_RestartSetupAction.new),
+          patchClashConfigProvider.overrideWithBuild(
+            (_, _) => const PatchClashConfig(mode: Mode.rule),
+          ),
         ],
       );
       addTearDown(container.dispose);
@@ -786,6 +797,9 @@ void main() {
       final setupAction =
           container.read(setupActionProvider.notifier) as _RestartSetupAction;
       await setupAction.setRunning(true);
+      // The cold start pushes the config once itself; zero the counter so the
+      // assertion below measures only what the restart's restore applies.
+      setupAction.applyProfileCount = 0;
       final restartCompleter = Completer<CoreLifecycleResult>();
       coreAction.restartCompleter = restartCompleter;
 
@@ -809,6 +823,9 @@ void main() {
           commonActionProvider.overrideWith(_RaceCommonAction.new),
           coreActionProvider.overrideWith(_TestCoreAction.new),
           setupActionProvider.overrideWith(_RestartSetupAction.new),
+          patchClashConfigProvider.overrideWithBuild(
+            (_, _) => const PatchClashConfig(mode: Mode.rule),
+          ),
         ],
       );
       addTearDown(container.dispose);
@@ -817,6 +834,9 @@ void main() {
       final setupAction =
           container.read(setupActionProvider.notifier) as _RestartSetupAction;
       await setupAction.setRunning(true);
+      // The cold start pushes the config once itself; zero the counter so the
+      // assertion below measures only what the restart's restore applies.
+      setupAction.applyProfileCount = 0;
       final restartCompleter = Completer<CoreLifecycleResult>();
       coreAction.restartCompleter = restartCompleter;
 
@@ -1168,6 +1188,9 @@ void main() {
             commonActionProvider.overrideWith(_RaceCommonAction.new),
             coreActionProvider.overrideWith(_TestCoreAction.new),
             setupActionProvider.overrideWith(_RestartSetupAction.new),
+            patchClashConfigProvider.overrideWithBuild(
+              (_, _) => const PatchClashConfig(mode: Mode.rule),
+            ),
           ],
         );
         addTearDown(container.dispose);
@@ -1296,6 +1319,9 @@ void main() {
             initProvider.overrideWithBuild((_, _) => true),
             commonActionProvider.overrideWith(_RaceCommonAction.new),
             setupActionProvider.overrideWith(_RaceSetupAction.new),
+            patchClashConfigProvider.overrideWithBuild(
+              (_, _) => const PatchClashConfig(mode: Mode.rule),
+            ),
           ],
         );
         addTearDown(container.dispose);
@@ -1326,6 +1352,9 @@ void main() {
             initProvider.overrideWithBuild((_, _) => true),
             commonActionProvider.overrideWith(_RaceCommonAction.new),
             setupActionProvider.overrideWith(_RaceSetupAction.new),
+            patchClashConfigProvider.overrideWithBuild(
+              (_, _) => const PatchClashConfig(mode: Mode.rule),
+            ),
           ],
         );
         addTearDown(container.dispose);
@@ -1333,7 +1362,7 @@ void main() {
             container.read(setupActionProvider.notifier) as _RaceSetupAction;
         await action.setRunning(true);
         action.transitions.clear();
-        action.applyProfileDebounceCount = 0;
+        action.applyProfileCount = 0;
         action.stopCompleter = stopCompleter;
 
         final stopFuture = action.setRunning(false);
@@ -1350,7 +1379,7 @@ void main() {
         expect(action.transitions, [false, true]);
         expect(container.read(runTimeProvider), isNotNull);
         expect(container.read(isStartProvider), isTrue);
-        expect(action.applyProfileDebounceCount, 1);
+        expect(action.applyProfileCount, 1);
         expect(action.resetCoreTrafficCount, 0);
 
         await action.setRunning(false);
@@ -1363,6 +1392,9 @@ void main() {
             initProvider.overrideWithBuild((_, _) => true),
             commonActionProvider.overrideWith(_RaceCommonAction.new),
             setupActionProvider.overrideWith(_RaceSetupAction.new),
+            patchClashConfigProvider.overrideWithBuild(
+              (_, _) => const PatchClashConfig(mode: Mode.rule),
+            ),
             // Bypassing private addresses computes the routes in an isolate,
             // which outlasts the zero delay below.
             networkSettingProvider.overrideWithBuild(
@@ -1388,7 +1420,7 @@ void main() {
         expect(action.transitions, [true, false]);
         expect(container.read(runTimeProvider), isNull);
         expect(container.read(isStartProvider), isFalse);
-        expect(action.applyProfileDebounceCount, 0);
+        expect(action.applyProfileCount, 0);
         expect(action.resetCoreTrafficCount, 1);
       });
 
@@ -1399,6 +1431,9 @@ void main() {
             initProvider.overrideWithBuild((_, _) => true),
             commonActionProvider.overrideWith(_RaceCommonAction.new),
             setupActionProvider.overrideWith(_RaceSetupAction.new),
+            patchClashConfigProvider.overrideWithBuild(
+              (_, _) => const PatchClashConfig(mode: Mode.rule),
+            ),
           ],
         );
         addTearDown(container.dispose);
@@ -1416,7 +1451,7 @@ void main() {
 
         expect(action.transitions, [true, true]);
         expect(container.read(isStartProvider), isTrue);
-        expect(action.applyProfileDebounceCount, 1);
+        expect(action.applyProfileCount, 1);
         expect(action.resetCoreTrafficCount, 0);
 
         await action.setRunning(false);
@@ -1458,6 +1493,9 @@ void main() {
               suspendProvider.overrideWithValue(true),
               commonActionProvider.overrideWith(_RaceCommonAction.new),
               setupActionProvider.overrideWith(_RaceSetupAction.new),
+              patchClashConfigProvider.overrideWithBuild(
+                (_, _) => const PatchClashConfig(mode: Mode.rule),
+              ),
             ],
           );
           addTearDown(container.dispose);
@@ -1468,7 +1506,7 @@ void main() {
 
           expect(action.transitions, isEmpty);
           expect(container.read(isStartProvider), isTrue);
-          expect(action.applyProfileDebounceCount, 1);
+          expect(action.applyProfileCount, 1);
 
           await action.setRunning(false);
           expect(action.transitions, [false]);
@@ -1491,6 +1529,9 @@ void main() {
               coreAction = _RestartRecordingCoreAction();
               return coreAction;
             }),
+            patchClashConfigProvider.overrideWithBuild(
+              (_, _) => const PatchClashConfig(mode: Mode.rule),
+            ),
           ],
         );
         addTearDown(container.dispose);
@@ -1499,6 +1540,9 @@ void main() {
             .update((state) => state.copyWith.tun(enable: true));
         container.read(setupActionProvider);
         container.read(coreActionProvider);
+        // updateConfig only pushes while the engine runs; the restart this test
+        // asserts is the one that applies a newly granted TUN to a running Core.
+        container.read(runTimeProvider.notifier).value = 1;
 
         await setupAction.updateConfig();
 
@@ -1531,6 +1575,9 @@ void main() {
               coreAction = _RestartRecordingCoreAction();
               return coreAction;
             }),
+            patchClashConfigProvider.overrideWithBuild(
+              (_, _) => const PatchClashConfig(mode: Mode.rule),
+            ),
           ],
         );
         addTearDown(container.dispose);
@@ -1538,6 +1585,7 @@ void main() {
         patch.update((state) => state.copyWith.tun(enable: true));
         container.read(setupActionProvider);
         container.read(coreActionProvider);
+        container.read(runTimeProvider.notifier).value = 1;
 
         setupAction.tunStillFailed = true;
         await setupAction.tunFailed();
@@ -1569,6 +1617,9 @@ void main() {
               coreAction = _RestartRecordingCoreAction()..restartResult = false;
               return coreAction;
             }),
+            patchClashConfigProvider.overrideWithBuild(
+              (_, _) => const PatchClashConfig(mode: Mode.rule),
+            ),
           ],
         );
         addTearDown(container.dispose);
@@ -1594,6 +1645,9 @@ void main() {
             coreActionProvider.overrideWith(_TestCoreAction.new),
             setupActionProvider.overrideWith(
               () => _HandoffSetupAction([AuthorizeCode.success]),
+            ),
+            patchClashConfigProvider.overrideWithBuild(
+              (_, _) => const PatchClashConfig(mode: Mode.rule),
             ),
           ],
         );
@@ -1638,6 +1692,9 @@ void main() {
             setupActionProvider.overrideWith(
               () => _HandoffSetupAction([AuthorizeCode.success]),
             ),
+            patchClashConfigProvider.overrideWithBuild(
+              (_, _) => const PatchClashConfig(mode: Mode.rule),
+            ),
           ],
         );
         addTearDown(container.dispose);
@@ -1676,6 +1733,9 @@ void main() {
             return setupAction;
           }),
           coreActionProvider.overrideWith(_FailingRestartCoreAction.new),
+          patchClashConfigProvider.overrideWithBuild(
+            (_, _) => const PatchClashConfig(mode: Mode.rule),
+          ),
         ],
       );
       addTearDown(container.dispose);
@@ -1917,15 +1977,22 @@ class _HandoffSetupAction extends _AuthorizationSetupAction {
 }
 
 class _RaceSetupAction extends SetupAction {
-  int applyProfileDebounceCount = 0;
+  int applyProfileCount = 0;
   int resetCoreTrafficCount = 0;
   final transitions = <bool>[];
   Completer<bool>? startCompleter;
   Completer<bool>? stopCompleter;
 
+  // A start pushes the profile through applyProfileNow, not through the edit
+  // debouncer, so the apply count the rapid-status tests assert is applyProfile.
   @override
-  void applyProfileDebounce({bool silence = false, bool force = false}) {
-    applyProfileDebounceCount++;
+  Future<bool> applyProfile({
+    bool silence = false,
+    bool force = false,
+    Future<void> Function()? preloadInvoke,
+  }) async {
+    applyProfileCount++;
+    return true;
   }
 
   @override
@@ -1999,9 +2066,12 @@ class _RestartSetupAction extends SetupAction {
     Future<void> Function()? preloadInvoke,
   }) async {
     applyProfileCount++;
-    await preloadInvoke?.call();
+    // Read the crash intent before any await: an apply started before the hook
+    // was armed (the cold start) must not consume the hook meant for the
+    // restart's own apply, whose listener may already be running by then.
     final crash = crashOnNextApply;
     crashOnNextApply = null;
+    await preloadInvoke?.call();
     crash?.call();
     return crash == null;
   }

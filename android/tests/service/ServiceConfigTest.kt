@@ -30,10 +30,11 @@ private fun vpnOptions(port: Int) = VpnOptions(
 
 class ServiceConfigTest {
     @Test
-    fun `notification params default to the app name and stop label`() {
+    fun `notification params default to no filter line and the stop label`() {
         val defaults = NotificationParams()
 
-        assertEquals("FlClashX", defaults.title)
+        assertEquals("", defaults.filter)
+        assertEquals("", defaults.server)
         assertEquals("STOP", defaults.stopText)
         assertEquals(true, defaults.showStopAction)
     }
@@ -52,7 +53,7 @@ class ServiceConfigTest {
     @Test
     fun `updateNotificationParams emits through the state flow`() = runTest {
         val params = NotificationParams(
-            title = "Profile",
+            filter = "VPN-Main",
             stopText = "Halt",
             showStopAction = false,
         )
@@ -64,8 +65,8 @@ class ServiceConfigTest {
 
     @Test
     fun `notification params state flow keeps the newest value`() = runTest {
-        val first = NotificationParams(title = "first")
-        val second = NotificationParams(title = "second")
+        val first = NotificationParams(filter = "first")
+        val second = NotificationParams(filter = "second")
 
         ServiceConfig.updateNotificationParams(first)
         ServiceConfig.updateNotificationParams(second)

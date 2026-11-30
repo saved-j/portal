@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:dio/dio.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
@@ -81,13 +83,11 @@ void main() {
 
   setUpAll(() async {
     await AppLocalizations.load(const Locale('en'));
-    home = Directory.systemTemp.createTempSync('flclash-profiles-action-');
+    home = scratchTempDir('profiles_action');
     await useAppPaths(home);
   });
 
-  tearDownAll(() {
-    if (home.existsSync()) home.deleteSync(recursive: true);
-  });
+  tearDownAll(() => trashDir(home));
 
   setUp(() {
     core = _MockCoreHandlerInterface();
@@ -126,6 +126,39 @@ void main() {
     final config = loadYaml(await (await profile.file).readAsString()) as Map;
     return [for (final proxy in config['proxies'] as List) proxy as Map];
   }
+
+  testWidgets('rejects an existing subscription URL before downloading', (
+    tester,
+  ) async {
+    const url = 'https://sub.example.com/feed?variant=one';
+    final action = _ScriptedProfilesAction([]);
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        profilesProvider.overrideWith(
+          () => TestProfiles([Profile.normal(url: url, label: 'First')]),
+        ),
+        profilesActionProvider.overrideWith(() => action),
+      ],
+    );
+    globalState.container = container;
+    await pumpHost(tester);
+
+    final result = await container
+        .read(profilesActionProvider.notifier)
+        .addProfileFromLink(
+          ' HTTPS://SUB.EXAMPLE.COM/feed?variant=one#fragment ',
+          label: 'Second',
+        );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+
+    expect(result, isNull);
+    expect(action.downloads, 0);
+    expect(container.read(profilesProvider), hasLength(1));
+    expect(find.textContaining('already exists'), findsWidgets);
+    expect(find.textContaining('variant=one'), findsNothing);
+  });
 
   group('addProfileFromLink with a share link', () {
     test('saves a file profile named after the proxy it holds', () async {

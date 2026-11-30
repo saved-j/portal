@@ -33,6 +33,19 @@ val Application.sharedState: SharedState
         SharedState()
     }
 
+/// Persists an updated latency so a later read — the notification re-posting, a service restart,
+/// or a shade Test run while Flutter is not foreground — keeps the fresh number instead of a
+/// stale Flutter snapshot. Best-effort: the in-memory notification is already correct on failure.
+fun Application.saveSharedStateLatency(latency: String) {
+    try {
+        val preferences = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+        val updated = sharedState.copy(latency = latency)
+        preferences.edit().putString("flutter.sharedState", Gson().toJson(updated)).apply()
+    } catch (_: Exception) {
+        // Persistence is best-effort; the in-memory notification has already been re-posted.
+    }
+}
+
 private var lastToast: Toast? = null
 
 fun Application.showToast(text: String?) {

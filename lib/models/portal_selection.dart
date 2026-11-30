@@ -1,4 +1,9 @@
+import 'package:fl_clash/common/outbound.dart';
+import 'package:fl_clash/enum/enum.dart';
+
+import 'common.dart';
 import 'config.dart';
+import 'core.dart';
 
 /// The picks the portal keeps, in one place: they are read and written from the setup action
 /// and from the dashboard, and both must agree on what "the pick for this profile" means.
@@ -115,5 +120,78 @@ AppSettingProps withPortalRulePick(
       key: {...?settings.portalRulesPicks[key], group: proxy},
     },
     portalSelectionRules: const {},
+  );
+}
+
+/// The deterministic fallback a filter activates onto when it has no valid remembered pick:
+/// the first url-test member of the filter, or — when the panel ships none — the first real
+/// (non-builtin) member. One rule for every filter: no name-matching, no country shortcut.
+///
+/// A url-test member is recognised by its type, whatever spelling the engine chose for it
+/// (`URLTest`, `url-test`, `urltest` all name the same group).
+String? portalFallbackFor(Group group) {
+  final members = group.all;
+  if (members.isEmpty) return null;
+  for (final member in members) {
+    if (_isUrlTestMember(member.type)) return member.name;
+  }
+  for (final member in members) {
+    if (!isBuiltinOutboundName(member.name)) return member.name;
+  }
+  return null;
+}
+
+bool _isUrlTestMember(String type) {
+  try {
+    return GroupType.parse(type) == GroupType.URLTest;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// The same deterministic fallback, read from the core's raw answer in its ORIGINAL member
+/// order — before [computeSort] reorders `group.all` by name or latency. The saved fallback
+/// is derived from this, never from the UI-sorted list, so toggling the sort cannot move it.
+String? portalFallbackForRaw(ProxiesData data, String groupName) {
+  final group = data.proxies[groupName];
+  if (group is! Map) return null;
+  final memberNames = group['all'];
+  if (memberNames is! List || memberNames.isEmpty) return null;
+  for (final name in memberNames) {
+    final member = data.proxies[name];
+    if (member is Map && _isUrlTestMember('${member['type']}')) {
+      return '$name';
+    }
+  }
+  for (final name in memberNames) {
+    // The first AVAILABLE server: a name that is not in `proxies` is not a node of this
+    // subscription (a dropped member, a stale reference), so it cannot be the fallback.
+    if (!data.proxies.containsKey(name)) continue;
+    if (isBuiltinOutboundName('$name')) continue;
+    return '$name';
+  }
+  return null;
+}
+
+/// The saved fallback for one filter of [profileId], or '' when none has been assigned yet.
+String portalRuleFallbackFor(AppSettingProps settings, int? profileId, String group) {
+  final byFilter = settings.portalRuleFallbacks[portalProfileKey(profileId)];
+  return byFilter?[group] ?? '';
+}
+
+/// [settings] with one filter's fallback written for [profileId]. It never touches the picks:
+/// a fallback is the filter's default when nothing was chosen, not a choice.
+AppSettingProps withPortalRuleFallback(
+  AppSettingProps settings,
+  int? profileId,
+  String group,
+  String proxy,
+) {
+  final key = portalProfileKey(profileId);
+  return settings.copyWith(
+    portalRuleFallbacks: {
+      ...settings.portalRuleFallbacks,
+      key: {...?settings.portalRuleFallbacks[key], group: proxy},
+    },
   );
 }

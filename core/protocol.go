@@ -15,26 +15,27 @@ import (
 type CoreMethod string
 
 const (
-	messageMethod           CoreMethod = "message"
-	initClashMethod         CoreMethod = "initClash"
-	getIsInitMethod         CoreMethod = "getIsInit"
-	forceGcMethod           CoreMethod = "forceGc"
-	shutdownMethod          CoreMethod = "shutdown"
-	validateConfigMethod    CoreMethod = "validateConfig"
-	decryptConfigMethod     CoreMethod = "decryptConfig"
-	validateProxiesMethod   CoreMethod = "validateProxies"
-	validateFiltersMethod   CoreMethod = "validateFilters"
-	convertProxiesMethod    CoreMethod = "convertProxies"
-	encodeShareLinksMethod  CoreMethod = "encodeShareLinks"
-	decodeShareLinksMethod  CoreMethod = "decodeShareLinks"
-	fetchSubscriptionMethod CoreMethod = "fetchSubscription"
-	updateConfigMethod      CoreMethod = "updateConfig"
-	getProxiesMethod        CoreMethod = "getProxies"
-	changeProxyMethod       CoreMethod = "changeProxy"
-	getTrafficMethod        CoreMethod = "getTraffic"
-	getTotalTrafficMethod   CoreMethod = "getTotalTraffic"
-	resetTrafficMethod      CoreMethod = "resetTraffic"
-	asyncTestDelayMethod    CoreMethod = "asyncTestDelay"
+	messageMethod            CoreMethod = "message"
+	initClashMethod          CoreMethod = "initClash"
+	getIsInitMethod          CoreMethod = "getIsInit"
+	forceGcMethod            CoreMethod = "forceGc"
+	shutdownMethod           CoreMethod = "shutdown"
+	validateConfigMethod     CoreMethod = "validateConfig"
+	decryptConfigMethod      CoreMethod = "decryptConfig"
+	validateProxiesMethod    CoreMethod = "validateProxies"
+	validateFiltersMethod    CoreMethod = "validateFilters"
+	convertProxiesMethod     CoreMethod = "convertProxies"
+	encodeShareLinksMethod   CoreMethod = "encodeShareLinks"
+	decodeShareLinksMethod   CoreMethod = "decodeShareLinks"
+	fetchSubscriptionMethod  CoreMethod = "fetchSubscription"
+	updateConfigMethod       CoreMethod = "updateConfig"
+	getProxiesMethod         CoreMethod = "getProxies"
+	changeProxyMethod        CoreMethod = "changeProxy"
+	getTrafficMethod         CoreMethod = "getTraffic"
+	getTotalTrafficMethod    CoreMethod = "getTotalTraffic"
+	resetTrafficMethod       CoreMethod = "resetTraffic"
+	asyncTestDelayMethod     CoreMethod = "asyncTestDelay"
+	forceNativeUrlTestMethod CoreMethod = "forceNativeUrlTest"
 
 	outboundIpMethod               CoreMethod = "outboundIp"
 	serviceCheckMethod             CoreMethod = "serviceCheck"
@@ -104,6 +105,8 @@ type DecryptConfigParams struct {
 }
 
 type SetupParams struct {
+	ProfileID      *int64            `json:"profile-id,omitempty"`
+	HistoryScope   string            `json:"history-scope,omitempty"`
 	SelectedMap    map[string]string `json:"selected-map"`
 	TestURL        string            `json:"test-url"`
 	SkipCertVerify bool              `json:"skip-cert-verify"`
@@ -111,8 +114,9 @@ type SetupParams struct {
 }
 
 type SetupBase struct {
-	Path    string `json:"path"`
-	Overlay string `json:"overlay"`
+	Path             string `json:"path"`
+	Overlay          string `json:"overlay"`
+	AutoPingInterval int    `json:"auto-ping-interval,omitempty"`
 }
 
 type ProfileBase struct {
@@ -206,10 +210,40 @@ type TestDelayParams struct {
 	Timeout   int64  `json:"timeout"`
 }
 
+// A scoped dashboard press: force the native URLTest of one url-test group,
+// re-picking its fastest member instead of testing a single resolved leaf.
+// The group-name is optional; without it forceNativeUrlTest keeps the global,
+// no-argument semantics of the dashboard bolt.
+type ForceNativeUrlTestParams struct {
+	GroupName string `json:"group-name"`
+}
+
+type ForceNativeUrlTestResult struct {
+	// Measured reports whether a fresh native reading advanced the group's
+	// members during this call. A re-pick with Measured=false is a no-op the
+	// host must not mistake for a measurement.
+	Measured bool   `json:"measured"`
+	Repicked bool   `json:"repicked"`
+	From     string `json:"from,omitempty"`
+	To       string `json:"to,omitempty"`
+	// The settled leaf after the re-measure and its physical native record:
+	// the same numeric value and record-id the delay watcher reports for it,
+	// so the caller reads the measured record directly and must not issue a
+	// follow-up dial. Leaf is the pinned node when the group is pinned, the
+	// re-picked member otherwise.
+	Leaf     string `json:"leaf,omitempty"`
+	Delay    int32  `json:"delay,omitempty"`
+	RecordID string `json:"record-id,omitempty"`
+}
+
 type Delay struct {
-	Url   string `json:"url"`
-	Name  string `json:"name"`
-	Value int32  `json:"value"`
+	Url          string `json:"url"`
+	Name         string `json:"name"`
+	Value        int32  `json:"value"`
+	RecordID     string `json:"record-id,omitempty"`
+	ProfileID    *int64 `json:"profile-id,omitempty"`
+	Generation   uint64 `json:"generation,omitempty"`
+	HistoryScope string `json:"history-scope,omitempty"`
 }
 
 type ProbeResult struct {

@@ -1,7 +1,7 @@
 name: fl_clash
 description: FlClashX, a fork of FlClash - a multi-platform proxy client based on ClashMeta for Remnawave users.
 publish_to: 'none'
-version: 0.5.6+2026111901
+version: 0.7.84+2026113002
 environment:
   sdk: '>=3.10.0 <4.0.0'
 
@@ -106,6 +106,7 @@ flutter:
     - assets/xray/
     - assets/images/flags/
     - assets/images/services/
+    - assets/images/portal_glyph.png
     - assets/ca/ca-certificates.crt
     - path: assets/images/tray/unix/
       platforms: [ linux, macos ]

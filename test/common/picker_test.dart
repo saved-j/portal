@@ -1,4 +1,6 @@
 import 'dart:io';
+
+import '../helpers/scratch_temp.dart';
 import 'dart:typed_data';
 
 import 'package:cross_file/cross_file.dart';
@@ -37,10 +39,8 @@ base class _LocalPlatformFile extends PlatformFile {
 void main() {
   group('PlatformFileExt.readBytes', () {
     test('loads bytes from the picked file path', () async {
-      final directory = await Directory.systemTemp.createTemp(
-        'fl_clash_picker_test_',
-      );
-      addTearDown(() => directory.delete(recursive: true));
+      final directory = scratchTempDir('picker');
+      addTearDown(() => trashDir(directory));
 
       final file = File('${directory.path}/profile.yaml');
       await file.writeAsString('mixed-port: 7890');

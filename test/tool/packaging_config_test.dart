@@ -6,7 +6,7 @@ import 'package:yaml/yaml.dart';
 void main() {
   group('Linux packaging teardown', () {
     for (final format in ['deb', 'rpm']) {
-      test('$format removes the Helper unit only on a real uninstall', () {
+      test('$format quarantines the Helper unit only on a real uninstall', () {
         final config =
             loadYaml(
                   File(
@@ -19,8 +19,14 @@ void main() {
 
         expect(scripts.first, contains('exit 0'));
         expect(
-          scripts,
-          contains('rm -f /etc/systemd/system/flclashx-helper.service'),
+          scripts.any((script) => script.contains('rm -f')),
+          isFalse,
+          reason: 'package removal must not permanently unlink the Helper unit',
+        );
+        expect(
+          scripts.any((script) => script.contains('mv --') && script.contains('.portal-rollback')),
+          isTrue,
+          reason: 'a removed Helper unit must remain recoverable',
         );
         expect(
           scripts.any((script) => script.contains('systemctl daemon-reload')),

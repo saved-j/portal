@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,17 +104,11 @@ void main() {
   String? password;
 
   setUpAll(() async {
-    root = Directory.systemTemp.createTempSync('system_test');
+    root = scratchTempDir('system');
     await useAppPaths(root);
   });
 
-  tearDownAll(() {
-    // The shared system temp dir is not exclusively ours; another suite running
-    // alongside this one can take the tree out from under the teardown.
-    if (root.existsSync()) {
-      root.deleteSync(recursive: true);
-    }
-  });
+  tearDownAll(() => trashDir(root));
 
   setUp(() {
     processes = _FakeProcesses();

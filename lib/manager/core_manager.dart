@@ -109,6 +109,10 @@ class _CoreContainerState extends ConsumerState<CoreManager>
   @override
   Future<void> onDelay(Delay delay) async {
     super.onDelay(delay);
+    // Every record mihomo writes, the engine's own URLTEST included, is reported here once.
+    // The portal's trail reads this sink rather than the delay map: the map dedupes by value and
+    // is published as a live view, so it cannot say that the engine measured a row again.
+    if (!ref.read(portalDelayReportsProvider.notifier).report(delay)) return;
     final proxiesAction = ref.read(proxiesActionProvider.notifier);
     proxiesAction.setDelay(delay);
     debouncer.call(FunctionTag.updateDelay, () async {

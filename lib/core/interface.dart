@@ -48,6 +48,7 @@ mixin CoreInterface {
   Future<Uint8List?> fetchSubscription(
     String url, {
     String userAgent,
+    Map<String, String> headers,
     void Function(Map<String, List<String>> headers)? onHeaders,
   });
 
@@ -59,7 +60,7 @@ mixin CoreInterface {
 
   Future<Map<String, dynamic>?> getProxyDefinition(String name);
 
-  Future<String> buildProfile(SetupBase base);
+  Future<String> buildProfile(SetupBase base, {int? autoPingInterval});
 
   Future<String> dumpRuleSet(String path);
 
@@ -70,6 +71,10 @@ mixin CoreInterface {
   });
 
   Future<Delay?> asyncTestDelay(String url, String proxyName, Duration timeout);
+  Future<bool> forceNativeUrlTest();
+  Future<ForceNativeUrlTestGroupResult> forceNativeUrlTestGroup(
+    String groupName,
+  );
 
   Future<OutboundIpResult?> outboundIp(OutboundIpParams params);
 
@@ -166,6 +171,7 @@ abstract class CoreHandlerInterface with CoreInterface {
     required CoreMethod method,
     Object? arguments,
     Duration? timeout,
+    void Function()? onSent,
   }) async {
     return await handleWatch(
       onStart: () {
@@ -178,6 +184,7 @@ abstract class CoreHandlerInterface with CoreInterface {
           method: method,
           arguments: arguments,
           timeout: timeout,
+          onSent: onSent,
         );
       },
       onEnd: (result, elapsedMilliseconds) {
@@ -192,6 +199,7 @@ abstract class CoreHandlerInterface with CoreInterface {
     required CoreMethod method,
     Object? arguments,
     Duration? timeout,
+    void Function()? onSent,
   });
 
   Future<String> _invokeMessage({
@@ -338,19 +346,25 @@ abstract class CoreHandlerInterface with CoreInterface {
   Future<Uint8List?> fetchSubscription(
     String url, {
     String userAgent = '',
+    Map<String, String> headers = const {},
     void Function(Map<String, List<String>> headers)? onHeaders,
   }) async {
     final data = await _invokeMethod<Map<String, dynamic>>(
       method: CoreMethod.fetchSubscription,
-      arguments: {'url': url, 'userAgent': userAgent},
+      arguments: {'url': url, 'userAgent': userAgent, 'headers': headers},
     );
     if (data == null) return null;
-    final headers = data['headers'];
-    if (headers is Map && onHeaders != null) {
+    final status = data['status'];
+    if (status is int && (status < 200 || status >= 300)) {
+      throw FormatException('Subscription HTTP $status');
+    }
+    final responseHeaders = data['headers'];
+    if (responseHeaders is Map && onHeaders != null) {
       onHeaders({
-        for (final entry in headers.entries)
+        for (final entry in responseHeaders.entries)
           '${entry.key}': [
-            for (final value in (entry.value is List ? entry.value as List : [entry.value]))
+            for (final value
+                in (entry.value is List ? entry.value as List : [entry.value]))
               '$value',
           ],
       });
@@ -422,10 +436,13 @@ abstract class CoreHandlerInterface with CoreInterface {
   }
 
   @override
-  Future<String> buildProfile(SetupBase base) async {
+  Future<String> buildProfile(SetupBase base, {int? autoPingInterval}) async {
     final result = await _invokeMethod<String>(
       method: CoreMethod.buildProfile,
-      arguments: base.toJson(),
+      arguments: {
+        ...base.toJson(),
+        if (autoPingInterval != null) 'auto-ping-interval': autoPingInterval,
+      },
     );
     if (result == null || result.isEmpty) {
       throw const CoreMethodException(
@@ -705,6 +722,47 @@ abstract class CoreHandlerInterface with CoreInterface {
   }
 
   @override
+  Future<bool> forceNativeUrlTest({void Function()? onSent}) async {
+    final completed = await _invokeMethod<bool>(
+      method: CoreMethod.forceNativeUrlTest,
+      timeout: const Duration(seconds: 30),
+      onSent: onSent,
+    );
+    if (completed == null) {
+      throw const CoreMethodException(
+        code: 'no_response',
+        message: 'Core did not complete the native URLTest',
+      );
+    }
+    return completed;
+  }
+
+  @override
+  Future<ForceNativeUrlTestGroupResult> forceNativeUrlTestGroup(
+    String groupName,
+  ) async {
+    final data = await _invokeMethod<Map<String, dynamic>>(
+      method: CoreMethod.forceNativeUrlTest,
+      arguments: {'group-name': groupName},
+      timeout: const Duration(seconds: 15),
+    );
+    if (data == null) {
+      throw const CoreMethodException(
+        code: 'no_response',
+        message: 'Core did not complete the scoped native URLTest',
+      );
+    }
+    final result = ForceNativeUrlTestGroupResult.fromJson(data);
+    if (!result.measured) {
+      throw const CoreMethodException(
+        code: 'no_new_reading',
+        message: 'Core produced no fresh reading for the scoped native URLTest',
+      );
+    }
+    return result;
+  }
+
+  @override
   Future<OutboundIpResult?> outboundIp(OutboundIpParams params) async {
     final data = await _invokeMethod<Map<String, dynamic>>(
       method: CoreMethod.outboundIp,
@@ -745,5 +803,39 @@ abstract class CoreHandlerInterface with CoreInterface {
   @override
   Future<String> getCoreVersion() async {
     return await _invokeMethod<String>(method: CoreMethod.getCoreVersion) ?? '';
+  }
+}
+
+/// The answer of a scoped native URLTest: whether a fresh reading advanced the
+/// group's members, whether the group re-picked a different fastest member, and
+/// the pick before and after the re-measure. [measured] distinguishes "ran the
+/// check but nothing changed" from a silent no-op.
+class ForceNativeUrlTestGroupResult {
+  const ForceNativeUrlTestGroupResult({
+    required this.measured,
+    required this.repicked,
+    this.from = '',
+    this.to = '',
+  });
+
+  final bool measured;
+  final bool repicked;
+  final String from;
+  final String to;
+
+  factory ForceNativeUrlTestGroupResult.fromJson(Map<String, dynamic> json) {
+    final measured = json['measured'];
+    final repicked = json['repicked'];
+    if (measured is! bool || repicked is! bool) {
+      throw const FormatException(
+        'forceNativeUrlTest result missing a valid measured/repicked flag',
+      );
+    }
+    return ForceNativeUrlTestGroupResult(
+      measured: measured,
+      repicked: repicked,
+      from: json['from'] as String? ?? '',
+      to: json['to'] as String? ?? '',
+    );
   }
 }

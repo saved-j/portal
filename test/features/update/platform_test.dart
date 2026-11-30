@@ -1,6 +1,8 @@
 import 'dart:ffi';
 import 'dart:io';
 
+import '../../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/features/update/asset.dart';
 import 'package:fl_clash/features/update/identity.dart';
 import 'package:fl_clash/features/update/platform.dart';
@@ -117,14 +119,14 @@ void main() {
     late File image;
 
     setUp(() async {
-      root = await Directory.systemTemp.createTemp('flclashx_update_macos');
+      root = scratchTempDir('update_platform');
       bundle = '${root.path}/Applications/FlClashX.app';
       await Directory(bundle).create(recursive: true);
       image = File('${root.path}/cache/1/Portal.dmg');
       await image.create(recursive: true);
     });
 
-    tearDown(() => root.delete(recursive: true));
+    tearDown(() => trashDir(root));
 
     /// Plays hdiutil, ditto and the signature tools over the real folders;
     /// [signedPaths] names the bundles codesign vouches for.

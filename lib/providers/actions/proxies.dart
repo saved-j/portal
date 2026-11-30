@@ -14,6 +14,32 @@ class _DelayTestTarget {
 
 typedef _DelayTestBatch = ({List<Proxy> proxies, String? testUrl});
 
+/// The URLTest group a Portals page bolt must health-check natively: a URLTest
+/// filter, or a selector whose route resolves to one. Unlike the shade's
+/// [shadeUrlTestGroupOf], a pinned URLTest is still returned: the native check
+/// re-measures every member but never re-picks over the owner's manual pin (the
+/// core preserves it, reporting measured=true repicked=false). The shade keeps
+/// its own resolver that skips pinned groups, because the shade re-picks the
+/// fastest member and must not touch a pin.
+String? _nativeUrlTestGroupOf(
+  String groupName,
+  List<Group> groups,
+  Map<String, String> selectedMap,
+) {
+  final visited = <String>{};
+  var name = groupName;
+  while (name.isNotEmpty && visited.add(name)) {
+    final group = groups.getGroup(name);
+    if (group == null) return null;
+    if (group.type == GroupType.URLTest) return group.name;
+    if (group.type != GroupType.Selector) return null;
+    final next = group.getCurrentSelectedName(selectedMap[name] ?? '');
+    if (next.isEmpty) return null;
+    name = next;
+  }
+  return null;
+}
+
 /// The switches of one group still waiting on the Core.
 class _PendingPicks {
   _PendingPicks(this.confirmed);
@@ -188,7 +214,7 @@ class ProxiesAction extends _$ProxiesAction {
     final profileId = ref.read(currentProfileIdProvider);
     final pushes = ref.read(setupActionProvider.notifier).pushes;
     try {
-      final groups = await retry<List<Group>>(
+      final snapshot = await retry<({List<Group> groups, ProxiesData raw})>(
         task: () async {
           final sortType = ref.read(
             proxiesStyleSettingProvider.select((state) => state.sortType),
@@ -203,7 +229,7 @@ class ProxiesAction extends _$ProxiesAction {
           asked = selectedMap;
           settled = _settledChanges;
           try {
-            return await _core.getProxiesGroups(
+            return await _core.getProxiesGroupsWithRaw(
               selectedMap: selectedMap,
               sortType: sortType,
               delayMap: delayMap,
@@ -214,11 +240,15 @@ class ProxiesAction extends _$ProxiesAction {
               'updateGroups error: $e',
               logLevel: coreFailureLogLevel(e),
             );
-            return [];
+            return (
+              groups: const <Group>[],
+              raw: ProxiesData(all: const [], proxies: const {}),
+            );
           }
         },
-        retryIf: (res) => res.isEmpty,
+        retryIf: (res) => res.groups.isEmpty,
       );
+      final groups = snapshot.groups;
       // A later refresh, or the apply that follows a profile switch, has the
       // groups to show.
       if (refresh != _groupRefreshes ||
@@ -228,6 +258,7 @@ class ProxiesAction extends _$ProxiesAction {
       ref.read(groupsProvider.notifier).value = groups;
       if (profileId == ref.read(currentProfileIdProvider)) {
         _unfoldFirstGroupOf(profileId);
+        _rememberFallbacks(profileId, groups, snapshot.raw);
       }
       await _dropLostPins(
         groups,
@@ -244,6 +275,37 @@ class ProxiesAction extends _$ProxiesAction {
         'updateGroups failed: $e',
         logLevel: coreFailureLogLevel(e),
       );
+    }
+  }
+
+  /// Fills each filter's saved fallback, without touching any route.
+  ///
+  /// The fallback is derived from the SAME raw snapshot [updateGroups] just fetched — in its
+  /// ORIGINAL member order, before the name/latency sort the UI applies — so toggling the sort
+  /// or a delay never moves it, and no second core RPC can mix generations. It follows the
+  /// filter's first url-test member on every refresh: a reorder or a dropped member both move
+  /// it to the current first member, deterministically. It writes only the fallback slot,
+  /// never the picks and never the engine's selection, so a filter sitting on DIRECT stays on
+  /// DIRECT.
+  void _rememberFallbacks(int? profileId, List<Group> groups, ProxiesData raw) {
+    if (profileId == null ||
+        groups.isEmpty ||
+        profileId != ref.read(currentProfileIdProvider)) {
+      return;
+    }
+    var settings = ref.read(appSettingProvider);
+    var changed = false;
+    for (final group in groups) {
+      final fallback = portalFallbackForRaw(raw, group.name);
+      if (fallback == null) continue;
+      if (portalRuleFallbackFor(settings, profileId, group.name) == fallback) {
+        continue;
+      }
+      settings = withPortalRuleFallback(settings, profileId, group.name, fallback);
+      changed = true;
+    }
+    if (changed) {
+      ref.read(appSettingProvider.notifier).update((_) => settings);
     }
   }
 
@@ -644,6 +706,15 @@ class ProxiesAction extends _$ProxiesAction {
   }
 
   Future<void> delayTestGroups(List<Group> groups) async {
+    if (ref.read(patchClashConfigProvider).mode == Mode.rule) {
+      // Tray and hotkey requests name filters, not individual server dials.
+      // Each named filter enters Mihomo's shared native URLTest queue.
+      for (final group in groups) {
+        await delayTestPageGroup(group.name, matchSearch: false);
+      }
+      ref.read(sortNumProvider.notifier).add();
+      return;
+    }
     await _runDelayTests([
       for (final group in groups) (proxies: group.all, testUrl: group.testUrl),
     ]);
@@ -654,7 +725,8 @@ class ProxiesAction extends _$ProxiesAction {
     String groupName, {
     bool matchSearch = true,
   }) async {
-    final group = ref.read(groupsProvider).getGroup(groupName);
+    final groups = ref.read(groupsProvider);
+    final group = groups.getGroup(groupName);
     if (group == null) {
       return;
     }
@@ -663,6 +735,28 @@ class ProxiesAction extends _$ProxiesAction {
       return;
     }
     try {
+      // A URLTest filter, or a selector whose route resolves to a URLTest
+      // group, health-checks the group's members natively — every member, not
+      // just the ones the search filter leaves visible. A pinned URLTest is
+      // still measured this way; the core re-measures its members but leaves
+      // the owner's manual pin in place (measured=true, repicked=false).
+      final urlTestGroup = _nativeUrlTestGroupOf(
+        groupName,
+        groups,
+        ref.read(
+          currentProfileProvider.select((state) => state?.selectedMap ?? {}),
+        ),
+      );
+      if (urlTestGroup != null) {
+        await _forceNativeUrlTestGroup(urlTestGroup);
+        return;
+      }
+      // A normal selector is still a Mihomo group in Network mode. Its bolt
+      // measures that exact filter inside the core, never a Dart per-node sweep.
+      if (ref.read(patchClashConfigProvider).mode == Mode.rule) {
+        await _forceNativeUrlTestGroup(groupName);
+        return;
+      }
       final query = SearchQuery(
         matchSearch ? ref.read(queryProvider(QueryTag.proxies)) : '',
       );
@@ -675,22 +769,85 @@ class ProxiesAction extends _$ProxiesAction {
     }
   }
 
-  /// A node in several groups is tested once: targets are keyed by node and URL.
+  /// One press asks the engine once: the native Mihomo URLTest re-measures
+  /// every provider itself, so there is no per-node sweep — even when the
+  /// search filter or a hidden group leaves nothing visible. The simple/Xray
+  /// portal has no engine to answer it, so it keeps the per-node sweep, and
+  /// with no visible groups it is a no-op.
   Future<void> delayTestAllGroups() async {
     final testing = ref.read(delayTestingGroupsProvider.notifier);
     final groups = [
       for (final group in ref.read(visibleGroupsStateProvider).value)
         if (testing.start(group.name)) group,
     ];
-    if (groups.isEmpty) {
+    final simple = ref.read(patchClashConfigProvider).mode == Mode.global;
+    if (simple && groups.isEmpty) {
       return;
     }
     try {
-      await delayTestGroups(groups);
+      if (simple) {
+        await delayTestGroups(groups);
+        return;
+      }
+      await _forceNativeGlobalUrlTest();
     } finally {
       for (final group in groups) {
         testing.stop(group.name);
       }
+    }
+  }
+
+  /// The scoped native URLTest of one group: re-measure its members and let
+  /// the core re-pick the fastest. A missing fresh reading — whether the core
+  /// throws, or a partial/mock core answers measured=false — is surfaced as a
+  /// failure, never logged as a success; the search filter does not apply here.
+  Future<void> _forceNativeUrlTestGroup(String groupName) async {
+    try {
+      final result = await _core.forceNativeUrlTestGroup(groupName);
+      if (!result.measured) {
+        // Fail closed: a re-pick without a fresh reading is not a measurement.
+        dialogs.showNotifier(
+          currentAppLocalizations.delayFailed,
+          level: MessageLevel.error,
+        );
+        return;
+      }
+      commonPrint.log(
+        'URLTest group re-pick: $groupName '
+        '${result.from} -> ${result.to} (repicked=${result.repicked})',
+      );
+    } catch (error) {
+      commonPrint.log(
+        'URLTest group re-pick failed: $error',
+        logLevel: coreFailureLogLevel(error),
+      );
+      dialogs.showNotifier(
+        currentAppLocalizations.delayFailed,
+        level: MessageLevel.error,
+      );
+    }
+  }
+
+  /// The global native Mihomo URLTest: one call re-measures every provider.
+  /// A false answer or a missing acknowledgement is surfaced as a failure,
+  /// never a silent no-op.
+  Future<void> _forceNativeGlobalUrlTest() async {
+    try {
+      if (!await _core.forceNativeUrlTest()) {
+        dialogs.showNotifier(
+          currentAppLocalizations.delayFailed,
+          level: MessageLevel.error,
+        );
+      }
+    } catch (error) {
+      commonPrint.log(
+        'native URLTest failed: $error',
+        logLevel: coreFailureLogLevel(error),
+      );
+      dialogs.showNotifier(
+        currentAppLocalizations.delayFailed,
+        level: MessageLevel.error,
+      );
     }
   }
 
@@ -783,6 +940,7 @@ class ProxiesAction extends _$ProxiesAction {
         job.timeout,
       );
       if (delay != null && !job.cancelled) {
+        ref.read(portalRpcDelayReportsProvider.notifier).report(delay);
         setDelay(delay);
       }
       // Each test queued behind would wait out the same guard.

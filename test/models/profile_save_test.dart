@@ -7,6 +7,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/app_paths.dart';
+import '../helpers/scratch_temp.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -14,15 +15,11 @@ void main() {
   late Directory tempDir;
 
   setUpAll(() async {
-    tempDir = Directory.systemTemp.createTempSync('profile_save_test');
+    tempDir = scratchTempDir('profile_save_test');
     await useAppPaths(tempDir);
   });
 
-  tearDownAll(() {
-    try {
-      tempDir.deleteSync(recursive: true);
-    } catch (_) {}
-  });
+  tearDownAll(() => trashDir(tempDir));
 
   group('Profile.saveFile', () {
     // EditProfileView relies on this throwing rather than silently

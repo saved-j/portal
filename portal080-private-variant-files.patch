@@ -1,0 +1,194 @@
+diff --git a/lib/core/refresh_generation.dart b/lib/core/refresh_generation.dart
+index 92be05f..82c55ee 100644
+--- a/lib/core/refresh_generation.dart
++++ b/lib/core/refresh_generation.dart
+@@ -1,6 +1,8 @@
+ import 'dart:convert';
+ import 'dart:io';
+ 
++import 'profile_private_path.dart';
++
+ /// A pending directory is the recovery marker for a multi-file refresh.
+ /// Old members remain in the retained directory after commit or recovery.
+ class RefreshGeneration {
+@@ -18,7 +20,9 @@ class RefreshGeneration {
+ 
+   /// The three members the journal has always known.
+   static bool _isFixedMember(String main, String live) =>
+-      live == main || live == '$main.xray.txt' || live == '$main.endpoints.json';
++      live == main ||
++      live == '$main.xray.txt' ||
++      live == '$main.endpoints.json';
+ 
+   /// A flat variant member: `<main>.simple.<id>.txt` in the same directory as
+   /// [main]. The id token keeps it flat and free of traversal; a symlink at the
+@@ -56,6 +60,9 @@ class RefreshGeneration {
+     try {
+       if (await pending.exists()) throw StateError('Pending refresh recovery');
+       await preparing.create();
++      // Old profiles can contain live credentials. Protect the journal before
++      // making any backup copy, then verify each file's owner-only rights.
++      await secureProfilePrivatePath(preparing.path, directory: true);
+       final names = <String>[];
+       for (var i = 0; i < members.length; i++) {
+         final member = members[i];
+@@ -66,7 +73,9 @@ class RefreshGeneration {
+             !await File(member.staged).exists()) {
+           throw StateError('Duplicate or missing staged member');
+         }
+-        final stagedHandle = await File(member.staged).open(mode: FileMode.append);
++        final stagedHandle = await File(
++          member.staged,
++        ).open(mode: FileMode.append);
+         await stagedHandle.flush();
+         await stagedHandle.close();
+         names.add(member.live);
+@@ -79,7 +88,10 @@ class RefreshGeneration {
+           throw FileSystemException('Non-regular refresh member', member.live);
+         }
+         if (kind == FileSystemEntityType.file) {
+-          final backup = await File(member.live).copy('${preparing.path}/old.$i');
++          final backup = await File(
++            member.live,
++          ).copy('${preparing.path}/old.$i');
++          await secureProfilePrivatePath(backup.path, directory: false);
+           final handle = await backup.open(mode: FileMode.append);
+           await handle.flush();
+           await handle.close();
+@@ -138,6 +150,7 @@ class RefreshGeneration {
+       final old = File('${pending.path}/old.$i');
+       if (await old.exists()) {
+         final restore = await old.copy('${pending.path}/restore.$i');
++        await secureProfilePrivatePath(restore.path, directory: false);
+         await restore.rename(live.path);
+       }
+     }
+diff --git a/lib/models/profile.dart b/lib/models/profile.dart
+index df4ec93..60c3c81 100644
+--- a/lib/models/profile.dart
++++ b/lib/models/profile.dart
+@@ -12,6 +12,7 @@ import 'package:fl_clash/core/refresh_content.dart';
+ import 'package:fl_clash/core/refresh_generation.dart';
+ import 'package:fl_clash/core/profile_rollback.dart';
+ import 'package:fl_clash/core/profile_rollback_working.dart';
++import 'package:fl_clash/core/profile_private_path.dart';
+ import 'package:fl_clash/core/portal_feed.dart';
+ import 'package:fl_clash/core/subscription_formats.dart';
+ import 'package:fl_clash/core/xray_subscription.dart';
+@@ -562,7 +563,16 @@ extension ProfileExtension on Profile {
+     // generation together instead of leaving a mixed one.
+     final variantWrites = <_StagedVariant>[];
+     try {
++      await target.parent.create(recursive: true);
++      // Existing Windows service ACLs must be checked on the device before
++      // restricting live files. POSIX/Android profile files are app-private.
++      if (!Platform.isWindows) {
++        await secureProfilePrivatePath(target.parent.path, directory: true);
++      }
+       await staging.safeWriteAsBytes(bytes);
++      if (!Platform.isWindows) {
++        await secureProfilePrivatePath(staging.path, directory: false);
++      }
+       final message = await validate(staging.path, ageSecretKey);
+       if (message.isNotEmpty) {
+         throw MessageException(message);
+@@ -586,6 +596,10 @@ extension ProfileExtension on Profile {
+         if (!await live.exists() ||
+             !_sameBytes(await live.readAsBytes(), body)) {
+           final staged = File('${live.path}.$uniqueId.tmp');
++          await staged.create();
++          if (!Platform.isWindows) {
++            await secureProfilePrivatePath(staged.path, directory: false);
++          }
+           await staged.writeAsBytes(body, flush: true);
+           variantWrites.add(_StagedVariant(body, live, staged));
+         }
+@@ -605,7 +619,15 @@ extension ProfileExtension on Profile {
+             entry.key: entry.value.toJson(),
+         }),
+       );
+-      if (xrayChanged) await stagedXray.safeWriteAsBytes(newXray);
++      if (!Platform.isWindows) {
++        await secureProfilePrivatePath(stagedEndpoints.path, directory: false);
++      }
++      if (xrayChanged) {
++        await stagedXray.safeWriteAsBytes(newXray);
++        if (!Platform.isWindows) {
++          await secureProfilePrivatePath(stagedXray.path, directory: false);
++        }
++      }
+       if (isCurrent != null && !isCurrent()) {
+         throw const ProfileUpdateSupersededException();
+       }
+diff --git a/test/models/subscription_variants_test.dart b/test/models/subscription_variants_test.dart
+index 3b8e122..9e24e15 100644
+--- a/test/models/subscription_variants_test.dart
++++ b/test/models/subscription_variants_test.dart
+@@ -145,6 +145,67 @@ void main() {
+     },
+   );
+ 
++  test('new variant credentials are private on POSIX hosts', () async {
++    if (!Platform.isMacOS && !Platform.isLinux) return;
++    final fetch = _Fetcher(
++      simple: {
++        'Happ/2.9.1': _vless('a.example', 'A'),
++        'v2rayNG/1.8.5': _vless('b.example', 'B'),
++      },
++    );
++    final accepted = await profile().update(validate: _ok, fetch: fetch.call);
++    final main = await appPath.getProfilePath(accepted.id.toString());
++    final extra = accepted.subscriptionVariants.last;
++    final files = [
++      File(main),
++      File('$main.xray.txt'),
++      File('$main.simple.${extra.id}.txt'),
++    ];
++    expect(Directory(main).parent.statSync().mode & 0x1FF, 0x1C0);
++    for (final file in files) {
++      expect(file.statSync().mode & 0x1FF, 0x180, reason: file.path);
++    }
++  });
++
++  test('a refreshed variant backup journal remains private', () async {
++    if (!Platform.isMacOS && !Platform.isLinux) return;
++    final original = _Fetcher(
++      simple: {
++        'Happ/2.9.1': _vless('a.example', 'A'),
++        'v2rayNG/1.8.5': _vless('b.example', 'B'),
++      },
++    );
++    final accepted = await profile().update(
++      validate: _ok,
++      fetch: original.call,
++    );
++    final next = _Fetcher(
++      simple: {
++        'Happ/2.9.1': _vless('a.example', 'A2'),
++        'v2rayNG/1.8.5': _vless('b.example', 'B2'),
++      },
++    );
++    await accepted.update(validate: _ok, fetch: next.call);
++    final main = await appPath.getProfilePath(accepted.id.toString());
++    final retained =
++        Directory(main).parent
++            .listSync()
++            .whereType<Directory>()
++            .where((entry) => entry.path.startsWith('$main.refresh-retained-'))
++            .toList()
++          ..sort((a, b) => a.path.compareTo(b.path));
++    expect(retained, isNotEmpty);
++    final journal = retained.last;
++    expect(journal.statSync().mode & 0x1FF, 0x1C0);
++    final backups = journal.listSync().whereType<File>().where(
++      (file) => file.uri.pathSegments.last.startsWith('old.'),
++    );
++    expect(backups, isNotEmpty);
++    for (final backup in backups) {
++      expect(backup.statSync().mode & 0x1FF, 0x180);
++    }
++  });
++
+   test('refresh asks only the pinned agents and keeps every variant', () async {
+     final first = _Fetcher(
+       simple: {

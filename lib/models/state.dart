@@ -194,6 +194,32 @@ abstract class SharedState with _$SharedState {
     required String currentProfileName,
     required String stopText,
     @Default(true) bool showStopAction,
+    @Default('') String currentServer,
+    @Default('') String pingText,
+    /// The localized failure line the shade shows when its Test fails. Carried
+    /// from Dart because the native layer has no localizations of its own and
+    /// must never surface a raw RPC reason that may embed a test URL or secret
+    /// (R-074).
+    @Default('') String pingFailedText,
+    @Default(false) bool showPing,
+    @Default([]) List<String> pingServers,
+    /// The URLTest group whose members the shade's Test re-picks, when the
+    /// selected filter's route resolves through one; '' otherwise.
+    @Default('') String pingGroup,
+    /// True in the simple portal (global mode): the shade's button cycles the
+    /// xray node instead of pinging. Carried explicitly so the native layer
+    /// never infers the action from an empty ping target (R-074).
+    @Default(false) bool nextAction,
+    /// True when the selected filter has no flag of its own: the shade draws the generic
+    /// filter icon instead of a leading flag or a bare first letter (R-075).
+    @Default(false) bool showFilterIcon,
+    /// The selected filter's own icon, resolved to a bounded PNG data URI the
+    /// native shade decodes directly, or '' when the filter has none or the
+    /// icon cannot be resolved (R-075).
+    @Default('') String filterIcon,
+    @Default('') String latency,
+    @Default('') String detail,
+    @Default('') String stats,
   }) = _SharedState;
 
   factory SharedState.fromJson(Map<String, Object?> json) =>

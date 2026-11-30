@@ -7,14 +7,17 @@ import 'package:test/test.dart';
 
 class _SilentCore extends CoreHandlerInterface {
   final invoked = <CoreMethod>[];
+  final sentArguments = <Object?>[];
 
   @override
   Future<T?> invokeMethod<T>({
     required CoreMethod method,
     Object? arguments,
     Duration? timeout,
+    void Function()? onSent,
   }) async {
     invoked.add(method);
+    sentArguments.add(arguments);
     return null;
   }
 
@@ -101,6 +104,98 @@ void main() {
     );
   });
 
+  test(
+    'a missing reply to a native URLTest is an error, not a timeout result',
+    () {
+      expect(
+        core.forceNativeUrlTest(),
+        throwsA(
+          isA<CoreMethodException>().having(
+            (error) => error.code,
+            'code',
+            'no_response',
+          ),
+        ),
+      );
+      expect(core.invoked, [CoreMethod.forceNativeUrlTest]);
+    },
+  );
+
+  test('a scoped native URLTest names its group and is not a silent success', () {
+    expect(
+      core.forceNativeUrlTestGroup('Auto'),
+      throwsA(
+        isA<CoreMethodException>().having(
+          (error) => error.code,
+          'code',
+          'no_response',
+        ),
+      ),
+    );
+    expect(core.invoked, [CoreMethod.forceNativeUrlTest]);
+    expect(core.sentArguments, [
+      {'group-name': 'Auto'},
+    ]);
+  });
+
+  test('a scoped native URLTest answer is typed, malformed results are rejected', () {
+    final ok = ForceNativeUrlTestGroupResult.fromJson({
+      'measured': true,
+      'repicked': true,
+      'from': 'node-a',
+      'to': 'node-b',
+    });
+    expect(ok.measured, isTrue);
+    expect(ok.repicked, isTrue);
+    expect(ok.from, 'node-a');
+    expect(ok.to, 'node-b');
+
+    // A measured=false answer is parseable but is a no-new-reading failure the
+    // caller must surface, never a success.
+    final unmeasured = ForceNativeUrlTestGroupResult.fromJson(
+      const <String, dynamic>{'measured': false, 'repicked': false},
+    );
+    expect(unmeasured.measured, isFalse);
+    expect(unmeasured.repicked, isFalse);
+
+    // A missing or non-boolean measured/repicked flag is a malformed answer,
+    // never a silent success.
+    for (final malformed in const [
+      <String, dynamic>{}, // neither flag
+      <String, dynamic>{'repicked': true}, // missing measured
+      <String, dynamic>{'measured': true}, // missing repicked
+      <String, dynamic>{'measured': 'yes', 'repicked': true}, // wrong measured
+      <String, dynamic>{'measured': true, 'repicked': 'yes'}, // wrong repicked
+    ]) {
+      expect(
+        () => ForceNativeUrlTestGroupResult.fromJson(malformed),
+        throwsA(isA<FormatException>()),
+      );
+    }
+  });
+
+  test('a pinned scoped URLTest answer measures without re-picking, never errors', () async {
+    // Measured=true, Repicked=false is the pinned group's honest answer: the
+    // members were re-measured but the owner's pin was preserved. The interface
+    // must surface it as a plain result (no no_new_reading error, no changeProxy
+    // on the shade path) instead of treating "unchanged" as a failure.
+    final core = _AnsweringValueCore(<String, dynamic>{
+      'measured': true,
+      'repicked': false,
+      'from': 'node-a',
+      'to': 'node-a',
+    });
+    final result = await core.forceNativeUrlTestGroup('Auto');
+    expect(result.measured, isTrue);
+    expect(result.repicked, isFalse);
+    expect(result.from, 'node-a');
+    expect(result.to, 'node-a');
+    expect(core.invoked, [CoreMethod.forceNativeUrlTest]);
+    expect(core.sentArguments, [
+      {'group-name': 'Auto'},
+    ]);
+  });
+
   test('an answered call still returns the core message verbatim', () async {
     final core = _AnsweringCore('nameserver is empty');
     expect(await core.setupConfig(_setupParams), 'nameserver is empty');
@@ -145,6 +240,7 @@ class _DisconnectedCore extends _SilentCore {
     required CoreMethod method,
     Object? arguments,
     Duration? timeout,
+    void Function()? onSent,
   }) async {
     invoked.add(method);
     throw const CoreMethodException(
@@ -164,7 +260,26 @@ class _AnsweringCore extends _SilentCore {
     required CoreMethod method,
     Object? arguments,
     Duration? timeout,
+    void Function()? onSent,
   }) async {
     return message as T;
+  }
+}
+
+class _AnsweringValueCore extends _SilentCore {
+  _AnsweringValueCore(this.value);
+
+  final Object? value;
+
+  @override
+  Future<T?> invokeMethod<T>({
+    required CoreMethod method,
+    Object? arguments,
+    Duration? timeout,
+    void Function()? onSent,
+  }) async {
+    invoked.add(method);
+    sentArguments.add(arguments);
+    return value as T?;
   }
 }

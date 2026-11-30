@@ -1,0 +1,867 @@
+import 'package:fl_clash/common/app_ports.dart';
+import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/plugins/xray.dart' show PortalCoreResult;
+import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/segmented_control.dart';
+import 'package:fl_clash/views/dashboard/portal_controls.dart';
+import 'package:fl_clash/views/navigation.dart';
+import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/test_app.dart';
+import '../../helpers/test_profiles.dart';
+
+const Profile _profile = Profile(
+  id: 1,
+  type: ProfileType.url,
+  url: 'https://example.invalid/mode-control',
+  label: 'Mode control',
+  autoUpdateDuration: Duration.zero,
+);
+
+Group _group() => const Group(
+  type: GroupType.Selector,
+  name: 'PORTAL',
+  hidden: false,
+  all: [Proxy(name: 'Server', type: 'ss')],
+);
+
+/// Answers a mode switch the way the real setup action does, but without a core:
+/// the mode is the only thing this test needs to see move.
+class _RecordingSetupAction extends SetupAction {
+  int picks = 0;
+
+  @override
+  Future<PortalCoreResult> pickMode(Mode mode, {bool ask = true}) async {
+    picks++;
+    ref
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: mode));
+    return const PortalCoreResult.ok();
+  }
+
+  @override
+  Future<bool> applyProfile({
+    bool silence = false,
+    bool force = false,
+    Future<void> Function()? preloadInvoke,
+  }) async => true;
+
+  @override
+  Future<bool> setRunning(bool running, {bool initialize = false}) async =>
+      true;
+}
+
+ProviderContainer _container({
+  required Mode mode,
+  required bool engineAvailable,
+  required bool xrayAvailable,
+}) {
+  final container = ProviderContainer(
+    overrides: [
+      profilesProvider.overrideWith(() => TestProfiles(const [_profile])),
+      currentProfileIdProvider.overrideWithBuild((_, _) => 1),
+      setupActionProvider.overrideWith(_RecordingSetupAction.new),
+      portalAvailabilityProvider.overrideWith(
+        (ref) => (
+          engine: (
+            available: engineAvailable,
+            strikes: const FeedStrikes(),
+            reason: engineAvailable ? '' : 'portal-format-invalid',
+          ),
+          xray: (
+            available: xrayAvailable,
+            strikes: const FeedStrikes(),
+            reason: xrayAvailable ? '' : 'portal-format-invalid',
+          ),
+        ),
+      ),
+    ],
+  );
+  addTearDown(container.dispose);
+  globalState.container = container;
+  container
+      .read(patchClashConfigProvider.notifier)
+      .update((state) => state.copyWith(mode: mode));
+  container
+      .read(appSettingProvider.notifier)
+      .update(
+        (state) => state.copyWith(
+          portalPingRulesEnabled: false,
+          portalPingXrayEnabled: false,
+        ),
+      );
+  return container;
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  ProviderContainer container, {
+  Size size = const Size(450, 900),
+  double textScale = 1,
+  EdgeInsets padding = EdgeInsets.zero,
+  Locale locale = const Locale('en'),
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: TestApp(
+        locale: locale,
+        child: Scaffold(
+          body: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(textScale)),
+              child: Padding(padding: padding, child: const PortalModeSwitch()),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+}
+
+/// Mark's Motorola: the phone width this control has to hold on.
+const Size _motorola = Size(458, 900);
+
+/// A narrow phone at the other end of the range.
+const Size _narrow = Size(320, 900);
+
+/// The dashboard's own side inset on those phones.
+const EdgeInsets _phoneInset = EdgeInsets.symmetric(horizontal: 16);
+
+/// The width one rendered label asks for, measured from the paragraph itself
+/// so the test reads the type size and text scale the label actually drew.
+double _labelLineWidth(WidgetTester tester, String label) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find.text(label).first,
+  );
+  return paragraph.getMaxIntrinsicWidth(double.infinity);
+}
+
+/// What the selector has to be wide enough to hold: two equal segments, each
+/// as wide as the wider label, plus the segmented control's own 4-pixel
+/// padding on each side.
+double _selectorContentWidth(WidgetTester tester, List<String> labels) {
+  var widest = 0.0;
+  for (final label in labels) {
+    final width = _labelLineWidth(tester, label);
+    if (width > widest) widest = width;
+  }
+  return widest * 2 + 8;
+}
+
+void main() {
+  testWidgets('mode control is the access segmented control, not a switch', (
+    tester,
+  ) async {
+    final container = _container(
+      mode: Mode.global,
+      engineAvailable: true,
+      xrayAvailable: true,
+    );
+    await _pump(tester, container);
+
+    expect(find.byType(SegmentedControl<bool>), findsOneWidget);
+    expect(find.text('Simple\nmode'), findsOneWidget);
+    expect(find.text('Portal\nnetwork'), findsOneWidget);
+    expect(
+      find.byType(Switch),
+      findsNothing,
+      reason: 'The green power switch must be gone from the mode control.',
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('the same segmented control holds at desktop and mobile widths', (
+    tester,
+  ) async {
+    for (final size in const [Size(450, 900), Size(1280, 800)]) {
+      final container = _container(
+        mode: Mode.rule,
+        engineAvailable: true,
+        xrayAvailable: true,
+      );
+      await _pump(tester, container, size: size);
+
+      expect(find.byType(SegmentedControl<bool>), findsOneWidget);
+      expect(find.text('Simple\nmode'), findsOneWidget);
+      expect(find.text('Portal\nnetwork'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Width: $size');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+  });
+
+  testWidgets('the selector hugs its labels instead of a fixed 360 width', (
+    tester,
+  ) async {
+    final container = _container(
+      mode: Mode.rule,
+      engineAvailable: true,
+      xrayAvailable: true,
+    );
+    await _pump(tester, container, size: const Size(800, 800));
+
+    final control = find.byType(SegmentedControl<bool>);
+    final width = tester.getSize(control).width;
+    // The old fixed 360-pixel cap is gone: the control sizes to its two labels.
+    expect(
+      width,
+      isNot(closeTo(360, 1.0)),
+      reason: 'the mode selector must not be a fixed 360-pixel expansion',
+    );
+    // And it does not stretch to fill the ~700 px the row leaves for it.
+    expect(width, lessThan(500));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('each label wraps to two lines at 3x text scale', (tester) async {
+    final container = _container(
+      mode: Mode.rule,
+      engineAvailable: true,
+      xrayAvailable: true,
+    );
+    await _pump(tester, container, size: const Size(800, 800), textScale: 3);
+
+    final portal = tester.widget<Text>(find.text('Portal\nnetwork').first);
+    final simple = tester.widget<Text>(find.text('Simple\nmode').first);
+    expect(portal.maxLines, 2);
+    expect(portal.softWrap, isTrue);
+    expect(simple.maxLines, 2);
+
+    // Two wrapped lines grow the control instead of cropping the second line.
+    final height = tester.getSize(find.byType(SegmentedControl<bool>)).height;
+    expect(height, greaterThan(44));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets(
+    'mode actions remain pinned to the right inside the phone inset',
+    (tester) async {
+      final container = _container(
+        mode: Mode.rule,
+        engineAvailable: true,
+        xrayAvailable: true,
+      );
+      const size = Size(458, 900);
+      const inset = 16.0;
+      await _pump(
+        tester,
+        container,
+        size: size,
+        padding: const EdgeInsets.symmetric(horizontal: inset),
+      );
+      final bolt = tester.getRect(
+        find.byKey(tutorialKeys[TutorialTarget.autoPing]!),
+      );
+      expect(
+        bolt.right,
+        closeTo(size.width - inset, 2),
+        reason: 'Globe stays left; sorting and bolt stay pinned right',
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets(
+    'mode captions keep their words but break into two smaller lines',
+    (tester) async {
+      final container = _container(
+        mode: Mode.rule,
+        engineAvailable: true,
+        xrayAvailable: true,
+      );
+      await _pump(
+        tester,
+        container,
+        size: const Size(458, 900),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+      );
+      for (final label in const ['Simple\nmode', 'Portal\nnetwork']) {
+        final caption = find.text(label);
+        expect(caption, findsOneWidget);
+        final style = tester.widget<AnimatedDefaultTextStyle>(
+          find
+              .ancestor(
+                of: caption,
+                matching: find.byType(AnimatedDefaultTextStyle),
+              )
+              .first,
+        );
+        expect(style.style.fontSize, lessThan(15));
+        final paragraph = tester.renderObject<RenderParagraph>(caption);
+        expect(paragraph.didExceedMaxLines, isFalse);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets('both mode labels fit at 1x, 2x and 3x on phone widths', (
+    tester,
+  ) async {
+    for (final size in const [_narrow, _motorola]) {
+      for (final scale in const [1.0, 2.0, 3.0]) {
+        final container = _container(
+          mode: Mode.rule,
+          engineAvailable: true,
+          xrayAvailable: true,
+        );
+        await _pump(
+          tester,
+          container,
+          size: size,
+          padding: _phoneInset,
+          textScale: scale,
+        );
+        for (final label in const ['Simple\nmode', 'Portal\nnetwork']) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.text(label).first,
+          );
+          expect(
+            paragraph.didExceedMaxLines,
+            isFalse,
+            reason: '$label is clipped at width ${size.width} scale $scale',
+          );
+        }
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'width ${size.width} scale $scale',
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+    }
+  });
+
+  testWidgets(
+    'the globe sits against the selector and sorting with the bolt stay right',
+    (tester) async {
+      for (final scale in const [1.0, 3.0]) {
+        final container = _container(
+          mode: Mode.rule,
+          engineAvailable: true,
+          xrayAvailable: true,
+        );
+        await _pump(
+          tester,
+          container,
+          size: _motorola,
+          padding: _phoneInset,
+          textScale: scale,
+        );
+
+        final selector = tester.getRect(find.byType(SegmentedControl<bool>));
+        final globe = tester.getRect(
+          find.byKey(tutorialKeys[TutorialTarget.modeLabel]!),
+        );
+        final sort = tester.getRect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is IconButton &&
+                widget.key == null &&
+                widget.tooltip != null,
+          ),
+        );
+        final bolt = tester.getRect(
+          find.byKey(tutorialKeys[TutorialTarget.autoPing]!),
+        );
+
+        expect(
+          selector.left,
+          closeTo(_phoneInset.left, 1),
+          reason: 'scale $scale: the selector starts at the inset',
+        );
+        expect(
+          globe.left - selector.right,
+          inInclusiveRange(0, 12),
+          reason: 'scale $scale: the globe belongs against the selector',
+        );
+        expect(
+          sort.left,
+          greaterThanOrEqualTo(globe.right),
+          reason: 'scale $scale: sorting stays right of the globe',
+        );
+        expect(
+          bolt.right,
+          closeTo(_motorola.width - _phoneInset.right, 1),
+          reason: 'scale $scale: the bolt keeps the row edge',
+        );
+        expect(
+          sort.right,
+          lessThanOrEqualTo(bolt.left + 0.5),
+          reason: 'scale $scale: sorting is the control before the bolt',
+        );
+        expect(tester.takeException(), isNull, reason: 'scale $scale');
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+    },
+  );
+
+  testWidgets('the Russian labels fit at every text scale', (tester) async {
+    for (final scale in const [1.0, 2.0, 3.0]) {
+      final container = _container(
+        mode: Mode.rule,
+        engineAvailable: true,
+        xrayAvailable: true,
+      );
+      await _pump(
+        tester,
+        container,
+        size: _motorola,
+        padding: _phoneInset,
+        textScale: scale,
+        locale: const Locale('ru'),
+      );
+      for (final label in const ['Простой\nрежим', 'Сеть\nпорталов']) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(label).first,
+        );
+        expect(
+          paragraph.didExceedMaxLines,
+          isFalse,
+          reason: '$label is clipped at scale $scale',
+        );
+      }
+      expect(tester.takeException(), isNull, reason: 'scale $scale');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+  });
+
+  testWidgets('the globe shortcut exists only in Portal network', (
+    tester,
+  ) async {
+    final container = _container(
+      mode: Mode.global,
+      engineAvailable: true,
+      xrayAvailable: true,
+    );
+    await _pump(tester, container);
+    expect(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!), findsNothing);
+
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    await tester.pump();
+    expect(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('an unavailable Portal network refuses instead of moving', (
+    tester,
+  ) async {
+    final container = _container(
+      mode: Mode.global,
+      engineAvailable: false,
+      xrayAvailable: true,
+    );
+    await _pump(tester, container);
+
+    await tester.tap(find.text('Portal\nnetwork'));
+    await tester.pump();
+
+    expect(container.read(patchClashConfigProvider).mode, Mode.global);
+    expect(
+      (container.read(setupActionProvider.notifier) as _RecordingSetupAction)
+          .picks,
+      0,
+    );
+    expect(find.byType(SegmentedControl<bool>), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('an available Portal network still switches directly', (
+    tester,
+  ) async {
+    final container = _container(
+      mode: Mode.global,
+      engineAvailable: true,
+      xrayAvailable: true,
+    );
+    await _pump(tester, container);
+
+    await tester.tap(find.text('Portal\nnetwork'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+    expect(
+      (container.read(setupActionProvider.notifier) as _RecordingSetupAction)
+          .picks,
+      1,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('the segmented switch still fires the tutorial mode event', (
+    tester,
+  ) async {
+    final container = _container(
+      mode: Mode.global,
+      engineAvailable: true,
+      xrayAvailable: true,
+    );
+    TutorialBus.last.value = null;
+    addTearDown(() => TutorialBus.last.value = null);
+    await _pump(tester, container);
+
+    await tester.tap(find.text('Portal\nnetwork'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+    expect(
+      TutorialBus.last.value,
+      TutorialEvent.modeChanged,
+      reason: 'The tour completes its first step on this exact event.',
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  test(
+    'Portals leaves navigation in Simple and the screen returns to Dashboard',
+    () {
+      navigationPort = navigation;
+      addTearDown(() => navigationPort = null);
+      final container = ProviderContainer(
+        overrides: [
+          initProvider.overrideWithBuild((_, _) => true),
+          profilesProvider.overrideWith(() => TestProfiles(const [_profile])),
+          currentGroupsStateProvider.overrideWithValue(
+            GroupsState(value: [_group()]),
+          ),
+          viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
+        ],
+      );
+      addTearDown(container.dispose);
+      globalState.container = container;
+      container.listen(currentNavigationItemsStateProvider, (_, _) {});
+      container.listen(shownPageLabelProvider, (_, _) {});
+
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.rule));
+      List<PageLabel> labels() => container
+          .read(currentNavigationItemsStateProvider)
+          .value
+          .map((item) => item.label)
+          .toList();
+      expect(labels(), contains(PageLabel.proxies));
+      container
+          .read(currentPageLabelProvider.notifier)
+          .toPage(PageLabel.proxies);
+      expect(container.read(shownPageLabelProvider), PageLabel.proxies);
+
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.global));
+      expect(labels(), isNot(contains(PageLabel.proxies)));
+      expect(
+        container.read(shownPageLabelProvider),
+        PageLabel.dashboard,
+        reason:
+            'A hidden destination must not leave the owner on a blank page.',
+      );
+
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.rule));
+      expect(labels(), contains(PageLabel.proxies));
+    },
+  );
+
+  testWidgets('each rendered mode line clears both rounded cell edges', (
+    tester,
+  ) async {
+    for (final (locale, labels) in [
+      (const Locale('en'), const ['Simple\nmode', 'Portal\nnetwork']),
+      (const Locale('ru'), const ['Простой\nрежим', 'Сеть\nпорталов']),
+    ]) {
+      final container = _container(
+        mode: Mode.rule,
+        engineAvailable: true,
+        xrayAvailable: true,
+      );
+      await _pump(
+        tester,
+        container,
+        size: _motorola,
+        padding: _phoneInset,
+        locale: locale,
+      );
+      final selector = tester.getRect(find.byType(SegmentedControl<bool>));
+      final cellWidth = (selector.width - 8) / 2;
+      for (var index = 0; index < labels.length; index++) {
+        final label = labels[index];
+        final finder = find.text(label).first;
+        final paragraph = tester.renderObject<RenderParagraph>(finder);
+        final boxes = paragraph.getBoxesForSelection(
+          TextSelection(baseOffset: 0, extentOffset: label.length),
+        );
+        expect(boxes, isNotEmpty);
+        final origin = tester.getTopLeft(finder);
+        final glyphLeft =
+            origin.dx +
+            boxes.map((box) => box.left).reduce((a, b) => a < b ? a : b);
+        final glyphRight =
+            origin.dx +
+            boxes.map((box) => box.right).reduce((a, b) => a > b ? a : b);
+        final cellLeft = selector.left + 4 + cellWidth * index;
+        final cellRight = cellLeft + cellWidth;
+        expect(
+          glyphLeft - cellLeft,
+          greaterThanOrEqualTo(11),
+          reason: '$locale / $label: left side of the pill crowds the text',
+        );
+        expect(
+          cellRight - glyphRight,
+          greaterThanOrEqualTo(11),
+          reason: '$locale / $label: right side of the pill crowds the text',
+        );
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+  });
+
+  testWidgets(
+    'RU mode selector clears its words without shrinking the normal font',
+    (tester) async {
+      final container = _container(
+        mode: Mode.rule,
+        engineAvailable: true,
+        xrayAvailable: true,
+      );
+      await _pump(
+        tester,
+        container,
+        size: _motorola,
+        padding: _phoneInset,
+        locale: const Locale('ru'),
+      );
+
+      const labels = ['Простой\nрежим', 'Сеть\nпорталов'];
+
+      // The row offers a hard ceiling after the globe, sorting and the bolt;
+      // the labels plus rounded-cap clearance should fit inside that ceiling.
+      const gap = 4.0;
+      final available =
+          _motorola.width -
+          _phoneInset.left -
+          _phoneInset.right -
+          3 * kMinInteractiveDimension -
+          gap;
+      final selector = tester.getRect(find.byType(SegmentedControl<bool>));
+      expect(
+        selector.width,
+        closeTo(
+          (_selectorContentWidth(tester, labels) + 4 * 11) * 1.25 > available
+              ? available
+              : (_selectorContentWidth(tester, labels) + 4 * 11) * 1.25,
+          1.0,
+        ),
+        reason:
+            'the selector uses the rendered lines plus comfort, capped by the row',
+      );
+      expect(selector.width, lessThanOrEqualTo(available));
+      expect(
+        selector.left,
+        closeTo(_phoneInset.left, 1.0),
+        reason: 'the selector keeps the left inset',
+      );
+
+      // Whole words at the normal size: not ellipsized, not shrunken.
+      for (final label in labels) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(label).first,
+        );
+        expect(paragraph.didExceedMaxLines, isFalse, reason: '$label clipped');
+        final style = tester.widget<AnimatedDefaultTextStyle>(
+          find
+              .ancestor(
+                of: find.text(label).first,
+                matching: find.byType(AnimatedDefaultTextStyle),
+              )
+              .first,
+        );
+        expect(
+          style.style.fontSize,
+          14,
+          reason: '$label must keep the normal font at 1x',
+        );
+      }
+
+      // The globe stays glued to the selector; sorting and the bolt stay put.
+      final globe = tester.getRect(
+        find.byKey(tutorialKeys[TutorialTarget.modeLabel]!),
+      );
+      final sort = tester.getRect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is IconButton &&
+              widget.key == null &&
+              widget.tooltip != null,
+        ),
+      );
+      final bolt = tester.getRect(
+        find.byKey(tutorialKeys[TutorialTarget.autoPing]!),
+      );
+      expect(
+        globe.left - selector.right,
+        closeTo(gap, 1.0),
+        reason: 'the globe belongs against the selector',
+      );
+      expect(
+        sort.left,
+        greaterThanOrEqualTo(globe.right),
+        reason: 'sorting stays right of the globe',
+      );
+      expect(
+        bolt.right,
+        closeTo(_motorola.width - _phoneInset.right, 1.0),
+        reason: 'the bolt keeps the row edge',
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets(
+    'the selector adds one quarter of comfort room after the rounded-cell insets',
+    (tester) async {
+      for (final scale in const [1.0, 2.0, 3.0]) {
+        final container = _container(
+          mode: Mode.rule,
+          engineAvailable: true,
+          xrayAvailable: true,
+        );
+        // The row is wide enough that measured glyphs plus corner clearance
+        // can grow by the owner's additional quarter without hitting its cap.
+        await _pump(
+          tester,
+          container,
+          size: const Size(1200, 800),
+          textScale: scale,
+        );
+
+        final width = tester.getSize(find.byType(SegmentedControl<bool>)).width;
+        final content = _selectorContentWidth(tester, const [
+          'Simple\nmode',
+          'Portal\nnetwork',
+        ]);
+        expect(
+          width,
+          greaterThanOrEqualTo(content - 0.5),
+          reason: 'scale $scale: narrower than the two labels it holds',
+        );
+        expect(
+          width,
+          closeTo((content + 4 * 11) * 1.25, 1.0),
+          reason: 'scale $scale: grow the legible selector by another quarter',
+        );
+        expect(
+          width,
+          isNot(closeTo(360, 1.0)),
+          reason: 'scale $scale: the selector is not a fixed 360-pixel width',
+        );
+        expect(tester.takeException(), isNull, reason: 'scale $scale');
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+    },
+  );
+
+  testWidgets('the two-line labels center their ink in the pill', (tester) async {
+    for (final (locale, labels) in [
+      (const Locale('en'), const ['Simple\nmode', 'Portal\nnetwork']),
+      (const Locale('ru'), const ['Простой\nрежим', 'Сеть\nпорталов']),
+    ]) {
+      for (final scale in const [1.0, 2.0, 3.0]) {
+        final container = _container(
+          mode: Mode.rule,
+          engineAvailable: true,
+          xrayAvailable: true,
+        );
+        await _pump(
+          tester,
+          container,
+          size: _motorola,
+          padding: _phoneInset,
+          textScale: scale,
+          locale: locale,
+        );
+        final selector = tester.getRect(find.byType(SegmentedControl<bool>));
+        for (final label in labels) {
+          final finder = find.text(label).first;
+          // A forced line height adds leading the platform draws below the
+          // glyphs, so a two-line label's ink sits toward the top of its pill.
+          // The label must keep the natural line height and let the Center
+          // above center the ink itself, on every platform.
+          final style = tester.widget<AnimatedDefaultTextStyle>(
+            find
+                .ancestor(
+                  of: finder,
+                  matching: find.byType(AnimatedDefaultTextStyle),
+                )
+                .first,
+          );
+          expect(
+            style.style.height,
+            isNull,
+            reason: '$locale / $label @ scale $scale: the label must not force '
+                'a line height, or its ink will not center on Android',
+          );
+
+          // The label's own box must sit centered in its pill cell; the forced
+          // height was what pushed the visible glyphs off that center.
+          final labelRect = tester.getRect(finder);
+          final cellTop = selector.top + 4;
+          final cellBottom = selector.bottom - 4;
+          expect(
+            labelRect.top - cellTop,
+            closeTo(cellBottom - labelRect.bottom, 1.5),
+            reason:
+                '$locale / $label @ scale $scale: the label box is not '
+                'vertically centered in its cell (top gap '
+                '${labelRect.top - cellTop}, bottom gap '
+                '${cellBottom - labelRect.bottom})',
+          );
+        }
+        expect(tester.takeException(), isNull, reason: '$locale scale $scale');
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+    }
+  });
+}

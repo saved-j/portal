@@ -1,0 +1,1698 @@
+diff --git a/lib/models/config.dart b/lib/models/config.dart
+index 68ec243..d2ebcc0 100644
+--- a/lib/models/config.dart
++++ b/lib/models/config.dart
+@@ -634,6 +634,7 @@ abstract class Config with _$Config {
+     int? networkProfileId,
+     int? simpleProfileId,
+     SimplePortalFormat? simpleProfileFormat,
++    String? simpleProfileVariantId,
+     @Default([]) List<HotKeyAction> hotKeyActions,
+     @JsonKey(fromJson: AppSettingProps.safeFromJson)
+     @Default(defaultAppSettingProps)
+diff --git a/lib/models/generated/config.freezed.dart b/lib/models/generated/config.freezed.dart
+index 276065b..6504837 100644
+--- a/lib/models/generated/config.freezed.dart
++++ b/lib/models/generated/config.freezed.dart
+@@ -3403,7 +3403,7 @@ $TextScaleCopyWith<$Res> get textScale {
+ /// @nodoc
+ mixin _$Config implements DiagnosticableTreeMixin {
+ 
+- int? get currentProfileId; int? get networkProfileId; int? get simpleProfileId; SimplePortalFormat? get simpleProfileFormat; List<HotKeyAction> get hotKeyActions;@JsonKey(fromJson: AppSettingProps.safeFromJson) AppSettingProps get appSettingProps; DAVProps? get davProps; NetworkProps get networkProps; VpnProps get vpnProps;@JsonKey(fromJson: ThemeProps.safeFromJson) ThemeProps get themeProps; ProxiesStyleProps get proxiesStyleProps;@JsonKey(name: 'windowGeometry') WindowProps get windowProps; PatchClashConfig get patchClashConfig; List<String> get excludeSSIDs;
++ int? get currentProfileId; int? get networkProfileId; int? get simpleProfileId; SimplePortalFormat? get simpleProfileFormat; String? get simpleProfileVariantId; List<HotKeyAction> get hotKeyActions;@JsonKey(fromJson: AppSettingProps.safeFromJson) AppSettingProps get appSettingProps; DAVProps? get davProps; NetworkProps get networkProps; VpnProps get vpnProps;@JsonKey(fromJson: ThemeProps.safeFromJson) ThemeProps get themeProps; ProxiesStyleProps get proxiesStyleProps;@JsonKey(name: 'windowGeometry') WindowProps get windowProps; PatchClashConfig get patchClashConfig; List<String> get excludeSSIDs;
+ /// Create a copy of Config
+ /// with the given fields replaced by the non-null parameter values.
+ @JsonKey(includeFromJson: false, includeToJson: false)
+@@ -3418,26 +3418,26 @@ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+   final _this = this as Config;
+   properties
+     ..add(DiagnosticsProperty('type', 'Config'))
+-    ..add(DiagnosticsProperty('currentProfileId', _this.currentProfileId))..add(DiagnosticsProperty('networkProfileId', _this.networkProfileId))..add(DiagnosticsProperty('simpleProfileId', _this.simpleProfileId))..add(DiagnosticsProperty('simpleProfileFormat', _this.simpleProfileFormat))..add(DiagnosticsProperty('hotKeyActions', _this.hotKeyActions))..add(DiagnosticsProperty('appSettingProps', _this.appSettingProps))..add(DiagnosticsProperty('davProps', _this.davProps))..add(DiagnosticsProperty('networkProps', _this.networkProps))..add(DiagnosticsProperty('vpnProps', _this.vpnProps))..add(DiagnosticsProperty('themeProps', _this.themeProps))..add(DiagnosticsProperty('proxiesStyleProps', _this.proxiesStyleProps))..add(DiagnosticsProperty('windowProps', _this.windowProps))..add(DiagnosticsProperty('patchClashConfig', _this.patchClashConfig))..add(DiagnosticsProperty('excludeSSIDs', _this.excludeSSIDs));
++    ..add(DiagnosticsProperty('currentProfileId', _this.currentProfileId))..add(DiagnosticsProperty('networkProfileId', _this.networkProfileId))..add(DiagnosticsProperty('simpleProfileId', _this.simpleProfileId))..add(DiagnosticsProperty('simpleProfileFormat', _this.simpleProfileFormat))..add(DiagnosticsProperty('simpleProfileVariantId', _this.simpleProfileVariantId))..add(DiagnosticsProperty('hotKeyActions', _this.hotKeyActions))..add(DiagnosticsProperty('appSettingProps', _this.appSettingProps))..add(DiagnosticsProperty('davProps', _this.davProps))..add(DiagnosticsProperty('networkProps', _this.networkProps))..add(DiagnosticsProperty('vpnProps', _this.vpnProps))..add(DiagnosticsProperty('themeProps', _this.themeProps))..add(DiagnosticsProperty('proxiesStyleProps', _this.proxiesStyleProps))..add(DiagnosticsProperty('windowProps', _this.windowProps))..add(DiagnosticsProperty('patchClashConfig', _this.patchClashConfig))..add(DiagnosticsProperty('excludeSSIDs', _this.excludeSSIDs));
+ }
+ 
+ @override
+ bool operator ==(Object other) {
+   final _this = this as Config;
+-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Config&&(identical(other.currentProfileId, _this.currentProfileId) || other.currentProfileId == _this.currentProfileId)&&(identical(other.networkProfileId, _this.networkProfileId) || other.networkProfileId == _this.networkProfileId)&&(identical(other.simpleProfileId, _this.simpleProfileId) || other.simpleProfileId == _this.simpleProfileId)&&(identical(other.simpleProfileFormat, _this.simpleProfileFormat) || other.simpleProfileFormat == _this.simpleProfileFormat)&&const DeepCollectionEquality().equals(other.hotKeyActions, _this.hotKeyActions)&&(identical(other.appSettingProps, _this.appSettingProps) || other.appSettingProps == _this.appSettingProps)&&(identical(other.davProps, _this.davProps) || other.davProps == _this.davProps)&&(identical(other.networkProps, _this.networkProps) || other.networkProps == _this.networkProps)&&(identical(other.vpnProps, _this.vpnProps) || other.vpnProps == _this.vpnProps)&&(identical(other.themeProps, _this.themeProps) || other.themeProps == _this.themeProps)&&(identical(other.proxiesStyleProps, _this.proxiesStyleProps) || other.proxiesStyleProps == _this.proxiesStyleProps)&&(identical(other.windowProps, _this.windowProps) || other.windowProps == _this.windowProps)&&(identical(other.patchClashConfig, _this.patchClashConfig) || other.patchClashConfig == _this.patchClashConfig)&&const DeepCollectionEquality().equals(other.excludeSSIDs, _this.excludeSSIDs));
++  return identical(this, other) || (other.runtimeType == runtimeType&&other is Config&&(identical(other.currentProfileId, _this.currentProfileId) || other.currentProfileId == _this.currentProfileId)&&(identical(other.networkProfileId, _this.networkProfileId) || other.networkProfileId == _this.networkProfileId)&&(identical(other.simpleProfileId, _this.simpleProfileId) || other.simpleProfileId == _this.simpleProfileId)&&(identical(other.simpleProfileFormat, _this.simpleProfileFormat) || other.simpleProfileFormat == _this.simpleProfileFormat)&&(identical(other.simpleProfileVariantId, _this.simpleProfileVariantId) || other.simpleProfileVariantId == _this.simpleProfileVariantId)&&const DeepCollectionEquality().equals(other.hotKeyActions, _this.hotKeyActions)&&(identical(other.appSettingProps, _this.appSettingProps) || other.appSettingProps == _this.appSettingProps)&&(identical(other.davProps, _this.davProps) || other.davProps == _this.davProps)&&(identical(other.networkProps, _this.networkProps) || other.networkProps == _this.networkProps)&&(identical(other.vpnProps, _this.vpnProps) || other.vpnProps == _this.vpnProps)&&(identical(other.themeProps, _this.themeProps) || other.themeProps == _this.themeProps)&&(identical(other.proxiesStyleProps, _this.proxiesStyleProps) || other.proxiesStyleProps == _this.proxiesStyleProps)&&(identical(other.windowProps, _this.windowProps) || other.windowProps == _this.windowProps)&&(identical(other.patchClashConfig, _this.patchClashConfig) || other.patchClashConfig == _this.patchClashConfig)&&const DeepCollectionEquality().equals(other.excludeSSIDs, _this.excludeSSIDs));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+   final _this = this as Config;
+-  return Object.hash(runtimeType,_this.currentProfileId,_this.networkProfileId,_this.simpleProfileId,_this.simpleProfileFormat,const DeepCollectionEquality().hash(_this.hotKeyActions),_this.appSettingProps,_this.davProps,_this.networkProps,_this.vpnProps,_this.themeProps,_this.proxiesStyleProps,_this.windowProps,_this.patchClashConfig,const DeepCollectionEquality().hash(_this.excludeSSIDs));
++  return Object.hash(runtimeType,_this.currentProfileId,_this.networkProfileId,_this.simpleProfileId,_this.simpleProfileFormat,_this.simpleProfileVariantId,const DeepCollectionEquality().hash(_this.hotKeyActions),_this.appSettingProps,_this.davProps,_this.networkProps,_this.vpnProps,_this.themeProps,_this.proxiesStyleProps,_this.windowProps,_this.patchClashConfig,const DeepCollectionEquality().hash(_this.excludeSSIDs));
+ }
+ 
+ @override
+ String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
+   final _this = this as Config;
+-  return 'Config(currentProfileId: ${_this.currentProfileId}, networkProfileId: ${_this.networkProfileId}, simpleProfileId: ${_this.simpleProfileId}, simpleProfileFormat: ${_this.simpleProfileFormat}, hotKeyActions: ${_this.hotKeyActions}, appSettingProps: ${_this.appSettingProps}, davProps: ${_this.davProps}, networkProps: ${_this.networkProps}, vpnProps: ${_this.vpnProps}, themeProps: ${_this.themeProps}, proxiesStyleProps: ${_this.proxiesStyleProps}, windowProps: ${_this.windowProps}, patchClashConfig: ${_this.patchClashConfig}, excludeSSIDs: ${_this.excludeSSIDs})';
++  return 'Config(currentProfileId: ${_this.currentProfileId}, networkProfileId: ${_this.networkProfileId}, simpleProfileId: ${_this.simpleProfileId}, simpleProfileFormat: ${_this.simpleProfileFormat}, simpleProfileVariantId: ${_this.simpleProfileVariantId}, hotKeyActions: ${_this.hotKeyActions}, appSettingProps: ${_this.appSettingProps}, davProps: ${_this.davProps}, networkProps: ${_this.networkProps}, vpnProps: ${_this.vpnProps}, themeProps: ${_this.themeProps}, proxiesStyleProps: ${_this.proxiesStyleProps}, windowProps: ${_this.windowProps}, patchClashConfig: ${_this.patchClashConfig}, excludeSSIDs: ${_this.excludeSSIDs})';
+ }
+ 
+ 
+@@ -3448,7 +3448,7 @@ abstract mixin class $ConfigCopyWith<$Res>  {
+   factory $ConfigCopyWith(Config value, $Res Function(Config) _then) = _$ConfigCopyWithImpl;
+ @useResult
+ $Res call({
+- int? currentProfileId, int? networkProfileId, int? simpleProfileId, SimplePortalFormat? simpleProfileFormat, List<HotKeyAction> hotKeyActions,@JsonKey(fromJson: AppSettingProps.safeFromJson) AppSettingProps appSettingProps, DAVProps? davProps, NetworkProps networkProps, VpnProps vpnProps,@JsonKey(fromJson: ThemeProps.safeFromJson) ThemeProps themeProps, ProxiesStyleProps proxiesStyleProps,@JsonKey(name: 'windowGeometry') WindowProps windowProps, PatchClashConfig patchClashConfig, List<String> excludeSSIDs
++ int? currentProfileId, int? networkProfileId, int? simpleProfileId, SimplePortalFormat? simpleProfileFormat, String? simpleProfileVariantId, List<HotKeyAction> hotKeyActions,@JsonKey(fromJson: AppSettingProps.safeFromJson) AppSettingProps appSettingProps, DAVProps? davProps, NetworkProps networkProps, VpnProps vpnProps,@JsonKey(fromJson: ThemeProps.safeFromJson) ThemeProps themeProps, ProxiesStyleProps proxiesStyleProps,@JsonKey(name: 'windowGeometry') WindowProps windowProps, PatchClashConfig patchClashConfig, List<String> excludeSSIDs
+ });
+ 
+ 
+@@ -3465,13 +3465,14 @@ class _$ConfigCopyWithImpl<$Res>
+ 
+ /// Create a copy of Config
+ /// with the given fields replaced by the non-null parameter values.
+-@pragma('vm:prefer-inline') @override $Res call({Object? currentProfileId = freezed,Object? networkProfileId = freezed,Object? simpleProfileId = freezed,Object? simpleProfileFormat = freezed,Object? hotKeyActions = null,Object? appSettingProps = null,Object? davProps = freezed,Object? networkProps = null,Object? vpnProps = null,Object? themeProps = null,Object? proxiesStyleProps = null,Object? windowProps = null,Object? patchClashConfig = null,Object? excludeSSIDs = null,}) {
++@pragma('vm:prefer-inline') @override $Res call({Object? currentProfileId = freezed,Object? networkProfileId = freezed,Object? simpleProfileId = freezed,Object? simpleProfileFormat = freezed,Object? simpleProfileVariantId = freezed,Object? hotKeyActions = null,Object? appSettingProps = null,Object? davProps = freezed,Object? networkProps = null,Object? vpnProps = null,Object? themeProps = null,Object? proxiesStyleProps = null,Object? windowProps = null,Object? patchClashConfig = null,Object? excludeSSIDs = null,}) {
+   return _then(Config(
+ currentProfileId: freezed == currentProfileId ? _self.currentProfileId : currentProfileId // ignore: cast_nullable_to_non_nullable
+ as int?,networkProfileId: freezed == networkProfileId ? _self.networkProfileId : networkProfileId // ignore: cast_nullable_to_non_nullable
+ as int?,simpleProfileId: freezed == simpleProfileId ? _self.simpleProfileId : simpleProfileId // ignore: cast_nullable_to_non_nullable
+ as int?,simpleProfileFormat: freezed == simpleProfileFormat ? _self.simpleProfileFormat : simpleProfileFormat // ignore: cast_nullable_to_non_nullable
+-as SimplePortalFormat?,hotKeyActions: null == hotKeyActions ? _self.hotKeyActions : hotKeyActions // ignore: cast_nullable_to_non_nullable
++as SimplePortalFormat?,simpleProfileVariantId: freezed == simpleProfileVariantId ? _self.simpleProfileVariantId : simpleProfileVariantId // ignore: cast_nullable_to_non_nullable
++as String?,hotKeyActions: null == hotKeyActions ? _self.hotKeyActions : hotKeyActions // ignore: cast_nullable_to_non_nullable
+ as List<HotKeyAction>,appSettingProps: null == appSettingProps ? _self.appSettingProps : appSettingProps // ignore: cast_nullable_to_non_nullable
+ as AppSettingProps,davProps: freezed == davProps ? _self.davProps : davProps // ignore: cast_nullable_to_non_nullable
+ as DAVProps?,networkProps: null == networkProps ? _self.networkProps : networkProps // ignore: cast_nullable_to_non_nullable
+@@ -3641,10 +3642,10 @@ return $default(_that);case _:
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? currentProfileId,  int? networkProfileId,  int? simpleProfileId,  SimplePortalFormat? simpleProfileFormat,  List<HotKeyAction> hotKeyActions, @JsonKey(fromJson: AppSettingProps.safeFromJson)  AppSettingProps appSettingProps,  DAVProps? davProps,  NetworkProps networkProps,  VpnProps vpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson)  ThemeProps themeProps,  ProxiesStyleProps proxiesStyleProps, @JsonKey(name: 'windowGeometry')  WindowProps windowProps,  PatchClashConfig patchClashConfig,  List<String> excludeSSIDs)?  $default,{required TResult orElse(),}) {final _that = this;
++@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? currentProfileId,  int? networkProfileId,  int? simpleProfileId,  SimplePortalFormat? simpleProfileFormat,  String? simpleProfileVariantId,  List<HotKeyAction> hotKeyActions, @JsonKey(fromJson: AppSettingProps.safeFromJson)  AppSettingProps appSettingProps,  DAVProps? davProps,  NetworkProps networkProps,  VpnProps vpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson)  ThemeProps themeProps,  ProxiesStyleProps proxiesStyleProps, @JsonKey(name: 'windowGeometry')  WindowProps windowProps,  PatchClashConfig patchClashConfig,  List<String> excludeSSIDs)?  $default,{required TResult orElse(),}) {final _that = this;
+ switch (_that) {
+ case _Config() when $default != null:
+-return $default(_that.currentProfileId,_that.networkProfileId,_that.simpleProfileId,_that.simpleProfileFormat,_that.hotKeyActions,_that.appSettingProps,_that.davProps,_that.networkProps,_that.vpnProps,_that.themeProps,_that.proxiesStyleProps,_that.windowProps,_that.patchClashConfig,_that.excludeSSIDs);case _:
++return $default(_that.currentProfileId,_that.networkProfileId,_that.simpleProfileId,_that.simpleProfileFormat,_that.simpleProfileVariantId,_that.hotKeyActions,_that.appSettingProps,_that.davProps,_that.networkProps,_that.vpnProps,_that.themeProps,_that.proxiesStyleProps,_that.windowProps,_that.patchClashConfig,_that.excludeSSIDs);case _:
+   return orElse();
+ 
+ }
+@@ -3662,10 +3663,10 @@ return $default(_that.currentProfileId,_that.networkProfileId,_that.simpleProfil
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? currentProfileId,  int? networkProfileId,  int? simpleProfileId,  SimplePortalFormat? simpleProfileFormat,  List<HotKeyAction> hotKeyActions, @JsonKey(fromJson: AppSettingProps.safeFromJson)  AppSettingProps appSettingProps,  DAVProps? davProps,  NetworkProps networkProps,  VpnProps vpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson)  ThemeProps themeProps,  ProxiesStyleProps proxiesStyleProps, @JsonKey(name: 'windowGeometry')  WindowProps windowProps,  PatchClashConfig patchClashConfig,  List<String> excludeSSIDs)  $default,) {final _that = this;
++@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? currentProfileId,  int? networkProfileId,  int? simpleProfileId,  SimplePortalFormat? simpleProfileFormat,  String? simpleProfileVariantId,  List<HotKeyAction> hotKeyActions, @JsonKey(fromJson: AppSettingProps.safeFromJson)  AppSettingProps appSettingProps,  DAVProps? davProps,  NetworkProps networkProps,  VpnProps vpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson)  ThemeProps themeProps,  ProxiesStyleProps proxiesStyleProps, @JsonKey(name: 'windowGeometry')  WindowProps windowProps,  PatchClashConfig patchClashConfig,  List<String> excludeSSIDs)  $default,) {final _that = this;
+ switch (_that) {
+ case _Config():
+-return $default(_that.currentProfileId,_that.networkProfileId,_that.simpleProfileId,_that.simpleProfileFormat,_that.hotKeyActions,_that.appSettingProps,_that.davProps,_that.networkProps,_that.vpnProps,_that.themeProps,_that.proxiesStyleProps,_that.windowProps,_that.patchClashConfig,_that.excludeSSIDs);case _:
++return $default(_that.currentProfileId,_that.networkProfileId,_that.simpleProfileId,_that.simpleProfileFormat,_that.simpleProfileVariantId,_that.hotKeyActions,_that.appSettingProps,_that.davProps,_that.networkProps,_that.vpnProps,_that.themeProps,_that.proxiesStyleProps,_that.windowProps,_that.patchClashConfig,_that.excludeSSIDs);case _:
+   throw StateError('Unexpected subclass');
+ 
+ }
+@@ -3682,10 +3683,10 @@ return $default(_that.currentProfileId,_that.networkProfileId,_that.simpleProfil
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? currentProfileId,  int? networkProfileId,  int? simpleProfileId,  SimplePortalFormat? simpleProfileFormat,  List<HotKeyAction> hotKeyActions, @JsonKey(fromJson: AppSettingProps.safeFromJson)  AppSettingProps appSettingProps,  DAVProps? davProps,  NetworkProps networkProps,  VpnProps vpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson)  ThemeProps themeProps,  ProxiesStyleProps proxiesStyleProps, @JsonKey(name: 'windowGeometry')  WindowProps windowProps,  PatchClashConfig patchClashConfig,  List<String> excludeSSIDs)?  $default,) {final _that = this;
++@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? currentProfileId,  int? networkProfileId,  int? simpleProfileId,  SimplePortalFormat? simpleProfileFormat,  String? simpleProfileVariantId,  List<HotKeyAction> hotKeyActions, @JsonKey(fromJson: AppSettingProps.safeFromJson)  AppSettingProps appSettingProps,  DAVProps? davProps,  NetworkProps networkProps,  VpnProps vpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson)  ThemeProps themeProps,  ProxiesStyleProps proxiesStyleProps, @JsonKey(name: 'windowGeometry')  WindowProps windowProps,  PatchClashConfig patchClashConfig,  List<String> excludeSSIDs)?  $default,) {final _that = this;
+ switch (_that) {
+ case _Config() when $default != null:
+-return $default(_that.currentProfileId,_that.networkProfileId,_that.simpleProfileId,_that.simpleProfileFormat,_that.hotKeyActions,_that.appSettingProps,_that.davProps,_that.networkProps,_that.vpnProps,_that.themeProps,_that.proxiesStyleProps,_that.windowProps,_that.patchClashConfig,_that.excludeSSIDs);case _:
++return $default(_that.currentProfileId,_that.networkProfileId,_that.simpleProfileId,_that.simpleProfileFormat,_that.simpleProfileVariantId,_that.hotKeyActions,_that.appSettingProps,_that.davProps,_that.networkProps,_that.vpnProps,_that.themeProps,_that.proxiesStyleProps,_that.windowProps,_that.patchClashConfig,_that.excludeSSIDs);case _:
+   return null;
+ 
+ }
+@@ -3697,13 +3698,14 @@ return $default(_that.currentProfileId,_that.networkProfileId,_that.simpleProfil
+ @JsonSerializable()
+ 
+ class _Config with DiagnosticableTreeMixin implements Config {
+-  const _Config({this.currentProfileId, this.networkProfileId, this.simpleProfileId, this.simpleProfileFormat,  List<HotKeyAction> hotKeyActions = const [], @JsonKey(fromJson: AppSettingProps.safeFromJson) this.appSettingProps = defaultAppSettingProps, this.davProps, this.networkProps = defaultNetworkProps, this.vpnProps = defaultVpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson) required this.themeProps, this.proxiesStyleProps = defaultProxiesStyleProps, @JsonKey(name: 'windowGeometry') this.windowProps = defaultWindowProps, this.patchClashConfig = defaultClashConfig,  List<String> excludeSSIDs = const []}): _hotKeyActions = hotKeyActions,_excludeSSIDs = excludeSSIDs;
++  const _Config({this.currentProfileId, this.networkProfileId, this.simpleProfileId, this.simpleProfileFormat, this.simpleProfileVariantId,  List<HotKeyAction> hotKeyActions = const [], @JsonKey(fromJson: AppSettingProps.safeFromJson) this.appSettingProps = defaultAppSettingProps, this.davProps, this.networkProps = defaultNetworkProps, this.vpnProps = defaultVpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson) required this.themeProps, this.proxiesStyleProps = defaultProxiesStyleProps, @JsonKey(name: 'windowGeometry') this.windowProps = defaultWindowProps, this.patchClashConfig = defaultClashConfig,  List<String> excludeSSIDs = const []}): _hotKeyActions = hotKeyActions,_excludeSSIDs = excludeSSIDs;
+   factory _Config.fromJson(Map<String, dynamic> json) => _$ConfigFromJson(json);
+ 
+ @override final  int? currentProfileId;
+ @override final  int? networkProfileId;
+ @override final  int? simpleProfileId;
+ @override final  SimplePortalFormat? simpleProfileFormat;
++@override final  String? simpleProfileVariantId;
+  final  List<HotKeyAction> _hotKeyActions;
+ @override@JsonKey() List<HotKeyAction> get hotKeyActions {
+   if (_hotKeyActions is EqualUnmodifiableListView) return _hotKeyActions;
+@@ -3741,23 +3743,23 @@ Map<String, dynamic> toJson() {
+ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+     properties
+     ..add(DiagnosticsProperty('type', 'Config'))
+-    ..add(DiagnosticsProperty('currentProfileId', currentProfileId))..add(DiagnosticsProperty('networkProfileId', networkProfileId))..add(DiagnosticsProperty('simpleProfileId', simpleProfileId))..add(DiagnosticsProperty('simpleProfileFormat', simpleProfileFormat))..add(DiagnosticsProperty('hotKeyActions', hotKeyActions))..add(DiagnosticsProperty('appSettingProps', appSettingProps))..add(DiagnosticsProperty('davProps', davProps))..add(DiagnosticsProperty('networkProps', networkProps))..add(DiagnosticsProperty('vpnProps', vpnProps))..add(DiagnosticsProperty('themeProps', themeProps))..add(DiagnosticsProperty('proxiesStyleProps', proxiesStyleProps))..add(DiagnosticsProperty('windowProps', windowProps))..add(DiagnosticsProperty('patchClashConfig', patchClashConfig))..add(DiagnosticsProperty('excludeSSIDs', excludeSSIDs));
++    ..add(DiagnosticsProperty('currentProfileId', currentProfileId))..add(DiagnosticsProperty('networkProfileId', networkProfileId))..add(DiagnosticsProperty('simpleProfileId', simpleProfileId))..add(DiagnosticsProperty('simpleProfileFormat', simpleProfileFormat))..add(DiagnosticsProperty('simpleProfileVariantId', simpleProfileVariantId))..add(DiagnosticsProperty('hotKeyActions', hotKeyActions))..add(DiagnosticsProperty('appSettingProps', appSettingProps))..add(DiagnosticsProperty('davProps', davProps))..add(DiagnosticsProperty('networkProps', networkProps))..add(DiagnosticsProperty('vpnProps', vpnProps))..add(DiagnosticsProperty('themeProps', themeProps))..add(DiagnosticsProperty('proxiesStyleProps', proxiesStyleProps))..add(DiagnosticsProperty('windowProps', windowProps))..add(DiagnosticsProperty('patchClashConfig', patchClashConfig))..add(DiagnosticsProperty('excludeSSIDs', excludeSSIDs));
+ }
+ 
+ @override
+ bool operator ==(Object other) {
+-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Config&&(identical(other.currentProfileId, currentProfileId) || other.currentProfileId == currentProfileId)&&(identical(other.networkProfileId, networkProfileId) || other.networkProfileId == networkProfileId)&&(identical(other.simpleProfileId, simpleProfileId) || other.simpleProfileId == simpleProfileId)&&(identical(other.simpleProfileFormat, simpleProfileFormat) || other.simpleProfileFormat == simpleProfileFormat)&&const DeepCollectionEquality().equals(other.hotKeyActions, _hotKeyActions)&&(identical(other.appSettingProps, appSettingProps) || other.appSettingProps == appSettingProps)&&(identical(other.davProps, davProps) || other.davProps == davProps)&&(identical(other.networkProps, networkProps) || other.networkProps == networkProps)&&(identical(other.vpnProps, vpnProps) || other.vpnProps == vpnProps)&&(identical(other.themeProps, themeProps) || other.themeProps == themeProps)&&(identical(other.proxiesStyleProps, proxiesStyleProps) || other.proxiesStyleProps == proxiesStyleProps)&&(identical(other.windowProps, windowProps) || other.windowProps == windowProps)&&(identical(other.patchClashConfig, patchClashConfig) || other.patchClashConfig == patchClashConfig)&&const DeepCollectionEquality().equals(other.excludeSSIDs, _excludeSSIDs));
++    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Config&&(identical(other.currentProfileId, currentProfileId) || other.currentProfileId == currentProfileId)&&(identical(other.networkProfileId, networkProfileId) || other.networkProfileId == networkProfileId)&&(identical(other.simpleProfileId, simpleProfileId) || other.simpleProfileId == simpleProfileId)&&(identical(other.simpleProfileFormat, simpleProfileFormat) || other.simpleProfileFormat == simpleProfileFormat)&&(identical(other.simpleProfileVariantId, simpleProfileVariantId) || other.simpleProfileVariantId == simpleProfileVariantId)&&const DeepCollectionEquality().equals(other.hotKeyActions, _hotKeyActions)&&(identical(other.appSettingProps, appSettingProps) || other.appSettingProps == appSettingProps)&&(identical(other.davProps, davProps) || other.davProps == davProps)&&(identical(other.networkProps, networkProps) || other.networkProps == networkProps)&&(identical(other.vpnProps, vpnProps) || other.vpnProps == vpnProps)&&(identical(other.themeProps, themeProps) || other.themeProps == themeProps)&&(identical(other.proxiesStyleProps, proxiesStyleProps) || other.proxiesStyleProps == proxiesStyleProps)&&(identical(other.windowProps, windowProps) || other.windowProps == windowProps)&&(identical(other.patchClashConfig, patchClashConfig) || other.patchClashConfig == patchClashConfig)&&const DeepCollectionEquality().equals(other.excludeSSIDs, _excludeSSIDs));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+-    return Object.hash(runtimeType,currentProfileId,networkProfileId,simpleProfileId,simpleProfileFormat,const DeepCollectionEquality().hash(_hotKeyActions),appSettingProps,davProps,networkProps,vpnProps,themeProps,proxiesStyleProps,windowProps,patchClashConfig,const DeepCollectionEquality().hash(_excludeSSIDs));
++    return Object.hash(runtimeType,currentProfileId,networkProfileId,simpleProfileId,simpleProfileFormat,simpleProfileVariantId,const DeepCollectionEquality().hash(_hotKeyActions),appSettingProps,davProps,networkProps,vpnProps,themeProps,proxiesStyleProps,windowProps,patchClashConfig,const DeepCollectionEquality().hash(_excludeSSIDs));
+ }
+ 
+ @override
+ String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
+-    return 'Config(currentProfileId: $currentProfileId, networkProfileId: $networkProfileId, simpleProfileId: $simpleProfileId, simpleProfileFormat: $simpleProfileFormat, hotKeyActions: $hotKeyActions, appSettingProps: $appSettingProps, davProps: $davProps, networkProps: $networkProps, vpnProps: $vpnProps, themeProps: $themeProps, proxiesStyleProps: $proxiesStyleProps, windowProps: $windowProps, patchClashConfig: $patchClashConfig, excludeSSIDs: $excludeSSIDs)';
++    return 'Config(currentProfileId: $currentProfileId, networkProfileId: $networkProfileId, simpleProfileId: $simpleProfileId, simpleProfileFormat: $simpleProfileFormat, simpleProfileVariantId: $simpleProfileVariantId, hotKeyActions: $hotKeyActions, appSettingProps: $appSettingProps, davProps: $davProps, networkProps: $networkProps, vpnProps: $vpnProps, themeProps: $themeProps, proxiesStyleProps: $proxiesStyleProps, windowProps: $windowProps, patchClashConfig: $patchClashConfig, excludeSSIDs: $excludeSSIDs)';
+ }
+ 
+ 
+@@ -3768,7 +3770,7 @@ abstract mixin class _$ConfigCopyWith<$Res> implements $ConfigCopyWith<$Res> {
+   factory _$ConfigCopyWith(_Config value, $Res Function(_Config) _then) = __$ConfigCopyWithImpl;
+ @override @useResult
+ $Res call({
+- int? currentProfileId, int? networkProfileId, int? simpleProfileId, SimplePortalFormat? simpleProfileFormat, List<HotKeyAction> hotKeyActions,@JsonKey(fromJson: AppSettingProps.safeFromJson) AppSettingProps appSettingProps, DAVProps? davProps, NetworkProps networkProps, VpnProps vpnProps,@JsonKey(fromJson: ThemeProps.safeFromJson) ThemeProps themeProps, ProxiesStyleProps proxiesStyleProps,@JsonKey(name: 'windowGeometry') WindowProps windowProps, PatchClashConfig patchClashConfig, List<String> excludeSSIDs
++ int? currentProfileId, int? networkProfileId, int? simpleProfileId, SimplePortalFormat? simpleProfileFormat, String? simpleProfileVariantId, List<HotKeyAction> hotKeyActions,@JsonKey(fromJson: AppSettingProps.safeFromJson) AppSettingProps appSettingProps, DAVProps? davProps, NetworkProps networkProps, VpnProps vpnProps,@JsonKey(fromJson: ThemeProps.safeFromJson) ThemeProps themeProps, ProxiesStyleProps proxiesStyleProps,@JsonKey(name: 'windowGeometry') WindowProps windowProps, PatchClashConfig patchClashConfig, List<String> excludeSSIDs
+ });
+ 
+ 
+@@ -3785,13 +3787,14 @@ class __$ConfigCopyWithImpl<$Res>
+ 
+ /// Create a copy of Config
+ /// with the given fields replaced by the non-null parameter values.
+-@override @pragma('vm:prefer-inline') $Res call({Object? currentProfileId = freezed,Object? networkProfileId = freezed,Object? simpleProfileId = freezed,Object? simpleProfileFormat = freezed,Object? hotKeyActions = null,Object? appSettingProps = null,Object? davProps = freezed,Object? networkProps = null,Object? vpnProps = null,Object? themeProps = null,Object? proxiesStyleProps = null,Object? windowProps = null,Object? patchClashConfig = null,Object? excludeSSIDs = null,}) {
++@override @pragma('vm:prefer-inline') $Res call({Object? currentProfileId = freezed,Object? networkProfileId = freezed,Object? simpleProfileId = freezed,Object? simpleProfileFormat = freezed,Object? simpleProfileVariantId = freezed,Object? hotKeyActions = null,Object? appSettingProps = null,Object? davProps = freezed,Object? networkProps = null,Object? vpnProps = null,Object? themeProps = null,Object? proxiesStyleProps = null,Object? windowProps = null,Object? patchClashConfig = null,Object? excludeSSIDs = null,}) {
+   return _then(_Config(
+ currentProfileId: freezed == currentProfileId ? _self.currentProfileId : currentProfileId // ignore: cast_nullable_to_non_nullable
+ as int?,networkProfileId: freezed == networkProfileId ? _self.networkProfileId : networkProfileId // ignore: cast_nullable_to_non_nullable
+ as int?,simpleProfileId: freezed == simpleProfileId ? _self.simpleProfileId : simpleProfileId // ignore: cast_nullable_to_non_nullable
+ as int?,simpleProfileFormat: freezed == simpleProfileFormat ? _self.simpleProfileFormat : simpleProfileFormat // ignore: cast_nullable_to_non_nullable
+-as SimplePortalFormat?,hotKeyActions: null == hotKeyActions ? _self._hotKeyActions : hotKeyActions // ignore: cast_nullable_to_non_nullable
++as SimplePortalFormat?,simpleProfileVariantId: freezed == simpleProfileVariantId ? _self.simpleProfileVariantId : simpleProfileVariantId // ignore: cast_nullable_to_non_nullable
++as String?,hotKeyActions: null == hotKeyActions ? _self._hotKeyActions : hotKeyActions // ignore: cast_nullable_to_non_nullable
+ as List<HotKeyAction>,appSettingProps: null == appSettingProps ? _self.appSettingProps : appSettingProps // ignore: cast_nullable_to_non_nullable
+ as AppSettingProps,davProps: freezed == davProps ? _self.davProps : davProps // ignore: cast_nullable_to_non_nullable
+ as DAVProps?,networkProps: null == networkProps ? _self.networkProps : networkProps // ignore: cast_nullable_to_non_nullable
+diff --git a/lib/models/generated/config.g.dart b/lib/models/generated/config.g.dart
+index 7b0e22c..0e0a87b 100644
+--- a/lib/models/generated/config.g.dart
++++ b/lib/models/generated/config.g.dart
+@@ -538,6 +538,7 @@ _Config _$ConfigFromJson(Map<String, dynamic> json) => _Config(
+     _$SimplePortalFormatEnumMap,
+     json['simpleProfileFormat'],
+   ),
++  simpleProfileVariantId: json['simpleProfileVariantId'] as String?,
+   hotKeyActions:
+       (json['hotKeyActions'] as List<dynamic>?)
+           ?.map((e) => HotKeyAction.fromJson(e as Map<String, dynamic>))
+@@ -586,6 +587,7 @@ Map<String, dynamic> _$ConfigToJson(_Config instance) => <String, dynamic>{
+   'simpleProfileId': instance.simpleProfileId,
+   'simpleProfileFormat':
+       _$SimplePortalFormatEnumMap[instance.simpleProfileFormat],
++  'simpleProfileVariantId': instance.simpleProfileVariantId,
+   'hotKeyActions': instance.hotKeyActions,
+   'appSettingProps': instance.appSettingProps,
+   'davProps': instance.davProps,
+diff --git a/lib/models/profile.dart b/lib/models/profile.dart
+index 60c3c81..276274a 100644
+--- a/lib/models/profile.dart
++++ b/lib/models/profile.dart
+@@ -811,6 +811,31 @@ extension ProfileExtension on Profile {
+     return file.readAsString();
+   }
+ 
++  /// The Simple (xray) variant a chosen [variantId] names, or the most
++  /// runnable variant when there is no explicit choice ([variantId] null).
++  ///
++  /// A manually chosen id that no longer exists resolves to null — the choice
++  /// is never silently replaced by another variant. Resolving always stays
++  /// within this one profile; another profile's variants are never borrowed.
++  SubscriptionVariant? simpleVariantFor(String? variantId) {
++    final xray = subscriptionVariants
++        .where((variant) => variant.format == SimplePortalFormat.xray)
++        .toList();
++    if (xray.isEmpty) return null;
++    if (variantId != null) {
++      for (final variant in xray) {
++        if (variant.id == variantId) return variant;
++      }
++      return null;
++    }
++    // No explicit choice: the valid variant with the most runnable servers.
++    var best = xray.first;
++    for (final variant in xray.skip(1)) {
++      if (variant.serverCount > best.serverCount) best = variant;
++    }
++    return best;
++  }
++
+   /// Asks the same link for every Simple-mode variant it serves.
+   ///
+   /// On the first import (a fresh profile with no saved variants) every
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index 7e40b95..3eed853 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -276,6 +276,25 @@ class ProfilesAction extends _$ProfilesAction {
+     ref.read(currentProfileIdProvider.notifier).value = profile.id;
+   }
+ 
++  /// First import of a URL subscription: the valid Simple variant with the
++  /// most runnable servers becomes the default. A manual choice already made
++  /// (for this or another subscription) is never overridden, and a legacy
++  /// profile without discovered variants is left on its historical path.
++  void _selectDefaultSimpleVariant(Profile profile) {
++    if (ref.read(portalProfileSlotsProvider).simpleProfileId != null) return;
++    final variant = profile.simpleVariantFor(null);
++    if (variant == null) return;
++    ref
++        .read(portalProfileSlotsProvider.notifier)
++        .selectSimple(profile.id, SimplePortalFormat.xray, variantId: variant.id);
++  }
++
++  /// A test seam for the first-import default: [profile]'s most-runnable
++  /// Simple variant becomes the slot choice unless a manual one exists.
++  @visibleForTesting
++  void selectDefaultSimpleVariantForTesting(Profile profile) =>
++      _selectDefaultSimpleVariant(profile);
++
+   Future<List<Profile>> providerUsers(Profile profile) async {
+     if (profile.type == ProfileType.custom) {
+       return const [];
+@@ -751,6 +770,7 @@ class ProfilesAction extends _$ProfilesAction {
+     }, title: currentAppLocalizations.addProfile);
+     if (profile != null) {
+       putProfile(profile);
++      _selectDefaultSimpleVariant(profile);
+       noticeDeviceHeaders(profile, manual: true);
+     }
+     return profile;
+@@ -829,11 +849,13 @@ class ProfilesAction extends _$ProfilesAction {
+           else if (link == shareLinks.first)
+             (profile: Profile.normal(), shareLinks: shareLinks),
+       ],
+-      (item) async => putProfile(
+-        await (item.shareLinks.isEmpty
++      (item) async {
++        final profile = await (item.shareLinks.isEmpty
+             ? download(item.profile)
+-            : _fromShareLinks(item.profile, item.shareLinks)),
+-      ),
++            : _fromShareLinks(item.profile, item.shareLinks));
++        putProfile(profile);
++        _selectDefaultSimpleVariant(profile);
++      },
+       label: (item) => item.shareLinks.firstOrNull ?? item.profile.url,
+       concurrency: maxConcurrentImports,
+       tag: LoadingTag.profiles,
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index c7c4ad1..978b60b 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -558,7 +558,7 @@ class SetupAction extends _$SetupAction {
+       _reportPortalFailureReason('no profile is selected');
+       return null;
+     }
+-    final body = await profile.readXrayFormat();
++    final body = await _selectedSimpleBody(profile);
+     if (body == null) {
+       _reportPortalFailureReason('this subscription has no engine format');
+       return null;
+@@ -595,6 +595,32 @@ class SetupAction extends _$SetupAction {
+     );
+   }
+ 
++  /// The body the Simple portal runs for [profile]: the chosen variant's saved
++  /// document. A legacy profile (no variants, no explicit choice) keeps its
++  /// historical `.xray.txt`; an explicit choice whose variant has disappeared
++  /// yields nothing — another variant is never silently substituted.
++  Future<String?> _selectedSimpleBody(Profile profile) async {
++    final slots = ref.read(portalProfileSlotsProvider);
++    final variantId = slots.simpleProfileVariantId;
++    final variant = profile.simpleVariantFor(variantId);
++    if (variant != null) {
++      return profile.readVariantFormat(variant);
++    }
++    if (variantId == null && profile.subscriptionVariants.isEmpty) {
++      return profile.readXrayFormat();
++    }
++    return null;
++  }
++
++  /// A test seam for the end-to-end body read: the exact document the child
++  /// would be handed on the next Simple-mode start, before any node pick.
++  @visibleForTesting
++  Future<String?> selectedSimpleBodyForTesting() async {
++    final profile = ref.read(currentProfileProvider);
++    if (profile == null) return null;
++    return _selectedSimpleBody(profile);
++  }
++
+   /// The pick is a commit, not a hope: written only for a node the child acknowledged.
+   void _commitPortalPick(_PortalChildDocument document) {
+     ref
+diff --git a/lib/providers/config.dart b/lib/providers/config.dart
+index 4a96f55..0f56506 100644
+--- a/lib/providers/config.dart
++++ b/lib/providers/config.dart
+@@ -59,6 +59,7 @@ typedef PortalProfileSlots = ({
+   int? networkProfileId,
+   int? simpleProfileId,
+   SimplePortalFormat? simpleProfileFormat,
++  String? simpleProfileVariantId,
+ });
+ 
+ class PortalProfileSlotsNotifier extends Notifier<PortalProfileSlots> {
+@@ -69,15 +70,20 @@ class PortalProfileSlotsNotifier extends Notifier<PortalProfileSlots> {
+   @override
+   PortalProfileSlots build() =>
+       _initial ??
+-      (networkProfileId: null, simpleProfileId: null, simpleProfileFormat: null);
++      (networkProfileId: null, simpleProfileId: null, simpleProfileFormat: null, simpleProfileVariantId: null);
+ 
+   void restore(PortalProfileSlots slots) => state = slots;
+ 
+-  void selectSimple(int profileId, SimplePortalFormat format) {
++  void selectSimple(
++    int profileId,
++    SimplePortalFormat format, {
++    String? variantId,
++  }) {
+     state = (
+       networkProfileId: state.networkProfileId,
+       simpleProfileId: profileId,
+       simpleProfileFormat: format,
++      simpleProfileVariantId: variantId,
+     );
+   }
+ 
+@@ -86,6 +92,7 @@ class PortalProfileSlotsNotifier extends Notifier<PortalProfileSlots> {
+       networkProfileId: profileId,
+       simpleProfileId: state.simpleProfileId,
+       simpleProfileFormat: state.simpleProfileFormat,
++      simpleProfileVariantId: state.simpleProfileVariantId,
+     );
+   }
+ 
+@@ -96,6 +103,7 @@ class PortalProfileSlotsNotifier extends Notifier<PortalProfileSlots> {
+       networkProfileId: null,
+       simpleProfileId: state.simpleProfileId,
+       simpleProfileFormat: state.simpleProfileFormat,
++      simpleProfileVariantId: state.simpleProfileVariantId,
+     );
+   }
+ 
+@@ -108,6 +116,7 @@ class PortalProfileSlotsNotifier extends Notifier<PortalProfileSlots> {
+       networkProfileId: state.networkProfileId,
+       simpleProfileId: null,
+       simpleProfileFormat: null,
++      simpleProfileVariantId: null,
+     );
+   }
+ 
+@@ -126,6 +135,9 @@ class PortalProfileSlotsNotifier extends Notifier<PortalProfileSlots> {
+       simpleProfileFormat: state.simpleProfileId == profileId
+           ? null
+           : state.simpleProfileFormat,
++      simpleProfileVariantId: state.simpleProfileId == profileId
++          ? null
++          : state.simpleProfileVariantId,
+     );
+   }
+ }
+@@ -201,6 +213,7 @@ Config _config(Ref ref) {
+     networkProfileId: portalSlots.networkProfileId,
+     simpleProfileId: portalSlots.simpleProfileId,
+     simpleProfileFormat: portalSlots.simpleProfileFormat,
++    simpleProfileVariantId: portalSlots.simpleProfileVariantId,
+     davProps: davProps,
+     hotKeyActions: hotKeyActions,
+     proxiesStyleProps: proxiesStyleProps,
+@@ -220,6 +233,7 @@ void writeConfig(Ref ref, Config config) {
+     networkProfileId: config.networkProfileId,
+     simpleProfileId: config.simpleProfileId,
+     simpleProfileFormat: config.simpleProfileFormat,
++    simpleProfileVariantId: config.simpleProfileVariantId,
+   ));
+   ref.read(davSettingProvider.notifier).value = config.davProps;
+   ref.read(hotKeyActionsProvider.notifier).value = config.hotKeyActions;
+@@ -322,6 +336,7 @@ List<Override> buildConfigOverrides(Config config) {
+         networkProfileId: config.networkProfileId,
+         simpleProfileId: config.simpleProfileId,
+         simpleProfileFormat: config.simpleProfileFormat,
++        simpleProfileVariantId: config.simpleProfileVariantId,
+       )),
+     ),
+     davSettingProvider.overrideWithBuild((_, _) => config.davProps),
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 64fc833..9530b02 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -760,6 +760,17 @@ final selectedModeHealthProvider = FutureProvider.autoDispose.family<FormatHealt
+     profilesProvider.select((profiles) => profiles.getProfile(profileId)),
+   );
+   if (profile == null) return const FormatHealth(0, FormatProblem.missing);
++  if (mode == Mode.global && slots.simpleProfileFormat == SimplePortalFormat.xray) {
++    // The selected Simple variant's own saved document, never the primary one:
++    // a chosen secondary that is absent or corrupt must not read as usable.
++    final variant = profile.simpleVariantFor(slots.simpleProfileVariantId);
++    if (variant != null) {
++      return xrayHealth(await profile.readVariantFormat(variant));
++    }
++    return profile.subscriptionVariants.isEmpty
++        ? xrayHealth(await profile.readXrayFormat())
++        : const FormatHealth(0, FormatProblem.missing);
++  }
+   final health = await readSubscriptionHealth(profile);
+   if (mode == Mode.global && slots.simpleProfileFormat != SimplePortalFormat.xray) {
+     final file = File(await appPath.getProfilePath(profile.id.toString()));
+diff --git a/lib/views/profiles/subscription_lights.dart b/lib/views/profiles/subscription_lights.dart
+index d48a107..92cdba4 100644
+--- a/lib/views/profiles/subscription_lights.dart
++++ b/lib/views/profiles/subscription_lights.dart
+@@ -25,6 +25,14 @@ typedef SubscriptionHealth = ({
+ });
+ typedef SubscriptionHealthReader =
+     Future<SubscriptionHealth> Function(Profile profile);
++typedef VariantBodyReader =
++    Future<String?> Function(Profile profile, SubscriptionVariant variant);
++
++/// The saved body a variant keeps, read for the renderer's health check.
++Future<String?> readProfileVariantBody(
++  Profile profile,
++  SubscriptionVariant variant,
++) => profile.readVariantFormat(variant);
+ 
+ /// Read the saved files without creating a missing profile file.
+ Future<SubscriptionHealth> readSubscriptionHealth(Profile profile) async {
+@@ -61,9 +69,11 @@ class SubscriptionFormatsLights extends ConsumerStatefulWidget {
+     super.key,
+     required this.profile,
+     this.readHealth = readSubscriptionHealth,
++    this.readVariantBody = readProfileVariantBody,
+   });
+   final Profile profile;
+   final SubscriptionHealthReader readHealth;
++  final VariantBodyReader readVariantBody;
+ 
+   @override
+   ConsumerState<SubscriptionFormatsLights> createState() =>
+@@ -77,6 +87,7 @@ class _SubscriptionFormatsLightsState
+   FormatHealth _wireGuard = const FormatHealth(0, FormatProblem.missing);
+   bool _amnezia = false;
+   bool _loaded = false;
++  Map<String, FormatHealth> _variantHealths = {};
+ 
+   @override
+   void initState() {
+@@ -108,6 +119,19 @@ class _SubscriptionFormatsLightsState
+   Future<void> _load() async {
+     final profile = widget.profile;
+     final result = await widget.readHealth(profile);
++    // A variant's health is its saved body, not its persisted server count: a
++    // chosen secondary whose file is absent or corrupt must not read as usable.
++    final variantHealths = <String, FormatHealth>{};
++    for (final variant in profile.subscriptionVariants
++        .where((variant) => variant.format == SimplePortalFormat.xray)) {
++      FormatHealth health;
++      try {
++        health = xrayHealth(await widget.readVariantBody(profile, variant));
++      } catch (_) {
++        health = const FormatHealth(0, FormatProblem.invalid);
++      }
++      variantHealths[variant.id] = health;
++    }
+     if (!mounted ||
+         profile.id != widget.profile.id ||
+         profile.lastUpdateDate != widget.profile.lastUpdateDate) {
+@@ -118,6 +142,7 @@ class _SubscriptionFormatsLightsState
+       _xray = result.xray;
+       _wireGuard = result.wireguard;
+       _amnezia = result.amnezia;
++      _variantHealths = variantHealths;
+       _loaded = true;
+     });
+   }
+@@ -202,13 +227,33 @@ class _SubscriptionFormatsLightsState
+     return _loaded && (health.usable || verdict == LaunchVerdict.accepted);
+   }
+ 
++  /// The small secondary line under a variant row's core label: the exact
++  /// client name that produced this answer, then the persisted server count.
++  /// The agent string is sanitized and length-limited; it is the panel's own
++  /// value, never rendered raw or unbounded.
++  String _variantClientLabel(SubscriptionVariant variant) {
++    final ua = variant.userAgent
++        .replaceAll(RegExp(r'[\x00-\x1F\x7F]'), ' ')
++        .trim();
++    final uaText = ua.length > 32 ? '${ua.substring(0, 32)}…' : ua;
++    final count = context.appLocalizations.subscriptionFormatCount(
++      variant.serverCount,
++    );
++    return uaText.isEmpty ? count : '$uaText · $count';
++  }
++
+   /// Each mode has its own checkbox; one subscription can serve both modes.
++  /// A discovered subscription carries one row per Simple variant, so two
++  /// Xray answers from the same panel are two distinct choices.
+   Widget _formatOption({
++    required String keySuffix,
+     required FormatKind kind,
+     required String modeLabel,
+     required String coreLabel,
+     required FormatHealth health,
+     required bool selected,
++    required void Function(bool checked) onToggle,
++    String? variantLabel,
+   }) {
+     final theme = Theme.of(context);
+     final verdict = formatLaunchLedger.verdict(
+@@ -218,27 +263,6 @@ class _SubscriptionFormatsLightsState
+     );
+     final enabled = formatReady(health, verdict);
+     final canToggle = enabled || selected;
+-    void select(bool checked) {
+-      final slots = ref.read(portalProfileSlotsProvider.notifier);
+-      if (kind == FormatKind.mihomo) {
+-        if (checked) {
+-          slots.selectNetwork(widget.profile.id);
+-        } else {
+-          slots.clearNetwork(widget.profile.id);
+-        }
+-      } else {
+-        final format = kind == FormatKind.wireguard
+-            ? (_amnezia
+-                  ? SimplePortalFormat.amneziawg
+-                  : SimplePortalFormat.wireguard)
+-            : SimplePortalFormat.xray;
+-        if (checked) {
+-          slots.selectSimple(widget.profile.id, format);
+-        } else {
+-          slots.clearSimple(widget.profile.id, format);
+-        }
+-      }
+-    }
+ 
+     final labelColor = enabled
+         ? (selected
+@@ -249,7 +273,7 @@ class _SubscriptionFormatsLightsState
+       children: [
+         Expanded(
+           child: Semantics(
+-            key: Key('format-option-${kind.name}'),
++            key: Key('format-option-$keySuffix'),
+             container: true,
+             button: true,
+             enabled: canToggle,
+@@ -260,7 +284,7 @@ class _SubscriptionFormatsLightsState
+             label: modeLabel,
+             value: coreLabel,
+             hint: enabled ? null : _reason(context, health),
+-            onTap: canToggle ? () => select(!selected) : null,
++            onTap: canToggle ? () => onToggle(!selected) : null,
+             child: ExcludeSemantics(
+               // A tint and a genuine checkbox make each assignment visible.
+               child: DecoratedBox(
+@@ -274,8 +298,8 @@ class _SubscriptionFormatsLightsState
+                   borderRadius: BorderRadius.circular(12),
+                 ),
+                 child: InkWell(
+-                  key: Key('format-select-${kind.name}'),
+-                  onTap: canToggle ? () => select(!selected) : null,
++                  key: Key('format-select-$keySuffix'),
++                  onTap: canToggle ? () => onToggle(!selected) : null,
+                   borderRadius: BorderRadius.circular(12),
+                   child: ConstrainedBox(
+                     constraints: const BoxConstraints(minHeight: 48),
+@@ -286,7 +310,7 @@ class _SubscriptionFormatsLightsState
+                           Checkbox(
+                             value: selected,
+                             onChanged: canToggle
+-                                ? (value) => select(value ?? false)
++                                ? (value) => onToggle(value ?? false)
+                                 : null,
+                             activeColor: verdict == LaunchVerdict.failed
+                                 ? _failedModeColor
+@@ -324,6 +348,21 @@ class _SubscriptionFormatsLightsState
+                                         height: 1.1,
+                                       ),
+                                 ),
++                                if (variantLabel != null)
++                                  Text(
++                                    variantLabel,
++                                    maxLines: 1,
++                                    overflow: TextOverflow.ellipsis,
++                                    style: AppTextStyle.caption2
++                                        .of(context)
++                                        .copyWith(
++                                          color: theme
++                                              .colorScheme
++                                              .onSurfaceVariant
++                                              .withValues(alpha: 0.55),
++                                          height: 1.1,
++                                        ),
++                                  ),
+                               ],
+                             ),
+                           ),
+@@ -338,7 +377,7 @@ class _SubscriptionFormatsLightsState
+         ),
+         const SizedBox(width: 4),
+         IconButton(
+-          key: Key('format-info-${kind.name}'),
++          key: Key('format-info-$keySuffix'),
+           tooltip: context.appLocalizations.details(coreLabel),
+           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+           style: IconButton.styleFrom(
+@@ -361,33 +400,91 @@ class _SubscriptionFormatsLightsState
+     final slots = ref.watch(portalProfileSlotsProvider);
+     final hasMihomo =
+         !_wireGuard.usable && _present(_mihomo, FormatKind.mihomo);
+-    final hasXray = _present(_xray, FormatKind.xray);
++    // A discovered subscription renders one row per Xray variant; a legacy
++    // pre-080 profile (no persisted agents) keeps its single Xray row.
++    final xrayVariants = widget.profile.subscriptionVariants
++        .where((variant) => variant.format == SimplePortalFormat.xray)
++        .toList();
++    final hasLegacyXray =
++        xrayVariants.isEmpty && _present(_xray, FormatKind.xray);
+     final hasWireGuard = _present(_wireGuard, FormatKind.wireguard);
+-    if (!hasMihomo && !hasXray && !hasWireGuard) return const SizedBox.shrink();
++    if (!hasMihomo && !hasLegacyXray && xrayVariants.isEmpty && !hasWireGuard) {
++      return const SizedBox.shrink();
++    }
++
++    void toggleSimple({
++      required SimplePortalFormat format,
++      String? variantId,
++      required bool checked,
++    }) {
++      final notifier = ref.read(portalProfileSlotsProvider.notifier);
++      if (checked) {
++        notifier.selectSimple(widget.profile.id, format, variantId: variantId);
++      } else {
++        notifier.clearSimple(widget.profile.id, format);
++      }
++    }
++
+     return Column(
+       mainAxisSize: MainAxisSize.min,
+       crossAxisAlignment: CrossAxisAlignment.stretch,
+       children: [
+         if (hasMihomo)
+           _formatOption(
++            keySuffix: FormatKind.mihomo.name,
+             kind: FormatKind.mihomo,
+             modeLabel: l10n.formatModeNetwork,
+             coreLabel: 'Mihomo',
+             health: _mihomo,
+             selected: slots.networkProfileId == widget.profile.id,
++            onToggle: (checked) {
++              final notifier = ref.read(portalProfileSlotsProvider.notifier);
++              if (checked) {
++                notifier.selectNetwork(widget.profile.id);
++              } else {
++                notifier.clearNetwork(widget.profile.id);
++              }
++            },
+           ),
+-        if (hasXray)
++        if (hasLegacyXray)
+           _formatOption(
++            keySuffix: FormatKind.xray.name,
+             kind: FormatKind.xray,
+             modeLabel: l10n.formatModeSimple,
+             coreLabel: 'Xray',
+             health: _xray,
+             selected:
+                 slots.simpleProfileId == widget.profile.id &&
+-                slots.simpleProfileFormat == SimplePortalFormat.xray,
++                slots.simpleProfileFormat == SimplePortalFormat.xray &&
++                slots.simpleProfileVariantId == null,
++            onToggle: (checked) => toggleSimple(
++              format: SimplePortalFormat.xray,
++              checked: checked,
++            ),
++          ),
++        for (final variant in xrayVariants)
++          _formatOption(
++            keySuffix: variant.id,
++            kind: FormatKind.xray,
++            modeLabel: l10n.formatModeSimple,
++            coreLabel: 'Xray',
++            health:
++                _variantHealths[variant.id] ??
++                const FormatHealth(0, FormatProblem.missing),
++            variantLabel: _variantClientLabel(variant),
++            selected:
++                slots.simpleProfileId == widget.profile.id &&
++                slots.simpleProfileFormat == SimplePortalFormat.xray &&
++                slots.simpleProfileVariantId == variant.id,
++            onToggle: (checked) => toggleSimple(
++              format: SimplePortalFormat.xray,
++              variantId: variant.id,
++              checked: checked,
++            ),
+           ),
+         if (hasWireGuard)
+           _formatOption(
++            keySuffix: FormatKind.wireguard.name,
+             kind: FormatKind.wireguard,
+             modeLabel: l10n.formatModeSimple,
+             coreLabel: _amnezia ? 'AmneziaWG' : 'WireGuard',
+@@ -396,6 +493,12 @@ class _SubscriptionFormatsLightsState
+                 slots.simpleProfileId == widget.profile.id &&
+                 (slots.simpleProfileFormat == SimplePortalFormat.wireguard ||
+                     slots.simpleProfileFormat == SimplePortalFormat.amneziawg),
++            onToggle: (checked) => toggleSimple(
++              format: _amnezia
++                  ? SimplePortalFormat.amneziawg
++                  : SimplePortalFormat.wireguard,
++              checked: checked,
++            ),
+           ),
+       ],
+     );
+diff --git a/test/models/simple_variant_selection_test.dart b/test/models/simple_variant_selection_test.dart
+new file mode 100644
+index 0000000..0539870
+--- /dev/null
++++ b/test/models/simple_variant_selection_test.dart
+@@ -0,0 +1,86 @@
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++SubscriptionVariant _variant(
++  String id,
++  int count, {
++  SimplePortalFormat format = SimplePortalFormat.xray,
++}) => SubscriptionVariant(
++  id: id,
++  format: format,
++  userAgent: 'ua-$id',
++  serverCount: count,
++);
++
++void main() {
++  test('the greatest runnable variant is the first-import default', () {
++    final profile = Profile.normal(
++      url: 'https://example.invalid/sub',
++    ).copyWith(
++      subscriptionVariants: [
++        _variant('xray-0', 3),
++        _variant('xray-1', 9),
++        _variant('xray-2', 5),
++      ],
++    );
++
++    expect(profile.simpleVariantFor(null)?.id, 'xray-1');
++  });
++
++  test('a chosen variant id resolves to that variant', () {
++    final profile = Profile.normal(
++      url: 'https://example.invalid/sub',
++    ).copyWith(
++      subscriptionVariants: [
++        _variant('xray-0', 3),
++        _variant('xray-1', 9),
++      ],
++    );
++
++    expect(profile.simpleVariantFor('xray-0')?.id, 'xray-0');
++  });
++
++  test('a deleted selected variant is not silently replaced', () {
++    final profile = Profile.normal(
++      url: 'https://example.invalid/sub',
++    ).copyWith(
++      subscriptionVariants: [
++        _variant('xray-0', 3),
++        _variant('xray-1', 9),
++      ],
++    );
++
++    expect(profile.simpleVariantFor('xray-deleted'), isNull);
++  });
++
++  test('a runnable variant wins over a zero-server variant', () {
++    final profile = Profile.normal(
++      url: 'https://example.invalid/sub',
++    ).copyWith(
++      subscriptionVariants: [
++        _variant('xray-0', 0),
++        _variant('xray-1', 2),
++      ],
++    );
++
++    expect(profile.simpleVariantFor(null)?.id, 'xray-1');
++  });
++
++  test('a legacy profile without variants resolves to null', () {
++    final profile = Profile.normal(url: 'https://example.invalid/sub');
++    expect(profile.simpleVariantFor(null), isNull);
++  });
++
++  test('a non-xray variant is not offered as a Simple xray choice', () {
++    final profile = Profile.normal(
++      url: 'https://example.invalid/sub',
++    ).copyWith(
++      subscriptionVariants: [
++        _variant('wg-0', 7, format: SimplePortalFormat.wireguard),
++      ],
++    );
++
++    expect(profile.simpleVariantFor(null), isNull);
++  });
++}
+diff --git a/test/providers/config_test.dart b/test/providers/config_test.dart
+index fa6e5eb..8c57e0d 100644
+--- a/test/providers/config_test.dart
++++ b/test/providers/config_test.dart
+@@ -236,6 +236,7 @@ void main() {
+         networkProfileId: 11,
+         simpleProfileId: 22,
+         simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
+       ));
+       container.read(patchClashConfigProvider.notifier).update(
+         (config) => config.copyWith(mode: Mode.rule),
+@@ -259,6 +260,7 @@ void main() {
+           networkProfileId: 11,
+           simpleProfileId: 11,
+           simpleProfileFormat: SimplePortalFormat.xray,
++          simpleProfileVariantId: null,
+         ),
+       );
+       container.read(portalProfileSlotsProvider.notifier).selectSimple(
+@@ -282,6 +284,7 @@ void main() {
+           networkProfileId: 11,
+           simpleProfileId: 22,
+           simpleProfileFormat: SimplePortalFormat.xray,
++          simpleProfileVariantId: null,
+         ),
+       );
+       container.read(portalProfileSlotsProvider.notifier).selectNetwork(33);
+@@ -302,6 +305,7 @@ void main() {
+           networkProfileId: 11,
+           simpleProfileId: 11,
+           simpleProfileFormat: SimplePortalFormat.xray,
++          simpleProfileVariantId: null,
+         ),
+       );
+       container.read(portalProfileSlotsProvider.notifier).forgetProfile(11);
+@@ -321,6 +325,7 @@ void main() {
+           networkProfileId: 11,
+           simpleProfileId: 22,
+           simpleProfileFormat: SimplePortalFormat.xray,
++          simpleProfileVariantId: null,
+         ),
+       );
+       container.read(portalProfileSlotsProvider.notifier).forgetProfile(11);
+@@ -340,6 +345,7 @@ void main() {
+           networkProfileId: 11,
+           simpleProfileId: 22,
+           simpleProfileFormat: SimplePortalFormat.xray,
++          simpleProfileVariantId: null,
+         ),
+       );
+       final saved = container.read(configProvider);
+@@ -376,6 +382,7 @@ void main() {
+         networkProfileId: 7,
+         simpleProfileId: 8,
+         simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
+       );
+       final overrides = buildConfigOverrides(config);
+       expect(overrides.length, 12);
+@@ -388,6 +395,7 @@ void main() {
+         networkProfileId: 7,
+         simpleProfileId: 8,
+         simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
+       ));
+       expect(
+         overrideContainer.read(patchClashConfigProvider),
+diff --git a/test/providers/portal_mode_feed_strike_gate_test.dart b/test/providers/portal_mode_feed_strike_gate_test.dart
+index c22ac49..481e649 100644
+--- a/test/providers/portal_mode_feed_strike_gate_test.dart
++++ b/test/providers/portal_mode_feed_strike_gate_test.dart
+@@ -31,6 +31,7 @@ void main() {
+       networkProfileId: 11,
+       simpleProfileId: null,
+       simpleProfileFormat: null,
++      simpleProfileVariantId: null,
+     ));
+     container
+         .read(patchClashConfigProvider.notifier)
+diff --git a/test/providers/portal_mode_slots_test.dart b/test/providers/portal_mode_slots_test.dart
+index a9b05aa..44f5697 100644
+--- a/test/providers/portal_mode_slots_test.dart
++++ b/test/providers/portal_mode_slots_test.dart
+@@ -30,6 +30,7 @@ void main() {
+       networkProfileId: 11,
+       simpleProfileId: 22,
+       simpleProfileFormat: SimplePortalFormat.xray,
++      simpleProfileVariantId: null,
+     ));
+     final setup = container.read(setupActionProvider.notifier);
+ 
+@@ -60,6 +61,7 @@ void main() {
+         networkProfileId: null,
+         simpleProfileId: 22,
+         simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
+       ));
+ 
+       final result = await container
+@@ -89,6 +91,7 @@ void main() {
+         networkProfileId: 11,
+         simpleProfileId: null,
+         simpleProfileFormat: null,
++        simpleProfileVariantId: null,
+       ));
+ 
+       final result = await container
+@@ -118,6 +121,7 @@ void main() {
+         networkProfileId: 11,
+         simpleProfileId: 22,
+         simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
+       ));
+ 
+       final result = await container
+@@ -145,6 +149,7 @@ void main() {
+       networkProfileId: 11,
+       simpleProfileId: null,
+       simpleProfileFormat: null,
++      simpleProfileVariantId: null,
+     ));
+ 
+     container.read(setupActionProvider.notifier).changeMode(Mode.global);
+@@ -168,6 +173,7 @@ void main() {
+       networkProfileId: null,
+       simpleProfileId: 22,
+       simpleProfileFormat: SimplePortalFormat.xray,
++      simpleProfileVariantId: null,
+     ));
+ 
+     container.read(setupActionProvider.notifier).changeMode(Mode.rule);
+diff --git a/test/providers/portal_slots_deletion_test.dart b/test/providers/portal_slots_deletion_test.dart
+index 9f64f5b..a2cdfd1 100644
+--- a/test/providers/portal_slots_deletion_test.dart
++++ b/test/providers/portal_slots_deletion_test.dart
+@@ -61,6 +61,7 @@ void main() {
+         networkProfileId: 11,
+         simpleProfileId: 22,
+         simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
+       ));
+       container.read(runTimeProvider.notifier).value = 1;
+ 
+@@ -73,6 +74,7 @@ void main() {
+         networkProfileId: null,
+         simpleProfileId: 22,
+         simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
+       ));
+       expect(container.read(currentProfileIdProvider), 22);
+       expect(container.read(patchClashConfigProvider).mode, Mode.global);
+diff --git a/test/providers/simple_variant_selection_test.dart b/test/providers/simple_variant_selection_test.dart
+new file mode 100644
+index 0000000..78e8bed
+--- /dev/null
++++ b/test/providers/simple_variant_selection_test.dart
+@@ -0,0 +1,199 @@
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../helpers/app_paths.dart';
++import '../helpers/scratch_temp.dart';
++import '../helpers/test_profiles.dart';
++
++SubscriptionVariant _variant(String id, int count) => SubscriptionVariant(
++  id: id,
++  format: SimplePortalFormat.xray,
++  userAgent: 'ua-$id',
++  serverCount: count,
++);
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++
++  group('portal profile slots carry the chosen Simple variant', () {
++    test('selectSimple stores and clearSimple clears the variant id', () {
++      final container = ProviderContainer();
++      addTearDown(container.dispose);
++      final notifier = container.read(portalProfileSlotsProvider.notifier);
++      notifier.selectSimple(1, SimplePortalFormat.xray, variantId: 'xray-1');
++      var slots = container.read(portalProfileSlotsProvider);
++      expect(slots.simpleProfileId, 1);
++      expect(slots.simpleProfileFormat, SimplePortalFormat.xray);
++      expect(slots.simpleProfileVariantId, 'xray-1');
++
++      notifier.clearSimple(1, SimplePortalFormat.xray);
++      slots = container.read(portalProfileSlotsProvider);
++      expect(slots.simpleProfileId, isNull);
++      expect(slots.simpleProfileVariantId, isNull);
++    });
++
++    test('selectNetwork keeps the Simple variant id', () {
++      final container = ProviderContainer();
++      addTearDown(container.dispose);
++      final notifier = container.read(portalProfileSlotsProvider.notifier);
++      notifier.selectSimple(1, SimplePortalFormat.xray, variantId: 'xray-1');
++      notifier.selectNetwork(2);
++      final slots = container.read(portalProfileSlotsProvider);
++      expect(slots.networkProfileId, 2);
++      expect(slots.simpleProfileId, 1);
++      expect(slots.simpleProfileVariantId, 'xray-1');
++    });
++
++    test('forgetProfile clears the variant id for the forgotten profile', () {
++      final container = ProviderContainer();
++      addTearDown(container.dispose);
++      final notifier = container.read(portalProfileSlotsProvider.notifier);
++      notifier.selectSimple(1, SimplePortalFormat.xray, variantId: 'xray-1');
++      notifier.forgetProfile(1);
++      final slots = container.read(portalProfileSlotsProvider);
++      expect(slots.simpleProfileId, isNull);
++      expect(slots.simpleProfileVariantId, isNull);
++    });
++
++    test('the Config round-trip keeps the variant id', () {
++      const config = Config(
++        themeProps: ThemeProps(),
++        simpleProfileId: 1,
++        simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: 'xray-1',
++      );
++      final restored = Config.fromJson(
++        jsonDecode(jsonEncode(config.toJson())) as Map<String, Object?>,
++      );
++      expect(restored.simpleProfileId, 1);
++      expect(restored.simpleProfileFormat, SimplePortalFormat.xray);
++      expect(restored.simpleProfileVariantId, 'xray-1');
++    });
++  });
++
++  group('first-import default selection', () {
++    test('chooses the greatest runnable variant without a manual choice', () {
++      final profile = Profile.normal(
++        url: 'https://example.invalid/sub',
++      ).copyWith(
++        id: 7,
++        subscriptionVariants: [_variant('xray-0', 3), _variant('xray-1', 9)],
++      );
++      final container = ProviderContainer(
++        overrides: [profilesProvider.overrideWith(() => TestProfiles())],
++      );
++      addTearDown(container.dispose);
++      final action = container.read(profilesActionProvider.notifier);
++
++      action.selectDefaultSimpleVariantForTesting(profile);
++
++      final slots = container.read(portalProfileSlotsProvider);
++      expect(slots.simpleProfileId, 7);
++      expect(slots.simpleProfileVariantId, 'xray-1');
++    });
++
++    test('never overrides a manual choice already made', () {
++      final profile = Profile.normal(
++        url: 'https://example.invalid/sub',
++      ).copyWith(
++        id: 8,
++        subscriptionVariants: [_variant('xray-0', 3), _variant('xray-1', 9)],
++      );
++      final container = ProviderContainer(
++        overrides: [profilesProvider.overrideWith(() => TestProfiles())],
++      );
++      addTearDown(container.dispose);
++      container.read(portalProfileSlotsProvider.notifier).selectSimple(
++        9,
++        SimplePortalFormat.xray,
++        variantId: 'xray-0',
++      );
++      final action = container.read(profilesActionProvider.notifier);
++
++      action.selectDefaultSimpleVariantForTesting(profile);
++
++      final slots = container.read(portalProfileSlotsProvider);
++      expect(slots.simpleProfileId, 9);
++      expect(slots.simpleProfileVariantId, 'xray-0');
++    });
++  });
++
++  group('SetupAction reads the selected variant body', () {
++    late Directory tempDir;
++
++    setUpAll(() async {
++      tempDir = scratchTempDir('simple_variant_selection_test');
++      await useAppPaths(tempDir);
++    });
++
++    tearDownAll(() => trashDir(tempDir));
++
++    Future<String?> readSelectedBody({
++      required int profileId,
++      required String selectedVariantId,
++    }) async {
++      final profile = Profile.normal(
++        url: 'https://example.invalid/sub',
++      ).copyWith(
++        id: profileId,
++        subscriptionVariants: [
++          _variant(ProfileExtension.primaryXrayVariantId, 3),
++          _variant('xray-1', 9),
++        ],
++      );
++      final main = await appPath.getProfilePath(profileId.toString());
++      await File(main).parent.create(recursive: true);
++      await File('$main.xray.txt').writeAsString('PRIMARY BODY');
++      await File('$main.simple.xray-1.txt').writeAsString('SECONDARY BODY');
++
++      final container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(() => TestProfiles([profile])),
++          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++          setupActionProvider.overrideWith(SetupAction.new),
++        ],
++      );
++      addTearDown(container.dispose);
++      container.read(portalProfileSlotsProvider.notifier).restore((
++        networkProfileId: null,
++        simpleProfileId: profile.id,
++        simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: selectedVariantId,
++      ));
++
++      final action = container.read(setupActionProvider.notifier);
++      return action.selectedSimpleBodyForTesting();
++    }
++
++    test('the chosen variant document is read on next start', () async {
++      expect(
++        await readSelectedBody(profileId: 41, selectedVariantId: 'xray-1'),
++        'SECONDARY BODY',
++      );
++    });
++
++    test('the primary variant is read when chosen', () async {
++      expect(
++        await readSelectedBody(
++          profileId: 42,
++          selectedVariantId: ProfileExtension.primaryXrayVariantId,
++        ),
++        'PRIMARY BODY',
++      );
++    });
++
++    test('a deleted variant is not borrowed for the next start', () async {
++      expect(
++        await readSelectedBody(profileId: 43, selectedVariantId: 'xray-gone'),
++        isNull,
++      );
++    });
++  });
++}
+diff --git a/test/views/dashboard/profile_switch_rows_test.dart b/test/views/dashboard/profile_switch_rows_test.dart
+index 59ed2c8..5141c74 100644
+--- a/test/views/dashboard/profile_switch_rows_test.dart
++++ b/test/views/dashboard/profile_switch_rows_test.dart
+@@ -206,6 +206,7 @@ void main() {
+         networkProfileId: 1,
+         simpleProfileId: 1,
+         simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
+       ));
+       container
+           .read(patchClashConfigProvider.notifier)
+diff --git a/test/views/dashboard/selected_variant_health_test.dart b/test/views/dashboard/selected_variant_health_test.dart
+new file mode 100644
+index 0000000..7bbf40f
+--- /dev/null
++++ b/test/views/dashboard/selected_variant_health_test.dart
+@@ -0,0 +1,129 @@
++import 'dart:io';
++
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/core/subscription_health.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../../helpers/app_paths.dart';
++import '../../helpers/scratch_temp.dart';
++import '../../helpers/test_profiles.dart';
++
++SubscriptionVariant _variant(String id, int count, String ua) =>
++    SubscriptionVariant(
++      id: id,
++      format: SimplePortalFormat.xray,
++      userAgent: ua,
++      serverCount: count,
++    );
++
++String _vless(String host, String name) =>
++    'vless://3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce@$host:443?type=ws#$name\n';
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  late Directory tempDir;
++
++  setUpAll(() async {
++    tempDir = scratchTempDir('selected_variant_health_test');
++    await useAppPaths(tempDir);
++  });
++
++  tearDownAll(() => trashDir(tempDir));
++
++  Profile profile(int id) => Profile.normal(
++    url: 'https://example.invalid/b',
++  ).copyWith(
++    id: id,
++    subscriptionVariants: [
++      _variant('xray-0', 3, 'Happ/2.9.1'),
++      _variant('xray-1', 9, 'v2rayNG/1.8.5'),
++    ],
++  );
++
++  Future<FormatHealth> readHealth({
++    required int profileId,
++    required String variantId,
++    bool writeSecondary = true,
++    String secondaryBody = '',
++    int primaryServers = 1,
++  }) async {
++    final main = await appPath.getProfilePath(profileId.toString());
++    await File(main).parent.create(recursive: true);
++    // Primary is always a valid, runnable document.
++    await File('$main.xray.txt').writeAsString(
++      List.generate(primaryServers, (i) => _vless('p$i.example', 'P$i')).join(),
++    );
++    if (writeSecondary) {
++      await File('$main.simple.xray-1.txt').writeAsString(
++        secondaryBody.isEmpty ? _vless('b.example', 'B') : secondaryBody,
++      );
++    }
++
++    final container = ProviderContainer(
++      overrides: [
++        profilesProvider.overrideWith(
++          () => TestProfiles([profile(profileId)]),
++        ),
++      ],
++    );
++    addTearDown(container.dispose);
++    container.read(portalProfileSlotsProvider.notifier).restore((
++      networkProfileId: null,
++      simpleProfileId: profileId,
++      simpleProfileFormat: SimplePortalFormat.xray,
++      simpleProfileVariantId: variantId,
++    ));
++    return container.read(selectedModeHealthProvider(Mode.global).future);
++  }
++
++  test('the selected secondary variant body is the health source', () async {
++    // Primary carries two servers; the selected secondary carries one. The
++    // dashboard must read the selected document, not the primary.
++    final health = await readHealth(
++      profileId: 21,
++      variantId: 'xray-1',
++      primaryServers: 2,
++      secondaryBody: _vless('b.example', 'B'),
++    );
++
++    expect(health.usable, isTrue);
++    expect(health.serverCount, 1);
++  });
++
++  test('a selected secondary whose file is missing reads as unusable', () async {
++    final health = await readHealth(
++      profileId: 22,
++      variantId: 'xray-1',
++      writeSecondary: false,
++    );
++
++    expect(health.usable, isFalse);
++    expect(health.problem, FormatProblem.missing);
++  });
++
++  test('a selected secondary whose file is corrupt reads as unusable', () async {
++    final health = await readHealth(
++      profileId: 23,
++      variantId: 'xray-1',
++      secondaryBody: 'not a runnable document',
++    );
++
++    expect(health.usable, isFalse);
++    expect(health.problem, isNotNull);
++  });
++
++  test('a deleted selected variant is not borrowed from the primary', () async {
++    final health = await readHealth(
++      profileId: 24,
++      variantId: 'xray-deleted',
++    );
++
++    expect(health.usable, isFalse);
++    expect(health.problem, FormatProblem.missing);
++  });
++}
+diff --git a/test/views/dashboard/target_slot_availability_test.dart b/test/views/dashboard/target_slot_availability_test.dart
+index 6281a98..b5d9545 100644
+--- a/test/views/dashboard/target_slot_availability_test.dart
++++ b/test/views/dashboard/target_slot_availability_test.dart
+@@ -54,6 +54,7 @@ void main() {
+       networkProfileId: 1,
+       simpleProfileId: 2,
+       simpleProfileFormat: SimplePortalFormat.xray,
++      simpleProfileVariantId: null,
+     ));
+     await container.read(selectedModeHealthProvider(Mode.rule).future);
+     await container.read(selectedModeHealthProvider(Mode.global).future);
+@@ -87,6 +88,7 @@ void main() {
+         networkProfileId: null,
+         simpleProfileId: 2,
+         simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
+       ));
+       await container.read(selectedModeHealthProvider(Mode.rule).future);
+       await container.read(selectedModeHealthProvider(Mode.global).future);
+@@ -156,6 +158,7 @@ rules:
+         networkProfileId: 1,
+         simpleProfileId: 2,
+         simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
+       ));
+       final engine = await container.read(
+         selectedModeHealthProvider(Mode.rule).future,
+diff --git a/test/views/profiles/profiles_assignment_e2e_test.dart b/test/views/profiles/profiles_assignment_e2e_test.dart
+index 5243274..ee62759 100644
+--- a/test/views/profiles/profiles_assignment_e2e_test.dart
++++ b/test/views/profiles/profiles_assignment_e2e_test.dart
+@@ -112,6 +112,7 @@ void main() {
+         networkProfileId: 1,
+         simpleProfileId: 1,
+         simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
+       ));
+       await tester.pump();
+ 
+diff --git a/test/views/profiles/selected_format_card_test.dart b/test/views/profiles/selected_format_card_test.dart
+index 439fb29..90e9714 100644
+--- a/test/views/profiles/selected_format_card_test.dart
++++ b/test/views/profiles/selected_format_card_test.dart
+@@ -209,6 +209,7 @@ void main() {
+       networkProfileId: null,
+       simpleProfileId: 4,
+       simpleProfileFormat: SimplePortalFormat.xray,
++      simpleProfileVariantId: null,
+     ));
+     final profile = Profile.normal(
+       label: 'Simple one',
+diff --git a/test/views/profiles/simple_variant_rows_test.dart b/test/views/profiles/simple_variant_rows_test.dart
+new file mode 100644
+index 0000000..72765b0
+--- /dev/null
++++ b/test/views/profiles/simple_variant_rows_test.dart
+@@ -0,0 +1,201 @@
++import 'dart:ui' show CheckedState;
++
++import 'package:fl_clash/core/subscription_health.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/views/profiles/subscription_lights.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../../helpers/test_app.dart';
++
++const _validBody =
++    'vless://3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce@a.example:443?type=ws#A\n';
++
++SubscriptionVariant _variant(String id, int count, String ua) =>
++    SubscriptionVariant(
++      id: id,
++      format: SimplePortalFormat.xray,
++      userAgent: ua,
++      serverCount: count,
++    );
++
++SubscriptionHealth _xrayOnly() => (
++  mihomo: const FormatHealth(0, FormatProblem.missing),
++  xray: const FormatHealth(3, null),
++  wireguard: const FormatHealth(0, FormatProblem.missing),
++  amnezia: false,
++);
++
++void main() {
++  /// A seam for the renderer's body read: a null value is a missing file.
++  VariantBodyReader bodies(Map<String, String?> map) =>
++      (_, variant) async => map[variant.id];
++
++  Widget card(
++    Profile profile, {
++    required VariantBodyReader readVariantBody,
++    ProviderContainer? container,
++  }) {
++    final lights = SubscriptionFormatsLights(
++      profile: profile,
++      readHealth: (_) async => _xrayOnly(),
++      readVariantBody: readVariantBody,
++    );
++    if (container != null) {
++      return UncontrolledProviderScope(
++        container: container,
++        child: TestApp(child: Scaffold(body: lights)),
++      );
++    }
++    return TestApp(
++      wrapInProviderScope: true,
++      child: Scaffold(body: lights),
++    );
++  }
++
++  Checkbox checkboxOf(WidgetTester tester, String keySuffix) =>
++      tester.widget<Checkbox>(
++        find.descendant(
++          of: find.byKey(Key('format-select-$keySuffix')),
++          matching: find.byType(Checkbox),
++        ),
++      );
++
++  Profile profile(int id) => Profile.normal(
++    url: 'https://example.invalid/sub',
++  ).copyWith(
++    id: id,
++    subscriptionVariants: [
++      _variant('xray-0', 3, 'Happ/2.9.1'),
++      _variant('xray-1', 9, 'v2rayNG/1.8.5'),
++    ],
++  );
++
++  testWidgets('two Xray variants render as two rows with their client labels', (
++    tester,
++  ) async {
++    await tester.pumpWidget(
++      card(
++        profile(1),
++        readVariantBody: bodies({'xray-0': _validBody, 'xray-1': _validBody}),
++      ),
++    );
++    await tester.pump();
++
++    expect(find.byKey(const Key('format-option-xray-0')), findsOneWidget);
++    expect(find.byKey(const Key('format-option-xray-1')), findsOneWidget);
++    expect(find.byKey(const Key('format-option-xray')), findsNothing);
++    expect(find.text('Xray'), findsNWidgets(2));
++    // The same protocol is told apart by the client name that produced it.
++    expect(find.textContaining('Happ/2.9.1'), findsOneWidget);
++    expect(find.textContaining('v2rayNG/1.8.5'), findsOneWidget);
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
++  testWidgets('tapping a variant row stores that variant id in the slot', (
++    tester,
++  ) async {
++    final container = ProviderContainer();
++    addTearDown(container.dispose);
++    await tester.pumpWidget(
++      card(
++        profile(2),
++        readVariantBody: bodies({'xray-0': _validBody, 'xray-1': _validBody}),
++        container: container,
++      ),
++    );
++    await tester.pump();
++
++    await tester.tap(find.byKey(const Key('format-select-xray-1')));
++    await tester.pump();
++
++    final slots = container.read(portalProfileSlotsProvider);
++    expect(slots.simpleProfileId, 2);
++    expect(slots.simpleProfileFormat, SimplePortalFormat.xray);
++    expect(slots.simpleProfileVariantId, 'xray-1');
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
++  testWidgets('a variant whose saved file is missing is not selectable', (
++    tester,
++  ) async {
++    final container = ProviderContainer();
++    addTearDown(container.dispose);
++    // The secondary's body is absent: its row must read as unusable.
++    await tester.pumpWidget(
++      card(
++        profile(3),
++        readVariantBody: bodies({'xray-0': _validBody, 'xray-1': null}),
++        container: container,
++      ),
++    );
++    await tester.pump();
++
++    expect(checkboxOf(tester, 'xray-0').onChanged, isNotNull);
++    expect(checkboxOf(tester, 'xray-1').onChanged, isNull);
++
++    // Tapping the disabled row does not write the slot.
++    await tester.tap(find.byKey(const Key('format-select-xray-1')));
++    await tester.pump();
++    expect(container.read(portalProfileSlotsProvider).simpleProfileId, isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
++  testWidgets('the slot-selected variant row reads checked on next start', (
++    tester,
++  ) async {
++    final handle = tester.ensureSemantics();
++    final container = ProviderContainer();
++    addTearDown(container.dispose);
++    container.read(portalProfileSlotsProvider.notifier).restore((
++      networkProfileId: null,
++      simpleProfileId: 4,
++      simpleProfileFormat: SimplePortalFormat.xray,
++      simpleProfileVariantId: 'xray-1',
++    ));
++    await tester.pumpWidget(
++      card(
++        profile(4),
++        readVariantBody: bodies({'xray-0': _validBody, 'xray-1': _validBody}),
++        container: container,
++      ),
++    );
++    await tester.pump();
++
++    final primary = tester
++        .getSemantics(find.byKey(const Key('format-option-xray-0')))
++        .getSemanticsData();
++    final secondary = tester
++        .getSemantics(find.byKey(const Key('format-option-xray-1')))
++        .getSemanticsData();
++    expect(primary.flagsCollection.isChecked, CheckedState.isFalse);
++    expect(secondary.flagsCollection.isChecked, CheckedState.isTrue);
++    handle.dispose();
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
++  testWidgets('variant rows fit at 320 dp and 3x text scale', (tester) async {
++    tester.platformDispatcher.textScaleFactorTestValue = 3.0;
++    addTearDown(tester.platformDispatcher.clearAllTestValues);
++    await tester.binding.setSurfaceSize(const Size(320, 900));
++    addTearDown(() => tester.binding.setSurfaceSize(null));
++    await tester.pumpWidget(
++      card(
++        profile(5),
++        readVariantBody: bodies({'xray-0': _validBody, 'xray-1': _validBody}),
++      ),
++    );
++    await tester.pump();
++
++    expect(find.byKey(const Key('format-select-xray-0')), findsOneWidget);
++    expect(find.byKey(const Key('format-select-xray-1')), findsOneWidget);
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++}
+diff --git a/test/views/profiles/subscription_card_layout_test.dart b/test/views/profiles/subscription_card_layout_test.dart
+index c22ae1e..61de293 100644
+--- a/test/views/profiles/subscription_card_layout_test.dart
++++ b/test/views/profiles/subscription_card_layout_test.dart
+@@ -106,6 +106,7 @@ void main() {
+         networkProfileId: 1,
+         simpleProfileId: 1,
+         simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
+       ));
+       await tester.pumpWidget(
+         UncontrolledProviderScope(
+diff --git a/test/views/subscription_lights_test.dart b/test/views/subscription_lights_test.dart
+index 10a00b0..305570c 100644
+--- a/test/views/subscription_lights_test.dart
++++ b/test/views/subscription_lights_test.dart
+@@ -133,6 +133,7 @@ void main() {
+         networkProfileId: 11,
+         simpleProfileId: 22,
+         simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
+       ));
+       final profile = Profile.normal(
+         url: 'https://example.invalid/subscription/33',
+@@ -160,6 +161,7 @@ void main() {
+         networkProfileId: 33,
+         simpleProfileId: 22,
+         simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
+       ));
+       expect(container.read(currentProfileIdProvider), 11);
+       await tester.pumpWidget(const SizedBox.shrink());
+@@ -178,6 +180,7 @@ void main() {
+       networkProfileId: 11,
+       simpleProfileId: 11,
+       simpleProfileFormat: SimplePortalFormat.xray,
++      simpleProfileVariantId: null,
+     ));
+     final profile = Profile.normal(
+       url: 'https://example.invalid/subscription/44',
+@@ -205,6 +208,7 @@ void main() {
+       networkProfileId: 11,
+       simpleProfileId: 44,
+       simpleProfileFormat: SimplePortalFormat.xray,
++      simpleProfileVariantId: null,
+     ));
+     await tester.tap(find.byKey(const Key('format-select-mihomo')));
+     await tester.pump();
+@@ -212,6 +216,7 @@ void main() {
+       networkProfileId: 44,
+       simpleProfileId: 44,
+       simpleProfileFormat: SimplePortalFormat.xray,
++      simpleProfileVariantId: null,
+     ));
+     expect(container.read(currentProfileIdProvider), 11);
+     await tester.pumpWidget(const SizedBox.shrink());
+@@ -228,6 +233,7 @@ void main() {
+       networkProfileId: 44,
+       simpleProfileId: null,
+       simpleProfileFormat: null,
++      simpleProfileVariantId: null,
+     ));
+     final profile = Profile.normal(
+       url: 'https://example.invalid/subscription/44',
+@@ -275,6 +281,7 @@ void main() {
+       networkProfileId: 44,
+       simpleProfileId: null,
+       simpleProfileFormat: null,
++      simpleProfileVariantId: null,
+     ));
+     final profile = Profile.normal(
+       url: 'https://example.invalid/subscription/44',

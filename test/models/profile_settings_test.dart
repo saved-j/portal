@@ -11,7 +11,7 @@ const _tuned = PatchClashConfig(
   tproxyPort: 7893,
   allowLan: true,
   ipv6: true,
-  mode: Mode.global,
+  mode: Mode.rule,
   logLevel: LogLevel.debug,
   findProcessMode: FindProcessMode.always,
   interfaceNameMode: InterfaceNameMode.custom,
@@ -37,11 +37,11 @@ void main() {
     () {
       final synced = syncProfileSettings(_tuned, const {}, const []);
 
-      expect(synced.mode, Mode.global);
+      expect(synced.mode, Mode.rule);
       expect(synced.tun.enable, isTrue);
       expect(synced.secret, isEmpty);
       expect(synced.externalController, isEmpty);
-      expect(synced.copyWith(mode: Mode.rule), const PatchClashConfig());
+      expect(synced.copyWith(mode: Mode.global), const PatchClashConfig());
     },
   );
 
@@ -167,7 +167,7 @@ void main() {
 
     expect(synced.mixedPort, defaultMixedPort);
     expect(synced.logLevel, LogLevel.error);
-    expect(synced.mode, Mode.global);
+    expect(synced.mode, Mode.rule);
     expect(synced.tun.stack, TunStack.mips);
     expect(synced.tun.enable, isTrue);
     expect(synced.allowLan, isFalse);
@@ -193,7 +193,7 @@ void main() {
       modes: const [Mode.rule, Mode.direct],
     );
 
-    expect(synced.mode, Mode.rule);
+    expect(synced.mode, Mode.global);
   });
 
   test('the settings the sync never touches survive', () {

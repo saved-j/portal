@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/trash.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -90,8 +93,8 @@ void main() {
   late ProviderContainer container;
 
   setUpAll(() async {
-    final home = Directory.systemTemp.createTempSync('profiles_card');
-    addTearDown(() => home.deleteSync(recursive: true));
+    final home = scratchTempDir('profiles_card');
+    addTearDown(() => trashDir(home));
     await useAppPaths(home);
   });
 
@@ -456,9 +459,7 @@ void main() {
       );
       return file;
     });
-    addTearDown(() async {
-      if (file!.existsSync()) file.deleteSync();
-    });
+    addTearDown(() => moveToTrash(file!.path));
     return file!;
   }
 
@@ -478,7 +479,7 @@ void main() {
     await pumpCard(tester);
 
     await openDetail(tester);
-    config.deleteSync();
+    await tester.runAsync(() => moveToTrash(config.path));
     container.read(groupsProvider.notifier).value = [
       const Group(type: GroupType.Selector, name: 'G1'),
     ];
@@ -602,8 +603,8 @@ void main() {
     expect(find.byTooltip('Update'), findsOneWidget);
     for (final (title, value) in [
       ('Proxy group', '1'),
-      ('Proxies', '7'),
-      ('Rules', '3'),
+      ('Portals', '7'),
+      ('Portal network', '3'),
     ]) {
       expect(
         find.descendant(

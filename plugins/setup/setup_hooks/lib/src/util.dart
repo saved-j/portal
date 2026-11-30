@@ -166,8 +166,12 @@ void _renameOver(File from, File to) {
   try {
     from.renameSync(to.path);
   } on FileSystemException {
-    // Windows refuses to rename over an existing file.
-    if (to.existsSync()) to.deleteSync();
+    // Windows refuses to rename over an existing file. Retain the incumbent
+    // instead of deleting it: it is renamed aside, reversibly, and only then
+    // is the new file placed.
+    if (to.existsSync()) {
+      to.renameSync('${to.path}.retained.${DateTime.now().microsecondsSinceEpoch}');
+    }
     from.renameSync(to.path);
   }
 }

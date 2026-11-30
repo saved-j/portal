@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/preferences_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart';
@@ -13,11 +15,11 @@ void main() {
   late String path;
 
   setUp(() async {
-    dir = await Directory.systemTemp.createTemp('preferences_store');
+    dir = scratchTempDir('preferences_store');
     path = join(dir.path, 'shared_preferences.json');
   });
 
-  tearDown(() => dir.delete(recursive: true));
+  tearDown(() => trashDir(dir));
 
   AtomicFilePreferencesStore openStore() {
     return AtomicFilePreferencesStore(Future.value(path));

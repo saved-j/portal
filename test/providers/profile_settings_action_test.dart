@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -35,15 +37,11 @@ void main() {
   late ProviderContainer container;
 
   setUpAll(() async {
-    tempDir = Directory.systemTemp.createTempSync('profile_settings_action');
+    tempDir = scratchTempDir('profile_settings_action');
     await useAppPaths(tempDir);
   });
 
-  tearDownAll(() {
-    try {
-      tempDir.deleteSync(recursive: true);
-    } catch (_) {}
-  });
+  tearDownAll(() => trashDir(tempDir));
 
   setUp(() {
     core = _MockCore();

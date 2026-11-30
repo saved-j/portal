@@ -1,9 +1,11 @@
 package com.follow.clashx
 
+import com.follow.clashx.common.GlobalState
 import com.follow.clashx.common.PortalRuntimeState
 import com.follow.clashx.common.RunIntentArbiter
 import com.follow.clashx.models.SharedState
 import com.follow.clashx.service.models.NotificationParams
+import com.follow.clashx.service.models.NotificationRoute
 import com.follow.clashx.service.models.VpnOptions
 import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
@@ -33,6 +35,7 @@ internal const val MISSING_CONFIG_MESSAGE = "No configuration found."
 internal const val INVALID_CONFIG_MESSAGE = "Invalid configuration."
 internal const val VPN_PERMISSION_MESSAGE = "VPN permission required."
 internal const val START_FAILED_MESSAGE = "Failed to start service."
+internal const val PING_FAILED_MESSAGE = "Test failed"
 
 private enum class StartOutcome {
     STARTED,
@@ -55,6 +58,14 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
 
     @Volatile
     private var sharedState = SharedState()
+
+    /// The failure line the notification shows after a failed Test; empty while none is pending.
+    @Volatile
+    private var pingError = ""
+
+    /// Whether a shade Test is awaiting its native answer: it guards the spinner and the
+    /// repeated taps, and [reportPingResult] clears it on success, error and timeout alike.
+    private val pingInFlight = AtomicBoolean(false)
 
     @Volatile
     private var pendingVpnPreparation: (() -> Unit)? = null
@@ -205,6 +216,39 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         applySharedState()
     }
 
+    /// Surfaces a failed shade Test without ever cycling the portal: a failure reads the
+    /// localized line Dart carried (or a safe generic, never a raw RPC reason that may embed a
+    /// test URL or secret) and re-posts the notification; a success clears the pending line and
+    /// writes the measured number back so the shade shows the same latest result the dashboard's
+    /// three-slot trail holds.
+    fun reportPingResult(ok: Boolean, latency: Int? = null) {
+        pingInFlight.set(false)
+        pingError = if (ok) {
+            ""
+        } else {
+            host.loadSharedState().pingFailedText.ifBlank { PING_FAILED_MESSAGE }
+        }
+        // A successful native measurement carries its number; a timeout (<= 0) or a failure
+        // leaves the last value instead of blanking it.
+        if (ok && latency != null && latency > 0) {
+            val line = "⚡ $latency ms"
+            sharedState = sharedState.copy(latency = line)
+            GlobalState.applicationOrNull?.saveSharedStateLatency(line)
+        }
+        applySharedState()
+    }
+
+    /// Starts a shade Test if none is already in flight: claims the fence, posts the spinner
+    /// and answers whether the caller owns the request. A repeat tap is refused here — before
+    /// any native RPC — so only one Test can be pending at a time.
+    fun beginPing(): Boolean {
+        if (!pingInFlight.compareAndSet(false, true)) {
+            return false
+        }
+        applySharedState()
+        return true
+    }
+
     private fun takeFlutterStart(): RunRequest? {
         val live = flutterStarts.firstOrNull(arbiter::isLatestRequest)
         if (live == null) {
@@ -280,7 +324,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     }
 
     private fun applySharedState() {
-        host.updateNotificationParams(notificationParams(sharedState))
+        host.updateNotificationParams(notificationParams(sharedState, pingError, pingInFlight.get()))
     }
 
     /// Whether this machine already holds options, from the app's own push or an earlier load.
@@ -535,10 +579,38 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             ),
         )
 
-        fun notificationParams(state: SharedState): NotificationParams = NotificationParams(
-            title = state.currentProfileName,
-            stopText = state.stopText,
-            showStopAction = state.showStopAction,
-        )
+        fun notificationParams(
+            state: SharedState,
+            pingError: String = "",
+            pingInFlight: Boolean = false,
+        ): NotificationParams {
+            // The producer still posts one "filter · route" line; the shade draws it as two, so a
+            // large system font cannot push the route out of a single row. The profile name is not
+            // carried at all: it used to be the title and swallowed the route on big fonts.
+            val route = NotificationRoute.split(
+                state.currentServer,
+                isSimplePortal = state.nextAction,
+            )
+            return NotificationParams(
+                filter = route.filter,
+                server = route.server,
+                stopText = state.stopText,
+                showStopAction = state.showStopAction,
+                pingText = state.pingText,
+                showPing = state.showPing,
+                // The action identity comes from the mode Dart wrote, never from an empty ping
+                // target: a network filter with no resolvable leaf still tests, it never cycles.
+                nextAction = state.nextAction,
+                pingError = pingError,
+                pingInFlight = pingInFlight,
+                // A flagless selected filter draws the generic filter icon; a flagged one keeps its
+                // flag on the filter line, and the simple portal has no filter at all.
+                showFilterIcon = state.showFilterIcon,
+                filterIcon = state.filterIcon,
+                latency = state.latency,
+                detail = state.detail,
+                stats = state.stats,
+            )
+        }
     }
 }

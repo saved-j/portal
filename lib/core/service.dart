@@ -98,11 +98,13 @@ class CoreService extends CoreHandlerInterface {
     required CoreMethod method,
     Object? arguments,
     Duration? timeout,
+    void Function()? onSent,
   }) {
     return _rpcClient.invoke<T>(
       method: method,
       arguments: arguments,
       timeout: timeout,
+      onSent: onSent,
     );
   }
 }

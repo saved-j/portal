@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+
+import '../../helpers/scratch_temp.dart';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -93,18 +95,14 @@ void main() {
   late List<UpdateState> states;
 
   setUp(() async {
-    root = await Directory.systemTemp.createTemp('flclashx_update_controller');
+    root = scratchTempDir('update_controller');
     adapter = _Adapter();
     platform = _Platform();
     blocker = null;
     states = [];
   });
 
-  tearDown(() async {
-    if (await root.exists()) {
-      await root.delete(recursive: true);
-    }
-  });
+  tearDown(() => trashDir(root));
 
   UpdateController controller({
     Map<String, dynamic>? release,

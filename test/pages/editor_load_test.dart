@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:code_forge/code_forge.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/pages/editor.dart';
@@ -242,8 +244,8 @@ void main() {
         ),
       ),
     );
-    final directory = Directory.systemTemp.createTempSync('editor_crlf');
-    addTearDown(() => directory.deleteSync(recursive: true));
+    final directory = scratchTempDir('editor_crlf');
+    addTearDown(() => trashDir(directory));
     final file = File('${directory.path}/config.yaml')..writeAsStringSync(crlf);
     var confirms = 0;
     unawaited(

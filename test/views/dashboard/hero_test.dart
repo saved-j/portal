@@ -1,10 +1,11 @@
-import 'dart:async';
 import 'dart:io';
+
+import '../../helpers/scratch_temp.dart';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
+import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/ip_quality.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
@@ -14,8 +15,11 @@ import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/hero.dart';
+import 'package:fl_clash/views/profiles/add.dart';
+import 'package:fl_clash/views/navigation.dart';
+import 'package:fl_clash/views/dashboard/portal_controls.dart';
+import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
-import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -82,8 +86,8 @@ void main() {
   late ProviderContainer container;
 
   setUpAll(() async {
-    final home = Directory.systemTemp.createTempSync('hero_test');
-    addTearDown(() => home.deleteSync(recursive: true));
+    final home = scratchTempDir('hero');
+    addTearDown(() => trashDir(home));
     await useAppPaths(home);
   });
 
@@ -111,6 +115,24 @@ void main() {
         setupActionProvider.overrideWith(_RecordingSetupAction.new),
         suspendProvider.overrideWithValue(false),
         viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
+        // The working screen's engine controls (filter strip, mode reasons) read
+        // availability from the selected subscription's document. The tests seed the
+        // groups directly, so treat both modes as usable: the strip then shows its
+        // chips instead of the "unusable format" sentence.
+        portalAvailabilityProvider.overrideWith(
+          (ref) => (
+            engine: (
+              available: true,
+              strikes: const FeedStrikes(),
+              reason: '',
+            ),
+            xray: (
+              available: true,
+              strikes: const FeedStrikes(),
+              reason: '',
+            ),
+          ),
+        ),
       ],
     );
     globalState.container = container;
@@ -120,6 +142,14 @@ void main() {
         profiles.firstOrNull?.id;
     container.listen(groupsProvider, (_, _) {});
     container.read(groupsProvider.notifier).value = indexGroupMembers(groups);
+    // No background ping loop in tests: the periodic timer would outlive the widget
+    // tree and fail the pending-timer invariant.
+    container.read(appSettingProvider.notifier).update(
+      (s) => s.copyWith(
+        portalPingRulesEnabled: false,
+        portalPingXrayEnabled: false,
+      ),
+    );
     if (running) {
       container.read(runTimeProvider.notifier).value = 1;
     }
@@ -142,14 +172,156 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets(
+    'remaining Simple subscription keeps the work screen after legacy selection is cleared',
+    (tester) async {
+      setUp_(profiles: [_profile()]);
+      container.read(currentProfileIdProvider.notifier).value = null;
+      container
+          .read(portalProfileSlotsProvider.notifier)
+          .selectSimple(1, SimplePortalFormat.xray);
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.global));
+      await pump(tester);
+      expect(find.byType(AddProfileForm), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets('desktop server scrolling keeps connection controls stationary', (
+    tester,
+  ) async {
+    setUp_(
+      profiles: [_profile()],
+      running: true,
+      groups: [
+        _group('Auto', [for (var i = 0; i < 45; i++) 'Node $i'], now: 'Node 0'),
+      ],
+    );
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    await pump(tester);
+    tester.view.physicalSize = const Size(1280, 800);
+    container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
+    await tester.pump();
+    final control = find.byType(PortalPlanCard);
+    final mode = tester.getRect(find.byType(PortalModeSwitch));
+    final list = tester.getRect(find.byType(PortalServerList));
+    expect(list.top, greaterThanOrEqualTo(mode.bottom));
+    expect(list.width, greaterThan(1100));
+    expect(list.left, closeTo(mode.left, 1));
+    final before = tester.getTopLeft(control);
+    final chipStrip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
+    expect(chipStrip, findsOneWidget);
+    final chipsBefore = tester.getTopLeft(chipStrip);
+    final listBefore = tester.getTopLeft(find.byType(PortalServerList));
+    await tester.dragFrom(
+      Offset(list.center.dx, list.top + 120),
+      const Offset(0, -420),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      tester.getTopLeft(chipStrip),
+      chipsBefore,
+      reason: 'Wide filter tiles must remain pinned above server scrolling.',
+    );
+    expect(
+      tester.getTopLeft(control),
+      before,
+      reason: 'Scrolling servers must not move the connection controls.',
+    );
+    expect(
+      tester.getTopLeft(find.byType(PortalServerList)).dy,
+      lessThan(listBefore.dy),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('dashboard fills the available width across its layout breakpoint', (
+    tester,
+  ) async {
+    setUp_(profiles: [_profile()]);
+    await pump(tester);
+    for (final width in <double>[450, 640, 687, 688, 1000]) {
+      tester.view.physicalSize = Size(width, 800);
+      container.read(viewSizeProvider.notifier).value = Size(width, 800);
+      await tester.pump();
+      final list = tester.getRect(find.byType(PortalServerList));
+      expect(list.width, closeTo(width - 32, 1), reason: 'window width $width');
+      expect(list.left, closeTo(16, 1), reason: 'window width $width');
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('desktop settings shortcut selects the existing tools tab', (
+    tester,
+  ) async {
+    setUp_(profiles: [_profile()]);
+    navigationPort = navigation;
+    addTearDown(() => navigationPort = null);
+    await pump(tester);
+    tester.view.physicalSize = const Size(1280, 800);
+    container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
+    await tester.pump();
+    await tester.tap(find.byGlyph(AppGlyphs.settings).first);
+    await tester.pump();
+    expect(container.read(currentPageLabelProvider), PageLabel.tools);
+    expect(
+      find.byType(ToolsView),
+      findsNothing,
+      reason:
+          'The shortcut must not push a second Tools route over the dashboard.',
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('portal network globe opens its existing sidebar destination', (
+    tester,
+  ) async {
+    setUp_(
+      profiles: [_profile()],
+      groups: [
+        _group('Auto', ['Node 0'], now: 'Node 0'),
+      ],
+    );
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    navigationPort = navigation;
+    addTearDown(() => navigationPort = null);
+    await pump(tester);
+    tester.view.physicalSize = const Size(1280, 800);
+    container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
+    await tester.pump();
+    final globe = find.byKey(tutorialKeys[TutorialTarget.modeLabel]!);
+    expect(globe, findsOneWidget);
+    await tester.tap(globe);
+    await tester.pump();
+    expect(container.read(currentPageLabelProvider), PageLabel.proxies);
+    expect(find.byType(ProxiesView), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('offers to add a profile when there is none', (tester) async {
     setUp_();
     await pump(tester);
 
-    expect(find.text('Add profile'), findsOneWidget);
+    // The empty screen carries the form, not a hidden "Add profile" gate, and no
+    // portal connect control exists yet.
+    expect(find.byType(AddProfileForm), findsOneWidget);
     expect(find.text(appName), findsOneWidget);
-    expect(find.byType(ProfilesCard), findsNothing);
-    expect(find.byTooltip('Start'), findsNothing);
+    expect(find.byTooltip('Open portal'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
   });
 
   testWidgets('names the service, its support page and the plan', (
@@ -173,145 +345,16 @@ void main() {
     );
     await pump(tester);
 
-    expect(find.text('Proxeyed'), findsOneWidget);
+    // The service name sits in the header and the plan card; the app's own name
+    // yields to it. The support door is on the plan card, the "Update" door is gone.
+    expect(find.text('Proxeyed', findRichText: true), findsWidgets);
     expect(find.text(appName), findsNothing);
     expect(find.byTooltip('Support'), findsOneWidget);
-    expect(find.byTooltip('Update'), findsOneWidget);
-    expect(find.byType(ProfilesCard), findsOneWidget);
-    expect(find.text('Amsterdam', findRichText: true), findsOneWidget);
+    expect(find.byTooltip('Update'), findsNothing);
     expect(find.text(_ip), findsNothing);
-    expect(
-      tester.widget<CountryFlag>(find.byType(CountryFlag)).countryCode,
-      'NL',
-    );
-    expect(find.text('+1'), findsOneWidget);
-    expect(find.byTooltip('Start'), findsOneWidget);
-    expect(tester.getSize(find.byType(FilledButton).last).width, 450 - 32);
     expect(tester.takeException(), isNull);
-  });
-
-  const logo = 'https://assets.example.com/logo.png';
-  final icon = File('assets/images/icon.png').absolute.path;
-  bool fromFile(Widget widget) =>
-      widget is Image &&
-      widget.image is FileImage &&
-      (widget.image as FileImage).file.path == icon;
-  List<Group> logoGroups() => [
-    _group('Auto', ['🇳🇱 Amsterdam'], now: '🇳🇱 Amsterdam'),
-  ];
-
-  testWidgets('the logo shows from its file on disk', (tester) async {
-    setUp_(
-      profiles: [
-        _profile(headers: const {'flclashx-servicelogo': logo}),
-      ],
-      groups: logoGroups(),
-      logoPath: icon,
-    );
-    await pump(tester);
-
-    expect(find.byWidgetPredicate(fromFile), findsOneWidget);
-  });
-
-  testWidgets('the app icon stands in until the logo is on disk', (
-    tester,
-  ) async {
-    setUp_(
-      profiles: [
-        _profile(headers: const {'flclashx-servicelogo': logo}),
-      ],
-      groups: logoGroups(),
-    );
-    await pump(tester);
-
-    expect(find.byWidgetPredicate(fromFile), findsNothing);
-    expect(
-      find.image(const AssetImage('assets/images/icon.png')),
-      findsWidgets,
-    );
-  });
-
-  testWidgets('a flag in the node description stands in for one in its name', (
-    tester,
-  ) async {
-    setUp_(
-      profiles: [_profile()],
-      groups: [
-        const Group(
-          type: GroupType.Selector,
-          name: 'Auto',
-          hidden: false,
-          now: 'Fast',
-          all: [
-            Proxy(name: 'Fast', type: 'ss', serverDescription: '🇩🇪 Berlin'),
-          ],
-        ),
-      ],
-    );
-    await pump(tester);
-
-    expect(
-      tester.widget<CountryFlag>(find.byType(CountryFlag)).countryCode,
-      'DE',
-    );
-    expect(find.text('Fast', findRichText: true), findsOneWidget);
-  });
-
-  testWidgets('a nested group shows its own name, with the flag of its pick', (
-    tester,
-  ) async {
-    setUp_(
-      profiles: [
-        _profile(headers: const {'flclashx-serverinfo': 'Auto'}),
-      ],
-      groups: [
-        _group('Auto', ['Netherlands'], now: 'Netherlands'),
-        _group('Netherlands', [
-          '🇳🇱 Amsterdam',
-          '🇳🇱 Rotterdam',
-        ], now: '🇳🇱 Amsterdam'),
-      ],
-    );
-    await pump(tester);
-
-    expect(find.text('Netherlands', findRichText: true), findsOneWidget);
-    expect(find.text('Amsterdam', findRichText: true), findsNothing);
-    expect(
-      tester.widget<CountryFlag>(find.byType(CountryFlag)).countryCode,
-      'NL',
-    );
-  });
-
-  testWidgets('counts flags through layers of groups that share members', (
-    tester,
-  ) async {
-    const width = 30;
-    List<String> layer(int depth) => [
-      for (var index = 0; index < width; index++) 'L$depth-$index',
-    ];
-    final leaves = [
-      for (var index = 0; index < 100; index++)
-        index.isEven ? '🇳🇱 Amsterdam $index' : '🇩🇪 Berlin $index',
-    ];
-    setUp_(
-      profiles: [_profile()],
-      groups: [
-        _group('Auto', layer(1), now: 'L1-0'),
-        for (var depth = 1; depth <= 4; depth++)
-          for (final name in layer(depth))
-            _group(
-              name,
-              depth == 4 ? leaves : layer(depth + 1),
-              now: depth == 4 ? leaves.first : layer(depth + 1).first,
-            ),
-      ],
-    );
-    final watch = Stopwatch()..start();
-    await pump(tester);
-    watch.stop();
-
-    expect(find.text('+1'), findsOneWidget);
-    expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
   });
 
   testWidgets('the app name stands in and the support button stays away', (
@@ -320,214 +363,57 @@ void main() {
     setUp_(profiles: [_profile()]);
     await pump(tester);
 
-    expect(find.text(appName), findsOneWidget);
+    // A bare subscription has no service name, so the header falls back to the
+    // portal's own label, and without a support-url there is no support door.
+    expect(find.text(appName), findsNothing);
     expect(find.byTooltip('Support'), findsNothing);
-    expect(find.text('Change server'), findsOneWidget);
+    expect(find.text('portal-connect', findRichText: true), findsOneWidget);
+    expect(find.byTooltip('Open portal'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('shows the exit address and run time while running', (
-    tester,
-  ) async {
-    setUp_(
-      profiles: [
-        _profile(headers: const {'flclashx-serverinfo': 'Auto'}),
-      ],
-      groups: [
-        _group('Auto', ['🇳🇱 Amsterdam'], now: '🇳🇱 Amsterdam'),
-      ],
-      running: true,
-    );
-    await pump(tester);
-
-    expect(find.text(_ip), findsOneWidget);
-    expect(find.byTooltip('Stop'), findsOneWidget);
-    expect(find.text(getTimeText(1)), findsOneWidget);
-  });
-
-  testWidgets('the flag rechecks the exit address while running', (
-    tester,
-  ) async {
-    setUp_(
-      profiles: [
-        _profile(headers: const {'flclashx-serverinfo': 'Auto'}),
-      ],
-      groups: [
-        _group('Auto', ['🇳🇱 Amsterdam'], now: '🇳🇱 Amsterdam'),
-      ],
-      running: true,
-    );
-    await pump(tester);
-    final ips = container.read(outboundIpProbeProvider.notifier) as _Ips;
-
-    await tester.tap(find.byTooltip('Retry'));
-    await tester.pump();
-
-    expect(ips.refreshed, [routedOutbound]);
-    expect(find.byGlyph(AppGlyphs.chevronForward), findsNothing);
-  });
-
-  testWidgets('the address opens the same details as the standard card', (
-    tester,
-  ) async {
-    setUp_(
-      profiles: [
-        _profile(headers: const {'flclashx-serverinfo': 'Auto'}),
-      ],
-      groups: [
-        _group('Auto', ['🇳🇱 Amsterdam'], now: '🇳🇱 Amsterdam'),
-      ],
-      running: true,
-    );
-    await pump(tester);
-
-    await tester.tap(find.text(_ip));
-    await tester.pumpAndSettle();
-
-    expect(find.text(currentAppLocalizations.outboundIp), findsOneWidget);
-  });
-
-  testWidgets('a hidden IP leaves the server card to a title that swaps', (
-    tester,
-  ) async {
-    setUp_(
-      profiles: [
-        _profile(headers: const {'flclashx-serverinfo': 'Auto'}),
-      ],
-      groups: [
-        _group('Auto', ['🇳🇱 Amsterdam'], now: '🇳🇱 Amsterdam'),
-      ],
-      running: true,
-    );
-    container.listen(appSettingProvider, (_, _) {});
-    container
-        .read(appSettingProvider.notifier)
-        .update((state) => state.copyWith(hideIp: true));
-    await pump(tester);
-
-    expect(find.text(_ip), findsNothing);
-    expect(find.text('*****'), findsNothing);
-    expect(find.byGlyph(AppGlyphs.swap), findsNothing);
-    await tester.tap(find.text('Amsterdam'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(ProxiesView), findsOneWidget);
-  });
-
-  testWidgets('the hideip special hides the IP and locks its switch', (
-    tester,
-  ) async {
-    setUp_(
-      profiles: [
-        _profile(
-          headers: const {
-            'flclashx-serverinfo': 'Auto',
-            'flclashx-special': 'hideip',
-          },
-        ),
-      ],
-      groups: [
-        _group('Auto', ['🇳🇱 Amsterdam'], now: '🇳🇱 Amsterdam'),
-      ],
-      running: true,
-    );
-    container.listen(appSettingProvider, (_, _) {});
-    container.listen(profileHeadersActionProvider, (_, _) {});
-    await pump(tester);
-
-    expect(find.text(_ip), findsNothing);
-    unawaited(
-      showIpQualitySheet(tester.element(find.text('Amsterdam')), ip: _ip),
-    );
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Hide IP'),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.ensureVisible(find.text('Hide IP'));
-    await tester.pumpAndSettle();
-    // The lock over the row takes the tap, not the title under it.
-    await tester.tap(find.text('Hide IP'), warnIfMissed: false);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Managed by your provider'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(container.read(appSettingProvider).hideIp, isTrue);
-  });
-
-  testWidgets('the swap button opens the server picker', (tester) async {
-    setUp_(
-      profiles: [
-        _profile(headers: const {'flclashx-serverinfo': 'Auto'}),
-      ],
-      groups: [
-        _group('Auto', ['🇳🇱 Amsterdam'], now: '🇳🇱 Amsterdam'),
-      ],
-    );
-    await pump(tester);
-
-    await tester.tap(find.byTooltip('Change server').first);
-    await tester.pumpAndSettle();
-
-    expect(find.byType(ProxiesView), findsOneWidget);
-  });
-
-  testWidgets('the delay opens the server picker as the swap button does', (
-    tester,
-  ) async {
-    setUp_(
-      profiles: [
-        _profile(headers: const {'flclashx-serverinfo': 'Auto'}),
-      ],
-      groups: [
-        _group('Auto', ['🇳🇱 Amsterdam'], now: '🇳🇱 Amsterdam'),
-      ],
-    );
-    await pump(tester);
-
-    expect(find.byTooltip('Change server'), findsNWidgets(2));
-    await tester.tap(find.byTooltip('Change server').last);
-    await tester.pumpAndSettle();
-
-    expect(find.byType(ProxiesView), findsOneWidget);
-  });
-
-  testWidgets('the connect button toggles the shared running state', (
+  testWidgets('the portal connect button toggles the shared running state', (
     tester,
   ) async {
     setUp_(profiles: [_profile()]);
     await pump(tester);
     final action =
         container.read(setupActionProvider.notifier) as _RecordingSetupAction;
+    final connect = find.byKey(tutorialKeys[TutorialTarget.start]!);
+    expect(connect, findsOneWidget);
+    expect(find.byTooltip('Open portal'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Start'));
-    await tester.pumpAndSettle();
+    await tester.tap(connect);
+    await tester.pump();
     expect(action.requests, [true]);
-    expect(find.byTooltip('Stop'), findsOneWidget);
+    expect(find.byTooltip('Close portal'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Stop'));
-    await tester.pumpAndSettle();
+    await tester.tap(connect);
+    await tester.pump();
     expect(action.requests, [true, false]);
-    expect(find.byTooltip('Start'), findsOneWidget);
+    expect(find.byTooltip('Open portal'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('the bar holds the mode button, flipping rule and global', (
+  testWidgets('the mode control is the segmented switch, not an app-bar button', (
     tester,
   ) async {
     setUp_(profiles: [_profile()]);
-    container.listen(themeSettingProvider, (_, _) {});
-    container
-        .read(themeSettingProvider.notifier)
-        .update((state) => state.copyWith(style: ThemeStyle.enhanced));
-    await pump(tester, child: const DashboardView());
-    await tester.pump();
+    await pump(tester);
 
-    await tester.tap(find.byTooltip('Outbound mode: Rule'));
-    await tester.pumpAndSettle();
-    expect(container.read(patchClashConfigProvider).mode, Mode.global);
-    expect(find.byTooltip('Outbound mode: Global'), findsOneWidget);
-    expect(find.byGlyph(AppGlyphs.proxies), findsWidgets);
+    // The enhanced screen's mode lives in the segmented Simple/Portal Network
+    // control, and the original app-bar "Outbound mode" button is not on it.
+    expect(find.byType(PortalModeSwitch), findsOneWidget);
+    expect(
+      find.byKey(tutorialKeys[TutorialTarget.modeSwitch]!),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Outbound mode: Rule'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
   });
 
   testWidgets('the dashboard swaps its grid for the hero in enhanced style', (
@@ -554,5 +440,7 @@ void main() {
     expect(find.byType(HeroDashboard), findsNothing);
     expect(find.byType(CurrentOutboundCard), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
   });
 }

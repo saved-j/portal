@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:fl_clash/common/cache.dart';
 import 'package:fl_clash/common/common.dart';
@@ -269,7 +272,7 @@ Future<void> precacheTargetIcons(Iterable<String> srcs) async {
             }
           }
         } catch (error) {
-          commonPrint.log('Failed to precache icon $src: $error');
+          commonPrint.log('Failed to precache icon ${redactUrl(src)}');
         }
       });
   await Future.wait(pending);
@@ -426,4 +429,193 @@ class _PackageIconState extends State<PackageIcon> {
       height: widget.size,
     );
   }
+}
+
+// ---- The selected filter's icon, resolved for the native shade (R-075) ----
+
+/// The filter icon slot in the expanded shade is 16dp; 64px covers it at 4x
+/// and keeps the PNG data URI far under the RemoteViews binder budget.
+const _filterIconMaxPixel = 64;
+
+/// Resolves a filter icon source — a raster/SVG data URI or a remote raster/SVG
+/// URL — into a bounded PNG data URI the native notification layer decodes
+/// directly, or '' when the source is empty or cannot be resolved. The source
+/// is never logged or returned: it may embed a subscription key.
+///
+/// The remote read and the rasterizer are injectable so the decision path is
+/// unit-testable without the engine or the network; the defaults share the
+/// dashboard's caches.
+class FilterIconResolver {
+  FilterIconResolver({
+    Future<Uint8List?> Function(String src)? readRemote,
+    Future<Uint8List?> Function(Uint8List bytes, bool isSvg)? rasterize,
+  })  : _readRemote = readRemote ?? _readRemoteIconFirst,
+        _rasterize = rasterize ?? _rasterizePng;
+
+  final Future<Uint8List?> Function(String src) _readRemote;
+  final Future<Uint8List?> Function(Uint8List bytes, bool isSvg) _rasterize;
+
+  // source -> resolved PNG data URI. '' records a source that resolved to
+  // nothing, so a failed or empty source is not re-resolved on the next tick.
+  final _resolved = <String, String>{};
+
+  /// The bounded PNG data URI for [src], or '' when [src] is empty or cannot
+  /// be resolved. Memoized by source: a repeat resolve returns the cached
+  /// result without re-fetching or re-rasterizing (R-075's 1-second tick).
+  Future<String> resolve(String src) async {
+    if (src.isEmpty) return '';
+    final cached = _resolved[src];
+    if (cached != null) return cached;
+    final result = await _resolveUncached(src);
+    _resolved[src] = result;
+    return result;
+  }
+
+  Future<String> _resolveUncached(String src) async {
+    try {
+      final bytes = await _iconBytes(src);
+      if (bytes == null) return '';
+      final png = await _rasterize(bytes, src.isSvg);
+      if (png == null || png.isEmpty) return '';
+      return 'data:image/png;base64,${base64Encode(png)}';
+    } catch (_) {
+      // A transport or decoder exception can itself contain the original URL.
+      // Avoid logging it: subscription icon URLs may embed credentials.
+      return '';
+    }
+  }
+
+  Future<Uint8List?> _iconBytes(String src) async {
+    if (src.contains('base64,')) {
+      // A data URI (raster or SVG) is decoded here, never fetched.
+      return src.getBase64;
+    }
+    if (src.isUrl) {
+      return _readRemote(src);
+    }
+    // A local asset path or anything else the shade cannot fetch is no source.
+    return null;
+  }
+}
+
+/// The resolver the shade uses; its remote reads and rasterization share the
+/// dashboard's caches. Tests build their own resolver with injected fakes.
+final filterIconResolver = FilterIconResolver();
+
+/// The first bytes of a remote icon, through the same CacheManager and
+/// in-memory cache the dashboard reads. An empty or failed stream yields null.
+Future<Uint8List?> _readRemoteIconFirst(String src) async {
+  try {
+    await for (final bytes in _loadRemoteIcon(src)) {
+      return bytes;
+    }
+  } catch (_) {}
+  return null;
+}
+
+/// Rasterizes [bytes] to a PNG no larger than [_filterIconMaxPixel] on a side,
+/// or null when it cannot. [isSvg] selects the SVG path.
+Future<Uint8List?> _rasterizePng(Uint8List bytes, bool isSvg) async {
+  try {
+    return isSvg
+        ? await _rasterizeSvgPng(bytes)
+        : await _rasterizeRasterPng(bytes);
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<Uint8List?> _rasterizeRasterPng(Uint8List bytes) async {
+  final codec = await ui.instantiateImageCodec(bytes);
+  try {
+    final frame = await codec.getNextFrame();
+    final image = frame.image;
+    try {
+      final (width, height) = _fitFilterIcon(
+        image.width.toDouble(),
+        image.height.toDouble(),
+      );
+      if (width == image.width && height == image.height) {
+        return await _pngBytes(image);
+      }
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      canvas.drawImageRect(
+        image,
+        ui.Rect.fromLTWH(
+          0,
+          0,
+          image.width.toDouble(),
+          image.height.toDouble(),
+        ),
+        ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+        ui.Paint()..filterQuality = ui.FilterQuality.high,
+      );
+      final scaled = await recorder.endRecording().toImage(width, height);
+      try {
+        return await _pngBytes(scaled);
+      } finally {
+        scaled.dispose();
+      }
+    } finally {
+      image.dispose();
+    }
+  } finally {
+    codec.dispose();
+  }
+}
+
+Future<Uint8List?> _rasterizeSvgPng(Uint8List bytes) async {
+  // SvgBytesLoader compiles raw XML to vector_graphics bytes; BytesLoader
+  // alone assumes the bytes were already compiled and rejects subscription SVGs.
+  final info = await vg.loadPicture(SvgBytesLoader(bytes), null);
+  final picture = info.picture;
+  final size = info.size;
+  final (width, height) = _fitFilterIcon(size.width, size.height);
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder);
+  if (size.width.isFinite &&
+      size.height.isFinite &&
+      size.width > 0 &&
+      size.height > 0) {
+    // The picture's coordinate space is the SVG's intrinsic size, so one
+    // uniform scale maps it onto the bounded target (as vector_graphics
+    // rasterizes its own widgets).
+    final scale = math.min(width / size.width, height / size.height);
+    canvas.scale(scale);
+  }
+  canvas.drawPicture(picture);
+  picture.dispose();
+  final image = await recorder.endRecording().toImage(width, height);
+  try {
+    return await _pngBytes(image);
+  } finally {
+    image.dispose();
+  }
+}
+
+Future<Uint8List?> _pngBytes(ui.Image image) async {
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  return data?.buffer.asUint8List();
+}
+
+/// The largest whole size no bigger than [_filterIconMaxPixel] on a side that
+/// keeps the same aspect ratio; a missing or non-positive size defaults to a
+/// square.
+(int, int) _fitFilterIcon(double width, double height) {
+  if (!width.isFinite || !height.isFinite || width <= 0 || height <= 0) {
+    return (_filterIconMaxPixel, _filterIconMaxPixel);
+  }
+  final scale = math.min(
+    _filterIconMaxPixel / width,
+    _filterIconMaxPixel / height,
+  );
+  int fit(double dimension) {
+    final value = (dimension * scale).round();
+    if (value < 1) return 1;
+    if (value > _filterIconMaxPixel) return _filterIconMaxPixel;
+    return value;
+  }
+
+  return (fit(width), fit(height));
 }

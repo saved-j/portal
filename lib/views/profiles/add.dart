@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/wireguard_import.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/pages/scan.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -131,7 +132,9 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
       setState(() => _error = appLocalizations.emptyTip(appLocalizations.link));
       return;
     }
-    if (!value.isUrl && !value.isShareLink) {
+    final wireGuard = RegExp(r'^\s*\[Interface\]', multiLine: true, caseSensitive: false).hasMatch(value) &&
+        RegExp(r'^\s*\[Peer\]', multiLine: true, caseSensitive: false).hasMatch(value);
+    if (!value.isUrl && !value.isShareLink && !wireGuard) {
       setState(() => _error = appLocalizations.invalidLinkTip);
       return;
     }
@@ -139,7 +142,26 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
       _busy = true;
       _error = null;
     });
-    await ref.read(profilesActionProvider.notifier).addProfileFromLink(value);
+    if (wireGuard) {
+      try {
+        parseWireGuardConf(value);
+      } on FormatException catch (error) {
+        if (mounted) {
+          setState(() {
+            _busy = false;
+            _error = error.message;
+          });
+        }
+        return;
+      }
+      await ref.read(profilesActionProvider.notifier).addProfileFromWireGuardText(value);
+    } else {
+      final profile = await ref.read(profilesActionProvider.notifier).addProfileFromLink(value);
+      if (profile == null) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
+    }
     if (!mounted) return;
     if (widget.onDone != null) {
       widget.onDone!();

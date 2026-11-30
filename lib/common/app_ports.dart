@@ -46,7 +46,11 @@ abstract interface class NotificationPort {
 }
 
 abstract interface class NavigationPort {
-  List<NavigationItem> getItems({bool openLogs, bool hasProxies});
+  List<NavigationItem> getItems({
+    bool openLogs,
+    bool hasProxies,
+    bool portalNetwork,
+  });
 }
 
 WindowPort? windowPort;

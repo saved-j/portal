@@ -195,6 +195,71 @@ func TestHandleBuildProfileWritesTheMergedConfigWhereTheHostReadsSpills(t *testi
 	}
 }
 
+func TestExplicitAutoPingPeriodAppliesAfterBaseMerge(t *testing.T) {
+	// Avoid the unrelated base fixture's YAML anchor, which lives outside the
+	// merged bulk sections and cannot be marshalled directly by this test.
+	plain := strings.Replace(baseProfile, "x-defaults: &socks {type: socks5, server: 127.0.0.1, port: 1080}\n", "", 1)
+	plain = strings.Replace(plain, "<<: *socks", "type: socks5, server: 127.0.0.1, port: 1080", 1)
+	profile := strings.Replace(plain, "proxy-groups:\n", `proxy-providers:
+  nodes:
+    type: inline
+    payload: [{name: node, type: direct}]
+    health-check: {enable: false, url: "https://example.test/native", interval: 300, lazy: true}
+proxy-groups:
+  - {name: ProviderGroup, type: url-test, use: [nodes], interval: 300, lazy: true}
+  - {name: InlineGroup, type: url-test, proxies: [a, b], interval: 300, lazy: true}
+`, 1)
+	path := writeBaseProfile(t, profile)
+	base, err := handleGetProfileBase(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if base.Config.ProxyGroup != nil {
+		t.Fatal("test must exercise the bulk-group path, not a Dart-side group")
+	}
+	original, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := mergeProfileBase(&SetupBase{
+		Path: path, Overlay: overlayOf(t, base, nil, nil), AutoPingInterval: 60,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := yaml.Marshal(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var built map[string]any
+	if err := yaml.Unmarshal(data, &built); err != nil {
+		t.Fatal(err)
+	}
+	groups := built["proxy-groups"].([]any)
+	for _, value := range groups {
+		group := value.(map[string]any)
+		if group["type"] == "select" {
+			if _, changed := group["interval"]; changed {
+				t.Fatalf("selector received a native interval: %v", group["name"])
+			}
+			continue
+		}
+		if group["interval"] != 60 || group["lazy"] != false {
+			t.Fatalf("merged group did not receive the chosen native period: %v", group["name"])
+		}
+	}
+	providers := built["proxy-providers"].(map[string]any)
+	health := providers["nodes"].(map[string]any)["health-check"].(map[string]any)
+	if health["enable"] != true || health["interval"] != 60 || health["lazy"] != false ||
+		health["url"] != "https://example.test/native" {
+		t.Fatalf("merged provider did not receive the chosen native period: %+v", health)
+	}
+	unchanged, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(original, unchanged) {
+		t.Fatal("owner period changed the saved subscription")
+	}
+}
+
 func TestLoadConfigWithBasePutsTheAddedRulesFirstAndTheOverlayOverTheRest(t *testing.T) {
 	path := writeBaseProfile(t, baseProfile)
 	base, err := handleGetProfileBase(path)

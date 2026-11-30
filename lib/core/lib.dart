@@ -166,8 +166,13 @@ class CoreLib extends CoreHandlerInterface {
     required CoreMethod method,
     Object? arguments,
     Duration? timeout,
+    void Function()? onSent,
   }) {
-    final call = _invokeMethod<T>(method: method, arguments: arguments);
+    final call = _invokeMethod<T>(
+      method: method,
+      arguments: arguments,
+      onSent: onSent,
+    );
     return call.withTimeout(
       timeout: timeout,
       onTimeout: () {
@@ -180,6 +185,7 @@ class CoreLib extends CoreHandlerInterface {
   Future<T?> _invokeMethod<T>({
     required CoreMethod method,
     Object? arguments,
+    void Function()? onSent,
   }) async {
     try {
       await _connectedCompleter.future.timeout(coreConnectionWaitDuration);
@@ -191,9 +197,15 @@ class CoreLib extends CoreHandlerInterface {
       return null;
     }
     final id = '${++_methodCallId}';
-    final response = await _service?.invokeMethod(
+    // The call is dispatched to the native service here, before any result can come back.
+    final request = _service?.invokeMethod(
       CoreMethodCall(id: id, method: method, arguments: arguments),
     );
+    if (request == null) {
+      return null;
+    }
+    onSent?.call();
+    final response = await request;
     if (response == null) {
       return null;
     }

@@ -32,7 +32,7 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m4(detail) => "Не удалось очистить данные: ${detail}";
 
   static String m5(code) =>
-      "Windows отказалась запускать FlClashCore.exe (ошибка ${code}). Политики контроля приложений, такие как Smart App Control или AppLocker, блокируют неподписанные программы; разрешите FlClashX в этой политике или отключите её и повторите попытку.";
+      "Windows отказалась запускать FlClashCore.exe (ошибка ${code}). Политики контроля приложений, такие как Smart App Control или AppLocker, блокируют неподписанные программы; разрешите Portal в этой политике или отключите её и повторите попытку.";
 
   static String m6(name) =>
       "Приложение два раза подряд не смогло завершить запуск. Чтобы разорвать цикл, профиль ${name} снят с выбора, а автоматическая настройка пропущена. Вы можете выбрать его снова в любой момент.";
@@ -270,28 +270,32 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m100(days) =>
       "Ваша подписка истекает через ${Intl.plural(days, one: '${days} день', few: '${days} дня', many: '${days} дней', other: '${days} дня')}";
 
-  static String m101(value) => "Трафик: ${value}";
+  static String m101(count) => "Серверов в сохранённом файле: ${count}";
 
-  static String m102(value) => "Пик ${value}";
+  static String m102(format) => "У подписки нет профиля ${format}.";
 
-  static String m103(value) => "Всего ${value}";
+  static String m103(value) => "Трафик: ${value}";
 
-  static String m104(transport) => "Заголовки ${transport}";
+  static String m104(value) => "Пик ${value}";
 
-  static String m105(index, total) => "${index} из ${total}";
+  static String m105(value) => "Всего ${value}";
 
-  static String m106(time) =>
+  static String m106(transport) => "Заголовки ${transport}";
+
+  static String m107(index, total) => "${index} из ${total}";
+
+  static String m108(time) =>
       "Обновление не удалось. Подписка продолжит работать в автономном режиме, следующая попытка в ${time}.";
 
-  static String m107(label) => "Значение «${label}» должно быть URL";
+  static String m109(label) => "Значение «${label}» должно быть URL";
 
-  static String m108(appName) =>
+  static String m110(appName) =>
       "Вы не дали ${appName} разрешение на подключение VPN";
 
-  static String m109(count) =>
+  static String m111(count) =>
       "${Intl.plural(count, one: '${count} год назад', few: '${count} года назад', many: '${count} лет назад', other: '${count} года назад')}";
 
-  static String m110(count) =>
+  static String m112(count) =>
       "${Intl.plural(count, one: '${count} г. назад', few: '${count} г. назад', many: '${count} лет назад', other: '${count} г. назад')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -314,9 +318,11 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "aboutVkSupport": MessageLookupByLibrary.simpleMessage("📱 Поддержка в VK"),
     "accessControl": MessageLookupByLibrary.simpleMessage("Контроль доступа"),
+    "accessControlAllow": MessageLookupByLibrary.simpleMessage("Разрешить"),
     "accessControlAllowDesc": MessageLookupByLibrary.simpleMessage(
       "Через VPN проходят только выбранные приложения",
     ),
+    "accessControlDeny": MessageLookupByLibrary.simpleMessage("Запретить"),
     "accessControlDesc": MessageLookupByLibrary.simpleMessage(
       "Контроль доступа определяет, какие приложения идут через портал.",
     ),
@@ -466,6 +472,11 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "autoPingPeriodNote": MessageLookupByLibrary.simpleMessage(
       "Чем короче интервал, тем больше расход батареи: каждый сервер опрашивается в каждом периоде.",
+    ),
+    "autoPingThirtyAccept": MessageLookupByLibrary.simpleMessage("Я ПОНЯЛ"),
+    "autoPingThirtyCancel": MessageLookupByLibrary.simpleMessage("НЕ НАДО"),
+    "autoPingThirtyConfirm": MessageLookupByLibrary.simpleMessage(
+      "Энергопотребление может сильно увеличиться, вы уверены что хотите тестировать все сервера каждые 30 секунд?",
     ),
     "autoRun": MessageLookupByLibrary.simpleMessage("Автовключение"),
     "autoRunDesc": MessageLookupByLibrary.simpleMessage(
@@ -649,7 +660,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "core": MessageLookupByLibrary.simpleMessage("Ядро"),
     "coreBlockedByPolicyTip": m5,
     "coreBlockedBySmartAppControlTip": MessageLookupByLibrary.simpleMessage(
-      "Smart App Control в Windows заблокировал неподписанный FlClashCore.exe. Откройте Безопасность Windows → Управление приложениями и браузером → Параметры Smart App Control, выберите «Выкл.» и снова запустите FlClashX. Повторно включить Smart App Control без переустановки Windows нельзя.",
+      "Smart App Control в Windows заблокировал неподписанный FlClashCore.exe. Откройте Безопасность Windows → Управление приложениями и браузером → Параметры Smart App Control, выберите «Выкл.» и снова запустите Portal. Повторно включить Smart App Control без переустановки Windows нельзя.",
     ),
     "coreStatus": MessageLookupByLibrary.simpleMessage("Статус ядра"),
     "crashDetected": MessageLookupByLibrary.simpleMessage("Обнаружен сбой"),
@@ -773,7 +784,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Отказ от ответственности",
     ),
     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
-      "Portal — бесплатный клиент с открытым исходным кодом, собранный на базе FlClashX с ядром Prizrak. Ниже коротко о том, что он делает, чего не делает и какие данные собирает. Нажимая «Согласен», вы принимаете эти условия.",
+      "Portal — бесплатный клиент с открытым исходным кодом, собранный на базе Portal с ядром Prizrak. Ниже коротко о том, что он делает, чего не делает и какие данные собирает. Нажимая «Согласен», вы принимаете эти условия.",
     ),
     "disclaimerLicenseContent": MessageLookupByLibrary.simpleMessage(
       "Исходный код открыт и распространяется по лицензии GPL-3.0. Ядро Mihomo и другие сторонние компоненты имеют собственные лицензии. За изменённые или распространяемые третьими лицами сборки авторы не отвечают.",
@@ -975,6 +986,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "Принудительно перезапустить ядро?",
     ),
     "forkAuthor": MessageLookupByLibrary.simpleMessage("Автор форка"),
+    "formatModeNetwork": MessageLookupByLibrary.simpleMessage("Сеть порталов"),
+    "formatModeSimple": MessageLookupByLibrary.simpleMessage("Простой режим"),
     "fr": MessageLookupByLibrary.simpleMessage("Французский"),
     "general": MessageLookupByLibrary.simpleMessage("Общие"),
     "geoResources": MessageLookupByLibrary.simpleMessage("Geo"),
@@ -1007,7 +1020,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "healthCheck": MessageLookupByLibrary.simpleMessage("Проверка состояния"),
     "helperCorruptTip": MessageLookupByLibrary.simpleMessage(
-      "Служба Helper недоступна, поэтому TUN-режим включить нельзя. Переустановите FlClashX.",
+      "Служба Helper недоступна, поэтому TUN-режим включить нельзя. Переустановите Portal.",
     ),
     "hex": MessageLookupByLibrary.simpleMessage("Hex"),
     "hideFromList": MessageLookupByLibrary.simpleMessage("Скрыть из списка"),
@@ -1080,7 +1093,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "init": MessageLookupByLibrary.simpleMessage("Инициализация"),
     "initFailed": MessageLookupByLibrary.simpleMessage("Не удалось запустить"),
     "initFailedTip": MessageLookupByLibrary.simpleMessage(
-      "При запуске FlClashX произошла ошибка, и работа не может быть продолжена. Скопируйте подробности, чтобы сообщить о проблеме. Если ошибка повторяется, очистка данных обычно позволяет снова запустить приложение.",
+      "При запуске Portal произошла ошибка, и работа не может быть продолжена. Скопируйте подробности, чтобы сообщить о проблеме. Если ошибка повторяется, очистка данных обычно позволяет снова запустить приложение.",
     ),
     "initiator": MessageLookupByLibrary.simpleMessage("Инициатор"),
     "initiatorShort": MessageLookupByLibrary.simpleMessage("Откуда"),
@@ -1345,6 +1358,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "minutesAgoShort": m52,
     "mixedPort": MessageLookupByLibrary.simpleMessage("Смешанный порт"),
     "mode": MessageLookupByLibrary.simpleMessage("Режим"),
+    "modeNetwork": MessageLookupByLibrary.simpleMessage("Сеть порталов"),
+    "modeSimple": MessageLookupByLibrary.simpleMessage("Простой режим"),
     "monochromeIcon": MessageLookupByLibrary.simpleMessage(
       "Монохромный значок",
     ),
@@ -1375,6 +1390,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkSecret": MessageLookupByLibrary.simpleMessage("Секрет сети"),
     "networkServerError": m59,
     "networkSpeed": MessageLookupByLibrary.simpleMessage("Скорость сети"),
+    "networkSubscriptionNeeded": MessageLookupByLibrary.simpleMessage(
+      "Для сплит-туннелей нужна подписка с поддержкой «Сети порталов». Такую подписку можно оформить у нас.",
+    ),
     "networkTakeover": MessageLookupByLibrary.simpleMessage("Перехват трафика"),
     "networkTimeoutError": MessageLookupByLibrary.simpleMessage(
       "Время ожидания запроса истекло. Проверьте сеть или прокси и повторите попытку",
@@ -1385,6 +1403,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkType": MessageLookupByLibrary.simpleMessage("Тип сети"),
     "newProxyChain": MessageLookupByLibrary.simpleMessage("Новая цепочка"),
     "nextMatch": MessageLookupByLibrary.simpleMessage("Следующее совпадение"),
+    "nextServer": MessageLookupByLibrary.simpleMessage("Следующий сервер"),
     "no": MessageLookupByLibrary.simpleMessage("Нет"),
     "noData": MessageLookupByLibrary.simpleMessage("Нет данных"),
     "noInfo": MessageLookupByLibrary.simpleMessage("Нет информации"),
@@ -1516,9 +1535,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalSwitchFailed": m69,
     "ports": MessageLookupByLibrary.simpleMessage("Порты"),
     "preChannelTip": MessageLookupByLibrary.simpleMessage(
-      "Это предварительная версия, она стоит отдельным приложением и не видит профили FlClashX. Чтобы перенести их, сделайте резервную копию в FlClashX в разделе «Резервное копирование и восстановление» и восстановите её здесь, или добавьте подписки заново по ссылке.",
+      "Это предварительная версия, она стоит отдельным приложением и не видит профили Portal. Чтобы перенести их, сделайте резервную копию в Portal в разделе «Резервное копирование и восстановление» и восстановите её здесь, или добавьте подписки заново по ссылке.",
     ),
-    "preChannelTipTitle": MessageLookupByLibrary.simpleMessage("FlClashX Pre"),
+    "preChannelTipTitle": MessageLookupByLibrary.simpleMessage("Portal Pre"),
     "preSharedKey": MessageLookupByLibrary.simpleMessage("Общий ключ"),
     "preferred": MessageLookupByLibrary.simpleMessage("Предпочтительный"),
     "prerequisites": MessageLookupByLibrary.simpleMessage(
@@ -1933,10 +1952,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "Отправлено. Подтвердите импорт на другом устройстве.",
     ),
     "sendFromPhonePageTitle": MessageLookupByLibrary.simpleMessage(
-      "Отправить ссылку в FlClashX",
+      "Отправить ссылку в Portal",
     ),
     "sendFromPhonePermissionDenied": MessageLookupByLibrary.simpleMessage(
-      "Чтобы получить ссылку с телефона, FlClashX нужно разрешение «Устройства поблизости» для доступа к локальной сети. Включите его в настройках приложения.",
+      "Чтобы получить ссылку с телефона, Portal нужно разрешение «Устройства поблизости» для доступа к локальной сети. Включите его в настройках приложения.",
     ),
     "sendFromPhoneTip": MessageLookupByLibrary.simpleMessage(
       "Отсканируйте код камерой телефона и вставьте ссылку на открывшейся странице. Оба устройства должны быть в одной сети. Если страница не открывается на Android 17 и новее, дайте браузеру на телефоне разрешение «Устройства поблизости».",
@@ -1979,7 +1998,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "shareLogs": MessageLookupByLibrary.simpleMessage("Поделиться логами"),
     "shareQrcodeTip": MessageLookupByLibrary.simpleMessage(
-      "Отсканируйте в FlClashX на другом устройстве, чтобы импортировать этот профиль.",
+      "Отсканируйте в Portal на другом устройстве, чтобы импортировать этот профиль.",
     ),
     "show": MessageLookupByLibrary.simpleMessage("Показать"),
     "showLess": MessageLookupByLibrary.simpleMessage("Свернуть"),
@@ -2052,10 +2071,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "Продолжить без них",
     ),
     "stableImportTip": MessageLookupByLibrary.simpleMessage(
-      "FlClashX Pre пока не смог забрать профили и настройки FlClashX. Если FlClashX запущен, закройте его и повторите.",
+      "Portal Pre пока не смог забрать профили и настройки Portal. Если Portal запущен, закройте его и повторите.",
     ),
     "stableImportTitle": MessageLookupByLibrary.simpleMessage(
-      "Перенос профилей FlClashX",
+      "Перенос профилей Portal",
     ),
     "stackMode": MessageLookupByLibrary.simpleMessage("Стек TUN"),
     "stackTrace": MessageLookupByLibrary.simpleMessage("Трассировка стека"),
@@ -2066,6 +2085,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "start": MessageLookupByLibrary.simpleMessage("Старт"),
     "startFromScratch": MessageLookupByLibrary.simpleMessage("С нуля"),
     "startVpn": MessageLookupByLibrary.simpleMessage("Запуск VPN…"),
+    "startVpnNetwork": MessageLookupByLibrary.simpleMessage(
+      "VPN запускается с раздельными туннелями",
+    ),
+    "startVpnSimple": MessageLookupByLibrary.simpleMessage(
+      "VPN запускается в простом режиме",
+    ),
     "startupAndBackground": MessageLookupByLibrary.simpleMessage(
       "Запуск и фоновая работа",
     ),
@@ -2084,6 +2109,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "style": MessageLookupByLibrary.simpleMessage("Стиль"),
     "submit": MessageLookupByLibrary.simpleMessage("Применить"),
+    "subscriptionConnectedSuccessfully": MessageLookupByLibrary.simpleMessage(
+      "Подключение успешно",
+    ),
     "subscriptionExpired": MessageLookupByLibrary.simpleMessage(
       "Ваша подписка истекла",
     ),
@@ -2094,6 +2122,38 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionExpiresToday": MessageLookupByLibrary.simpleMessage(
       "Ваша подписка истекает сегодня",
     ),
+    "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
+      "Запуск ядра с этой версией пока не подтверждён.",
+    ),
+    "subscriptionFormatCount": m101,
+    "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
+      "В сохранённом файле неполный или неподдерживаемый конфиг узла.",
+    ),
+    "subscriptionFormatLaunched": MessageLookupByLibrary.simpleMessage(
+      "Ядро приняло эту версию файла.",
+    ),
+    "subscriptionFormatMissing": MessageLookupByLibrary.simpleMessage(
+      "Сохранённого формата нет.",
+    ),
+    "subscriptionFormatNoNodes": MessageLookupByLibrary.simpleMessage(
+      "В сохранённом файле нет пригодных узлов.",
+    ),
+    "subscriptionFormatNoRules": MessageLookupByLibrary.simpleMessage(
+      "В файле есть серверы, но нет правил для «Сети порталов».",
+    ),
+    "subscriptionFormatPlaceholder": MessageLookupByLibrary.simpleMessage(
+      "Провайдер вернул заглушку App not supported.",
+    ),
+    "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
+      "Ядро не запустилось с этой версией. Подробности в журнале.",
+    ),
+    "subscriptionFormatUnavailable": m102,
+    "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
+      "В файле ссылки на узлы, но нет конфигурации X-Ray, которую клиент умеет запускать.",
+    ),
+    "subscriptionFormatUnusable": MessageLookupByLibrary.simpleMessage(
+      "В сохранённом формате нет рабочих серверов.",
+    ),
     "subscriptionInfo": MessageLookupByLibrary.simpleMessage(
       "Информация о подписке",
     ),
@@ -2102,6 +2162,22 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "subscriptionMihomoPresent": MessageLookupByLibrary.simpleMessage(
       "Mihomo / призрак: формат есть",
+    ),
+    "subscriptionRestoreFailed": MessageLookupByLibrary.simpleMessage(
+      "Не удалось восстановить предыдущую рабочую подписку.",
+    ),
+    "subscriptionRestoreQuestion": MessageLookupByLibrary.simpleMessage(
+      "Восстановить предыдущую рабочую подписку?",
+    ),
+    "subscriptionRestoreUnavailable": MessageLookupByLibrary.simpleMessage(
+      "Нет предыдущей рабочей подписки для восстановления.",
+    ),
+    "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Откатить"),
+    "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+      "Не удалось обновить подписку. Сохранена последняя принятая конфигурация.",
+    ),
+    "subscriptionUsageModes": MessageLookupByLibrary.simpleMessage(
+      "Использовать подписку для:",
     ),
     "subscriptionXrayAbsent": MessageLookupByLibrary.simpleMessage(
       "Xray: формат не отдаётся",
@@ -2135,6 +2211,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "testInterval": MessageLookupByLibrary.simpleMessage(
       "Интервал тестирования",
     ),
+    "testShort": MessageLookupByLibrary.simpleMessage("Тест"),
     "testUrl": MessageLookupByLibrary.simpleMessage("URL для теста"),
     "testWhenUsed": MessageLookupByLibrary.simpleMessage(
       "Тестировать при использовании",
@@ -2169,12 +2246,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("Отдано"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("Порт TProxy"),
     "traffic": MessageLookupByLibrary.simpleMessage("Трафик"),
-    "trafficLine": m101,
-    "trafficPeak": m102,
-    "trafficTotal": m103,
+    "trafficLine": m103,
+    "trafficPeak": m104,
+    "trafficTotal": m105,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("Статистика трафика"),
     "transport": MessageLookupByLibrary.simpleMessage("Транспорт"),
-    "transportHeaders": m104,
+    "transportHeaders": m106,
     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
       "Не удалось получить права для TUN, поэтому он выключен.",
@@ -2193,43 +2270,69 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "Сеть порталов позволяет делить трафик, подключая разные приложения через разные страны. Это называется динамическое сплит-туннелирование.\n\nЕсли вам оно не нужно, приложением можно пользоваться в «простом режиме», когда почти весь трафик заворачивается через одну страну.\n\nПереключите режим здесь.",
     ),
+    "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+      "Это фильтры, которые делят трафик разных приложений. Каждому фильтру можно задать свой сервер или оставить «авто». Листайте влево-вправо и посмотрите на список фильтров.",
+    ),
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
-      "Кнопка слева от строки плиток открывает список фильтров. Здесь можно отключить ненужные фильтры, убрав их из списка.",
+      "Кнопка слева открывает список фильтров. Здесь фильтр можно свернуть или развернуть, отправить в директ и сменить ему страну — приложение само раскроет список и вернётся назад.",
+    ),
+    "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+      "Отключите ненужные фильтры.",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
-      "Удержанием пальца на плитке фильтр включается и выключается — так туннелирование настраивается для отдельных сервисов.\n\nНапример, можно включить туннель ТОЛЬКО для Телеграма, Ютуба и Инстаграма.",
+      "Эти плитки включаются касанием и выключаются удержанием — на компьютере так же, как на телефоне. Нажмите на плитку, чтобы включить фильтр. Удерживайте её, чтобы выключить. На TV они переключаются клавишей выбора, без удержания, — если вы захотите установить это приложение и на свой телек.\n\nНапример, можно включить туннель ТОЛЬКО для Телеграма, Ютуба и Инстаграма.",
     ),
     "tutorialBody4": MessageLookupByLibrary.simpleMessage(
       "Двойным тапом на плитку переключается внешний вид плиток.",
     ),
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
-      "Нажатие на «Сеть порталов» открывает экран, где все фильтры настраиваются сразу — на одном экране.",
+      "Все фильтры настраиваются сразу на одном экране. Закройте его, чтобы вернуться к порталу.",
     ),
     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
-      "И наконец — запуск.",
+      "Нажмите на портал, чтобы начать подключение.\n\nЕсли приложение запросит разрешение на поиск устройств рядом, оно нужно для автоматической паузы подключения при входе в выбранную сеть Wi-Fi.\n\nPortal можно использовать и на поддерживаемых роутерах. Ссылки на проект — в разделе «О программе».",
+    ),
+    "tutorialBody6Desktop": MessageLookupByLibrary.simpleMessage(
+      "Нажмите на портал, чтобы начать подключение.\n\nPortal можно использовать и на поддерживаемых роутерах. Ссылки на проект — в разделе «О программе».",
     ),
     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
-      "Прочтите это внимательно.\n\nВ отличие от других приложений, наше замеряет реальную задержку через тоннель, а не просто даёт вам красивые цифры.\n\nДело в том, что пинг (задержка) — это просто скорость отклика сервера, не отражающая ПРОПУСКНУЮ СПОСОБНОСТЬ. Сервер может откликаться быстро, но иметь неприлично узкий канал с низкой пропускной способностью: пинг красивый, а скорости нет.\n\nПоэтому не стоит брезговать серверами, у которых не самая красивая задержка, — пробуйте и их.",
+      "Нажмите на молнию: приложение замерит задержку до всех серверов этого режима. Вместо прочерков у строк появятся часики, затем цифры.",
     ),
     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
+      "Цифра у сервера — это реальная задержка через тоннель. Держите палец на строке, чтобы замерить только её.",
+    ),
+    "tutorialBody9": MessageLookupByLibrary.simpleMessage(
       "Плитка запускает портал из любого экрана: откройте шторку, нажмите карандаш, пролистайте до пользовательских приложений и добавьте «Портал».",
     ),
     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
-      "Фильтр выключен. Зажмите ещё раз, чтобы включить.",
+      "Фильтр выключен. Нажмите на плитку, чтобы включить.",
+    ),
+    "tutorialChipOn": MessageLookupByLibrary.simpleMessage(
+      "Фильтр включён. Удержите, чтобы выключить.",
     ),
     "tutorialNext": MessageLookupByLibrary.simpleMessage("Далее"),
+    "tutorialOk": MessageLookupByLibrary.simpleMessage("ОК"),
+    "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
+      "Здесь представлены все правила маршрутизации вашей подписки сразу. Заходите в плитки, выбирайте сервера.\n🔌 — управляет состоянием фильтра: туннелировать через какую-то страну или не надо.\n§ OFF (Выкл.) реализовано через Direct — напрямую, мимо туннеля.\n⚡️ — проверяет задержку, обычно чем ниже, тем лучше.\n§ Ширина канала в условиях блокировок больше зависит от вашего провайдера. Сервер может быть рядом, но канал до него может быть порезан.",
+    ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Пропустить"),
-    "tutorialStepOf": m105,
+    "tutorialStart": MessageLookupByLibrary.simpleMessage("Туториал"),
+    "tutorialStepOf": m107,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Сеть порталов"),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("Список фильтров"),
-    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("Фильтр на палец"),
+    "tutorialTitle3": MessageLookupByLibrary.simpleMessage(
+      "Нажмите, чтобы включить фильтр",
+    ),
     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("Вид плиток"),
     "tutorialTitle5": MessageLookupByLibrary.simpleMessage("Все фильтры сразу"),
     "tutorialTitle6": MessageLookupByLibrary.simpleMessage("Запуск"),
-    "tutorialTitle7": MessageLookupByLibrary.simpleMessage(
-      "Автозамер задержки включён",
+    "tutorialTitle7": MessageLookupByLibrary.simpleMessage("Замер задержки"),
+    "tutorialTitle8": MessageLookupByLibrary.simpleMessage(
+      "Задержка на строке",
     ),
-    "tutorialTitle8": MessageLookupByLibrary.simpleMessage("Плитка в шторке"),
+    "tutorialTitle9": MessageLookupByLibrary.simpleMessage("Плитка в шторке"),
+    "tutorialUnavailableSplitTunnel": MessageLookupByLibrary.simpleMessage(
+      "Ваша подписка не поддерживает режим сплит-туннелей, вам этот режим недоступен и потому этот туториал вам не нужен.",
+    ),
     "udpRelayMode": MessageLookupByLibrary.simpleMessage(
       "Режим ретрансляции UDP",
     ),
@@ -2293,7 +2396,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "updateExiting": MessageLookupByLibrary.simpleMessage(
       "Закрываемся, чтобы завершить обновление…",
     ),
-    "updateFailedOffline": m106,
+    "updateFailedOffline": m108,
     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
       "Завершите обновление в открывшемся установщике.",
     ),
@@ -2323,7 +2426,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("Отдача"),
     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("Скорость отдачи"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlTip": m107,
+    "urlTip": m109,
     "useHosts": MessageLookupByLibrary.simpleMessage("Использовать hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
       "Использовать системный hosts",
@@ -2352,7 +2455,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VPN автоматически направляет весь системный трафик через VpnService.",
     ),
-    "vpnPermissionNotGranted": m108,
+    "vpnPermissionNotGranted": m110,
     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
       "VPN на этом устройстве ограничен администратором",
     ),
@@ -2369,8 +2472,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "«Записывать в систему» также устанавливает системные часы; Android это игнорирует.",
     ),
-    "yearsAgo": m109,
-    "yearsAgoShort": m110,
+    "yearsAgo": m111,
+    "yearsAgoShort": m112,
     "yes": MessageLookupByLibrary.simpleMessage("Да"),
     "zhCN": MessageLookupByLibrary.simpleMessage("Упрощённый китайский"),
   };

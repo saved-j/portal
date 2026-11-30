@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
+import '../../helpers/scratch_temp.dart';
 import 'dart:typed_data';
 
 import 'package:fl_clash/core/desktop/rpc_client.dart';
@@ -22,8 +24,8 @@ Future<Map<String, Object?>> _sentRequest(
 
 void main() {
   test('reads a response the Core spilled to a file', () async {
-    final home = Directory.systemTemp.createTempSync('rpc_spill');
-    addTearDown(() => home.deleteSync(recursive: true));
+    final home = scratchTempDir('rpc_spill');
+    addTearDown(() => trashDir(home));
     await useAppPaths(home);
     final transport = FakeDesktopCoreTransport.connected();
     final client = CoreRpcClient(transport);

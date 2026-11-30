@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../../helpers/scratch_temp.dart';
+
 import 'package:code_forge/code_forge.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -282,9 +284,9 @@ void main() {
   group('opening a document', () {
     late Directory directory;
     setUp(
-      () => directory = Directory.systemTemp.createTempSync('code_forge_open'),
+      () => directory = scratchTempDir('code_forge_open'),
     );
-    tearDown(() => directory.deleteSync(recursive: true));
+    tearDown(() => trashDir(directory));
 
     test('reads a CRLF file as LF and loads it unmodified', () async {
       final file = File('${directory.path}/a.yaml')

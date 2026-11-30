@@ -64,6 +64,11 @@ void main() {
       isTrue,
     );
     expect(isPreExecutable('/opt/FlClashXPre/FlClashXPre'), isTrue);
+    expect(
+      isPreExecutable(r'C:\Program Files\Portal Pre\PortalPre.exe'),
+      isTrue,
+    );
+    expect(isPreExecutable('/opt/PortalPre/PortalPre'), isTrue);
     expect(isPreExecutable('/opt/FlClashX/FlClashX'), isFalse);
   });
 

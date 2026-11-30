@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:fl_clash/common/navigation_back.dart';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -215,7 +216,7 @@ class _HotKeyManagerState extends ConsumerState<HotKeyManager> {
                 ref.read(systemActionProvider.notifier).handleClose(false),
           ),
           EscapeBackIntent: CallbackAction<EscapeBackIntent>(
-            onInvoke: (_) => globalState.navigatorKey.currentState?.maybePop(),
+            onInvoke: (_) => portalBack(ref.read),
           ),
           DoNothingIntent: CallbackAction<DoNothingIntent>(
             onInvoke: (_) => null,

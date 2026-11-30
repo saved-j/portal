@@ -23,6 +23,10 @@ object GlobalState : CoroutineScope by CoroutineScope(SupervisorJob() + Dispatch
     val application: Application
         get() = checkNotNull(appInstance) { "GlobalState is not initialized" }
 
+    /// Nullable access for code that must also run in JVM tests, where [init] was never called.
+    val applicationOrNull: Application?
+        get() = appInstance
+
     @Volatile
     private var appInstance: Application? = null
 

@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:fl_clash/bootstrap.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -46,7 +44,7 @@ void main() {
 
       expect(
         globalState.ua,
-        'FlClashX/v1.2.3 Platform/${Platform.operatingSystem}',
+        'mihomo/v1.2.3',
       );
     });
 
@@ -56,7 +54,7 @@ void main() {
 
       expect(
         globalState.ua,
-        'FlClashX/v1.2.3 core/v1.19.32 Platform/${Platform.operatingSystem}',
+        'mihomo/v1.19.32',
       );
     });
   });

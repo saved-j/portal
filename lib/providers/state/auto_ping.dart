@@ -45,6 +45,8 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
   bool get _simple =>
       ref.read(patchClashConfigProvider.select((s) => s.mode)) == Mode.global;
 
+  bool get _mobile => ref.read(autoPingMobileProvider);
+
   @override
   AutoPingState build() {
     // The mode is part of the state, not a detail of the caller: switching the portal hands the
@@ -52,18 +54,39 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
     final xray = ref.watch(patchClashConfigProvider.select((s) => s.mode)) ==
         Mode.global;
     final settings = ref.watch(appSettingProvider);
+    final mobile = ref.watch(autoPingMobileProvider);
     ref.onDispose(() => _timer?.cancel());
+    final stored = Duration(
+      seconds: xray
+          ? settings.portalPingXrayInterval
+          : settings.portalPingRulesInterval,
+    );
     final built = AutoPingState(
       enabled:
           xray ? settings.portalPingXrayEnabled : settings.portalPingRulesEnabled,
-      interval: Duration(
-        seconds: xray
-            ? settings.portalPingXrayInterval
-            : settings.portalPingRulesInterval,
-      ),
+      interval: resolveAutoPingPeriod(stored, mobile: mobile),
       asInSubscription:
           xray ? false : settings.portalPingRulesAsInSubscription,
     );
+    // A stored number this platform does not offer is moved onto one it does: on a phone that is
+    // the floor, so a period chosen on the desk is never read back or run here, and elsewhere it
+    // is a stop an older build offered and this one does not. The state above is what the timer
+    // and the document use; the stored value follows in the next microtask, so a restart cannot
+    // bring the old number back — and so a provider is not written during the build that reads it.
+    if (built.interval != stored) {
+      // The slot this number belongs to is decided by the mode at build time; if the owner
+      // switches the portal before the microtask runs, `_persist` would land it in the other
+      // mode's slot. Remember which mode built it and drop the write if that changed.
+      final simple = _simple;
+      Future<void>.microtask(() {
+        if (!ref.mounted) return;
+        if (_simple != simple) return;
+        // The switch was moved in between: that write is the newer one, and it was made with the
+        // same floor applied, so there is nothing left to migrate.
+        if (state.interval != built.interval) return;
+        _persist(built);
+      });
+    }
     // A timer cannot be started while the state is still being built, so the first period is
     // scheduled for the next microtask.
     if (built.enabled) {
@@ -82,7 +105,9 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
   void apply({bool? enabled, Duration? interval, bool? asInSubscription}) {
     final next = state.copyWith(
       enabled: enabled,
-      interval: interval == null ? null : _clampInterval(interval),
+      interval: interval == null
+          ? null
+          : resolveAutoPingPeriod(interval, mobile: _mobile),
       asInSubscription: asInSubscription,
     );
     if (next.enabled == state.enabled &&
@@ -152,19 +177,15 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
 final autoPingProvider =
     NotifierProvider<AutoPingNotifier, AutoPingState>(AutoPingNotifier.new);
 
-/// Default period. The same order as mihomo's own url-test clock, but chosen for what the
-/// owner reads, not for what a balancer needs: a minute is short enough that a dead node is
-/// noticed while he is still looking at it.
+/// Whether this build is the phone's, and so whether the period is bounded by the phone's floor.
+///
+/// The rule lives in [autoPingStopsFor] and [resolveAutoPingPeriod]; this only says which side of
+/// it the app is on. A provider rather than a direct read of [system], for the same reason the
+/// mode is one: a test has to be able to put the app on a phone without owning one, and the
+/// dialog and the timer have to agree on the answer.
+final autoPingMobileProvider = Provider<bool>((ref) => system.isMobile);
+
+/// Default period, and the shortest one a phone runs without asking. The same order as mihomo's
+/// own url-test clock, but chosen for what the owner reads, not for what a balancer needs: a
+/// minute is short enough that a dead node is noticed while he is still looking at it.
 const defaultAutoPingInterval = Duration(seconds: 60);
-
-/// The period is the owner's, within reason: below [minAutoPingInterval] it is the phone's
-/// battery paying for a number nobody can read faster than it changes, above
-/// [maxAutoPingInterval] the figure is stale before it is drawn.
-const minAutoPingInterval = Duration(seconds: 30);
-const maxAutoPingInterval = Duration(minutes: 5);
-
-Duration _clampInterval(Duration value) {
-  if (value < minAutoPingInterval) return minAutoPingInterval;
-  if (value > maxAutoPingInterval) return maxAutoPingInterval;
-  return value;
-}

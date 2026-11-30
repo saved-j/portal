@@ -3,6 +3,7 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/refresh_generation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
@@ -126,7 +127,9 @@ class AppPath {
   }
 
   Future<String> getProfilePath(String fileName) async {
-    return join(await profilesPath, '$fileName.yaml');
+    final path = join(await profilesPath, '$fileName.yaml');
+    await RefreshGeneration.recover(path);
+    return path;
   }
 
   Future<String> get scriptsDirPath async {

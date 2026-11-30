@@ -64,7 +64,7 @@ _AppSettingProps _$AppSettingPropsFromJson(
   portalGroupXray: json['portalGroupXray'] as String? ?? '',
   portalGroupRulesProfile: json['portalGroupRulesProfile'] as String? ?? '',
   portalGroupXrayProfile: json['portalGroupXrayProfile'] as String? ?? '',
-  portalDisplay: (json['portalDisplay'] as num?)?.toInt() ?? 2,
+  portalDisplay: (json['portalDisplay'] as num?)?.toInt() ?? 1,
   portalPingRulesEnabled: json['portalPingRulesEnabled'] as bool? ?? true,
   portalPingRulesInterval:
       (json['portalPingRulesInterval'] as num?)?.toInt() ?? 60,
@@ -80,6 +80,11 @@ _AppSettingProps _$AppSettingPropsFromJson(
       const {},
   portalRulesPicks:
       (json['portalRulesPicks'] as Map<String, dynamic>?)?.map(
+        (k, e) => MapEntry(k, Map<String, String>.from(e as Map)),
+      ) ??
+      const {},
+  portalRuleFallbacks:
+      (json['portalRuleFallbacks'] as Map<String, dynamic>?)?.map(
         (k, e) => MapEntry(k, Map<String, String>.from(e as Map)),
       ) ??
       const {},
@@ -199,6 +204,7 @@ Map<String, dynamic> _$AppSettingPropsToJson(
   'portalPingXrayInterval': instance.portalPingXrayInterval,
   'portalXrayPicks': instance.portalXrayPicks,
   'portalRulesPicks': instance.portalRulesPicks,
+  'portalRuleFallbacks': instance.portalRuleFallbacks,
   'portalSelectionRules': instance.portalSelectionRules,
   'portalSelectionXray': instance.portalSelectionXray,
   'tabAnimation': _$TabAnimationEnumMap[instance.tabAnimation]!,
@@ -532,6 +538,13 @@ const _$LiquidGlassModeEnumMap = {
 
 _Config _$ConfigFromJson(Map<String, dynamic> json) => _Config(
   currentProfileId: (json['currentProfileId'] as num?)?.toInt(),
+  networkProfileId: (json['networkProfileId'] as num?)?.toInt(),
+  simpleProfileId: (json['simpleProfileId'] as num?)?.toInt(),
+  simpleProfileFormat: $enumDecodeNullable(
+    _$SimplePortalFormatEnumMap,
+    json['simpleProfileFormat'],
+  ),
+  simpleProfileVariantId: json['simpleProfileVariantId'] as String?,
   hotKeyActions:
       (json['hotKeyActions'] as List<dynamic>?)
           ?.map((e) => HotKeyAction.fromJson(e as Map<String, dynamic>))
@@ -576,6 +589,11 @@ _Config _$ConfigFromJson(Map<String, dynamic> json) => _Config(
 
 Map<String, dynamic> _$ConfigToJson(_Config instance) => <String, dynamic>{
   'currentProfileId': instance.currentProfileId,
+  'networkProfileId': instance.networkProfileId,
+  'simpleProfileId': instance.simpleProfileId,
+  'simpleProfileFormat':
+      _$SimplePortalFormatEnumMap[instance.simpleProfileFormat],
+  'simpleProfileVariantId': instance.simpleProfileVariantId,
   'hotKeyActions': instance.hotKeyActions,
   'appSettingProps': instance.appSettingProps,
   'davProps': instance.davProps,
@@ -586,4 +604,10 @@ Map<String, dynamic> _$ConfigToJson(_Config instance) => <String, dynamic>{
   'windowGeometry': instance.windowProps,
   'patchClashConfig': instance.patchClashConfig,
   'excludeSSIDs': instance.excludeSSIDs,
+};
+
+const _$SimplePortalFormatEnumMap = {
+  SimplePortalFormat.xray: 'xray',
+  SimplePortalFormat.wireguard: 'wireguard',
+  SimplePortalFormat.amneziawg: 'amneziawg',
 };

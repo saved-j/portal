@@ -615,7 +615,7 @@ void main() {
         .update(
           (state) => state.copyWith(
             mixedPort: 8899,
-            mode: Mode.global,
+            mode: Mode.rule,
             tun: state.tun.copyWith(enable: true),
           ),
         );
@@ -633,7 +633,7 @@ void main() {
     expect(container.read(isStartProvider), isTrue);
 
     final tray = container.read(trayStateProvider);
-    expect(tray.mode, Mode.global);
+    expect(tray.mode, Mode.rule);
     expect(tray.port, 8899);
     expect(tray.tunEnable, isTrue);
     expect(tray.isStart, isTrue);

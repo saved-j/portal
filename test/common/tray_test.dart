@@ -14,11 +14,11 @@ void main() {
       );
       expect(
         windows.getTrayIcon(isStart: true, tunEnable: false, safeMode: false),
-        'assets/images/tray/windows/status_2.ico',
+        'assets/images/tray/windows/status_4.ico',
       );
       expect(
         windows.getTrayIcon(isStart: true, tunEnable: true, safeMode: false),
-        'assets/images/tray/windows/status_3.ico',
+        'assets/images/tray/windows/status_4.ico',
       );
     });
 
@@ -37,11 +37,11 @@ void main() {
       );
     });
 
-    test('macOS keeps the template icon in every state', () {
-      for (final (isStart, tunEnable) in [
-        (false, false),
-        (true, false),
-        (true, true),
+    test('macOS template icon shows the off letter until the core starts', () {
+      for (final (isStart, tunEnable, status) in [
+        (false, false, 1),
+        (true, false, 4),
+        (true, true, 4),
       ]) {
         expect(
           macOS.getTrayIcon(
@@ -49,7 +49,7 @@ void main() {
             tunEnable: tunEnable,
             safeMode: false,
           ),
-          'assets/images/tray/macos/status_1.png',
+          'assets/images/tray/macos/status_$status.png',
         );
       }
     });
@@ -79,13 +79,15 @@ void main() {
         (true, false),
         (true, true),
       ]) {
+        // Two-state platforms (Windows, macOS monochrome) draw safe mode with the
+        // same "off" letter; only the four-state path keeps a distinct safe icon.
         expect(
           windows.getTrayIcon(
             isStart: isStart,
             tunEnable: tunEnable,
             safeMode: true,
           ),
-          'assets/images/tray/windows/status_4.ico',
+          'assets/images/tray/windows/status_1.ico',
         );
         expect(
           linux.getTrayIcon(
@@ -101,7 +103,7 @@ void main() {
             tunEnable: tunEnable,
             safeMode: true,
           ),
-          'assets/images/tray/macos/status_4.png',
+          'assets/images/tray/macos/status_1.png',
         );
       }
     });

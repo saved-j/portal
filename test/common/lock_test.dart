@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/common/lock.dart';
 import 'package:fl_clash/common/path.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +11,7 @@ void main() {
   late Directory home;
 
   setUp(() {
-    home = Directory.systemTemp.createTempSync('flclash-lock-');
+    home = scratchTempDir('lock');
     SingleInstanceLock.resolvePath = () async =>
         join(home.path, 'FlClash.lock');
   });
@@ -17,7 +19,7 @@ void main() {
   tearDown(() async {
     SingleInstanceLock.resolvePath = () => appPath.lockFilePath;
     await SingleInstanceLock().release();
-    if (home.existsSync()) home.deleteSync(recursive: true);
+    await trashDir(home);
   });
 
   test('SingleInstanceLock is a singleton', () {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/core/desktop/lifecycle.dart';
@@ -72,6 +73,40 @@ void main() {
     expect(
       await service.invokeMethod<bool>(method: CoreMethod.getIsInit),
       isTrue,
+    );
+  });
+
+  test('the core subscription request carries the device identity', () async {
+    when(
+      () => rpcClient.invoke<Map<String, dynamic>>(
+        method: CoreMethod.fetchSubscription,
+        arguments: any(named: 'arguments'),
+        timeout: any(named: 'timeout'),
+      ),
+    ).thenAnswer(
+      (_) async => {
+        'body': base64Encode(utf8.encode('proxies: []')),
+        'headers': <String, List<String>>{},
+      },
+    );
+    await service.fetchSubscription(
+      'https://example.invalid/sub',
+      userAgent: 'mihomo/1.19.34',
+      headers: const {'x-hwid': 'PortalDuo @ vivo v2454da'},
+    );
+    final payload =
+        verify(
+              () => rpcClient.invoke<Map<String, dynamic>>(
+                method: CoreMethod.fetchSubscription,
+                arguments: captureAny(named: 'arguments'),
+                timeout: any(named: 'timeout'),
+              ),
+            ).captured.single
+            as Map;
+    expect(payload['userAgent'], 'mihomo/1.19.34');
+    expect(
+      payload['headers'],
+      containsPair('x-hwid', 'PortalDuo @ vivo v2454da'),
     );
   });
 

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../../helpers/scratch_temp.dart';
+
 import 'package:fl_clash/core/desktop/core_manifest.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -7,12 +9,10 @@ void main() {
   late Directory directory;
 
   setUp(() {
-    directory = Directory.systemTemp.createTempSync('flclash_manifest_test_');
+    directory = scratchTempDir('core_manifest');
   });
 
-  tearDown(() {
-    directory.deleteSync(recursive: true);
-  });
+  tearDown(() => trashDir(directory));
 
   test('reads the Core SHA256 from the runtime manifest', () async {
     const hash =
