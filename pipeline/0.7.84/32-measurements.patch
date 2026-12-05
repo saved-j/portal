@@ -1,0 +1,722 @@
+diff --git a/lib/core/auto_ping_interval.dart b/lib/core/auto_ping_interval.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..ed1f315dce7a24ba21a1af7b1998e73e90f572ae
+--- /dev/null
++++ b/lib/core/auto_ping_interval.dart
+@@ -0,0 +1,64 @@
++/// Apply the owner's explicit period to the in-memory Mihomo document only.
++///
++/// Passing null means "as in the subscription" and leaves every group and
++/// provider unchanged. A selected period overrides existing values, including
++/// provider health checks reached through `use:` groups. Native checks must not
++/// go idle while the portal tunnel is disconnected, so the selected period is
++/// non-lazy. The saved subscription itself is never modified.
++library;
++
++import '../common/constant.dart' show defaultTestUrl;
++
++const _timedGroupTypes = {'url-test', 'fallback', 'load-balance'};
++
++/// Number of group and provider entries changed in the in-memory document.
++int applyAutoPingInterval(Map<String, dynamic> rawConfig, int? seconds) {
++  if (seconds == null || seconds <= 0) return 0;
++  final groups = rawConfig['proxy-groups'];
++  if (groups is! List) return 0;
++
++  final usedProviders = <String>{};
++  var written = 0;
++  for (final group in groups) {
++    if (group is! Map) continue;
++    final type = '${group['type'] ?? ''}'.toLowerCase();
++    if (!_timedGroupTypes.contains(type)) continue;
++    if (group['interval'] != seconds || group['lazy'] != false) {
++      group['interval'] = seconds;
++      group['lazy'] = false;
++      written++;
++    }
++    final use = group['use'];
++    if (use is List) {
++      for (final name in use) {
++        if (name is String) usedProviders.add(name);
++      }
++    }
++  }
++
++  final providers = rawConfig['proxy-providers'];
++  if (providers is! Map) return written;
++  for (final name in usedProviders) {
++    final provider = providers[name];
++    if (provider is! Map) continue;
++    final existing = provider['health-check'];
++    final health = existing is Map
++        ? Map<String, dynamic>.from(existing)
++        : <String, dynamic>{};
++    if (health['enable'] == true &&
++        health['interval'] == seconds &&
++        health['lazy'] == false &&
++        '${health['url'] ?? ''}'.trim().isNotEmpty) {
++      continue;
++    }
++    if ('${health['url'] ?? ''}'.trim().isEmpty) {
++      health['url'] = defaultTestUrl;
++    }
++    health['enable'] = true;
++    health['interval'] = seconds;
++    health['lazy'] = false;
++    provider['health-check'] = health;
++    written++;
++  }
++  return written;
++}
+diff --git a/lib/core/auto_ping_period.dart b/lib/core/auto_ping_period.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..d5adacb1b8d9ab41461cb603f3b389a1a44ac943
+--- /dev/null
++++ b/lib/core/auto_ping_period.dart
+@@ -0,0 +1,82 @@
++/// The stops the auto-ping period may take, and which of them a platform offers.
++///
++/// The period is the owner's, within reason. On a desk the short stops are cheap: the machine
++/// sits on mains and has nothing better to do with a spare core. On a phone every stop is paid
++/// for by the battery, and a sweep of the whole list every fifteen seconds is a wake-up every
++/// fifteen seconds — the owner asked for fresh numbers, not for the radio to stay awake. So the
++/// phone's list starts at thirty seconds, and no number that arrived from somewhere else can
++/// slip below it. Thirty is still a real cost, so it is the one stop the owner has to confirm
++/// before it is applied; the longer stops are left to the thumb.
++library;
++
++/// How often a desk may ask: fifteen seconds at the shortest, five minutes at the longest.
++///
++/// The short stops exist because a desk is plugged in; they are also the ones the battery
++/// sentence under the slider warns about.
++const autoPingDesktopStops = <Duration>[
++  Duration(seconds: 15),
++  Duration(seconds: 30),
++  Duration(seconds: 45),
++  Duration(seconds: 60),
++  Duration(seconds: 90),
++  Duration(minutes: 2),
++  Duration(minutes: 3),
++  Duration(minutes: 5),
++];
++
++/// The phone's list: thirty seconds at the shortest, five at the longest.
++///
++/// It is a list of its own, not the desk's with a filter applied: the phone never shows a stop
++/// it would refuse to run, so there is nothing to explain and nothing to override.
++const autoPingMobileStops = <Duration>[
++  Duration(seconds: 30),
++  Duration(seconds: 60),
++  Duration(seconds: 90),
++  Duration(minutes: 2),
++  Duration(minutes: 3),
++  Duration(minutes: 4),
++  Duration(minutes: 5),
++];
++
++/// The shortest period a phone will run, whatever was stored for it.
++const autoPingMobileFloor = Duration(seconds: 30);
++
++/// The stops this platform offers, shortest first.
++List<Duration> autoPingStopsFor({required bool mobile}) =>
++    mobile ? autoPingMobileStops : autoPingDesktopStops;
++
++/// Whether choosing [value] on this platform must be confirmed by the owner first.
++///
++/// On a phone the thirty-second stop is paid for by the battery in a way the longer stops are
++/// not — every server is asked in every period — so the owner is asked before it is applied.
++/// The desk's thirty seconds needs no such question: the machine is plugged in.
++bool autoPingNeedsConfirmation(Duration value, {required bool mobile}) =>
++    mobile && value == const Duration(seconds: 30);
++
++/// [value] moved onto the nearest stop this platform offers.
++///
++/// A stored number can be one this platform does not offer: a period chosen on the desk and
++/// carried to the phone, or a stop an older build offered and this one does not. Both are the
++/// same question — which period will actually be run — so both get the same answer here, and
++/// every reader of the stored number asks it: the state that starts the timer, the dialog that
++/// draws the thumb, and the settings written back.
++///
++/// The phone's floor is not a clamp on a range but the first stop of its list, which is why a
++/// fifteen-second period becomes thirty seconds rather than "forty-five, rounded up".
++///
++/// A tie takes the longer period: the two are equally far from the stored number, and the
++/// longer one is the cheaper one.
++Duration resolveAutoPingPeriod(Duration value, {required bool mobile}) {
++  final stops = autoPingStopsFor(mobile: mobile);
++  if (value <= stops.first) return stops.first;
++  if (value >= stops.last) return stops.last;
++  var best = stops.first;
++  for (final stop in stops) {
++    final distance = (stop - value).abs();
++    final bestDistance = (best - value).abs();
++    if (distance < bestDistance || (distance == bestDistance && stop > best)) {
++      best = stop;
++    }
++  }
++  return best;
++}
+diff --git a/lib/core/delay_trail.dart b/lib/core/delay_trail.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..ff640589b7476b9dafb8266d80bcfc39bfc146b5
+--- /dev/null
++++ b/lib/core/delay_trail.dart
+@@ -0,0 +1,66 @@
++/// The rules a row's trail of numbers follows, without a provider, a widget or a socket.
++///
++/// A trail has exactly one order — index 0 is the newest number — and two writers: the portal's
++/// own sweep, and the engine reporting the records it wrote while timing its groups. Two orders
++/// once lived in the same list (`begin` appended a placeholder while `record` prepended), so the
++/// row drew the oldest number as the newest and spent a slot on a placeholder nobody read.
++/// Keeping the rules here, as plain functions, is what lets tests pin them.
++library;
++
++/// How many numbers a row keeps: the one on screen and the two it replaced.
++const int delayTrailLength = 3;
++
++/// The number a row is ranked by: its newest reading, never its oldest.
++///
++/// A row with no trail has no number of its own, and its caller falls back to whatever the core
++/// says — that is a display fallback, not a measurement.
++int? newestDelay(List<int?>? trail) =>
++    (trail == null || trail.isEmpty) ? null : trail.first;
++
++/// A reading the trail can hold: mihomo answers `-1` for a timeout and `-2` for a failure, and
++/// neither is a fast server. Anything above zero is the number; the rest is "asked, no answer".
++int? delayReading(int? raw) => (raw != null && raw > 0) ? raw : null;
++
++/// [trail] with [ms] as its newest number, the rest moving one slot left, the fourth falling off.
++List<int?> pushDelayReading(List<int?> trail, int? ms) =>
++    <int?>[ms, ...trail].take(delayTrailLength).toList();
++
++/// Which trail entries are echoes of the same mihomo history record.
++///
++/// The engine's own tests are reported twice on the way to the app: once as the answer to the
++/// request that asked for it, once as a `delay` event when the core reads the record back from
++/// mihomo's history. Both are the same physical measurement, so without this a single press
++/// would take two slots and the trail would read as history being doubled instead of shifted.
++/// The pair of memories is symmetric because the two reports race: either can arrive first.
++class DelayEchoes {
++  final Map<String, Set<String>> _fromCore = {};
++  final Map<String, Set<String>> _fromApp = {};
++
++  /// The app is writing [ms] for [name].
++  ///
++  /// True when the core had already reported this very measurement, so the trail holds it and
++  /// this write must not add a second slot. A different number is a new measurement.
++  bool appWrote(String name, String? recordId) {
++    if (recordId == null) return false;
++    if (_fromCore[name]?.remove(recordId) == true) return true;
++    (_fromApp[name] ??= {}).add(recordId);
++    return false;
++  }
++
++  /// The core reported [ms] for [name].
++  ///
++  /// True when it is the echo of a measurement this app just wrote: the number is in the trail
++  /// already, and writing it again would show one test as two.
++  bool coreReported(String name, String? recordId) {
++    if (recordId == null) return false;
++    if (_fromApp[name]?.remove(recordId) == true) return true;
++    (_fromCore[name] ??= {}).add(recordId);
++    return false;
++  }
++
++  /// Forgets both memories: another profile's numbers are not these numbers.
++  void clear() {
++    _fromCore.clear();
++    _fromApp.clear();
++  }
++}
+diff --git a/lib/core/sweep_ledger.dart b/lib/core/sweep_ledger.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..5ead3394555503d2cbb1189e0c8718f638c42e5e
+--- /dev/null
++++ b/lib/core/sweep_ledger.dart
+@@ -0,0 +1,122 @@
++/// The bookkeeping a delay sweep needs, without a widget, a provider or a socket.
++///
++/// Two facts decide everything a sweep does: whether a row's number is still worth keeping,
++/// and whether the sweep that is about to write is still the newest one. Both are easy to get
++/// subtly wrong — a cancelled sweep that keeps its number looks current again, a profile
++/// change that keeps its dates makes another subscription's rows look fresh — so they live in
++/// one small pure object that tests can drive directly, and the notifier only delegates.
++library;
++
++import '../enum/enum.dart';
++
++/// How long a measurement stays good enough to skip.
++///
++/// Two minutes: a node's reachability does not change in a minute, and a switch back to the
++/// mode just left must not re-measure the half of the list it had just finished.
++const Duration delayFreshness = Duration(minutes: 2);
++
++/// The sweep's own record: a monotonic id, the mode it serves, and when each row was measured.
++class SweepLedger {
++  SweepLedger({DateTime Function()? now, Duration freshness = delayFreshness})
++      : _now = now ?? DateTime.now,
++        freshness = freshness;
++
++  final DateTime Function() _now;
++
++  /// How long a row's number stays fresh. Injected so tests do not wait two minutes.
++  final Duration freshness;
++
++  /// The newest sweep's number. It only ever grows.
++  int _id = 0;
++
++  /// The mode the newest sweep serves, or null when none is running.
++  Mode? _mode;
++
++  final Map<String, DateTime> _measuredAt = {};
++
++  /// The newest sweep's number, for a caller that wants to remember what it started.
++  int get id => _id;
++
++  /// The mode the newest sweep serves.
++  Mode? get mode => _mode;
++
++  /// The rows that carry a number, and when.
++  Map<String, DateTime> get measuredAt => Map.unmodifiable(_measuredAt);
++
++  Mode? _lastMode;
++  int _lastListHash = 0;
++  DateTime? _lastStartedAt;
++
++  /// Whether an automatic sweep is due: the list has never been swept, or its last sweep is
++  /// older than [freshness]. Used by the repeating timer, which must not re-measure a list
++  /// that was just done by the sweep at launch or after a switch.
++  bool isDue(Mode mode, String listKey) => shouldStart(mode, listKey);
++
++  /// Whether this list needs a sweep at all.
++  ///
++  /// A rebuild recreates the widget that asks, and a recreated widget has no memory: without
++  /// this, every rebuild began a new sweep and cancelled the one in flight, so the numbers
++  /// never finished arriving. The rule is the list's own: the same mode and the same names,
++  /// swept less than [freshness] ago, is the sweep that is already running or just finished.
++  bool shouldStart(Mode mode, String listKey) {
++    final at = _lastStartedAt;
++    if (at == null || _lastMode != mode || _lastListHash != listKey.hashCode) {
++      return true;
++    }
++    return _now().difference(at) >= freshness;
++  }
++
++  /// Remembers which list was just swept, and when.
++  void markStarted(Mode mode, String listKey) {
++    _lastMode = mode;
++    _lastListHash = listKey.hashCode;
++    _lastStartedAt = _now();
++  }
++
++  /// Starts a sweep for [mode] and answers its number.
++  ///
++  /// Starting one is what supersedes the previous: nobody else has to clear anything.
++  int begin(Mode mode) {
++    _id++;
++    _mode = mode;
++    return _id;
++  }
++
++  /// Supersedes whatever is running — a mode switch, a profile change, a new list.
++  void cancel() {
++    _id++;
++    _mode = null;
++  }
++
++  /// True while [id] is still the newest sweep and the mode has not changed under it.
++  bool isCurrent(int id, Mode mode) => _id == id && _mode == mode;
++
++  /// Records one answer, a dash included.
++  ///
++  /// A dash is "asked, no answer" and counts as a measurement too: asking again inside the
++  /// freshness window would only spend another timeout on a node that just refused.
++  void record(String name, int? _) {
++    _measuredAt[name] = _now();
++  }
++
++  /// Whether [name] should be measured now.
++  ///
++  /// [force] is a deliberate press of the test button: it measures everything in front of the
++  /// owner whatever the window says. The automatic sweep passes nothing and respects it.
++  bool needsMeasurement(String name, {bool force = false}) =>
++      force || !isFresh(name);
++
++  /// True when [name] carries a number younger than [freshness].
++  bool isFresh(String name) {
++    final at = _measuredAt[name];
++    if (at == null) return false;
++    return _now().difference(at) < freshness;
++  }
++
++  /// Forgets everything: another profile is another subscription, and its names only look
++  /// alike. The sweep in flight is superseded as well.
++  void reset() {
++    _measuredAt.clear();
++    cancel();
++  }
++}
+diff --git a/lib/core/xray_measure.dart b/lib/core/xray_measure.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..f09779ee8e2673a689c1d0378e828d70c4c970a7
+--- /dev/null
++++ b/lib/core/xray_measure.dart
+@@ -0,0 +1,228 @@
++/// Timing every node at once, the way the engine does it.
++///
++/// mihomo answers a delay test for a whole list in seconds because one core holds every node
++/// and opens a temporary connection through the one being asked about. The second core does the
++/// same: a document whose outbounds are all of the subscription's nodes, and a dial per node
++/// with that node's tag forced on the context (`session.SetForcedOutboundTagToContext` +
++/// `core.Dial`). Nothing listens on a port, nothing is restarted, and the tunnel's own instance
++/// is untouched — the sweep has its own core slot, so it can run beside an open portal.
++///
++/// The mechanism is lifted from the clients that already ship it: `XTLS/libXray`
++/// (`xray/ping_batch.go`) and `2dust/AndroidLibXrayLite` (`libv2ray_utils.go`).
++library;
++
++import 'dart:convert';
++
++import 'xray_subscription.dart';
++
++/// A measurement document for [servers] plus the tag of every node in it.
++///
++/// The panel's own element is passed through per node: its first real outbound is the node, and
++/// anything it declares about that node (transport, tls, headers) is kept untouched. What the
++/// document adds is a unique tag, so the sweep can name the node it is timing.
++///
++/// A balancer's configured members can be measured individually. Their fastest delay is a
++/// member statistic, not the delay of the route selected by its strategy.
++({String config, List<({String name, String tag})> entries}) measureConfig(
++  List<XrayServerConfig> servers,
++) {
++  final entries = <({String name, String tag})>[];
++  final outbounds = <Map<String, Object?>>[];
++  final counts = <String, int>{};
++  for (final server in servers) {
++    counts.update(server.name, (value) => value + 1, ifAbsent: () => 1);
++  }
++  for (var index = 0; index < servers.length; index++) {
++    final server = servers[index];
++    // The delay ledger and visible rows are keyed by name. Two independent nodes with the
++    // same name cannot be attributed safely until that identity model changes.
++    if (counts[server.name] != 1) continue;
++    final balancer = xrayBalancerTag(server.config);
++    if (balancer != null) {
++      final members = balancerMembers(server.config, balancer);
++      if (members.isNotEmpty) {
++        for (var member = 0; member < members.length; member++) {
++          final tag = 'node-$index-$member';
++          outbounds.add({...members[member], 'tag': tag});
++          entries.add((name: server.name, tag: tag));
++        }
++        continue;
++      }
++      // A cold route probe has no observatory samples and silently dials its first member.
++      // If no selectable proxy can be identified, this row has no honest RTT.
++      continue;
++    }
++    final node = _nodeOutbound(server.config);
++    if (node == null) continue;
++    final tag = 'node-$index';
++    outbounds.add({...node, 'tag': tag});
++    entries.add((name: server.name, tag: tag));
++  }
++  outbounds.add({'tag': 'blocked', 'protocol': 'blackhole'});
++  return (
++    config: const JsonEncoder.withIndent(' ').convert({
++      'log': {'loglevel': 'warning'},
++      'outbounds': outbounds,
++    }),
++    entries: entries,
++  );
++}
++
++/// The proxy outbounds matching a balancer's static selector, in document order.
++///
++/// Xray matches a balancer's selector by tag prefix, so `auto` claims `auto`, `auto-2` and the
++/// rest of the group. A strategy may further filter these candidates dynamically, so these
++/// measurements describe configured members, not the selected route. Freedom and blackhole
++/// are not nodes: timing them would report the local machine's own speed under a server's name.
++List<Map<String, Object?>> balancerMembers(Map<String, dynamic> config, String balancerTag) {
++  final routing = config['routing'];
++  final outbounds = config['outbounds'];
++  if (routing is! Map || outbounds is! List) return const [];
++  final balancers = routing['balancers'];
++  if (balancers is! List) return const [];
++  final selectors = <String>[];
++  for (final balancer in balancers) {
++    if (balancer is! Map || balancer['tag'] != balancerTag) continue;
++    final selector = balancer['selector'];
++    if (selector is! List) continue;
++    for (final item in selector) {
++      final text = '${item ?? ''}';
++      if (text.isNotEmpty) selectors.add(text);
++    }
++  }
++  if (selectors.isEmpty) return const [];
++  final members = <Map<String, Object?>>[];
++  for (final item in outbounds) {
++    if (item is! Map) continue;
++    final tag = '${item['tag'] ?? ''}';
++    if (tag.isEmpty) continue;
++    if (!selectors.any(tag.startsWith)) continue;
++    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
++    if (protocol.isEmpty ||
++        const {'blackhole', 'freedom', 'dns', 'loopback'}.contains(protocol)) {
++      continue;
++    }
++    if (item.containsKey('balancers') || item.containsKey('selector')) continue;
++    members.add(Map<String, Object?>.from(item));
++  }
++  return members;
++}
++
++/// The number each named row should carry, given the tags that were asked for.
++///
++/// A balancer row owns several tags; its figure is the fastest configured member that answered,
++/// and stays blank when none did. It is not a route RTT. An ordinary row owns one tag.
++Map<String, int?> bestMeasured(
++  List<({String name, String tag})> entries,
++  List<MeasuredNode> rows,
++) {
++  final byTag = {for (final row in rows) row.tag: row};
++  final best = <String, int?>{};
++  for (final entry in entries) {
++    final row = byTag[entry.tag];
++    if (row == null) continue;
++    final delay = row.delay;
++    if (!best.containsKey(entry.name)) {
++      best[entry.name] = delay;
++      continue;
++    }
++    final current = best[entry.name];
++    if (delay != null && (current == null || delay < current)) {
++      best[entry.name] = delay;
++    }
++  }
++  return best;
++}
++
++/// Folds one answer batch into the sweep's running best.
++///
++/// A group row owns several tags, and the request boundary does not care about groups: two
++/// members of one balancer can land in two batches. A later batch must never replace a faster
++/// member with a slower one, and a batch that has no answer must not erase one that has.
++void mergeBest(Map<String, int?> tally, Map<String, int?> answers) {
++  answers.forEach((name, value) {
++    if (tally.containsKey(name)) {
++      final current = tally[name];
++      if (value == null) return;
++      if (current != null && current <= value) return;
++    }
++    tally[name] = value;
++  });
++}
++
++/// The node outbound of one server's document, without the tag it was given there.
++Map<String, Object?>? _nodeOutbound(Object? config) {
++  Object? document = config;
++  if (config is String) {
++    try {
++      document = jsonDecode(config);
++    } catch (_) {
++      return null;
++    }
++  }
++  if (document is! Map) return null;
++  final outbounds = document['outbounds'];
++  if (outbounds is! List) return null;
++  for (final item in outbounds) {
++    if (item is! Map) continue;
++    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
++    // A blackhole, a freedom outbound or a balancer is not a node; the first real proxy is.
++    if (protocol.isEmpty ||
++        const {'blackhole', 'freedom', 'dns', 'loopback'}.contains(protocol)) {
++      continue;
++    }
++    if (item.containsKey('balancers') || item.containsKey('selector')) continue;
++    return Map<String, Object?>.from(item);
++  }
++  return null;
++}
++
++/// One answer from the sweep.
++class MeasuredNode {
++  const MeasuredNode({required this.tag, required this.delay, this.error = ''});
++
++  final String tag;
++
++  /// Milliseconds, or null when the node did not answer.
++  final int? delay;
++
++  final String error;
++}
++
++/// Reads the core's answer: `{"rows":[...]}` on success, `{"error":"..."}` on a fault.
++///
++/// A row's `delay` below zero is the core naming the failure (-1 refused or failed, -2 timed
++/// out); both become "no number", and the reason stays in the log rather than on the row.
++List<MeasuredNode> parseMeasured(String raw) {
++  Object? document;
++  try {
++    document = jsonDecode(raw);
++  } catch (_) {
++    return const [];
++  }
++  if (document is! Map) return const [];
++  final rows = document['rows'];
++  if (rows is! List) return const [];
++  return [
++    for (final row in rows)
++      if (row is Map)
++        MeasuredNode(
++          tag: '${row['tag'] ?? ''}',
++          delay: (row['delay'] is num && (row['delay'] as num) > 0)
++              ? (row['delay'] as num).toInt()
++              : null,
++          error: '${row['error'] ?? ''}',
++        ),
++  ];
++}
++
++/// The core's own words when the sweep itself failed.
++String measuredError(String raw) {
++  try {
++    final document = jsonDecode(raw);
++    if (document is Map) return '${document['error'] ?? ''}';
++  } catch (_) {
++    return '';
++  }
++  return '';
++}
+diff --git a/lib/core/xray_ping.dart b/lib/core/xray_ping.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..dc6fb3b0784716698ea7182b80c2939ab2d48cf7
+--- /dev/null
++++ b/lib/core/xray_ping.dart
+@@ -0,0 +1,124 @@
++/// The delay number the simple portal's rows carry, and where it comes from.
++///
++/// The second core's nodes are invisible to the engine: mihomo holds none of them, so every
++/// lookup in its delay table answers "timeout". What the child *can* do is carry a request — so
++/// the number is a real request the child proxies, timed to its first response byte. That is
++/// the tunnel's own end-to-end latency, measured by the only party that can measure it.
++///
++/// The previous version timed a TCP handshake to the node's own address from this process, and
++/// it lied in a way no address filter could catch: with the child holding a tun, this app's own
++/// sockets are routed into it, the core accepts the connection locally and answers in 3–4 ms —
++/// to Estonia, against a real address. A number that never left the phone is worse than a dash,
++/// so the handshake is gone. What is left cannot be answered by the phone: a request to a host
++/// this app does not run has to leave through the node to come back at all.
++library;
++
++import 'dart:async';
++import 'dart:io';
++
++/// Why a row has a number, or does not.
++enum PortalDelayNote {
++  /// The first response byte came back through the child: this is the tunnel's own latency.
++  measured,
++
++  /// No child is carrying traffic, so there is no tunnel to measure through.
++  noTunnel,
++
++  /// Nothing to request: no URL, or a URL without a host.
++  noUrl,
++
++  /// No byte came back within the deadline.
++  timeout,
++
++  /// The connection was refused, the route was unreachable, or the request raised.
++  failed,
++}
++
++/// One measurement through the running portal, and what it timed.
++class PortalDelay {
++  const PortalDelay({
++    required this.url,
++    required this.note,
++    this.ms,
++  });
++
++  final String url;
++  final PortalDelayNote note;
++  final int? ms;
++
++  bool get answered => note == PortalDelayNote.measured && ms != null;
++
++  /// The last path segment, which is what a log line names: `generate_204`.
++  String get target {
++    final uri = Uri.tryParse(url);
++    if (uri == null) return url;
++    final segments = uri.pathSegments;
++    if (segments.isEmpty || segments.last.isEmpty) return uri.host;
++    return segments.last;
++  }
++
++  /// `generate_204 214 ms`, or the reason there is no number.
++  String describe() => switch (note) {
++        PortalDelayNote.measured => '$target $ms ms',
++        PortalDelayNote.noTunnel => 'no tunnel is carrying traffic, no number',
++        PortalDelayNote.noUrl => 'no test url to request',
++        PortalDelayNote.timeout => '$target timed out, no number',
++        PortalDelayNote.failed => '$target failed, no number',
++      };
++}
++
++/// Times a request the running child carries, from the first byte of the connection attempt.
++///
++/// The clock starts before the connection: the round trip that matters includes the tunnel's
++/// own hand-over, so a number started after `connect` would flatter the node. The request is a
++/// `GET` with `Connection: close` and only the first byte is read — a 204 has no body, and
++/// reading it would add throughput to a latency figure.
++///
++/// [url] is the app's own test URL (`appSettingProvider.testUrl`), the same one the engine's
++/// URLTEST uses, so a number from the portal and a number from the engine are comparable.
++Future<PortalDelay> probeThroughPortal(
++  String url, {
++  Duration timeout = const Duration(seconds: 6),
++}) async {
++  final uri = Uri.tryParse(url.trim());
++  if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
++    return PortalDelay(url: url, note: PortalDelayNote.noUrl);
++  }
++  final port = uri.hasPort ? uri.port : (uri.scheme == 'https' ? 443 : 80);
++  final path = uri.path.isEmpty ? '/' : uri.path;
++  final request = 'GET $path HTTP/1.1\r\n'
++      'Host: ${uri.host}\r\n'
++      'User-Agent: portal-delay\r\n'
++      'Accept: */*\r\n'
++      'Connection: close\r\n\r\n';
++  final watch = Stopwatch()..start();
++  Socket? socket;
++  try {
++    // The name, never a stored address: the tunnel's own DNS answers it and the node carries
++    // the connection, which is the whole point of measuring this way.
++    socket = uri.scheme == 'https'
++        ? await SecureSocket.connect(uri.host, port, timeout: timeout)
++        : await Socket.connect(uri.host, port, timeout: timeout);
++    socket.write(request);
++    await socket.flush();
++    final first = await socket.first.timeout(timeout);
++    watch.stop();
++    if (first.isEmpty) {
++      return PortalDelay(url: url, note: PortalDelayNote.failed);
++    }
++    return PortalDelay(
++      url: url,
++      note: PortalDelayNote.measured,
++      ms: watch.elapsedMilliseconds,
++    );
++  } on TimeoutException {
++    return PortalDelay(url: url, note: PortalDelayNote.timeout);
++  } on SocketException {
++    return PortalDelay(url: url, note: PortalDelayNote.failed);
++  } catch (_) {
++    return PortalDelay(url: url, note: PortalDelayNote.failed);
++  } finally {
++    watch.stop();
++    socket?.destroy();
++  }
++}

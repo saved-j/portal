@@ -1,0 +1,2344 @@
+diff --git a/core/config.go b/core/config.go
+index c7c3226cef3a5e58dfba65a768571f8a3e0bdb6d..6829ece89bb3a6173e5aef798bdda7ad6b5f5e48 100644
+--- a/core/config.go
++++ b/core/config.go
+@@ -287,6 +287,8 @@ func applyConfig(params *SetupParams) error {
+ 	patchSelectGroup(cfg.Proxies, params.SelectedMap)
+ 	carried := carriedPicks()
+ 	currentConfig = cfg
++	delayProfileID.Store(params.ProfileID)
++	delayHistoryScope.Store(&params.HistoryScope)
+ 	hub.ApplyConfig(mihomoConfig(cfg))
+ 	afterApply(cfg)
+ 	patchSelectGroup(cfg.Proxies, params.SelectedMap)
+diff --git a/core/delay.go b/core/delay.go
+index facdbf718cfa019d5bfe16055a2fbd28c0018fe9..bcbb7a5a45b2bbb20e5ec6a39274b14d867b688d 100644
+--- a/core/delay.go
++++ b/core/delay.go
+@@ -2,6 +2,7 @@ package core
+ 
+ import (
+ 	"context"
++	"strconv"
+ 	"sync/atomic"
+ 	"time"
+ 
+@@ -69,7 +70,7 @@ func reportMissingDelayTestProxy(name string) {
+ 	logError("delay test: %q is not part of the applied config", name)
+ }
+ 
+-// A nil answer means the test never got a slot, which says nothing about the proxy.
++// A nil internal result means no slot was available, not that the proxy failed.
+ func handleTestDelay(params *TestDelayParams) *Delay {
+ 	url := params.TestUrl
+ 	if url == "" {
+@@ -78,20 +79,63 @@ func handleTestDelay(params *TestDelayParams) *Delay {
+ 	result := &Delay{Name: params.ProxyName, Url: url, Value: delayFailed}
+ 
+ 	proxy := lookupProxy(params.ProxyName)
++	result.ProfileID = delayProfileID.Load()
++	result.Generation = delayGeneration.Load()
++	if scope := delayHistoryScope.Load(); scope != nil {
++		result.HistoryScope = *scope
++	}
+ 	if proxy == nil {
+ 		reportMissingDelayTestProxy(params.ProxyName)
+ 		return result
+ 	}
+ 
+ 	timeout := timeoutFromMillis(params.Timeout, defaultDelayTestTimeout)
++	before := latestDelayRecordTime(proxy, url)
+ 	value, tested := testDelay(context.Background(), proxy, url, timeout)
+ 	if !tested {
+ 		return nil
+ 	}
+ 	result.Value = value
++	after := latestDelayRecordTime(proxy, url)
++	if after.After(before) {
++		result.RecordID = delayRecordID(url, after)
++	}
+ 	return result
+ }
+ 
++// The public RPC must never turn a scheduling failure into an empty answer.
++// Only a completed URLTest is a delay reading; a saturated core responds with
++// an explicit error so the dashboard can leave earlier readings untouched.
++func handleTestDelayRPC(params *TestDelayParams) (*Delay, error) {
++	if lookupProxy(params.ProxyName) == nil {
++		reportMissingDelayTestProxy(params.ProxyName)
++		return nil, &MethodError{
++			Code:    "proxy_not_applied",
++			Message: "Proxy is not in the applied Mihomo configuration",
++		}
++	}
++	delay := handleTestDelay(params)
++	if delay == nil {
++		return nil, &MethodError{
++			Code:    "delay_not_measured",
++			Message: "Core did not start the delay test",
++		}
++	}
++	return delay, nil
++}
++
++func latestDelayRecordTime(proxy constant.Proxy, url string) time.Time {
++	history := proxy.ExtraDelayHistories()[url].History
++	if len(history) == 0 {
++		return time.Time{}
++	}
++	return history[len(history)-1].Time
++}
++
++func delayRecordID(url string, at time.Time) string {
++	return url + "@" + strconv.FormatInt(at.UnixNano(), 10)
++}
++
+ func testDelay(wait context.Context, proxy constant.Proxy, url string, timeout time.Duration) (int32, bool) {
+ 	if _, ok := adapterAs[*outboundgroup.LoadBalance](proxy); ok {
+ 		return testBalancerDelay(wait, balancedNodes(proxy), url, timeout)
+diff --git a/core/delay_rpc_test.go b/core/delay_rpc_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..e3faa1928359c3e6c8ea405d559b171b108d635d
+--- /dev/null
++++ b/core/delay_rpc_test.go
+@@ -0,0 +1,59 @@
++package core
++
++import (
++	"encoding/json"
++	"testing"
++
++	"github.com/metacubex/mihomo/constant"
++	"github.com/metacubex/mihomo/tunnel"
++)
++
++func TestDelayRPCDistinguishesUnappliedConfigFromADeadServer(t *testing.T) {
++	tunnel.UpdateProxies(nil, nil)
++	params, err := json.Marshal(TestDelayParams{
++		ProxyName: "missing", TestUrl: "http://127.0.0.1:1", Timeout: 1,
++	})
++	if err != nil {
++		t.Fatal(err)
++	}
++	response := MethodResponse{}
++	if err := json.Unmarshal(handleMethodCall(&MethodCall{
++		ID: "missing", Method: asyncTestDelayMethod, Arguments: params,
++	}), &response); err != nil {
++		t.Fatal(err)
++	}
++	if response.Error == nil || response.Error.Code != "proxy_not_applied" || response.Result != nil {
++		t.Fatalf("missing applied proxy must be a configuration error, not a dead node: %+v", response)
++	}
++}
++
++func TestDelayRPCReportsBusyInsteadOfSilentlyReturningNull(t *testing.T) {
++	for range delayTestConcurrency {
++		delayTestSlots <- struct{}{}
++	}
++	t.Cleanup(func() {
++		for range delayTestConcurrency {
++			<-delayTestSlots
++		}
++	})
++	tunnel.UpdateProxies(map[string]constant.Proxy{"node": namedProxy("node")}, nil)
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++
++	params, err := json.Marshal(TestDelayParams{
++		ProxyName: "node", TestUrl: "http://127.0.0.1:1", Timeout: 1,
++	})
++	if err != nil {
++		t.Fatal(err)
++	}
++	raw := handleMethodCall(&MethodCall{
++		ID: "busy", Method: asyncTestDelayMethod, Arguments: params,
++	})
++	response := MethodResponse{}
++	if err := json.Unmarshal(raw, &response); err != nil {
++		t.Fatal(err)
++	}
++	if response.ID != "busy" || response.Error == nil ||
++		response.Error.Code != "delay_not_measured" || response.Result != nil {
++		t.Fatalf("a saturated core must explicitly refuse the test, not return null: %+v", response)
++	}
++}
+diff --git a/core/delay_watch.go b/core/delay_watch.go
+index aa1e8857c2dfb59567242c1701053ae28d183945..3aba4666f0da8cab977c211a6d99a050dfcebfcf 100644
+--- a/core/delay_watch.go
++++ b/core/delay_watch.go
+@@ -3,6 +3,7 @@ package core
+ import (
+ 	"context"
+ 	"sync"
++	"sync/atomic"
+ 	"time"
+ 
+ 	"github.com/metacubex/mihomo/constant"
+@@ -23,13 +24,19 @@ type delayRecordKey struct {
+ }
+ 
+ type delayWatch struct {
+-	mu         sync.Mutex
+-	seen       map[delayRecordKey]time.Time
+-	lastChange time.Time
+-	cancel     context.CancelFunc
++	mu           sync.Mutex
++	seen         map[delayRecordKey]time.Time
++	lastChange   time.Time
++	cancel       context.CancelFunc
++	generation   uint64
++	profileID    *int64
++	historyScope string
+ }
+ 
+ var delayWatcher delayWatch
++var delayGeneration atomic.Uint64
++var delayProfileID atomic.Pointer[int64]
++var delayHistoryScope atomic.Pointer[string]
+ 
+ // Applies and host reactivation start it concurrently; one lock over the
+ // replacement keeps a second start from orphaning the first one's watcher.
+@@ -42,8 +49,24 @@ func startDelayWatch() {
+ 	}
+ 	ctx, cancel := context.WithCancel(context.Background())
+ 	delayWatcher.lastChange = time.Now()
++	profile := delayProfileID.Load()
++	scope := ""
++	if current := delayHistoryScope.Load(); current != nil {
++		scope = *current
++	}
++	sameProfile := (profile == nil && delayWatcher.profileID == nil) ||
++		(profile != nil && delayWatcher.profileID != nil && *profile == *delayWatcher.profileID)
++	// Host visibility can restart the watcher without changing the applied
++	// profile. Keep its cursor so old readings do not fill three fresh slots.
++	// A new apply has a new scope and must read its first native results.
++	if scope == "" || scope != delayWatcher.historyScope || !sameProfile {
++		delayWatcher.seen = nil
++	}
++	delayWatcher.generation = delayGeneration.Add(1)
++	delayWatcher.profileID = profile
++	delayWatcher.historyScope = scope
+ 	delayWatcher.cancel = cancel
+-	go delayWatcher.run(ctx)
++	go delayWatcher.run(ctx, delayWatcher.generation)
+ }
+ 
+ func (w *delayWatch) reset(now time.Time) {
+@@ -81,7 +104,7 @@ func touchProviders() {
+ 	}
+ }
+ 
+-func (w *delayWatch) run(ctx context.Context) {
++func (w *delayWatch) run(ctx context.Context, generation uint64) {
+ 	timer := time.NewTimer(w.interval(time.Now()))
+ 	defer timer.Stop()
+ 	for {
+@@ -89,7 +112,7 @@ func (w *delayWatch) run(ctx context.Context) {
+ 		case <-ctx.Done():
+ 			return
+ 		case <-timer.C:
+-			for _, delay := range w.collect(allProxies()) {
++			for _, delay := range w.collectAtGeneration(allProxies(), generation) {
+ 				sendMessage(DelayMessage, delay)
+ 			}
+ 			timer.Reset(w.interval(time.Now()))
+@@ -98,8 +121,15 @@ func (w *delayWatch) run(ctx context.Context) {
+ }
+ 
+ func (w *delayWatch) collect(proxies map[string]constant.Proxy) []*Delay {
++	return w.collectAtGeneration(proxies, w.generation)
++}
++
++func (w *delayWatch) collectAtGeneration(proxies map[string]constant.Proxy, generation uint64) []*Delay {
+ 	w.mu.Lock()
+ 	defer w.mu.Unlock()
++	if w.generation != generation {
++		return nil
++	}
+ 	live := make(map[delayRecordKey]time.Time, len(w.seen))
+ 	var delays []*Delay
+ 	for name, proxy := range proxies {
+@@ -113,13 +143,39 @@ func (w *delayWatch) collect(proxies map[string]constant.Proxy) []*Delay {
+ 			last := state.History[len(state.History)-1]
+ 			key := delayRecordKey{name: name, url: url}
+ 			live[key] = last.Time
+-			if previous, ok := w.seen[key]; ok && !last.Time.After(previous) {
+-				continue
++			previous := w.seen[key]
++			for _, reading := range state.History {
++				if !reading.Time.After(previous) {
++					continue
++				}
++				delays = append(delays, &Delay{Url: url, Name: name, Value: delayValue(reading.Delay, true), RecordID: delayRecordID(url, reading.Time), ProfileID: w.profileID, Generation: w.generation, HistoryScope: w.historyScope})
+ 			}
+-			delays = append(delays, &Delay{Url: url, Name: name, Value: delayValue(last.Delay, true)})
+ 		}
+ 	}
+ 	w.seen = live
++	// A URLTest group displays the selected leaf's measurement, but owns its
++	// own three-slot trail. Re-key only genuinely new leaf records; copying the
++	// current value at every watch tick would invent measurements.
++	leafReadings := delays
++	for name, proxy := range proxies {
++		if proxy.Type() != constant.URLTest {
++			continue
++		}
++		group, testURL, _, ok := autoGroupOf(proxy)
++		if !ok {
++			continue
++		}
++		selected := group.Now()
++		for _, reading := range leafReadings {
++			if reading.Name != selected || reading.Url != testURL {
++				continue
++			}
++			groupReading := *reading
++			groupReading.Name = name
++			groupReading.RecordID = name + "|" + reading.RecordID
++			delays = append(delays, &groupReading)
++		}
++	}
+ 	if len(delays) > 0 {
+ 		w.lastChange = time.Now()
+ 	}
+diff --git a/core/delay_watch_test.go b/core/delay_watch_test.go
+index c454be68e7232f2101bbc92e3dfbbaa9d43917b4..eb299b74d6c4b29ed966061c74503b8d521bedab 100644
+--- a/core/delay_watch_test.go
++++ b/core/delay_watch_test.go
+@@ -11,6 +11,8 @@ import (
+ 	"time"
+ 
+ 	"github.com/metacubex/mihomo/constant"
++	cp "github.com/metacubex/mihomo/constant/provider"
++	"github.com/metacubex/mihomo/tunnel"
+ )
+ 
+ func urlTest(t *testing.T, proxy constant.Proxy, url string) {
+@@ -51,6 +53,88 @@ func TestDelayWatchReportsEachHistoryRecordOnce(t *testing.T) {
+ 	}
+ }
+ 
++func TestDelayWatchReportsAllMeasurementsBetweenTicks(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	proxy := namedProxy("node")
++	proxies := map[string]constant.Proxy{"node": proxy}
++	watch := &delayWatch{}
++
++	urlTest(t, proxy, server.URL)
++	urlTest(t, proxy, server.URL)
++	got := watch.collect(proxies)
++	if len(got) != 2 || got[0].RecordID == got[1].RecordID {
++		t.Fatalf("two completed measurements must produce two distinct events: %+v", got)
++	}
++	if again := watch.collect(proxies); len(again) != 0 {
++		t.Fatalf("already reported measurements were repeated: %+v", again)
++	}
++}
++
++func TestDelayWatchRetainsNativeResultBeforeSingleServerTest(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	proxy := namedProxy("node")
++	proxies := map[string]constant.Proxy{"node": proxy}
++	tunnel.UpdateProxies(proxies, map[string]cp.ProxyProvider{})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	watch := &delayWatch{}
++
++	urlTest(t, proxy, server.URL)
++	baseline := watch.collect(proxies)
++	if len(baseline) != 1 {
++		t.Fatalf("expected the first native measurement, got %+v", baseline)
++	}
++	urlTest(t, proxy, server.URL)
++	manual := handleTestDelay(&TestDelayParams{
++		ProxyName: "node", TestUrl: server.URL, Timeout: 5000,
++	})
++	if manual == nil || manual.RecordID == "" {
++		t.Fatalf("single-server test has no record identity: %+v", manual)
++	}
++	got := watch.collect(proxies)
++	if len(got) != 2 || got[0].RecordID == baseline[0].RecordID ||
++		got[0].RecordID == manual.RecordID || got[1].RecordID != manual.RecordID {
++		t.Fatalf("native measurement and manual echo must both arrive in order: %+v (manual=%+v)", got, manual)
++	}
++	urlTest(t, proxy, server.URL)
++	if next := watch.collect(proxies); len(next) != 1 || next[0].RecordID == manual.RecordID {
++		t.Fatalf("native measurements must continue after a single-server test: %+v", next)
++	}
++}
++
++func TestDelayWatchStampsDistinctRecordsAndScope(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	proxy := namedProxy("node")
++	profile := int64(17)
++	watch := &delayWatch{profileID: &profile, historyScope: "apply-17", generation: 4}
++	urlTest(t, proxy, server.URL)
++	first := watch.collect(map[string]constant.Proxy{"node": proxy})
++	urlTest(t, proxy, server.URL)
++	second := watch.collect(map[string]constant.Proxy{"node": proxy})
++	if len(first) != 1 || len(second) != 1 || first[0].RecordID == "" ||
++		second[0].RecordID == first[0].RecordID || second[0].HistoryScope != "apply-17" ||
++		second[0].ProfileID == nil || *second[0].ProfileID != profile || second[0].Generation != 4 {
++		t.Fatalf("record identity/scope: first=%+v second=%+v", first, second)
++	}
++}
++
++func TestDelayWatchIgnoresPreviousGeneration(t *testing.T) {
++	watch := &delayWatch{generation: 2}
++	if got := watch.collectAtGeneration(nil, 1); len(got) != 0 || watch.seen != nil {
++		t.Fatalf("previous watcher changed current generation: %+v", got)
++	}
++}
++
++func TestDelayRecordIDIncludesURLAndTime(t *testing.T) {
++	instant := time.Unix(0, 42)
++	if delayRecordID("https://a", instant) == delayRecordID("https://b", instant) ||
++		delayRecordID("https://a", instant) == delayRecordID("https://a", instant.Add(time.Nanosecond)) {
++		t.Fatal("distinct history records share an identity")
++	}
++}
++
+ func TestDelayWatchReportsAFailedCheckAsTimeout(t *testing.T) {
+ 	server := httptest.NewServer(http.NotFoundHandler())
+ 	url := server.URL
+@@ -121,6 +205,41 @@ func waitForDelayWatches(t *testing.T, want int, after string) {
+ 	}
+ }
+ 
++func TestHostReactivationDoesNotReplayPreviouslyReportedHistory(t *testing.T) {
++	oldActive := hostActive.Swap(true)
++	t.Cleanup(func() { hostActive.Store(oldActive) })
++	oldProfile := delayProfileID.Load()
++	oldScope := delayHistoryScope.Load()
++	t.Cleanup(func() {
++		delayProfileID.Store(oldProfile)
++		delayHistoryScope.Store(oldScope)
++		stopDelayWatch()
++	})
++	profile := int64(817)
++	scope := "same-applied-config"
++	delayProfileID.Store(&profile)
++	delayHistoryScope.Store(&scope)
++	stopDelayWatch()
++	delayWatcher.mu.Lock()
++	delayWatcher.profileID = &profile
++	delayWatcher.historyScope = scope
++	delayWatcher.seen = nil
++	delayWatcher.mu.Unlock()
++
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	proxy := namedProxy("node")
++	proxies := map[string]constant.Proxy{"node": proxy}
++	urlTest(t, proxy, server.URL)
++	if first := delayWatcher.collect(proxies); len(first) != 1 {
++		t.Fatalf("initial reading = %+v", first)
++	}
++	startDelayWatch()
++	if replay := delayWatcher.collect(proxies); len(replay) != 0 {
++		t.Fatalf("unchanged Mihomo history replayed after host reactivation: %+v", replay)
++	}
++}
++
+ func TestConcurrentStartsLeaveOneDelayWatchForTheStop(t *testing.T) {
+ 	t.Cleanup(stopDelayWatch)
+ 	stopDelayWatch()
+diff --git a/core/fetch_subscription.go b/core/fetch_subscription.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..62bea5390557bc230a854b039d4739cd14159e4b
+--- /dev/null
++++ b/core/fetch_subscription.go
+@@ -0,0 +1,65 @@
++package core
++
++import (
++	"encoding/base64"
++	"fmt"
++	"io"
++	"net/http"
++	"time"
++)
++
++// fetchSubscriptionParams is one request on behalf of the app.
++type fetchSubscriptionParams struct {
++	URL       string            `json:"url"`
++	UserAgent string            `json:"userAgent"`
++	Headers   map[string]string `json:"headers"`
++}
++
++// fetchSubscriptionReply is the whole answer: the body and the headers it came with.
++//
++// The headers are not decoration: the panel puts the plan's title, its traffic counters and
++// the update interval there, and the app shows all three.
++type fetchSubscriptionReply struct {
++	Status  int                 `json:"status"`
++	Headers map[string][]string `json:"headers"`
++	Body    string              `json:"body"`
++}
++
++// handleFetchSubscription fetches a subscription body with the core's own HTTP client.
++//
++// A panel may answer the same client name differently depending on who is asking: the
++// engine's client is the one it was written for, and another TLS stack can be served a
++// generic Clash fallback instead of the document with the panel's own notes. Doing the fetch
++// here means the app parses the body the engine would have received.
++func handleFetchSubscription(params fetchSubscriptionParams) (fetchSubscriptionReply, error) {
++	request, err := http.NewRequest(http.MethodGet, params.URL, nil)
++	if err != nil {
++		return fetchSubscriptionReply{}, err
++	}
++	if params.UserAgent != "" {
++		request.Header.Set("User-Agent", params.UserAgent)
++	}
++	for _, key := range []string{"x-hwid", "x-device-os", "x-ver-os", "x-device-model"} {
++		if value := params.Headers[key]; value != "" {
++			request.Header.Set(key, value)
++		}
++	}
++	client := &http.Client{Timeout: 45 * time.Second}
++	response, err := client.Do(request)
++	if err != nil {
++		return fetchSubscriptionReply{}, err
++	}
++	defer response.Body.Close()
++	body, err := io.ReadAll(io.LimitReader(response.Body, 32<<20))
++	if err != nil {
++		return fetchSubscriptionReply{}, err
++	}
++	if response.StatusCode < 200 || response.StatusCode >= 300 {
++		return fetchSubscriptionReply{}, fmt.Errorf("http %d", response.StatusCode)
++	}
++	return fetchSubscriptionReply{
++		Status:  response.StatusCode,
++		Headers: response.Header,
++		Body:    base64.StdEncoding.EncodeToString(body),
++	}, nil
++}
+diff --git a/core/fetch_subscription_test.go b/core/fetch_subscription_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..77a5eb1c11332a783637f285a732f2480ce5c1cf
+--- /dev/null
++++ b/core/fetch_subscription_test.go
+@@ -0,0 +1,47 @@
++package core
++
++import (
++	"encoding/json"
++	"net/http"
++	"net/http/httptest"
++	"testing"
++)
++
++func TestFetchSubscriptionCarriesDeviceIdentityAndClientFormat(t *testing.T) {
++	var observed http.Header
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		observed = r.Header.Clone()
++		w.Header().Set("X-Hwid-Active", "true")
++		_, _ = w.Write([]byte("proxies: []"))
++	}))
++	defer server.Close()
++	payload, err := json.Marshal(map[string]any{
++		"url": server.URL, "userAgent": "mihomo/1.19.34",
++		"headers": map[string]string{
++			"x-hwid": "PortalDuo @ vivo v2454da", "x-device-os": "Android",
++			"x-ver-os": "16", "x-device-model": "vivo V2454DA",
++		},
++	})
++	if err != nil {
++		t.Fatal(err)
++	}
++	var params fetchSubscriptionParams
++	if err := json.Unmarshal(payload, &params); err != nil {
++		t.Fatal(err)
++	}
++	reply, err := handleFetchSubscription(params)
++	if err != nil {
++		t.Fatal(err)
++	}
++	for name, expected := range map[string]string{
++		"User-Agent": "mihomo/1.19.34", "X-Hwid": "PortalDuo @ vivo v2454da",
++		"X-Device-Os": "Android", "X-Ver-Os": "16", "X-Device-Model": "vivo V2454DA",
++	} {
++		if got := observed.Get(name); got != expected {
++			t.Errorf("%s = %q, want %q", name, got, expected)
++		}
++	}
++	if got := http.Header(reply.Headers).Get("X-Hwid-Active"); got != "true" {
++		t.Errorf("provider flag = %q, want true", got)
++	}
++}
+diff --git a/core/go.mod b/core/go.mod
+index 29634b987246cb3ea6de2df28efcc2a6e2b053f3..5865a0c4edc3032b050c893c8971c54bd673ed28 100644
+--- a/core/go.mod
++++ b/core/go.mod
+@@ -5,6 +5,10 @@ go 1.27.0
+ // v0.4.29 plus the darwin dscacheutil reap, see third_party/README.md.
+ replace github.com/metacubex/sing-tun => ./third_party/sing-tun
+ 
++// Portal: single core = Prizrak-Core (mihomo fork with finalmask, XHTTP, ML-DSA, prizrak-utls),
++// vendored locally so its health-check queue can be patched (strict FIFO, no coalescing).
++replace github.com/metacubex/mihomo => ./third_party/prizrak-core
++
+ require (
+ 	github.com/Microsoft/go-winio v0.6.2
+ 	github.com/dlclark/regexp2 v1.12.0
+@@ -124,6 +128,7 @@ require (
+ 	github.com/tailscale/peercred v0.0.0-20250107143737-35a0c7bd7edc // indirect
+ 	github.com/u-root/uio v0.0.0-20230220225925-ffce2a382923 // indirect
+ 	github.com/ulikunitz/xz v0.5.15 // indirect
++	github.com/vernesong/leaves v0.0.0-20260629081247-2a1c022f37d0 // indirect
+ 	github.com/vishvananda/netns v0.0.5 // indirect
+ 	github.com/vmihailenco/msgpack/v5 v5.4.1 // indirect
+ 	github.com/vmihailenco/tagparser/v2 v2.0.0 // indirect
+@@ -156,3 +161,9 @@ godebug (
+ 	rsa1024min=0
+ 	x509negativeserial=1
+ )
++
++// r3's own pins: the newer prizrak forks carry quic.Parrot* and RealityConfig.RequireMLKEM,
++// which Prizrak-Core v1.19.34-r3 uses and the previous forks did not have.
++replace github.com/metacubex/quic-go => github.com/legiz-ru/prizrak-quic-go v0.61.1-0.20261115185305-1bee6927e56b
++
++replace github.com/metacubex/utls => github.com/legiz-ru/prizrak-utls v0.0.0-20261115193325-827c5267ec58
+diff --git a/core/go.sum b/core/go.sum
+index 7646903df1c98e9a921836ae653ba5c66d486576..247c8debd26b7435726b2ccebf16f1586d25e9ae 100644
+--- a/core/go.sum
++++ b/core/go.sum
+@@ -97,6 +97,12 @@ github.com/kr/pretty v0.3.1 h1:flRD4NNwYAUpkphVc1HcthR4KEIFJ65n8Mw5qdRn3LE=
+ github.com/kr/pretty v0.3.1/go.mod h1:hoEshYVHaxMs3cyo3Yncou5ZscifuDolrwPKZanG3xk=
+ github.com/kr/text v0.2.0 h1:5Nx0Ya0ZqY2ygV366QzturHI13Jq95ApcVaJBhpS+AY=
+ github.com/kr/text v0.2.0/go.mod h1:eLer722TekiGuMkidMxC/pM04lWEeraHUUmBw8l2grE=
++github.com/legiz-ru/Prizrak-Core v1.19.34-r3 h1:VVIJzui66VM25IN62nI66KHKlosmuEBn9AeE8xzExU0=
++github.com/legiz-ru/Prizrak-Core v1.19.34-r3/go.mod h1:Tp0pj7FSU0wQGEYjxD5DYeRREoMp45m8u7ow1dVhtAI=
++github.com/legiz-ru/prizrak-quic-go v0.61.1-0.20261115185305-1bee6927e56b h1:iZ7vH6KviYmJWq5KDLiTZv0Nn3XO7DWJTdw2WWi16rM=
++github.com/legiz-ru/prizrak-quic-go v0.61.1-0.20261115185305-1bee6927e56b/go.mod h1:wajB+r3LMWwvk5YakfCu5DylUXabbRNgdyJBHJOqG8k=
++github.com/legiz-ru/prizrak-utls v0.0.0-20261115193325-827c5267ec58 h1:lPxrHpJIO08gUI7zkw2WQayvUrt6WxFxFfpw3D/ZPbs=
++github.com/legiz-ru/prizrak-utls v0.0.0-20261115193325-827c5267ec58/go.mod h1:fCleWyTleu20o1ixVRIesy+fZjG14LmO7YwwSMPe560=
+ github.com/mdlayher/netlink v1.7.2 h1:/UtM3ofJap7Vl4QWCPDGXY8d3GIY2UGSDbK+QWmY8/g=
+ github.com/mdlayher/netlink v1.7.2/go.mod h1:xraEF7uJbxLhc5fpHL4cPe221LI2bdttWlU+ZGLfQSw=
+ github.com/mdlayher/socket v0.5.1 h1:VZaqt6RkGkt2OE9l3GcC6nZkqD3xKeQLyfleW/uBcos=
+@@ -145,8 +151,6 @@ github.com/metacubex/kcp-go v0.0.0-20260105040817-550693377604 h1:hJwCVlE3ojViC3
+ github.com/metacubex/kcp-go v0.0.0-20260105040817-550693377604/go.mod h1:lpmN3m269b3V5jFCWtffqBLS4U3QQoIid9ugtO+OhVc=
+ github.com/metacubex/mhurl v0.1.0 h1:ZdW4Zxe3j3uJ89gNytOazHu6kbHn5owutN/VfXOI8GE=
+ github.com/metacubex/mhurl v0.1.0/go.mod h1:2qpQImCbXoUs6GwJrjuEXKelPyoimsIXr07eNKZdS00=
+-github.com/metacubex/mihomo v1.19.34 h1:+nkzw4xRehvk2ldLHMelXszd0ES1ysE/ArL92KPfQno=
+-github.com/metacubex/mihomo v1.19.34/go.mod h1:Hlv3FJhuInvgHLuaSRkBpn5+at5eFS5QlybKlZ5RJP4=
+ github.com/metacubex/mipstack v0.0.0-20261019124225-9a80a07eaeb9 h1:/uFijgwBH3L7m/Ztfd+XpQjMmYgN74FjNTxperKhtdQ=
+ github.com/metacubex/mipstack v0.0.0-20261019124225-9a80a07eaeb9/go.mod h1:+bbwALZI0pbi2auSG5A3ptdpV2DZ2eLObziXo+P7oj0=
+ github.com/metacubex/mlkem v0.1.0 h1:wFClitonSFcmipzzQvax75beLQU+D7JuC+VK1RzSL8I=
+@@ -155,8 +159,6 @@ github.com/metacubex/nftables v0.0.0-20260426003805-208c2c1ba2cb h1:wk6mHYPURSUv
+ github.com/metacubex/nftables v0.0.0-20260426003805-208c2c1ba2cb/go.mod h1:73ZrCfhdkW4F2E2GAlta3km/S2RHhFNogCMtWZV2anQ=
+ github.com/metacubex/qpack v0.6.0 h1:YqClGIMOpiRYLjV1qOs483Od08MdPgRnHjt90FuaAKw=
+ github.com/metacubex/qpack v0.6.0/go.mod h1:lKGSi7Xk94IMvHGOmxS9eIei3bvIqpOAImEBsaOwTkA=
+-github.com/metacubex/quic-go v0.61.1-0.20260727080200-2548683b76f4 h1:7oX6CpHVqoUXNyyt0MTuO5ywd1qVe1S1t3jXWMW7bYc=
+-github.com/metacubex/quic-go v0.61.1-0.20260727080200-2548683b76f4/go.mod h1:KTmibo7vZo0gCxdFWrPEQ/u/RGt92mJkrXDE2Qg2/AU=
+ github.com/metacubex/randv2 v0.2.0 h1:uP38uBvV2SxYfLj53kuvAjbND4RUDfFJjwr4UigMiLs=
+ github.com/metacubex/randv2 v0.2.0/go.mod h1:kFi2SzrQ5WuneuoLLCMkABtiBu6VRrMrWFqSPyj2cxY=
+ github.com/metacubex/restls-client-go v0.1.9 h1:QmLKwVFuAjB6rL9lQNKj8CuwHqGMJjV36oskeBPEtVs=
+@@ -189,8 +191,6 @@ github.com/metacubex/tfo-go v0.0.0-20261026151606-08d83ec08c84 h1:mWjqcMU28lJ1+J
+ github.com/metacubex/tfo-go v0.0.0-20261026151606-08d83ec08c84/go.mod h1:l9oLnLoEXyGZ5RVLsh7QCC5XsouTUyKk4F2nLm2DHLw=
+ github.com/metacubex/tls v0.1.9 h1:pcHJSwFeHNswF96Z5RQW+j5cmwI2AYPdsNumK6JJSls=
+ github.com/metacubex/tls v0.1.9/go.mod h1:0XeVdL0cBw+8i5Hqy3lVeP9IyD/LFTq02ExvHM6rzEM=
+-github.com/metacubex/utls v1.9.0-alpha.1 h1:0tE4Pi5eoGnhEvS+ZZvVhEpZh5Ugo2nDQM+69g4SFaM=
+-github.com/metacubex/utls v1.9.0-alpha.1/go.mod h1:kncGGVhFaoGn5M3pFe3SXhZCzsbCJayNOH4UEqTKTko=
+ github.com/metacubex/wazero v0.0.0-20260628025728-9ae6bdcf2a7d h1:UMFI+kdp0jA8s9tC7oul0pWeTW6s8lnm0dD5PT+RY14=
+ github.com/metacubex/wazero v0.0.0-20260628025728-9ae6bdcf2a7d/go.mod h1:p48xp436h1oGfoXuEnVONeDhTW+E2UpY94GAVxA62oI=
+ github.com/metacubex/wireguard-go v0.0.0-20250820062549-a6cecdd7f57f h1:FGBPRb1zUabhPhDrlKEjQ9lgIwQ6cHL4x8M9lrERhbk=
+@@ -266,6 +266,8 @@ github.com/u-root/uio v0.0.0-20230220225925-ffce2a382923 h1:tHNk7XK9GkmKUR6Gh8gV
+ github.com/u-root/uio v0.0.0-20230220225925-ffce2a382923/go.mod h1:eLL9Nub3yfAho7qB0MzZizFhTU2QkLeoVsWdHtDW264=
+ github.com/ulikunitz/xz v0.5.15 h1:9DNdB5s+SgV3bQ2ApL10xRc35ck0DuIX/isZvIk+ubY=
+ github.com/ulikunitz/xz v0.5.15/go.mod h1:nbz6k7qbPmH4IRqmfOplQw/tblSgqTqBwxkY0oWt/14=
++github.com/vernesong/leaves v0.0.0-20260629081247-2a1c022f37d0 h1:nUA4Mk3K64DfnpHfhJHrbDf5j0R7mYgPJ3W81vFopAg=
++github.com/vernesong/leaves v0.0.0-20260629081247-2a1c022f37d0/go.mod h1:Ndptw/K8n2twzGNEgCBSaEdTjT3EWU5YvJ476KwDKGw=
+ github.com/vishvananda/netlink v1.1.0/go.mod h1:cTgwzPIzzgDAYoQrMm0EdrjRUBkTqKYppBueQtXaqoE=
+ github.com/vishvananda/netns v0.0.0-20191106174202-0a2b9b5464df/go.mod h1:JP3t17pCcGlemwknint6hfoeCVQrEMVwxRLRjXpq+BU=
+ github.com/vishvananda/netns v0.0.0-20210104183010-2eb08e3e575f/go.mod h1:DD4vA1DwXk04H54A1oHXtwZmA0grkVMdPxx/VGLCah0=
+@@ -344,6 +346,7 @@ google.golang.org/protobuf v1.34.2 h1:6xV6lTsCfpGD21XK49h7MhtcApnLqkfYgPcdHftf6h
+ google.golang.org/protobuf v1.34.2/go.mod h1:qYOHts0dSfpeUzUFpOMr/WGzszTmLH+DiWniOlNbLDw=
+ gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
+ gopkg.in/yaml.v3 v3.0.0-20200313102051-9f266ea9e77c/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
++gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
+ gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
+ software.sslmate.com/src/go-pkcs12 v0.4.0 h1:H2g08FrTvSFKUj+D309j1DPfk5APnIdAQAB8aEykJ5k=
+ software.sslmate.com/src/go-pkcs12 v0.4.0/go.mod h1:Qiz0EyvDRJjjxGyUQa2cCNZn/wMyzrRJ/qcDXOQazLI=
+diff --git a/core/method.go b/core/method.go
+index 46017c40586c54b6e3a12ce55874bdb0efaeb39e..d80636df0c48abb7d668bcb8babde23150a101c2 100644
+--- a/core/method.go
++++ b/core/method.go
+@@ -203,9 +203,11 @@ var methodHandlers = map[CoreMethod]methodHandler{
+ 	convertProxiesMethod:      withFallible(handleConvertProxies),
+ 	encodeShareLinksMethod:    withArguments(handleEncodeShareLinks),
+ 	decodeShareLinksMethod:    withArguments(handleDecodeShareLinks),
++	fetchSubscriptionMethod:   withFallible(handleFetchSubscription),
+ 	getProxiesMethod:          withoutArguments(handleGetProxies),
+ 	changeProxyMethod:         withArguments(handleChangeProxy),
+-	asyncTestDelayMethod:      withArguments(handleTestDelay),
++	asyncTestDelayMethod:      withFallible(handleTestDelayRPC),
++	forceNativeUrlTestMethod:  forceNativeUrlTestHandler,
+ 	watchRouteMethod:          watchRouteHandler,
+ 	checkRoutesMethod:         withArguments(handleCheckRoutes),
+ 	getTunFailedMethod:        withoutArguments(handleGetTunFailed),
+diff --git a/core/native_healthcheck.go b/core/native_healthcheck.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..2e6ae3597cc2e6a8686b8864fb387366706aa9c9
+--- /dev/null
++++ b/core/native_healthcheck.go
+@@ -0,0 +1,312 @@
++package core
++
++import (
++	"context"
++	"encoding/json"
++	"sync"
++	"time"
++
++	"github.com/metacubex/mihomo/adapter"
++	"github.com/metacubex/mihomo/adapter/outboundgroup"
++	"github.com/metacubex/mihomo/constant"
++	cp "github.com/metacubex/mihomo/constant/provider"
++	"github.com/metacubex/mihomo/tunnel"
++)
++
++type nativeHistoryKey struct {
++	name string
++	url  string
++}
++
++// handleForceNativeUrlTest is the dashboard bolt: one call to every applied
++// provider's native health check, the same check the automatic interval runs.
++// It measures every configured runnable server, not one filter's. The stock
++// single-flight inside each provider rejects a duplicate in-flight request (it
++// joins the in-flight result rather than queueing), so a manual press never
++// re-queues or resets the automatic schedule. True means at least one fresh
++// physical history record appeared; a coalesced or rejected request returns
++// false rather than inventing a reading. The delay watcher still delivers each
++// physical record to the UI.
++func handleForceNativeUrlTest() bool {
++	providers := make([]cp.ProxyProvider, 0, len(tunnel.Providers()))
++	for _, provider := range tunnel.Providers() {
++		if provider.HealthCheckURL() != "" {
++			providers = append(providers, provider)
++		}
++	}
++	if len(providers) == 0 {
++		return false
++	}
++	generation := delayGeneration.Load()
++	before := nativeHistorySnapshot()
++	var completed sync.WaitGroup
++	for _, provider := range providers {
++		completed.Add(1)
++		go func(p cp.ProxyProvider) {
++			defer completed.Done()
++			p.HealthCheck()
++		}(provider)
++	}
++	completed.Wait()
++	if delayGeneration.Load() != generation {
++		return false
++	}
++	return nativeHistoryAdvanced(before)
++}
++
++func nativeHistorySnapshot() map[nativeHistoryKey]time.Time {
++	last := map[nativeHistoryKey]time.Time{}
++	for name, proxy := range allProxies() {
++		if isProxyGroupType(proxy.Type()) {
++			continue
++		}
++		for url, state := range proxy.ExtraDelayHistories() {
++			if len(state.History) > 0 {
++				last[nativeHistoryKey{name: name, url: url}] = state.History[len(state.History)-1].Time
++			}
++		}
++	}
++	return last
++}
++
++func nativeHistoryAdvanced(before map[nativeHistoryKey]time.Time) bool {
++	for key, when := range nativeHistorySnapshot() {
++		if when.After(before[key]) {
++			return true
++		}
++	}
++	return false
++}
++
++// Scoped snapshots of a single group's members: a shade press measures its own
++// filter, so a fresh reading must advance these members, not any provider that
++// happens to share a node with another group.
++func nativeHistorySnapshotOf(proxies []constant.Proxy) map[nativeHistoryKey]time.Time {
++	last := map[nativeHistoryKey]time.Time{}
++	for _, proxy := range proxies {
++		if isProxyGroupType(proxy.Type()) {
++			continue
++		}
++		for url, state := range proxy.ExtraDelayHistories() {
++			if len(state.History) > 0 {
++				last[nativeHistoryKey{name: proxy.Name(), url: url}] = state.History[len(state.History)-1].Time
++			}
++		}
++	}
++	return last
++}
++
++func nativeHistoryAdvancedOf(before map[nativeHistoryKey]time.Time, proxies []constant.Proxy) bool {
++	for key, when := range nativeHistorySnapshotOf(proxies) {
++		if when.After(before[key]) {
++			return true
++		}
++	}
++	return false
++}
++
++// The dashboard bolt is the global, no-argument form; a group-name argument
++// turns the same call into the scoped form the shade's Test uses. Both share
++// one method name so the Dart CoreMethod enum needs no new entry.
++func forceNativeUrlTestHandler(call *MethodCall) (any, error) {
++	if len(call.Arguments) == 0 || string(call.Arguments) == "null" {
++		return handleForceNativeUrlTest(), nil
++	}
++	params, err := decodeArguments[ForceNativeUrlTestParams](call)
++	if err != nil {
++		return nil, err
++	}
++	if params.GroupName == "" {
++		return handleForceNativeUrlTest(), nil
++	}
++	return handleForceNativeUrlTestGroup(&params)
++}
++
++// urlTestGroupOf narrows autoGroupOf to the group whose re-pick is the shade's
++// business: a URLTest group caches its pick for ten seconds (fastSingle), so
++// re-measuring its members alone does not move it. Fallback re-scans on every
++// Now() and is left to the automatic schedule.
++func urlTestGroupOf(proxy any) (*outboundgroup.URLTest, bool) {
++	adapterProxy, isAdapter := proxy.(*adapter.Proxy)
++	if !isAdapter {
++		return nil, false
++	}
++	urlTest, isURLTest := adapterProxy.ProxyAdapter.(*outboundgroup.URLTest)
++	return urlTest, isURLTest
++}
++
++// Non-URLTest filters use Mihomo's own ProxyGroup.URLTest, not a host-side
++// sweep of individual proxies. Only this group's members are checked; the
++// native history watcher reports their physical records to the UI.
++func handleForceNativeProxyGroup(group constant.Proxy) (*ForceNativeUrlTestResult, error) {
++	wrapped, ok := group.(*adapter.Proxy)
++	if !ok {
++		return nil, &MethodError{Code: "not_proxy_group", Message: "The requested proxy is not a filter"}
++	}
++	proxyGroup, ok := wrapped.ProxyAdapter.(outboundgroup.ProxyGroup)
++	if !ok {
++		return nil, &MethodError{Code: "not_proxy_group", Message: "The requested proxy is not a filter"}
++	}
++	members := proxyGroup.Proxies()
++	if len(members) == 0 {
++		return nil, &MethodError{Code: "no_members", Message: "The filter has no proxies to measure"}
++	}
++	generation := delayGeneration.Load()
++	before := nativeHistorySnapshotOf(members)
++	beforeSelection := proxyGroup.Now()
++	ctx, cancel := context.WithTimeout(context.Background(), defaultDelayTestTimeout)
++	defer cancel()
++	_, _ = proxyGroup.URLTest(ctx, currentTestURL(), anyDelayTestStatus)
++	if delayGeneration.Load() != generation {
++		return nil, &MethodError{Code: "config_changed", Message: "The configuration changed during the filter test"}
++	}
++	if !nativeHistoryAdvancedOf(before, members) {
++		return nil, &MethodError{Code: "no_new_reading", Message: "The native filter test produced no new history record"}
++	}
++	afterSelection := proxyGroup.Now()
++	delay, recordID := settledLeafReading(proxyGroup, afterSelection, currentTestURL())
++	return &ForceNativeUrlTestResult{Measured: true, Repicked: afterSelection != beforeSelection, From: beforeSelection, To: afterSelection, Leaf: afterSelection, Delay: delay, RecordID: recordID}, nil
++}
++
++// rawURLTestFixed reads the group's raw selection, which is the owner's pin when
++// it is a manual pick and the core's transient hold otherwise. The host sees a
++// held pick masked as fixed='' (handleGetProxies), so only this raw read can
++// tell the two apart.
++func rawURLTestFixed(urlTest *outboundgroup.URLTest) string {
++	data, err := urlTest.MarshalJSON()
++	if err != nil {
++		return ""
++	}
++	var view struct {
++		Fixed string `json:"fixed"`
++	}
++	if json.Unmarshal(data, &view) != nil {
++		return ""
++	}
++	return view.Fixed
++}
++
++// urlTestTestURL reads the group's health-check URL from its JSON view.
++func urlTestTestURL(urlTest *outboundgroup.URLTest) string {
++	data, err := urlTest.MarshalJSON()
++	if err != nil {
++		return ""
++	}
++	var view struct {
++		TestURL string `json:"testUrl"`
++	}
++	if json.Unmarshal(data, &view) != nil {
++		return ""
++	}
++	return view.TestURL
++}
++
++// settledLeafReading returns the settled leaf's latest physical record: the
++// numeric delay and record-id the delay watcher reports for it, so the caller
++// reads the measured record directly instead of issuing a follow-up dial.
++func settledLeafReading(group outboundgroup.ProxyGroup, leaf, testURL string) (int32, string) {
++	var member constant.Proxy
++	for _, m := range group.Proxies() {
++		if m.Name() == leaf {
++			member = m
++			break
++		}
++	}
++	if member == nil {
++		return 0, ""
++	}
++	state, ok := member.ExtraDelayHistories()[testURL]
++	if !ok || len(state.History) == 0 {
++		return 0, ""
++	}
++	last := state.History[len(state.History)-1]
++	return delayValue(last.Delay, true), delayRecordID(testURL, last.Time)
++}
++
++func handleForceNativeUrlTestGroup(params *ForceNativeUrlTestParams) (*ForceNativeUrlTestResult, error) {
++	group := lookupProxy(params.GroupName)
++	if group == nil {
++		return nil, &MethodError{
++			Code:    "group_not_applied",
++			Message: "Group is not in the applied configuration",
++		}
++	}
++	urlTest, ok := urlTestGroupOf(group)
++	if !ok {
++		return handleForceNativeProxyGroup(group)
++	}
++	providers := urlTest.Providers()
++	if len(providers) == 0 {
++		return nil, &MethodError{
++			Code:    "no_providers",
++			Message: "The URLTest group has no providers to check",
++		}
++	}
++	members := urlTest.Proxies()
++	testURL := urlTestTestURL(urlTest)
++	if testURL == "" {
++		return nil, &MethodError{Code: "no_new_reading", Message: "The selected URLTest group has no test URL to measure"}
++	}
++
++	// The pick the shade sees before the re-measure.
++	selectMu.Lock()
++	before := urlTest.Now()
++	selectMu.Unlock()
++
++	// Run the native check of the group's members, concurrently over its
++	// providers. Each provider's stock single-flight rejects a duplicate
++	// request rather than queueing it, so a shade press while the same members
++	// are already being checked produces no new reading and fails explicitly
++	// below, never a re-pick on stale data.
++	generation := delayGeneration.Load()
++	snapshot := nativeHistorySnapshotOf(members)
++	// Measure the group's own members through the stock group.URLTest, which
++	// checks only the filter-applied proxy set (this group's members), never a
++	// whole provider. The provider-wide HealthCheck would over-measure nodes
++	// this group does not reference — an excluded node on the same provider
++	// must receive no new physical reading.
++	ctx, cancel := context.WithTimeout(context.Background(), defaultDelayTestTimeout)
++	defer cancel()
++	_, _ = urlTest.URLTest(ctx, testURL, anyDelayTestStatus)
++	if delayGeneration.Load() != generation {
++		return nil, &MethodError{Code: "config_changed", Message: "The configuration changed during the scoped URLTest"}
++	}
++	if !nativeHistoryAdvancedOf(snapshot, members) {
++		// No fresh reading: the members were not re-measured (a duplicate was
++		// rejected, or the providers produced nothing), so there is nothing to
++		// re-pick from. Leave the selection and the fastSingle cache untouched
++		// rather than report a re-pick on stale data. This is an explicit
++		// failure, never a silent success.
++		return nil, &MethodError{
++			Code:    "no_new_reading",
++			Message: "The native URLTest produced no new reading for the selected group",
++		}
++	}
++
++	// Re-pick under selectMu, re-reading the raw pin and the held pick so a pin
++	// placed while the check ran is never wiped.
++	selectMu.Lock()
++	defer selectMu.Unlock()
++	if delayGeneration.Load() != generation {
++		return nil, &MethodError{Code: "config_changed", Message: "The configuration changed before the scoped re-pick"}
++	}
++	fixed := rawURLTestFixed(urlTest)
++	pick, transientHold := heldPicks[params.GroupName]
++	transientHold = transientHold && pick.proxy == fixed
++	if fixed != "" && !transientHold {
++		// A genuine manual pin (possibly placed while the check ran): the
++		// owner's choice stands; the group was measured but is not re-picked.
++		delay, recordID := settledLeafReading(urlTest, fixed, testURL)
++		return &ForceNativeUrlTestResult{Measured: true, Repicked: false, From: fixed, To: fixed, Leaf: fixed, Delay: delay, RecordID: recordID}, nil
++	}
++	if transientHold {
++		// The host masked this transient hold as fixed=''; it is the core's own
++		// pre-check hold, not the owner's pick. The members were just measured,
++		// so let the group re-pick and drop the hold.
++		delete(heldPicks, params.GroupName)
++	}
++	urlTest.ForceSet("")
++	after := urlTest.Now()
++	delay, recordID := settledLeafReading(urlTest, after, testURL)
++	return &ForceNativeUrlTestResult{Measured: true, Repicked: after != before, From: before, To: after, Leaf: after, Delay: delay, RecordID: recordID}, nil
++}
+diff --git a/core/native_ping_scope_test.go b/core/native_ping_scope_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..275eb0cab63fd25e0cd25a12bc83c5964ebbc99b
+--- /dev/null
++++ b/core/native_ping_scope_test.go
+@@ -0,0 +1,93 @@
++package core
++
++import (
++	"net/http"
++	"net/http/httptest"
++	"testing"
++	"time"
++
++	"github.com/metacubex/mihomo/adapter"
++	"github.com/metacubex/mihomo/adapter/outboundgroup"
++	"github.com/metacubex/mihomo/adapter/provider"
++	"github.com/metacubex/mihomo/constant"
++	cp "github.com/metacubex/mihomo/constant/provider"
++	"github.com/metacubex/mihomo/tunnel"
++)
++
++// A selected filter that is not a URLTest still belongs to the native core:
++// its own members, not unrelated providers, must receive physical readings.
++func TestScopedSelectorNativeMeasurementPreservesOtherGroups(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	previousTestURL := testURL.Load()
++	setTestURL(server.URL)
++	t.Cleanup(func() { testURL.Store(previousTestURL) })
++	a, b, unrelated := namedProxy("selected-a"), namedProxy("selected-b"), namedProxy("unrelated")
++	pd, err := provider.NewCompatibleProvider("selected-provider", []constant.Proxy{a, b},
++		provider.NewHealthCheck([]constant.Proxy{a, b}, server.URL, 5000, 60, false, nil))
++	if err != nil {
++		t.Fatal(err)
++	}
++	selector, err := outboundgroup.NewSelector(
++		outboundgroup.GroupCommonOption{Name: "Selected", URL: server.URL},
++		outboundgroup.SelectorOption{}, nil, []cp.ProxyProvider{pd},
++	)
++	if err != nil {
++		t.Fatal(err)
++	}
++	tunnel.UpdateProxies(map[string]constant.Proxy{
++		"selected-a": a, "selected-b": b, "unrelated": unrelated,
++		"Selected": adapter.NewProxy(selector),
++	}, map[string]cp.ProxyProvider{"selected-provider": pd})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	unrelatedBefore := latestDelayRecordTime(unrelated, server.URL)
++	result, err := handleForceNativeUrlTestGroup(&ForceNativeUrlTestParams{GroupName: "Selected"})
++	if err != nil || result == nil || !result.Measured {
++		t.Fatalf("selector filter must be measured in core, result=%+v error=%v", result, err)
++	}
++	if result.Repicked {
++		t.Fatal("measuring a manually selected filter must not overwrite its owner pick")
++	}
++	for _, member := range []constant.Proxy{a, b} {
++		if latestDelayRecordTime(member, server.URL).IsZero() {
++			t.Fatalf("filter member %s has no native reading", member.Name())
++		}
++	}
++	if after := latestDelayRecordTime(unrelated, server.URL); !after.Equal(unrelatedBefore) {
++		t.Fatal("scoped filter measurement changed an unrelated server")
++	}
++}
++
++// A manual reading may change a node's history but must never replace the
++// provider's own automatic schedule. The provider can still run afterward.
++func TestManualCoreReadingDoesNotDisableNativeAutoCheck(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	proxy := namedProxy("node")
++	pd, err := provider.NewCompatibleProvider("auto-provider", []constant.Proxy{proxy},
++		provider.NewHealthCheck([]constant.Proxy{proxy}, server.URL, 5000, 60, false, nil))
++	if err != nil {
++		t.Fatal(err)
++	}
++	tunnel.UpdateProxies(map[string]constant.Proxy{"node": proxy},
++		map[string]cp.ProxyProvider{"auto-provider": pd})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	pd.HealthCheck()
++	first := latestDelayRecordTime(proxy, server.URL)
++	if first.IsZero() {
++		t.Fatal("automatic provider did not create a first reading")
++	}
++	manual, err := handleTestDelayRPC(&TestDelayParams{ProxyName: "node", TestUrl: server.URL, Timeout: 5000})
++	if err != nil || manual == nil || manual.RecordID == "" {
++		t.Fatalf("manual core request did not produce a native record: %+v, %v", manual, err)
++	}
++	manualAt := latestDelayRecordTime(proxy, server.URL)
++	if !manualAt.After(first) {
++		t.Fatal("manual core test did not advance node history")
++	}
++	time.Sleep(1100 * time.Millisecond)
++	pd.HealthCheck()
++	if after := latestDelayRecordTime(proxy, server.URL); !after.After(manualAt) {
++		t.Fatal("automatic provider did not resume its native check after manual test")
++	}
++}
+diff --git a/core/native_url_test_test.go b/core/native_url_test_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..4985d74ad372ad5e93aa5d5d4dbf3434b048d906
+--- /dev/null
++++ b/core/native_url_test_test.go
+@@ -0,0 +1,687 @@
++package core
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"net/http"
++	"net/http/httptest"
++	"strings"
++	"sync/atomic"
++	"testing"
++	"time"
++
++	"github.com/metacubex/mihomo/adapter"
++	"github.com/metacubex/mihomo/adapter/outboundgroup"
++	"github.com/metacubex/mihomo/adapter/provider"
++	"github.com/metacubex/mihomo/constant"
++	cp "github.com/metacubex/mihomo/constant/provider"
++	"github.com/metacubex/mihomo/tunnel"
++)
++
++// timedGate returns a DialContext gate whose lag is read live, so a test can
++// flip which node measures faster without rebuilding the group.
++func timedGate(lag *atomic.Int64) func(ctx context.Context) error {
++	return func(ctx context.Context) error {
++		select {
++		case <-time.After(time.Duration(lag.Load())):
++			return nil
++		case <-ctx.Done():
++			return ctx.Err()
++		}
++	}
++}
++
++// A dashboard press is a manual native check: the first is accepted, an
++// immediate second press is a duplicate within the provider's one-second
++// single-flight window and is rejected, never queued, so it does not invent a
++// second reading.
++func TestForceNativeUrlTestRejectsAnImmediateDuplicatePress(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	proxy := namedProxy("node")
++	proxies := map[string]constant.Proxy{"node": proxy}
++	pd, err := provider.NewCompatibleProvider(
++		"timed", []constant.Proxy{proxy},
++		provider.NewHealthCheck([]constant.Proxy{proxy}, server.URL, 5000, 60, false, nil),
++	)
++	if err != nil {
++		t.Fatal(err)
++	}
++	tunnel.UpdateProxies(proxies, map[string]cp.ProxyProvider{"timed": pd})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++
++	if !handleForceNativeUrlTest() {
++		t.Fatal("first dashboard press was not acknowledged")
++	}
++	if handleForceNativeUrlTest() {
++		t.Fatal("an immediate duplicate press was accepted instead of rejected")
++	}
++}
++
++// The dashboard bolt tests every configured runnable server, not just the
++// providers a URLTest/Fallback/LoadBalance group happens to reference. A
++// standalone provider with a health-check URL must still be measured.
++func TestForceNativeUrlTestMeasuresEveryConfiguredProvider(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	node := namedProxy("standalone-node")
++	pd, err := provider.NewCompatibleProvider("standalone-provider", []constant.Proxy{node},
++		provider.NewHealthCheck([]constant.Proxy{node}, server.URL, 5000, 60, false, nil))
++	if err != nil {
++		t.Fatal(err)
++	}
++	tunnel.UpdateProxies(map[string]constant.Proxy{"standalone-node": node},
++		map[string]cp.ProxyProvider{"standalone-provider": pd})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	if !handleForceNativeUrlTest() {
++		t.Fatal("dashboard bolt did not run a standalone provider")
++	}
++	if latestDelayRecordTime(node, server.URL).IsZero() {
++		t.Fatal("standalone provider has no native reading")
++	}
++}
++
++func TestForceNativeUrlTestRPCRepliesWhenNoNativeCheckIsConfigured(t *testing.T) {
++	tunnel.UpdateProxies(nil, map[string]cp.ProxyProvider{})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	raw := handleMethodCall(&MethodCall{ID: "native-check", Method: forceNativeUrlTestMethod})
++	response := MethodResponse{}
++	if err := json.Unmarshal(raw, &response); err != nil {
++		t.Fatal(err)
++	}
++	if response.ID != "native-check" || response.Error != nil || response.Result != false {
++		t.Fatalf("force RPC must explicitly reject an unavailable native check: %+v", response)
++	}
++}
++
++func TestForceNativeUrlTestWithoutProvidersIsRejected(t *testing.T) {
++	tunnel.UpdateProxies(nil, map[string]cp.ProxyProvider{})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	if handleForceNativeUrlTest() {
++		t.Fatal("force acknowledged even though no native provider is applied")
++	}
++}
++
++// The scoped form shares the forceNativeUrlTest method name; a group argument
++// routes it to the group handler, and a missing group is an explicit error,
++// never a silent success.
++func TestForceNativeUrlTestRPCWithGroupRejectsAnUnknownGroup(t *testing.T) {
++	tunnel.UpdateProxies(nil, map[string]cp.ProxyProvider{})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	raw := handleMethodCall(&MethodCall{
++		ID: "scoped", Method: forceNativeUrlTestMethod,
++		Arguments: json.RawMessage(`{"group-name":"Auto"}`),
++	})
++	response := MethodResponse{}
++	if err := json.Unmarshal(raw, &response); err != nil {
++		t.Fatal(err)
++	}
++	if response.ID != "scoped" || response.Error == nil ||
++		response.Error.Code != "group_not_applied" || response.Result != nil {
++		t.Fatalf("scoped RPC must reject an unknown group explicitly: %+v", response)
++	}
++}
++
++// A press must not be acknowledged when the applied configuration changes
++// while its native check is in flight: the answer is rejected, never a stale
++// success.
++func TestForceNativeUrlTestRejectsAfterConfigChangeMidMeasurement(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	entered := make(chan struct{}, 2)
++	release := make(chan struct{})
++	blocking := func(ctx context.Context) error {
++		entered <- struct{}{}
++		select {
++		case <-release:
++			return nil
++		case <-ctx.Done():
++			return ctx.Err()
++		}
++	}
++	node := gatedProxy("node", blocking)
++	pd, err := provider.NewCompatibleProvider("timed", []constant.Proxy{node},
++		provider.NewHealthCheck([]constant.Proxy{node}, server.URL, 5000, 60, false, nil))
++	if err != nil {
++		t.Fatal(err)
++	}
++	tunnel.UpdateProxies(map[string]constant.Proxy{"node": node}, map[string]cp.ProxyProvider{"timed": pd})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++
++	answer := make(chan bool, 1)
++	go func() { answer <- handleForceNativeUrlTest() }()
++	<-entered // the native check is in flight
++	delayGeneration.Add(1)
++	close(release)
++	select {
++	case accepted := <-answer:
++		if accepted {
++			t.Fatal("a press was accepted after the configuration changed mid-measurement")
++		}
++	case <-time.After(3 * time.Second):
++		t.Fatal("native URLTest did not answer")
++	}
++}
++
++func TestNativeURLTestGroupKeepsHistoryAcrossSelection(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	a, b := namedProxy("node-a"), namedProxy("node-b")
++	pd, err := provider.NewCompatibleProvider("timed", []constant.Proxy{a, b},
++		provider.NewHealthCheck([]constant.Proxy{a, b}, server.URL, 5000, 60, false, nil))
++	if err != nil {
++		t.Fatal(err)
++	}
++	group, err := outboundgroup.NewURLTest(
++		outboundgroup.GroupCommonOption{Name: "Auto", URL: server.URL},
++		outboundgroup.URLTestOption{}, a, []cp.ProxyProvider{pd})
++	if err != nil {
++		t.Fatal(err)
++	}
++	proxies := map[string]constant.Proxy{"node-a": a, "node-b": b, "Auto": adapter.NewProxy(group)}
++	watch := &delayWatch{}
++	pd.HealthCheck()
++	first := watch.collect(proxies)
++	var firstID string
++	for _, reading := range first {
++		if reading.Name == "Auto" && reading.Value > 0 {
++			firstID = reading.RecordID
++		}
++	}
++	if firstID == "" {
++		t.Fatalf("automatic result did not create the Auto group trail: %+v", first)
++	}
++	group.ForceSet("node-b")
++	time.Sleep(1100 * time.Millisecond) // Mihomo's health-check cooldown is one second.
++	pd.HealthCheck()
++	second := watch.collect(proxies)
++	for _, reading := range second {
++		if reading.Name == "Auto" && reading.Value > 0 && reading.RecordID != firstID {
++			return
++		}
++	}
++	t.Fatalf("the selected member changed but no new Auto slot followed the first: %+v", second)
++}
++
++// A URLTest group caches its pick for ten seconds, so re-measuring its members
++// alone leaves the old pick in place. The shade's Test must re-pick the fastest
++// member, and it must do so for the selected group only.
++func TestForceNativeUrlTestGroupRepicksTheNewFastestMember(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++
++	var lagA, lagB atomic.Int64
++	lagA.Store(int64(200 * time.Millisecond))
++	lagB.Store(int64(time.Millisecond))
++	a := gatedProxy("node-a", timedGate(&lagA))
++	b := gatedProxy("node-b", timedGate(&lagB))
++	pd, err := provider.NewCompatibleProvider("timed", []constant.Proxy{a, b},
++		provider.NewHealthCheck([]constant.Proxy{a, b}, server.URL, 5000, 60, false, nil))
++	if err != nil {
++		t.Fatal(err)
++	}
++	group, err := outboundgroup.NewURLTest(
++		outboundgroup.GroupCommonOption{Name: "Auto", URL: server.URL},
++		outboundgroup.URLTestOption{}, a, []cp.ProxyProvider{pd})
++	if err != nil {
++		t.Fatal(err)
++	}
++	tunnel.UpdateProxies(map[string]constant.Proxy{"node-a": a, "node-b": b, "Auto": adapter.NewProxy(group)},
++		map[string]cp.ProxyProvider{"timed": pd})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++
++	pd.HealthCheck()
++	if got := group.Now(); got != "node-b" {
++		t.Fatalf("initial pick = %q, want node-b (fastest)", got)
++	}
++
++	// The fastest changes: node-a speeds up, node-b slows down.
++	lagA.Store(int64(time.Millisecond))
++	lagB.Store(int64(200 * time.Millisecond))
++	time.Sleep(1100 * time.Millisecond) // provider's one-second check cooldown
++
++	result, err := handleForceNativeUrlTestGroup(&ForceNativeUrlTestParams{GroupName: "Auto"})
++	if err != nil {
++		t.Fatalf("scoped URLTest failed: %v", err)
++	}
++	if !result.Repicked {
++		t.Fatalf("scoped URLTest did not re-pick: %+v", result)
++	}
++	if result.From != "node-b" || result.To != "node-a" {
++		t.Fatalf("result = %+v, want from node-b to node-a", result)
++	}
++	if got := group.Now(); got != "node-a" {
++		t.Fatalf("re-pick = %q, want node-a (new fastest)", got)
++	}
++}
++
++// The scoped group result must carry the settled leaf's physical record — its
++// numeric delay and record-id — so the shade reads the measured record
++// directly instead of issuing a follow-up dial. The record-id is the same
++// url@UnixNano the delay watcher reports.
++func TestForceNativeUrlTestGroupReturnsTheSettledLeafRecord(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++
++	var lagA, lagB atomic.Int64
++	lagA.Store(int64(200 * time.Millisecond))
++	lagB.Store(int64(time.Millisecond))
++	a := gatedProxy("node-a", timedGate(&lagA))
++	b := gatedProxy("node-b", timedGate(&lagB))
++	pd, err := provider.NewCompatibleProvider("timed", []constant.Proxy{a, b},
++		provider.NewHealthCheck([]constant.Proxy{a, b}, server.URL, 5000, 60, false, nil))
++	if err != nil {
++		t.Fatal(err)
++	}
++	group, err := outboundgroup.NewURLTest(
++		outboundgroup.GroupCommonOption{Name: "Auto", URL: server.URL},
++		outboundgroup.URLTestOption{}, a, []cp.ProxyProvider{pd})
++	if err != nil {
++		t.Fatal(err)
++	}
++	tunnel.UpdateProxies(map[string]constant.Proxy{"node-a": a, "node-b": b, "Auto": adapter.NewProxy(group)},
++		map[string]cp.ProxyProvider{"timed": pd})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++
++	pd.HealthCheck()
++	if got := group.Now(); got != "node-b" {
++		t.Fatalf("initial pick = %q, want node-b (fastest)", got)
++	}
++	time.Sleep(1100 * time.Millisecond) // past the one-second single-flight cooldown
++
++	result, err := handleForceNativeUrlTestGroup(&ForceNativeUrlTestParams{GroupName: "Auto"})
++	if err != nil {
++		t.Fatalf("scoped URLTest failed: %v", err)
++	}
++	if result.Leaf == "" || result.Leaf != result.To {
++		t.Fatalf("result leaf = %q, want the settled pick %q", result.Leaf, result.To)
++	}
++	if result.Delay <= 0 {
++		t.Fatalf("result delay = %d, want a positive numeric reading", result.Delay)
++	}
++	if result.RecordID == "" || !strings.HasPrefix(result.RecordID, server.URL+"@") {
++		t.Fatalf("result record-id = %q, want the url@UnixNano physical record id", result.RecordID)
++	}
++}
++
++// The shade's Test targets the selected filter's group, not every URLTest group
++// in the tunnel: a second group whose own fastest changed must keep its pick.
++func TestForceNativeUrlTestGroupLeavesOtherGroupsAlone(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++
++	var lagA, lagB atomic.Int64
++	lagA.Store(int64(time.Millisecond))
++	lagB.Store(int64(200 * time.Millisecond))
++	autoA, autoB := gatedProxy("node-a", timedGate(&lagA)), gatedProxy("node-b", timedGate(&lagB))
++	pdAuto, err := provider.NewCompatibleProvider("timed-auto", []constant.Proxy{autoA, autoB},
++		provider.NewHealthCheck([]constant.Proxy{autoA, autoB}, server.URL, 5000, 60, false, nil))
++	if err != nil {
++		t.Fatal(err)
++	}
++	auto, err := outboundgroup.NewURLTest(
++		outboundgroup.GroupCommonOption{Name: "Auto", URL: server.URL},
++		outboundgroup.URLTestOption{}, autoA, []cp.ProxyProvider{pdAuto})
++	if err != nil {
++		t.Fatal(err)
++	}
++
++	var lagX, lagY atomic.Int64
++	lagX.Store(int64(time.Millisecond))
++	lagY.Store(int64(200 * time.Millisecond))
++	otherX, otherY := gatedProxy("node-x", timedGate(&lagX)), gatedProxy("node-y", timedGate(&lagY))
++	pdOther, err := provider.NewCompatibleProvider("timed-other", []constant.Proxy{otherX, otherY},
++		provider.NewHealthCheck([]constant.Proxy{otherX, otherY}, server.URL, 5000, 60, false, nil))
++	if err != nil {
++		t.Fatal(err)
++	}
++	other, err := outboundgroup.NewURLTest(
++		outboundgroup.GroupCommonOption{Name: "Other", URL: server.URL},
++		outboundgroup.URLTestOption{}, otherX, []cp.ProxyProvider{pdOther})
++	if err != nil {
++		t.Fatal(err)
++	}
++	tunnel.UpdateProxies(map[string]constant.Proxy{
++		"node-a": autoA, "node-b": autoB, "Auto": adapter.NewProxy(auto),
++		"node-x": otherX, "node-y": otherY, "Other": adapter.NewProxy(other),
++	}, map[string]cp.ProxyProvider{"timed-auto": pdAuto, "timed-other": pdOther})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++
++	pdAuto.HealthCheck()
++	pdOther.HealthCheck()
++	if got := auto.Now(); got != "node-a" {
++		t.Fatalf("Auto initial pick = %q, want node-a", got)
++	}
++	if got := other.Now(); got != "node-x" {
++		t.Fatalf("Other initial pick = %q, want node-x", got)
++	}
++
++	// Both groups' fastest change, but only Auto is asked to re-pick.
++	lagA.Store(int64(200 * time.Millisecond))
++	lagB.Store(int64(time.Millisecond))
++	lagX.Store(int64(200 * time.Millisecond))
++	lagY.Store(int64(time.Millisecond))
++	time.Sleep(1100 * time.Millisecond)
++
++	if _, err := handleForceNativeUrlTestGroup(&ForceNativeUrlTestParams{GroupName: "Auto"}); err != nil {
++		t.Fatalf("scoped URLTest failed: %v", err)
++	}
++	if got := auto.Now(); got != "node-b" {
++		t.Fatalf("Auto re-pick = %q, want node-b", got)
++	}
++	// Other's cache was not reset: it keeps the pick from before its members
++	// changed, proving the re-pick is scoped to the named group.
++	if got := other.Now(); got != "node-x" {
++		t.Fatalf("Other pick = %q, want node-x untouched by the scoped Auto test", got)
++	}
++}
++
++// A manually pinned URLTest group is the owner's choice: the scoped Test must
++// still measure it, but never ForceSet over the pin.
++func TestForceNativeUrlTestGroupPreservesAPinnedSelection(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	a, b := namedProxy("node-a"), namedProxy("node-b")
++	pd, err := provider.NewCompatibleProvider("timed", []constant.Proxy{a, b},
++		provider.NewHealthCheck([]constant.Proxy{a, b}, server.URL, 5000, 60, false, nil))
++	if err != nil {
++		t.Fatal(err)
++	}
++	group, err := outboundgroup.NewURLTest(
++		outboundgroup.GroupCommonOption{Name: "Auto", URL: server.URL},
++		outboundgroup.URLTestOption{}, a, []cp.ProxyProvider{pd})
++	if err != nil {
++		t.Fatal(err)
++	}
++	tunnel.UpdateProxies(map[string]constant.Proxy{"node-a": a, "node-b": b, "Auto": adapter.NewProxy(group)},
++		map[string]cp.ProxyProvider{"timed": pd})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++
++	group.ForceSet("node-a")
++
++	result, err := handleForceNativeUrlTestGroup(&ForceNativeUrlTestParams{GroupName: "Auto"})
++	if err != nil {
++		t.Fatalf("scoped URLTest failed: %v", err)
++	}
++	if !result.Measured {
++		t.Fatalf("a pinned group must still be measured, not skipped: %+v", result)
++	}
++	if result.Repicked {
++		t.Fatalf("a pinned group was re-picked: %+v", result)
++	}
++	if got := group.Now(); got != "node-a" {
++		t.Fatalf("pin = %q, want node-a preserved", got)
++	}
++}
++
++// A pin placed while the shade's check is running must survive the re-pick: the
++// handler re-reads the raw selection under selectMu immediately before ForceSet.
++func TestForceNativeUrlTestGroupDoesNotWipeAPinPlacedDuringTheCheck(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++
++	entered := make(chan struct{}, 2)
++	release := make(chan struct{})
++	blocking := func(ctx context.Context) error {
++		entered <- struct{}{}
++		select {
++		case <-release:
++			return nil
++		case <-ctx.Done():
++			return ctx.Err()
++		}
++	}
++	a := gatedProxy("node-a", blocking)
++	b := gatedProxy("node-b", blocking)
++	pd, err := provider.NewCompatibleProvider("timed", []constant.Proxy{a, b},
++		provider.NewHealthCheck([]constant.Proxy{a, b}, server.URL, 5000, 60, false, nil))
++	if err != nil {
++		t.Fatal(err)
++	}
++	group, err := outboundgroup.NewURLTest(
++		outboundgroup.GroupCommonOption{Name: "Auto", URL: server.URL},
++		outboundgroup.URLTestOption{}, a, []cp.ProxyProvider{pd})
++	if err != nil {
++		t.Fatal(err)
++	}
++	tunnel.UpdateProxies(map[string]constant.Proxy{"node-a": a, "node-b": b, "Auto": adapter.NewProxy(group)},
++		map[string]cp.ProxyProvider{"timed": pd})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++
++	done := make(chan *ForceNativeUrlTestResult, 1)
++	failed := make(chan error, 1)
++	go func() {
++		result, err := handleForceNativeUrlTestGroup(&ForceNativeUrlTestParams{GroupName: "Auto"})
++		if err != nil {
++			failed <- err
++			return
++		}
++		done <- result
++	}()
++
++	// Wait until the native check is in flight, then pin node-b the way a row
++	// tap does: set the selection and end any hold, under selectMu.
++	<-entered
++	<-entered
++	selectMu.Lock()
++	group.ForceSet("node-b")
++	userPicked("Auto")
++	selectMu.Unlock()
++	close(release)
++
++	select {
++	case result := <-done:
++		if result.Repicked {
++			t.Fatalf("the pin placed during the check was wiped: %+v", result)
++		}
++		if !result.Measured {
++			t.Fatalf("the group was not measured: %+v", result)
++		}
++	case err := <-failed:
++		t.Fatalf("scoped URLTest failed: %v", err)
++	case <-time.After(8 * time.Second):
++		t.Fatal("scoped URLTest did not return")
++	}
++	if got := group.Now(); got != "node-b" {
++		t.Fatalf("pin = %q, want node-b preserved", got)
++	}
++}
++
++// A transient hold (the core's pre-check pin) is masked as fixed='' to the host,
++// but the raw selection is the held node. The shade's Test must measure the group
++// and release only that transient hold, then re-pick — without wiping a genuine
++// manual pin.
++func TestForceNativeUrlTestGroupMeasuresAHeldGroupAndReleasesTheHold(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++
++	var lagA, lagB atomic.Int64
++	lagA.Store(int64(200 * time.Millisecond))
++	lagB.Store(int64(time.Millisecond))
++	a := gatedProxy("node-a", timedGate(&lagA))
++	b := gatedProxy("node-b", timedGate(&lagB))
++	pd, err := provider.NewCompatibleProvider("timed", []constant.Proxy{a, b},
++		provider.NewHealthCheck([]constant.Proxy{a, b}, server.URL, 5000, 60, false, nil))
++	if err != nil {
++		t.Fatal(err)
++	}
++	group, err := outboundgroup.NewURLTest(
++		outboundgroup.GroupCommonOption{Name: "Auto", URL: server.URL},
++		outboundgroup.URLTestOption{}, a, []cp.ProxyProvider{pd})
++	if err != nil {
++		t.Fatal(err)
++	}
++	autoProxy := adapter.NewProxy(group)
++	tunnel.UpdateProxies(map[string]constant.Proxy{"node-a": a, "node-b": b, "Auto": autoProxy},
++		map[string]cp.ProxyProvider{"timed": pd})
++	t.Cleanup(func() {
++		tunnel.UpdateProxies(nil, nil)
++		selectMu.Lock()
++		delete(heldPicks, "Auto")
++		selectMu.Unlock()
++	})
++
++	// Simulate the transient hold holdPicks would place on an apply: the raw
++	// selection is node-a while the host sees fixed=''.
++	selectMu.Lock()
++	group.ForceSet("node-a")
++	heldPicks["Auto"] = heldPick{group: autoProxy, proxy: "node-a", testURL: server.URL, revision: pickRevisions["Auto"]}
++	selectMu.Unlock()
++
++	result, err := handleForceNativeUrlTestGroup(&ForceNativeUrlTestParams{GroupName: "Auto"})
++	if err != nil {
++		t.Fatalf("scoped URLTest failed: %v", err)
++	}
++	if !result.Measured {
++		t.Fatalf("held group was not measured: %+v", result)
++	}
++	if !result.Repicked {
++		t.Fatalf("held group did not re-pick after the fresh check: %+v", result)
++	}
++	selectMu.Lock()
++	_, stillHeld := heldPicks["Auto"]
++	selectMu.Unlock()
++	if stillHeld {
++		t.Fatal("the transient hold outlived the fresh check")
++	}
++	if got := group.Now(); got != "node-b" {
++		t.Fatalf("re-pick = %q, want node-b", got)
++	}
++}
++
++// A provider that yields no fresh history (empty health-check URL) leaves the
++// group without a new reading even after the retry; the handler must fail with
++// an explicit no_new_reading error and leave the selection and cache untouched,
++// never report a re-pick on stale data.
++func TestForceNativeUrlTestGroupWithNoFreshReadingLeavesTheGroupUnchanged(t *testing.T) {
++	a, b := namedProxy("node-a"), namedProxy("node-b")
++	pd, err := provider.NewCompatibleProvider("timed", []constant.Proxy{a, b},
++		provider.NewHealthCheck([]constant.Proxy{a, b}, "", 5000, 0, false, nil))
++	if err != nil {
++		t.Fatal(err)
++	}
++	group, err := outboundgroup.NewURLTest(
++		outboundgroup.GroupCommonOption{Name: "Auto", URL: ""},
++		outboundgroup.URLTestOption{}, a, []cp.ProxyProvider{pd})
++	if err != nil {
++		t.Fatal(err)
++	}
++	tunnel.UpdateProxies(map[string]constant.Proxy{"node-a": a, "node-b": b, "Auto": adapter.NewProxy(group)},
++		map[string]cp.ProxyProvider{"timed": pd})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++
++	// The owner pinned node-b; a failed re-pick must not move it. With an empty
++	// group test URL there is nothing to measure, so the scoped Test must fail
++	// explicitly with no_new_reading instead of a silent success.
++	group.ForceSet("node-b")
++
++	result, err := handleForceNativeUrlTestGroup(&ForceNativeUrlTestParams{GroupName: "Auto"})
++	var methodErr *MethodError
++	if err == nil || !errors.As(err, &methodErr) || methodErr.Code != "no_new_reading" {
++		t.Fatalf("err = %v (result %+v), want an explicit no_new_reading error", err, result)
++	}
++	if got := group.Now(); got != "node-b" {
++		t.Fatalf("pin = %q, want node-b untouched by the failed re-pick", got)
++	}
++}
++
++// A slow provider (probes of a few seconds) still completes honestly: the fresh
++// reading advances the members and the group re-picks within the host's 15s
++// wait, never a claimed 6.5s.
++func TestForceNativeUrlTestGroupWithSlowProviderStillRepicks(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++
++	var lagA, lagB atomic.Int64
++	lagA.Store(int64(2 * time.Second))
++	lagB.Store(int64(time.Millisecond))
++	a := gatedProxy("node-a", timedGate(&lagA))
++	b := gatedProxy("node-b", timedGate(&lagB))
++	pd, err := provider.NewCompatibleProvider("timed", []constant.Proxy{a, b},
++		provider.NewHealthCheck([]constant.Proxy{a, b}, server.URL, 5000, 60, false, nil))
++	if err != nil {
++		t.Fatal(err)
++	}
++	group, err := outboundgroup.NewURLTest(
++		outboundgroup.GroupCommonOption{Name: "Auto", URL: server.URL},
++		outboundgroup.URLTestOption{}, a, []cp.ProxyProvider{pd})
++	if err != nil {
++		t.Fatal(err)
++	}
++	tunnel.UpdateProxies(map[string]constant.Proxy{"node-a": a, "node-b": b, "Auto": adapter.NewProxy(group)},
++		map[string]cp.ProxyProvider{"timed": pd})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++
++	start := time.Now()
++	result, err := handleForceNativeUrlTestGroup(&ForceNativeUrlTestParams{GroupName: "Auto"})
++	if err != nil {
++		t.Fatalf("slow provider re-pick failed: %v", err)
++	}
++	if !result.Measured {
++		t.Fatalf("slow provider was not measured: %+v", result)
++	}
++	if got := group.Now(); got != "node-b" {
++		t.Fatalf("re-pick = %q, want node-b (fastest)", got)
++	}
++	if elapsed := time.Since(start); elapsed > 10*time.Second {
++		t.Fatalf("slow re-pick took %v, exceeding the honest bound", elapsed)
++	}
++}
++
++// The scoped Test must measure only the group's own members, never a whole
++// provider: a node the same provider supplies but the group's filter excludes
++// must receive zero new physical readings.
++func TestForceNativeUrlTestGroupDoesNotMeasureNodesTheFilterExcludes(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++
++	var lagA, lagB, lagC atomic.Int64
++	lagA.Store(int64(200 * time.Millisecond))
++	lagB.Store(int64(time.Millisecond))
++	lagC.Store(int64(time.Millisecond))
++	a := gatedProxy("node-a", timedGate(&lagA))
++	b := gatedProxy("node-b", timedGate(&lagB))
++	c := gatedProxy("node-c", timedGate(&lagC))
++
++	// One provider supplies all three nodes; the group's filter keeps only
++	// node-a and node-b, so node-c is excluded from this filter.
++	parser := func(_ []byte) ([]constant.Proxy, error) {
++		return []constant.Proxy{a, b, c}, nil
++	}
++	pd, err := provider.NewInlineProvider("timed", nil, parser,
++		provider.NewHealthCheck([]constant.Proxy{a, b, c}, server.URL, 5000, 60, false, nil))
++	if err != nil {
++		t.Fatal(err)
++	}
++	group, err := outboundgroup.NewURLTest(
++		outboundgroup.GroupCommonOption{Name: "Auto", URL: server.URL, Filter: "node-(a|b)"},
++		outboundgroup.URLTestOption{}, a, []cp.ProxyProvider{pd})
++	if err != nil {
++		t.Fatal(err)
++	}
++	tunnel.UpdateProxies(map[string]constant.Proxy{
++		"node-a": a, "node-b": b, "node-c": c, "Auto": adapter.NewProxy(group),
++	}, map[string]cp.ProxyProvider{"timed": pd})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++
++	pd.HealthCheck()
++	if got := group.Now(); got != "node-b" {
++		t.Fatalf("initial pick = %q, want node-b (fastest member)", got)
++	}
++	time.Sleep(1100 * time.Millisecond) // past the one-second single-flight cooldown
++
++	cBefore := latestDelayRecordTime(c, server.URL)
++	if cBefore.IsZero() {
++		t.Fatal("excluded node-c has no baseline reading to compare against")
++	}
++	if _, err := handleForceNativeUrlTestGroup(&ForceNativeUrlTestParams{GroupName: "Auto"}); err != nil {
++		t.Fatalf("scoped URLTest failed: %v", err)
++	}
++	if got := latestDelayRecordTime(c, server.URL); !got.Equal(cBefore) {
++		t.Fatalf("excluded node-c received a new reading (before %v, after %v): the scoped Test over-measured the provider", cBefore, got)
++	}
++	if got := latestDelayRecordTime(b, server.URL); !got.After(cBefore) {
++		t.Fatalf("member node-b did not advance (before %v, after %v)", cBefore, got)
++	}
++}
+diff --git a/core/profile_auto_ping.go b/core/profile_auto_ping.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..4d8fae89e2ff7774d2ff6886358b14d29d56297e
+--- /dev/null
++++ b/core/profile_auto_ping.go
+@@ -0,0 +1,81 @@
++package core
++
++import (
++	"fmt"
++	"strconv"
++	"strings"
++
++	"go.yaml.in/yaml/v3"
++)
++
++// Apply the selected native interval after the bulk proxy groups have been
++// merged back in. Changing the Dart overlay before the merge misses groups
++// retained in the Go-side subscription base.
++func applyMergedAutoPingInterval(root *yaml.Node, seconds int) error {
++	groups := resolveAlias(mappingValue(root, "proxy-groups"))
++	if groups == nil || groups.Kind != yaml.SequenceNode {
++		return nil
++	}
++	usedProviders := map[string]bool{}
++	for _, entry := range groups.Content {
++		group := resolveAlias(entry)
++		if group == nil || group.Kind != yaml.MappingNode {
++			continue
++		}
++		typeNode := resolveAlias(mappingValue(group, "type"))
++		if typeNode == nil {
++			continue
++		}
++		switch strings.ToLower(typeNode.Value) {
++		case "url-test", "fallback", "load-balance":
++		default:
++			continue
++		}
++		setNativePingScalar(group, "interval", strconv.Itoa(seconds), "!!int")
++		setNativePingScalar(group, "lazy", "false", "!!bool")
++		use := resolveAlias(mappingValue(group, "use"))
++		if use == nil || use.Kind != yaml.SequenceNode {
++			continue
++		}
++		for _, item := range use.Content {
++			name := resolveAlias(item)
++			if name != nil && name.Kind == yaml.ScalarNode {
++				usedProviders[name.Value] = true
++			}
++		}
++	}
++
++	providers := resolveAlias(mappingValue(root, "proxy-providers"))
++	if providers == nil || providers.Kind != yaml.MappingNode {
++		return nil
++	}
++	for i := 0; i+1 < len(providers.Content); i += 2 {
++		name := providers.Content[i]
++		if !usedProviders[name.Value] {
++			continue
++		}
++		provider := resolveAlias(providers.Content[i+1])
++		if provider == nil || provider.Kind != yaml.MappingNode {
++			return fmt.Errorf("proxy provider %q is not a mapping", name.Value)
++		}
++		health := resolveAlias(mappingValue(provider, "health-check"))
++		if health == nil || isNull(health) {
++			health = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
++			setMappingValue(provider, "health-check", health)
++		} else if health.Kind != yaml.MappingNode {
++			return fmt.Errorf("health-check for provider %q is not a mapping", name.Value)
++		}
++		url := resolveAlias(mappingValue(health, "url"))
++		if url == nil || strings.TrimSpace(url.Value) == "" {
++			setNativePingScalar(health, "url", defaultTestURL, "!!str")
++		}
++		setNativePingScalar(health, "enable", "true", "!!bool")
++		setNativePingScalar(health, "interval", strconv.Itoa(seconds), "!!int")
++		setNativePingScalar(health, "lazy", "false", "!!bool")
++	}
++	return nil
++}
++
++func setNativePingScalar(mapping *yaml.Node, key, value, tag string) {
++	setMappingValue(mapping, key, &yaml.Node{Kind: yaml.ScalarNode, Tag: tag, Value: value})
++}
+diff --git a/core/profile_base.go b/core/profile_base.go
+index 1f9eacbf40633144e04de22b0f9dc17b99776395..0e7023e69580628ab44ddbaee727197f42f6519f 100644
+--- a/core/profile_base.go
++++ b/core/profile_base.go
+@@ -234,11 +234,26 @@ func mergeProfileBase(base *SetupBase) (*yaml.Node, error) {
+ 	if err != nil {
+ 		return nil, err
+ 	}
++	// The host contributes an outbound of its own (the local Xray) and a group that selects
++	// it. A profile carries its own proxies and groups, and the loop below replaces both, so
++	// they are captured here and appended afterwards instead of being lost.
++	addedProxies := mappingValue(root, "proxies")
++	addedGroups := mappingValue(root, "proxy-groups")
+ 	for _, key := range profileBaseSections {
+ 		if value := mappingValue(profile, key); value != nil {
+ 			setMappingValue(root, key, value)
+ 		}
+ 	}
++	if merged, err := appendByName(addedProxies, mappingValue(root, "proxies")); err != nil {
++		return nil, err
++	} else if merged != nil {
++		setMappingValue(root, "proxies", merged)
++	}
++	if merged, err := appendByName(addedGroups, mappingValue(root, "proxy-groups")); err != nil {
++		return nil, err
++	} else if merged != nil {
++		setMappingValue(root, "proxy-groups", merged)
++	}
+ 	rules, err := appendRules(mappingValue(root, "rules"), mappingValue(profile, "rules"))
+ 	if err != nil {
+ 		return nil, err
+@@ -246,6 +261,11 @@ func mergeProfileBase(base *SetupBase) (*yaml.Node, error) {
+ 	if rules != nil {
+ 		setMappingValue(root, "rules", rules)
+ 	}
++	if base.AutoPingInterval > 0 {
++		if err := applyMergedAutoPingInterval(root, base.AutoPingInterval); err != nil {
++			return nil, err
++		}
++	}
+ 	return &yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{root}}, nil
+ }
+ 
+@@ -328,6 +348,50 @@ func appendRules(added, profile *yaml.Node) (*yaml.Node, error) {
+ 	return &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Content: content}, nil
+ }
+ 
++// The host's own entries go in front of the profile's and are matched by name, because
++// mihomo refuses a config where two proxies or two groups share a name.
++func appendByName(added, profile *yaml.Node) (*yaml.Node, error) {
++	added, profile = resolveAlias(added), resolveAlias(profile)
++	if added == nil || isNull(added) || (added.Kind == yaml.SequenceNode && len(added.Content) == 0) {
++		return nil, nil
++	}
++	if added.Kind != yaml.SequenceNode {
++		return nil, fmt.Errorf("line %d: expected a list", added.Line)
++	}
++	if profile == nil || isNull(profile) {
++		return added, nil
++	}
++	if profile.Kind != yaml.SequenceNode {
++		return nil, fmt.Errorf("line %d: expected a list", profile.Line)
++	}
++	taken := make(map[string]bool, len(added.Content))
++	for _, item := range added.Content {
++		if name := nameOf(item); name != "" {
++			taken[name] = true
++		}
++	}
++	content := append([]*yaml.Node{}, added.Content...)
++	for _, item := range profile.Content {
++		if name := nameOf(item); name != "" && taken[name] {
++			continue
++		}
++		content = append(content, item)
++	}
++	return &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Content: content}, nil
++}
++
++// nameOf reads the `name:` scalar of a list item, or "" when the item has none.
++func nameOf(node *yaml.Node) string {
++	item := resolveAlias(node)
++	if item == nil || item.Kind != yaml.MappingNode {
++		return ""
++	}
++	if value := mappingValue(item, "name"); value != nil && value.Kind == yaml.ScalarNode {
++		return value.Value
++	}
++	return ""
++}
++
+ func resolveAlias(node *yaml.Node) *yaml.Node {
+ 	for node != nil && node.Kind == yaml.AliasNode && node.Alias != nil {
+ 		node = node.Alias
+diff --git a/core/profile_base_merge_test.go b/core/profile_base_merge_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..554304f8bf3a72e2d90895c4a90f9d5a23c3209f
+--- /dev/null
++++ b/core/profile_base_merge_test.go
+@@ -0,0 +1,76 @@
++package core
++
++import (
++	"testing"
++
++	"go.yaml.in/yaml/v3"
++)
++
++// A profile carries its own proxies, and the host adds one of its own (the local Xray).
++// The merge must keep both, and must never let two entries share a name: mihomo refuses
++// such a config, and one bad entry costs every proxy the user has.
++func TestAppendByNameKeepsBothSides(t *testing.T) {
++	added := list(t, "- name: XRAY-SOCKS\n  type: socks5\n  server: 127.0.0.1\n")
++	profile := list(t, "- name: node-a\n  type: vless\n- name: node-b\n  type: trojan\n")
++
++	merged, err := appendByName(added, profile)
++	if err != nil {
++		t.Fatalf("appendByName: %v", err)
++	}
++	names := namesOf(t, merged)
++	if len(names) != 3 || names[0] != "XRAY-SOCKS" || names[1] != "node-a" || names[2] != "node-b" {
++		t.Fatalf("want the host entry first then the profile's, got %v", names)
++	}
++}
++
++func TestAppendByNameDropsDuplicates(t *testing.T) {
++	added := list(t, "- name: XRAY-SOCKS\n  type: socks5\n")
++	profile := list(t, "- name: XRAY-SOCKS\n  type: http\n- name: node-a\n  type: vless\n")
++
++	merged, err := appendByName(added, profile)
++	if err != nil {
++		t.Fatalf("appendByName: %v", err)
++	}
++	names := namesOf(t, merged)
++	if len(names) != 2 {
++		t.Fatalf("want the duplicate dropped, got %v", names)
++	}
++	if names[0] != "XRAY-SOCKS" || names[1] != "node-a" {
++		t.Fatalf("want the host's entry to win, got %v", names)
++	}
++}
++
++func TestAppendByNameWithoutHostEntriesChangesNothing(t *testing.T) {
++	profile := list(t, "- name: node-a\n  type: vless\n")
++	merged, err := appendByName(nil, profile)
++	if err != nil {
++		t.Fatalf("appendByName: %v", err)
++	}
++	if merged != nil {
++		t.Fatalf("want nil so the caller leaves the profile alone, got %v", namesOf(t, merged))
++	}
++}
++
++func list(t *testing.T, src string) *yaml.Node {
++	t.Helper()
++	var doc yaml.Node
++	if err := yaml.Unmarshal([]byte(src), &doc); err != nil {
++		t.Fatalf("unmarshal: %v", err)
++	}
++	if len(doc.Content) == 0 {
++		t.Fatalf("empty document")
++	}
++	return doc.Content[0]
++}
++
++func namesOf(t *testing.T, node *yaml.Node) []string {
++	t.Helper()
++	if node == nil {
++		return nil
++	}
++	out := make([]string, 0, len(node.Content))
++	for _, item := range node.Content {
++		out = append(out, nameOf(item))
++	}
++	return out
++}
+diff --git a/core/profile_base_test.go b/core/profile_base_test.go
+index 0805482d433de11435d406308aacb8a4a2da8e37..7121af351d26fc51e779d40d9ee0da3d27335cc4 100644
+--- a/core/profile_base_test.go
++++ b/core/profile_base_test.go
+@@ -195,6 +195,71 @@ func TestHandleBuildProfileWritesTheMergedConfigWhereTheHostReadsSpills(t *testi
+ 	}
+ }
+ 
++func TestExplicitAutoPingPeriodAppliesAfterBaseMerge(t *testing.T) {
++	// Avoid the unrelated base fixture's YAML anchor, which lives outside the
++	// merged bulk sections and cannot be marshalled directly by this test.
++	plain := strings.Replace(baseProfile, "x-defaults: &socks {type: socks5, server: 127.0.0.1, port: 1080}\n", "", 1)
++	plain = strings.Replace(plain, "<<: *socks", "type: socks5, server: 127.0.0.1, port: 1080", 1)
++	profile := strings.Replace(plain, "proxy-groups:\n", `proxy-providers:
++  nodes:
++    type: inline
++    payload: [{name: node, type: direct}]
++    health-check: {enable: false, url: "https://example.test/native", interval: 300, lazy: true}
++proxy-groups:
++  - {name: ProviderGroup, type: url-test, use: [nodes], interval: 300, lazy: true}
++  - {name: InlineGroup, type: url-test, proxies: [a, b], interval: 300, lazy: true}
++`, 1)
++	path := writeBaseProfile(t, profile)
++	base, err := handleGetProfileBase(path)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if base.Config.ProxyGroup != nil {
++		t.Fatal("test must exercise the bulk-group path, not a Dart-side group")
++	}
++	original, err := os.ReadFile(path)
++	if err != nil {
++		t.Fatal(err)
++	}
++	document, err := mergeProfileBase(&SetupBase{
++		Path: path, Overlay: overlayOf(t, base, nil, nil), AutoPingInterval: 60,
++	})
++	if err != nil {
++		t.Fatal(err)
++	}
++	data, err := yaml.Marshal(document)
++	if err != nil {
++		t.Fatal(err)
++	}
++	var built map[string]any
++	if err := yaml.Unmarshal(data, &built); err != nil {
++		t.Fatal(err)
++	}
++	groups := built["proxy-groups"].([]any)
++	for _, value := range groups {
++		group := value.(map[string]any)
++		if group["type"] == "select" {
++			if _, changed := group["interval"]; changed {
++				t.Fatalf("selector received a native interval: %v", group["name"])
++			}
++			continue
++		}
++		if group["interval"] != 60 || group["lazy"] != false {
++			t.Fatalf("merged group did not receive the chosen native period: %v", group["name"])
++		}
++	}
++	providers := built["proxy-providers"].(map[string]any)
++	health := providers["nodes"].(map[string]any)["health-check"].(map[string]any)
++	if health["enable"] != true || health["interval"] != 60 || health["lazy"] != false ||
++		health["url"] != "https://example.test/native" {
++		t.Fatalf("merged provider did not receive the chosen native period: %+v", health)
++	}
++	unchanged, err := os.ReadFile(path)
++	if err != nil || !bytes.Equal(original, unchanged) {
++		t.Fatal("owner period changed the saved subscription")
++	}
++}
++
+ func TestLoadConfigWithBasePutsTheAddedRulesFirstAndTheOverlayOverTheRest(t *testing.T) {
+ 	path := writeBaseProfile(t, baseProfile)
+ 	base, err := handleGetProfileBase(path)
+diff --git a/core/protocol.go b/core/protocol.go
+index 93c2f6b6572d0bf9ba113c34a776117df2df75df..b21ef51c09fb65061d5d216a1c3e83ecda8cdd42 100644
+--- a/core/protocol.go
++++ b/core/protocol.go
+@@ -15,25 +15,27 @@ import (
+ type CoreMethod string
+ 
+ const (
+-	messageMethod          CoreMethod = "message"
+-	initClashMethod        CoreMethod = "initClash"
+-	getIsInitMethod        CoreMethod = "getIsInit"
+-	forceGcMethod          CoreMethod = "forceGc"
+-	shutdownMethod         CoreMethod = "shutdown"
+-	validateConfigMethod   CoreMethod = "validateConfig"
+-	decryptConfigMethod    CoreMethod = "decryptConfig"
+-	validateProxiesMethod  CoreMethod = "validateProxies"
+-	validateFiltersMethod  CoreMethod = "validateFilters"
+-	convertProxiesMethod   CoreMethod = "convertProxies"
+-	encodeShareLinksMethod CoreMethod = "encodeShareLinks"
+-	decodeShareLinksMethod CoreMethod = "decodeShareLinks"
+-	updateConfigMethod     CoreMethod = "updateConfig"
+-	getProxiesMethod       CoreMethod = "getProxies"
+-	changeProxyMethod      CoreMethod = "changeProxy"
+-	getTrafficMethod       CoreMethod = "getTraffic"
+-	getTotalTrafficMethod  CoreMethod = "getTotalTraffic"
+-	resetTrafficMethod     CoreMethod = "resetTraffic"
+-	asyncTestDelayMethod   CoreMethod = "asyncTestDelay"
++	messageMethod            CoreMethod = "message"
++	initClashMethod          CoreMethod = "initClash"
++	getIsInitMethod          CoreMethod = "getIsInit"
++	forceGcMethod            CoreMethod = "forceGc"
++	shutdownMethod           CoreMethod = "shutdown"
++	validateConfigMethod     CoreMethod = "validateConfig"
++	decryptConfigMethod      CoreMethod = "decryptConfig"
++	validateProxiesMethod    CoreMethod = "validateProxies"
++	validateFiltersMethod    CoreMethod = "validateFilters"
++	convertProxiesMethod     CoreMethod = "convertProxies"
++	encodeShareLinksMethod   CoreMethod = "encodeShareLinks"
++	decodeShareLinksMethod   CoreMethod = "decodeShareLinks"
++	fetchSubscriptionMethod  CoreMethod = "fetchSubscription"
++	updateConfigMethod       CoreMethod = "updateConfig"
++	getProxiesMethod         CoreMethod = "getProxies"
++	changeProxyMethod        CoreMethod = "changeProxy"
++	getTrafficMethod         CoreMethod = "getTraffic"
++	getTotalTrafficMethod    CoreMethod = "getTotalTraffic"
++	resetTrafficMethod       CoreMethod = "resetTraffic"
++	asyncTestDelayMethod     CoreMethod = "asyncTestDelay"
++	forceNativeUrlTestMethod CoreMethod = "forceNativeUrlTest"
+ 
+ 	outboundIpMethod               CoreMethod = "outboundIp"
+ 	serviceCheckMethod             CoreMethod = "serviceCheck"
+@@ -103,6 +105,8 @@ type DecryptConfigParams struct {
+ }
+ 
+ type SetupParams struct {
++	ProfileID      *int64            `json:"profile-id,omitempty"`
++	HistoryScope   string            `json:"history-scope,omitempty"`
+ 	SelectedMap    map[string]string `json:"selected-map"`
+ 	TestURL        string            `json:"test-url"`
+ 	SkipCertVerify bool              `json:"skip-cert-verify"`
+@@ -110,8 +114,9 @@ type SetupParams struct {
+ }
+ 
+ type SetupBase struct {
+-	Path    string `json:"path"`
+-	Overlay string `json:"overlay"`
++	Path             string `json:"path"`
++	Overlay          string `json:"overlay"`
++	AutoPingInterval int    `json:"auto-ping-interval,omitempty"`
+ }
+ 
+ type ProfileBase struct {
+@@ -205,10 +210,40 @@ type TestDelayParams struct {
+ 	Timeout   int64  `json:"timeout"`
+ }
+ 
++// A scoped dashboard press: force the native URLTest of one url-test group,
++// re-picking its fastest member instead of testing a single resolved leaf.
++// The group-name is optional; without it forceNativeUrlTest keeps the global,
++// no-argument semantics of the dashboard bolt.
++type ForceNativeUrlTestParams struct {
++	GroupName string `json:"group-name"`
++}
++
++type ForceNativeUrlTestResult struct {
++	// Measured reports whether a fresh native reading advanced the group's
++	// members during this call. A re-pick with Measured=false is a no-op the
++	// host must not mistake for a measurement.
++	Measured bool   `json:"measured"`
++	Repicked bool   `json:"repicked"`
++	From     string `json:"from,omitempty"`
++	To       string `json:"to,omitempty"`
++	// The settled leaf after the re-measure and its physical native record:
++	// the same numeric value and record-id the delay watcher reports for it,
++	// so the caller reads the measured record directly and must not issue a
++	// follow-up dial. Leaf is the pinned node when the group is pinned, the
++	// re-picked member otherwise.
++	Leaf     string `json:"leaf,omitempty"`
++	Delay    int32  `json:"delay,omitempty"`
++	RecordID string `json:"record-id,omitempty"`
++}
++
+ type Delay struct {
+-	Url   string `json:"url"`
+-	Name  string `json:"name"`
+-	Value int32  `json:"value"`
++	Url          string `json:"url"`
++	Name         string `json:"name"`
++	Value        int32  `json:"value"`
++	RecordID     string `json:"record-id,omitempty"`
++	ProfileID    *int64 `json:"profile-id,omitempty"`
++	Generation   uint64 `json:"generation,omitempty"`
++	HistoryScope string `json:"history-scope,omitempty"`
+ }
+ 
+ type ProbeResult struct {
+diff --git a/core/share_link.go b/core/share_link.go
+index 2238a230bb7aa04c3262d664800eddfe056b04b5..93d50e48a4b15ab755f6693b5a3dc340552d2db5 100644
+--- a/core/share_link.go
++++ b/core/share_link.go
+@@ -22,10 +22,17 @@ func handleEncodeShareLinks(mappings []map[string]any) []string {
+ 	return links
+ }
+ 
++// handleDecodeShareLinks turns one subscription body into proxies the engine can hold.
++//
++// The body is whatever the panel decided to serve: a list of share links, the same list in
++// base64, or an Xray JSON document (Happ, Incy, v2rayN, Remnawave and Streisand are served
++// that shape). Every popular client hands the body to its core and lets the core's own
++// converter read it, so this does the same instead of keeping a second reader in Dart: the
++// link reader and the Xray JSON reader are both here, in the core we already ship.
+ func handleDecodeShareLinks(lines []string) [][]map[string]any {
+ 	results := make([][]map[string]any, len(lines))
+ 	for i, line := range lines {
+-		proxies, err := convert.ConvertsV2Ray([]byte(line))
++		proxies, err := decodeBody(line)
+ 		if err != nil {
+ 			proxies = []map[string]any{}
+ 		}
+@@ -37,6 +44,24 @@ func handleDecodeShareLinks(lines []string) [][]map[string]any {
+ 	return results
+ }
+ 
++// decodeBody reads one body with whichever of the core's readers fits it.
++//
++// A JSON document is a single object or an array of client configs and is read by the Xray
++// JSON reader; everything else is a line of share links, possibly base64-wrapped, and is
++// read by the link reader. `convert.IsXrayJSON` is the same test the engine uses to decide
++// how to read a subscription, so both sides agree on what a body is.
++func decodeBody(body string) ([]map[string]any, error) {
++	trimmed := strings.TrimSpace(body)
++	if trimmed == "" {
++		return nil, nil
++	}
++	buf := []byte(trimmed)
++	if convert.IsXrayJSON(buf) {
++		return convert.ConvertsXrayJSON(buf)
++	}
++	return convert.ConvertsV2Ray(buf)
++}
++
+ func unescapeHysteria2Password(proxy map[string]any) {
+ 	if proxy["type"] != "hysteria2" || proxy["realm-opts"] != nil {
+ 		return
+diff --git a/core/share_link_test.go b/core/share_link_test.go
+index 5f41cf35e5799fbaf264c317f287522226a770f5..3a53f7043d8a9967327b07eb796d87c5ed0e6a40 100644
+--- a/core/share_link_test.go
++++ b/core/share_link_test.go
+@@ -315,3 +315,45 @@ func TestDecodeShareLinksAnswersEveryLine(t *testing.T) {
+ 		t.Errorf("names = %v, %v", results[0][0]["name"], results[2][0]["name"])
+ 	}
+ }
++
++func TestDecodeShareLinksReadsAnXrayJSONDocument(t *testing.T) {
++	// A panel that serves one document to every client: Happ and Incy read this, and so does
++	// the engine now — the transport it describes (XHTTP over REALITY, with its path, mode and
++	// padding) must arrive whole, because a path that is lost sends the core to "/" and the
++	// server refuses the session.
++	const body = `[{
++		"remarks": "portal-xhttp",
++		"meta": {"serverDescription": "только Gemini"},
++		"outbounds": [{
++			"tag": "node-1",
++			"protocol": "vless",
++			"settings": {"vnext": [{"address": "cdn.example.com", "port": 443,
++				"users": [{"id": "b831381d-6324-4d53-ad4f-8cda48b30811", "encryption": "none"}]}]},
++			"streamSettings": {
++				"network": "xhttp",
++				"security": "reality",
++				"realitySettings": {"serverName": "www.microsoft.com", "publicKey": "pbk", "shortId": "ab", "fingerprint": "firefox"},
++				"xhttpSettings": {"path": "/7irvxr7e", "mode": "auto", "xPaddingBytes": "100-1000"}
++			}
++		}]
++	}]`
++	results := handleDecodeShareLinks([]string{body})
++	if len(results) != 1 || len(results[0]) != 1 {
++		t.Fatalf("results = %v", results)
++	}
++	proxy := results[0][0]
++	for field, want := range map[string]string{
++		"type":                       "vless",
++		"server":                     "cdn.example.com",
++		"network":                    "xhttp",
++		"xhttp-opts.path":            "/7irvxr7e",
++		"xhttp-opts.mode":            "auto",
++		"xhttp-opts.x-padding-bytes": "100-1000",
++		"servername":                 "www.microsoft.com",
++		"serverDescription":          "только Gemini",
++	} {
++		if got := lookupField(proxy, field); got != want {
++			t.Errorf("%s = %v, want %v", field, got, want)
++		}
++	}
++}

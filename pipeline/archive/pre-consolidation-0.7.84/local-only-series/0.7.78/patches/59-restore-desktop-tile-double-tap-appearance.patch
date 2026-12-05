@@ -1,0 +1,67 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 799d49f..e48d138 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -2744,7 +2744,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+         ),
+         Expanded(
+           child: GestureDetector(
+-            onDoubleTap: system.isDesktop ? null : _cycleDisplay,
++            onDoubleTap: system.isTV ? null : _cycleDisplay,
+             child: NotificationListener<ScrollNotification>(
+               onNotification: (notification) {
+                 if (notification is ScrollStartNotification) {
+@@ -2827,7 +2827,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+                                 // The visual chip must not consume the tile's taps itself.
+                                 behavior: HitTestBehavior.opaque,
+                                 onTap: onTileTap,
+-                                onDoubleTap: system.isDesktop ? null : _cycleDisplay,
++                                onDoubleTap: system.isTV ? null : _cycleDisplay,
+                                 // On touch, tapping enables and holding disables. Desktop
+                                 // disables through the click toggle, not a long press.
+                                 onLongPress: system.isDesktop ? null : () {
+diff --git a/test/views/dashboard/desktop_tile_toggle_test.dart b/test/views/dashboard/desktop_tile_toggle_test.dart
+index b094562..72241d9 100644
+--- a/test/views/dashboard/desktop_tile_toggle_test.dart
++++ b/test/views/dashboard/desktop_tile_toggle_test.dart
+@@ -86,22 +86,22 @@ void main() {
+     expect(container.read(currentProfileProvider)?.selectedMap['Alpha'], 'DIRECT');
+ 
+     await tester.tapAt(tester.getCenter(alpha));
+-    await tester.pump(const Duration(milliseconds: 16));
++    await tester.pump(const Duration(milliseconds: 400));
+     expect(container.read(portalBypassProvider).containsKey('Alpha'), isFalse);
+     expect(container.read(currentProfileProvider)?.selectedMap['Alpha'], 'Server A');
+ 
+     await tester.tapAt(tester.getCenter(alpha));
+-    await tester.pump(const Duration(milliseconds: 16));
++    await tester.pump(const Duration(milliseconds: 400));
+     expect(container.read(portalBypassProvider)['Alpha'], 'Server A');
+ 
+     final beta = find.text('Beta');
+     await tester.tapAt(tester.getCenter(beta));
+-    await tester.pump(const Duration(milliseconds: 16));
++    await tester.pump(const Duration(milliseconds: 400));
+     expect(container.read(portalGroupProvider), 'Beta');
+     expect(container.read(portalBypassProvider).containsKey('Beta'), isFalse);
+ 
+     await tester.tapAt(tester.getCenter(beta));
+-    await tester.pump(const Duration(milliseconds: 16));
++    await tester.pump(const Duration(milliseconds: 400));
+     expect(container.read(portalBypassProvider)['Beta'], 'Server B');
+     expect(container.read(currentProfileProvider)?.selectedMap['Beta'], 'DIRECT');
+ 
+@@ -115,6 +115,13 @@ void main() {
+     await tester.pump();
+     expect(container.read(portalBypassProvider)['Beta'], 'Server B');
+ 
++    final appearanceBeforeDoubleTap = container.read(portalDisplayProvider);
++    await tester.tapAt(tester.getCenter(beta));
++    await tester.pump(const Duration(milliseconds: 40));
++    await tester.tapAt(tester.getCenter(beta));
++    await tester.pump(const Duration(milliseconds: 400));
++    expect(container.read(portalDisplayProvider), isNot(appearanceBeforeDoubleTap));
++
+     system.setTVForTesting(true);
+     addTearDown(() => system.setTVForTesting(false));
+     await tester.pump();

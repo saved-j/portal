@@ -1,0 +1,33 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 6696ec8f..b4fa72d9 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1743,7 +1743,9 @@ Future<PortalRuntimeAnswer> _restartChildOn(
+               : null,
+         )
+       : jsonEncode(server.config);
+-  final started = await portalRuntime.startChild(document);
++  final started = system.isAndroid
++      ? await portalRuntime.startChild(document)
++      : await _startDesktopChild(document);
+   if (started.ok) {
+     commonPrint.log('xray is reading the tunnel on ${server.name}');
+     return started;
+@@ -1755,6 +1757,17 @@ Future<PortalRuntimeAnswer> _restartChildOn(
+   return started;
+ }
+ 
++/// Starts the desktop's child process for a switch. The phone runs the child inside the app;
++/// a desktop runs it as the xray binary, exactly as the first open does.
++Future<PortalRuntimeAnswer> _startDesktopChild(String document) async {
++  final ok = await DesktopXrayChild.start(document);
++  return PortalRuntimeAnswer(
++    ok: ok,
++    status: portalRuntime.status.value,
++    reason: ok ? '' : 'the portal core could not start',
++  );
++}
++
+ /// Starts the child for a row the owner tapped, and says what happened when it refuses.
+ ///
+ /// The pick is written only after the child answered — a name stored before the start is a

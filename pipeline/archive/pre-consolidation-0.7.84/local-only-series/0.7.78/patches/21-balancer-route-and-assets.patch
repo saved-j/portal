@@ -1,0 +1,189 @@
+diff --git a/lib/core/desktop/xray_child.dart b/lib/core/desktop/xray_child.dart
+index 1466c1a4..6945ba3f 100644
+--- a/lib/core/desktop/xray_child.dart
++++ b/lib/core/desktop/xray_child.dart
+@@ -78,7 +78,7 @@ class DesktopXrayChild {
+         url,
+         '$timeoutMs',
+         jsonEncode(tags),
+-      ], workingDirectory: binary.parent.path);
++      ], workingDirectory: binary.parent.path, environment: _assetEnvironment(binary));
+       final out = '${result.stdout}'.trim();
+       // The core prints its own banner ("[Warning] core: Xray … started") on stdout
+       // before the JSON rows; read the JSON from the first '{', not from the first char.
+@@ -317,6 +317,22 @@ class DesktopXrayChild {
+     };
+   }
+ 
++  /// Full panel documents reference geosite/geoip. Flutter already bundles them;
++  /// point Xray at those assets rather than stripping the panel's DNS policy.
++  static Map<String, String> _assetEnvironment(File binary) {
++    final configured = Platform.environment['XRAY_LOCATION_ASSET'];
++    final candidates = [
++      if (configured != null) configured,
++      '${binary.parent.parent.path}/Frameworks/App.framework/Resources/flutter_assets/assets/xray',
++      '${binary.parent.path}/data/flutter_assets/assets/xray',
++      '${Directory.current.path}/assets/xray',
++    ];
++    for (final path in candidates) {
++      if (File('$path/geosite.dat').existsSync()) return {'XRAY_LOCATION_ASSET': path};
++    }
++    return const {};
++  }
++
+   static Future<File?> _binaryPath() async {
+     final name = Platform.isWindows ? 'xray.exe' : 'xray';
+     final beside = File('${await appPath.homeDirPath}/$name');
+diff --git a/lib/core/portal_document.dart b/lib/core/portal_document.dart
+index 12d5e569..660e1b21 100644
+--- a/lib/core/portal_document.dart
++++ b/lib/core/portal_document.dart
+@@ -42,6 +42,12 @@ String portalChildDocument(
+   Duration? probeInterval,
+   String probeUrl = 'https://www.gstatic.com/generate_204',
+ }) {
++  final chosen = xrayServerFor(servers, selected);
++  if (chosen != null && xrayBalancerTag(chosen.config) != null) {
++    // Auto is a routing policy, not an alias for its first proxy. Keep the panel's
++    // selectors, strategy, fallback and observatory together.
++    return jsonEncode(chosen.config);
++  }
+   final outbounds = <Map<String, Object?>>[];
+   final seen = <String, int>{};
+   for (var index = 0; index < servers.length; index++) {
+diff --git a/lib/core/xray_measure.dart b/lib/core/xray_measure.dart
+index 726f13a0..cf7bc1d0 100644
+--- a/lib/core/xray_measure.dart
++++ b/lib/core/xray_measure.dart
+@@ -23,6 +23,33 @@ import 'xray_subscription.dart';
+ ({String config, List<({String name, String tag})> entries}) measureConfig(
+   List<XrayServerConfig> servers,
+ ) {
++  if (servers.length == 1) {
++    final server = servers.single;
++    final balancer = xrayBalancerTag(server.config);
++    if (balancer != null) {
++      final config = server.config;
++      final routing = Map<String, dynamic>.from(config['routing'] as Map);
++      final outbounds = List<Object?>.from(config['outbounds'] as List);
++      final used = {for (final o in outbounds) if (o is Map) o['tag']};
++      var tag = 'portal-measure-route';
++      while (used.contains(tag)) { tag = '$tag-'; }
++      final inlet = '$tag-inlet';
++      return (
++        config: jsonEncode({
++          ...config,
++          'inbounds': <Object?>[],
++          'outbounds': [...outbounds, {
++            'tag': tag, 'protocol': 'loopback', 'settings': {'inboundTag': inlet},
++          }],
++          'routing': {...routing, 'rules': [
++            {'type': 'field', 'inboundTag': [inlet], 'balancerTag': balancer},
++            ...?routing['rules'] as List?,
++          ]},
++        }),
++        entries: [(name: server.name, tag: tag)],
++      );
++    }
++  }
+   final entries = <({String name, String tag})>[];
+   final outbounds = <Map<String, Object?>>[];
+   for (var index = 0; index < servers.length; index++) {
+diff --git a/lib/core/xray_subscription.dart b/lib/core/xray_subscription.dart
+index 433edf03..c10bf77d 100644
+--- a/lib/core/xray_subscription.dart
++++ b/lib/core/xray_subscription.dart
+@@ -241,6 +241,22 @@ String? _firstProxyTag(Map<String, dynamic> config) {
+   return null;
+ }
+ 
++/// The balancer used by this document's default traffic route, if any.
++String? xrayBalancerTag(Map<String, dynamic> config) {
++  final routing = config['routing'];
++  if (routing is! Map) return null;
++  final rules = routing['rules'];
++  final balancers = routing['balancers'];
++  if (rules is! List || balancers is! List) return null;
++  final tags = {for (final b in balancers) if (b is Map) b['tag']};
++  for (final rule in rules) {
++    if (rule is Map && rule['balancerTag'] is String && tags.contains(rule['balancerTag'])) {
++      return rule['balancerTag'] as String;
++    }
++  }
++  return null;
++}
++
+ /// The server the owner means, by name; the first one when the name is unknown.
+ ///
+ /// A selection made for the engine's list does not survive here (the two builds name their
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 184e03cc..aa3048c5 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -2098,6 +2098,20 @@ Future<void> testDelayWithChild(
+     read(delayRunMessageProvider.notifier).set('в подписке нет серверов Xray');
+     return Future.value();
+   }
++  if (system.isDesktop && servers.length > 1 &&
++      servers.any((s) => xrayBalancerTag(s.config) != null)) {
++    // A balancer owns a whole routing document. Probe it in its own measurement
++    // instance; forcing its first outbound would report a different route.
++    return (() async {
++      final ordinary = servers.where((s) => xrayBalancerTag(s.config) == null).toList();
++      for (final server in servers.where((s) => xrayBalancerTag(s.config) != null)) {
++        await testDelayWithChild(read, [server], wasRunning: wasRunning, force: force);
++      }
++      if (ordinary.isNotEmpty) {
++        await testDelayWithChild(read, ordinary, wasRunning: wasRunning, force: force);
++      }
++    })();
++  }
+   final measure = measureConfig(servers);
+   if (measure.entries.isEmpty) {
+     commonPrint.log(
+diff --git a/test/core/balancer_document_test.dart b/test/core/balancer_document_test.dart
+new file mode 100644
+index 00000000..c11fafd0
+--- /dev/null
++++ b/test/core/balancer_document_test.dart
+@@ -0,0 +1,40 @@
++import 'dart:convert';
++import 'package:fl_clash/core/portal_document.dart';
++import 'package:fl_clash/core/xray_measure.dart';
++import 'package:fl_clash/core/xray_subscription.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  const server = XrayServerConfig(
++    name: 'Auto', description: '', protocol: 'vless', flag: '',
++    config: {
++      'inbounds': [{'port': 12345, 'protocol': 'socks'}],
++      'outbounds': [
++        {'tag': 'a', 'protocol': 'vless', 'settings': {}},
++        {'tag': 'b', 'protocol': 'vless', 'settings': {}},
++        {'tag': 'direct', 'protocol': 'freedom'},
++      ],
++      'routing': {
++        'balancers': [{'tag': 'auto', 'selector': ['a', 'b'], 'strategy': {'type': 'random'}}],
++        'rules': [{'network': 'tcp,udp', 'balancerTag': 'auto'}],
++      },
++    },
++  );
++  test('selected auto retains its balancer instead of becoming its first node', () {
++    final built = portalChildDocument([server], selected: 'Auto');
++    final config = jsonDecode(built) as Map;
++    expect(config['routing']['balancers'][0]['tag'], 'auto');
++    expect(config['routing']['rules'][0]['balancerTag'], 'auto');
++    expect((config['outbounds'] as List).map((e) => e['tag']), containsAll(['a', 'b']));
++  });
++  test('auto delay goes through routing, not a forced first-node outbound', () {
++    final built = measureConfig([server]);
++    final config = jsonDecode(built.config) as Map;
++    final entry = (config['outbounds'] as List).singleWhere((o) => o['tag'] == built.entries.single.tag);
++    expect(entry['protocol'], 'loopback');
++    final inboundTag = entry['settings']['inboundTag'];
++    expect(config['routing']['rules'][0]['inboundTag'], [inboundTag]);
++    expect(config['routing']['rules'][0]['balancerTag'], 'auto');
++    expect(config['inbounds'], isEmpty);
++  });
++}

@@ -1,0 +1,94 @@
+# Portal 0.7.78 micro-patch register
+
+This is the **implementation list**, separate from the owner's requirements in `REQUIREMENTS.md`. Apply existing patch files in filename order against frozen base `446af127`. A reverse-applicability check is not a clean replay; a source test is not a device test. Do not tag/publish 0.7.78 without Mark's explicit approval.
+
+Statuses describe patch files, not whole requirements. Patches 01–64 were freshly replayed from base; patch 65 applied on top with `git apply --index` and matches the current source (2,117 product paths, 0 differences; index tree `bee0af363a5c2d4a5194c10b07c90c054f00c25f`). Fresh whole-series replay through 65 and new device builds remain open. This is source evidence, not a release or physical TV proof.
+
+| ID | Exact file under `patches/` | Requirements | Patch / verification state |
+|---|---|---|---|
+| 01 | `01-tutorial-start-dashboard.patch` | R-024, R-010 | REPLAYED-41; full tutorial still open |
+| 02 | `02-desktop-node-switch.patch` | R-014, R-030 | REPLAYED-41; desktop recheck open |
+| 03 | `03-desktop-direct-simple-portal.patch` | R-014, R-030 | REPLAYED-41; device recheck open |
+| 04 | `04-simple-mode-proxy-state.patch` | R-014 | REPLAYED-41 |
+| 05 | `05-simple-mode-traffic-counter.patch` | R-014 | REPLAYED-41; owner observed earlier M4 traffic |
+| 06 | `06-desktop-skip-native-sync.patch` | R-014 | REPLAYED-41 |
+| 07 | `07-installer-app-version.patch` | R-001, R-030 | REPLAYED-41; 0.7.78 stamp still open |
+| 08 | `08-nav-panel.patch` | R-013 | REPLAYED-41 |
+| 09 | `09-win-tut-x.patch` | R-024 | REPLAYED-41; Windows tutorial unverified |
+| 10 | `10-tut-45.patch` | R-024 | REPLAYED-41; full tutorial unverified |
+| 11 | `11-tut-ping.patch` | R-024 | REPLAYED-41; full tutorial unverified |
+| 12 | `12-hide-tut.patch` | R-024 | REPLAYED-41; auto-start policy remains mobile-only; desktop manual entry is restored separately by 39 and still needs live verification |
+| 13 | `13-dash2.patch` | R-010 | REPLAYED-41; superseded by 15/25, not a standalone fix |
+| 14 | `14-aac.patch` | R-031 | REPLAYED-41; desktop access routing unverified |
+| 15 | `15-revert-wrong-dashboard.patch` | R-010 | REPLAYED-41; reverses incorrect 13 layout |
+| 16 | `16-desktop-reactive-proxy-port.patch` | R-014 | REPLAYED-41; `16-reactive-port-*` evidence |
+| 17 | `17-hero-independent-scroll.patch` | R-012 | REPLAYED-41; `17-scroll-*` tests |
+| 18 | `18-server-row-material.patch` | R-012 | REPLAYED-41; UI regression recheck open |
+| 19 | `19-dashboard-root-navigation.patch` | R-013 | REPLAYED-41; `19-navigation-*` tests |
+| 20 | `20-traffic-rate-and-platform.patch` | R-014 | REPLAYED-41; `20-traffic-*` tests |
+| 21 | `21-balancer-route-and-assets.patch` | R-023 | REPLAYED-41; `21-balancer-*` tests |
+| 22 | `22-bundled-geodata-live-proof.patch` | R-023 | REPLAYED-41; `22-live-green.log` limited to observed route |
+| 23 | `23-root-back-and-hide.patch` | R-013 | REPLAYED-41; `23-back-*` tests |
+| 24 | `24-unified-root-destinations.patch` | R-013 | REPLAYED-41; `24-navigation-*` tests |
+| 25 | `25-unified-dashboard-column.patch` | R-010, R-012 | REPLAYED-41; `25-layout-*` tests |
+| 26 | `26-fixed-filter-tiles-wide.patch` | R-012 | REPLAYED-41; pinned-scroll widget test passed |
+| 27 | `27-hwid-all-fetch-paths.patch` | R-020 | REPLAYED-41; targeted Dart/Go tests passed, M1 import open |
+| 28 | `28-subscription-format-health.patch` | R-021 | REPLAYED-41; initial diagnostics superseded by 30 |
+| 29 | `29-responsive-dashboard-width.patch` | R-010, R-011, R-012 | REPLAYED-41; RED 488/608 px, GREEN widths 450/640/687/688/1000 |
+| 30 | `30-truthful-format-status.patch` | R-021, R-022 | REPLAYED-41; actual cached TMVPN and portal-connect samples, dialog and launch-status tests passed, including safe mode |
+| 31 | `31-trash-safe-packaging.patch` | R-004, R-030 | REPLAYED-41; macOS Trash fixture and no-permanent-delete tests passed; Windows/Linux cleanup not addressed |
+| 32 | `32-version-078.patch` | R-001, R-030 | REPLAYED-41; `PATCH=178`, four old APKs copied/compared, four new APKs report `0.7.78` / `2026117078`; both phones installed arm64 release |
+| 33 | `33-future-backlog.patch` | R-031, R-040, R-041 | REPLAYED-41; preserves the standalone future-work backlog in the product tree |
+| 34 | `34-windows-exe-version.patch` | R-030 | REPLAYED-41; Windows `--build-name` matches APP_VERSION; RED→GREEN test passed; initial portable build failed in native asset hooks, retry not yet verified |
+| 35 | `35-tutorial-tap-to-enable.patch` | R-024, R-025 | REPLAYED-41; second displayed step now teaches tap-on/hold-off in seven generated locales; RED→GREEN localization test passed; device rebuild pending |
+| 36 | `36-phone-format-rows-fit.patch` | R-021, R-026 | REPLAYED-41; RED overflow by 40 px in actual ListTile slot, GREEN 16 targeted tests at Vivo/Motorola logical widths; phone rebuild pending |
+| 37 | `37-tutorial-tv-gesture-intro.patch` | R-025, R-028 | REPLAYED-41; seven localized intros explain tap-on/hold-off and mention TV without hold; 2/2 tutorial copy tests green; TV behavior NOT implemented by this text patch |
+| 38 | `38-android-notification-uptime.patch` | R-027 | REPLAYED-41; hidden Android timer updates notification stats without traffic polling; RED→GREEN regression, 4/4 ticker tests; release-device test pending |
+| 39 | `39-desktop-manual-tutorial.patch` | R-033, R-028 | REPLAYED-41; Settings entry opens the dashboard tour on desktop, not automatically; TV entry/overlay excluded. RED→GREEN entry test and 6 geometry tests (seven steps each); M1/Windows/Linux device checks open |
+| 40 | `40-desktop-tile-click-toggle.patch` | R-034 | REPLAYED-41; first desktop click focuses without changing route, second disables, next enables, subsequent clicks toggle and changing tile resets focus; widget test passed, M1/Windows/Linux live checks pending. Mobile tap/hold path remains separate |
+| 41 | `41-tv-remote-dashboard-focus.patch` | R-028, R-034 | REPLAYED-41; connect, mode label and filter editor respond to remote Select via focusable InkWells; tile keyboard activation follows the same state machine and simulated TV select toggles DIRECT/restored server. 2 targeted tests passed; real TV D-pad traversal and release APK remain unverified |
+| 42 | `42-profile-scoped-held-rows.patch` | R-044 | REPLAYED-42, SOURCE-TESTED; RED showed the previous subscription's engine row in both list and mode control after profile change; GREEN 2/2 widget tests show no held rows. No slot selection or device proof yet. |
+| 43 | `43-android-back-single-owner.patch` | R-037 | REPLAYED-43, SOURCE-TESTED; RED non-TV root Back requested exit and desktop HomePage hid twice; GREEN 5/5 back widget tests, desktop Escape 3/3 and guarded nested-page 1/1. Android release gesture/device proof open. |
+| 44 | `44-persist-independent-subscription-slots.patch` | R-044 | REPLAYED-44, SOURCE-TESTED; distinct Network ID, Simple ID and Simple format survive JSON, `writeConfig` and provider overrides. RED map/provider tests, GREEN 24/24 config provider tests and targeted model round-trip; Dart analyze clean. No indicator selection or mode handoff yet. |
+| 45 | `45-select-and-clear-profile-slots.patch` | R-044 | REPLAYED-45, SOURCE-TESTED; selectSimple/selectNetwork update only their own persisted slots, not active `currentProfileId`; deletion clears matching slots, does not select an unrelated profile and stops an active portal before deleting. RED then GREEN: 28/28 provider config tests and isolated deletion test; no physical profile files were deleted in the test. UI/mode handoff still open. |
+| 46 | `46-mode-uses-selected-subscription.patch` | R-044 | REPLAYED-46, SOURCE-TESTED; `changeMode` selects the mode's own stored profile and `pickMode` rejects missing slot/profile; 6/6 focused tests passed, analyzer clean. Format-specific preflight, UI indicator and device proof open. |
+| 47 | `47-select-present-subscription-formats.patch` | R-044 | REPLAYED-47, SOURCE-TESTED; only usable Mihomo/X-Ray indicators appear, gray presence and selected ring; tap sets its own slot without changing active profile. 5/5 focused indicator widgets plus 3/3 row widgets including A Network → tap B X-Ray → B-only Simple server list; analyzer clean. WG/AWG still absent. |
+| 48 | `48-target-profile-format-availability.patch` | R-044 | REPLAYED-48, SOURCE-TESTED; availability reads the chosen profile’s own saved format instead of the active mode’s old file. 3/3 targeted provider tests include actual synthetic saved A-YAML/B-Xray-JSON files; broader row/mode tests passed. Link-only parsing and release-device check remain open. |
+| 49 | `49-subscription-card-indicator-gate.patch` | R-044 | REPLAYED-50, SOURCE-TESTED; URL subscription card no longer reassigns the active core on tap — selection goes through the format indicator. Card-bypass widget test RED→GREEN; analyzer clean. |
+| 50 | `50-link-only-xray-subscriptions.patch` | R-039 | REPLAYED-50, SOURCE-TESTED; base64 VLESS/XHTTP link lists convert to runnable Xray outbounds preserving path/mode/extra/xmux/TLS/reality; full-JSON fallback kept. Authored by Codex (gpt-6-sol), verified by Elara: 25/25 tests, no credentials. Live connect still open. |
+| 51 | `51-wireguard-amneziawg-import.patch` | R-043 | REPLAYED-52, SOURCE-TESTED; parses a WG/AWG INI into a Prizrak `wireguard` outbound (keys/endpoint/addresses/DNS/MTU/AllowedIPs/keepalive/AWG options) and imports from file or pasted text; WG health moved into the shared reader by Elara. 3 synthetic tests plus the 127-test suite green; live handshake still open. |
+| 52 | `52-stale-default-test-expectations.patch` | — | REPLAYED-52; config_test expectations updated to the intended defaults (`mode` → `Mode.global` per "fresh install opens in the simple portal", `autoCheckUpdate` → true) that commit 67ea1066 left stale. Test-only, no product change. |
+| 53 | `53-display-remaining-subscription-without-core-fallback.patch` | R-049 | REPLAYED-62, SOURCE-TESTED; RED→GREEN HeroDashboard widget test: clearing the vestigial selection no longer hides remaining subscriptions. The display fallback does not select a core profile. Source tree now matches replay through patch 62; release-device proof remains open. |
+| 54 | `54-reject-duplicate-subscription-url.patch` | R-047 | REPLAYED-62, SOURCE-TESTED; normalized URL is checked before download and duplicate import returns without creating a profile. 18/18 action tests passed; Dart analyze clean; batch and concurrent import still open. |
+| 55 | `55-tutorial-practice-stage-gates.patch` | R-046 | REPLAYED-62, CANDIDATE; stage 5 shows OK after 3 filter toggles and auto-closes after 7, stage 7 opens OK after a server-delay hold starts a test. Gate test 3/3 passed and Dart analyze has 8 pre-existing info notices. Android overlay/runtime and completed-measurement confirmation remain open. |
+| 56 | `56-fallback-after-selected-profile-deletion.patch` | R-049 | REPLAYED-62, SOURCE-TESTED; deletion of the currently running Network profile stops the tunnel, clears its slot and selects the surviving Simple slot (never an unrelated profile). RED→GREEN deletion test, combined mode/import/deletion tests 25/25 and analyzer clean. |
+| 57 | `57-reconcile-saved-mode-after-profile-load.patch` | R-049 | REPLAYED-62, SOURCE-TESTED; after loading persisted profile rows at boot, a stale saved Network mode falls to the surviving Simple slot and updates the runtime legacy ID, without choosing an unrelated first profile. RED→GREEN reconciliation test; config tests 29/29 and analyzer clean. Legacy installs with no slots and failed file health are still unverified. |
+| 58 | `58-remove-legacy-profile-checkmark.patch` | R-049 | REPLAYED-62, SOURCE-TESTED; the obsolete FLClashX selected-profile badge/card highlight is gone, while per-format indicators still identify independent mode slots. RED→GREEN widget test, combined indicator/card tests 8/8, analyzer clean. The internal currentProfileId remains a runtime adapter and is not shown as a separate choice. |
+| 59 | `59-restore-desktop-tile-double-tap-appearance.patch` | R-050 | REPLAYED-62, SOURCE-TESTED; desktop quick double-click cycles tile appearance while separate clicks (>double-tap timeout) still focus then toggle. RED→GREEN widget test 1/1. Live desktop proof open. |
+| 60 | `60-require-selected-format-and-explain-network-subscription.patch` | R-049 | REPLAYED-62, SOURCE-TESTED; Network/Simple availability requires its own selected slot and usable format (no stale-document fallback); missing Network selection yields localized RU/EN split-tunnel subscription hint without misleading download-error wrapper. RED→GREEN availability tests, target/l10n tests 7/7. |
+| 61 | `61-migrate-legacy-profile-to-real-format-slots.patch` | R-049 | REPLAYED-62, SOURCE-TESTED; on boot, old checkmarked profile is inspected first, then remaining profiles; only structurally usable Mihomo/X-Ray/WG/AWG formats populate independent slots. Mode reconciled and saved. RED→GREEN synthetic migration test, config tests 30/30, analyze clean. Real-device migration still unverified. |
+| 62 | `62-sync-generated-tutorial-localizations.patch` | R-015 | REPLAYED-63; synchronize generated tutorial strings with the existing ARB source (English title/body/chip and French/Russian message formatting), with no additional product behavior. |
+| 63 | `63-restore-direct-filter-from-portals-power.patch` | R-029 | REPLAYED-64, SOURCE-TESTED; Portals-screen power now treats an initial DIRECT route as bypass even when no local bypass map entry exists, so one tap restores a real server and a second tap sets DIRECT again. RED→GREEN focused widget test 1/1; two unrelated proxies-list tests still fail identically on patch-52 baseline. Device proof open. |
+| 64 | `64-tv-wrap-and-existing-actions-dpad.patch` | R-048 | REPLAYED-65, SOURCE-TESTED; TV-only wrapping tiles without a scroll view, D-pad arrow navigation + Select/Enter for filters, tiles, palette, overall lightning→wrench and server row→bolt. Buttons call existing `_cycleDisplay`, `_showAutoPingPeriod` and per-server delay-test paths, not new subsystems. RED→GREEN wrap test; 3 TV tests + desktop toggle test green; RU/EN tooltips use existing l10n. Physical TV and full-dashboard traversal open. |
+
+| 65 | `65-unlock-tutorial-only-after-measurement.patch` | R-046 | REPLAYED-65, SOURCE-TESTED; stage 7 hold event fires only after a row measurement is recorded, not when the test starts or when core startup fails. RED→GREEN no-core widget test; TV+tour tests 6/6. Android UI/device proof remains open. |
+
+## Requirements not closed by a patch existing
+
+- R-002: 64 patches freshly replayed from base `446af127`; patch 65 then applied to that replay index. Current index tree `bee0af363a5c2d4a5194c10b07c90c054f00c25f`, 2,117 product paths, 0 differences from working source snapshot `4e0d9075800caa3d1cc9a9e4b87edd371e5f0fe9`. The Windows ZIP/setup are built from patch 64 and are now stale; no device received patch 65.
+- R-003 and R-030: Windows x64 source-tree-64 portable ZIP and setup EXE built, hashed and verified; existing installed 0.7.77 at `C:\Program Files\PortalDuo` has NOT been touched. Replacement requires an explicit rollback/Helper/UAC decision. M1/Android installs predate patches 53–64 and must be rebuilt/retested; M4 remains untouched. Linux still open.
+- R-015, R-024, R-027, R-028, R-029, R-031, R-032, R-033, R-034, R-035, R-036: terminology, full tutorial, Android notification timer device test, TV remote focus/launch device test, Portals-screen filter disable and cross-screen routing state, desktop app access, complete regression, Settings-launched desktop tutorial device test, click-only desktop tile device test, filter-editor top scroll and its lower hint remain open. R-029 has source-tested power/DIRECT routing via patch 63; full cross-screen and TV-device proof remain open; patch 41 covers selected focus/action paths in simulated TV tests, not real D-pad traversal of every working-screen control. R-033/R-034 are source-tested, not verified on M1/Windows/Linux; the desktop tour's existing hold-specific text also needs owner-reviewed desktop wording. R-035/R-036 are source-implemented but not device-verified; R-027 has a source-tested patch but no release-device proof. A patch row is not a claim of device success.
+- R-040, R-041, R-042: deferred by owner; **do not** silently pull them into 0.7.78.
+
+## Approved concerns and remaining gates
+
+- **R-037 — SOURCE-TESTED / DEVICE OPEN:** patch 43 routes non-TV Back through the single root navigation handler; RED showed an exit request and duplicate desktop hide, GREEN targeted widget/desktop Escape/nested guard tests passed. Release-APK Android gesture and overlay checks are still required.
+- **R-038 — PLANNED / RUNTIME BLOCKED:** Windows TUN source and resource audit; a real stress test needs separate approval to change R-003's no-Helper/UAC boundary. Do not claim a driver fix or create a Windows patch without reproduced evidence.
+- **R-039 — SOURCE-TESTED / LIVE OPEN:** patch 50 converts a base64 VLESS/XHTTP link list into runnable Xray outbounds (path/mode/extra/xmux/TLS/reality), 25/25 tests; a live connection on the owner's subscription and release-device proof remain open.
+- **R-043 — SOURCE-TESTED / LIVE OPEN:** patch 51 parses a WG/AWG INI (keys/endpoint/addresses/DNS/MTU/AllowedIPs/keepalive/AWG options) into a Prizrak `wireguard` outbound and imports from file or pasted text; WG health was moved into the shared reader by Elara. 3 synthetic tests and the 127-test suite are green; live handshake and release-device proof remain open.
+- **R-044 — PARTIAL SOURCE:** patches 42/44/45 invalidate stale held rows, persist independent slots and clear deleted ones; patch 46 picks the mode's selected profile; patch 47 makes usable Mihomo/X-Ray indicators presence-only and selectable, with a source/widget test showing B's X-Ray servers after changing from A's Network mode. WG/AWG import/indicators, old-config migration and device testing remain open; patch 48 preflights the selected profile's format and patch 49 gates the card behind its indicator.
+- **R-045 — PLANNED:** verify/pin the full Prizrak r4 and check shipped Xray builds per platform without dropping Portal-specific code. No patch number assigned.
+
+## Reconciliation gate
+
+After each edit recut *its own patch*, confirm the current source reverses against it, run its targeted test, then update both this register and the matching requirement. Before any release: replay the complete sequence on the separately approved clean directory, compare product trees, verify 0.7.78 artifact versions and device observations. Never mark `DEVICE-VERIFIED` from a static source check or a build log. Record unanswered and failed checks explicitly rather than dropping rows.

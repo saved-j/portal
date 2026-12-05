@@ -1,0 +1,201 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 342e8f8..799d49f 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -3400,13 +3400,13 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+           // already.
+           onLongPress: () {
+             HapticFeedback.mediumImpact();
+-            TutorialBus.fire(TutorialEvent.pingRowHeld);
+             if (measurable) {
+               // One row, timed by the core that already holds every node: the same call the sweep
+               // makes, narrowed to this tag. No portal is raised for it and the number cannot be
+               // the phone's own latency, because this app's uid is outside the tunnel.
+               final server = widget.xrayServer;
+               if (server != null) {
++                TutorialBus.fire(TutorialEvent.pingRowHeld);
+                 unawaited(
+                   testDelayWithChild(
+                     ref.read,
+@@ -3420,6 +3420,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+             }
+             // One server, timed by the engine's own API. A closed portal is opened for the
+             // measurement and closed again — the owner asked for one number, not for a tunnel.
++            TutorialBus.fire(TutorialEvent.pingRowHeld);
+             unawaited(
+               testDelayWithEngine(
+                 ref.read,
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index ba6a3d2..3fcc288 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -168,6 +168,23 @@ const tutorialSteps = <TutorialStep>[
+   ),
+ ];
+ 
++/// Counts the actions that unlock the two practice pages.
++class TutorialInteractionGate {
++  int _portalInteractions = 0;
++  int _serverDelayHolds = 0;
++
++  bool get stage5Ok => _portalInteractions >= 3;
++  bool get stage5AutoAdvance => _portalInteractions >= 7;
++  bool get stage7Ok => _serverDelayHolds >= 1;
++
++  void portalInteraction() => _portalInteractions++;
++  void serverDelayHeld() => _serverDelayHolds++;
++  void reset() {
++    _portalInteractions = 0;
++    _serverDelayHolds = 0;
++  }
++}
++
+ 
+ 
+ /// The tour itself: a dimmed screen, a hole over the thing it is talking about, and a card.
+@@ -186,6 +203,7 @@ class PortalTutorial extends ConsumerStatefulWidget {
+ 
+ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+   late int _index = widget.fromStep.clamp(0, tutorialSteps.length - 1);
++  final _interactionGate = TutorialInteractionGate();
+ 
+   /// The page that asked for a gesture has seen it, and now says what happened.
+   bool _confirmed = false;
+@@ -203,10 +221,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+   /// "tap to switch on".
+   bool _tileEnabled = false;
+ 
+-  /// How many rows the owner has held to ping on the bolt page. Three held pings, or Next,
+-  /// are the two ways past the page.
+-  int _pingHolds = 0;
+-
+   /// How many filters the owner has toggled on the list page. One toggle shows the OK that
+   /// closes the page.
+   int _filterToggles = 0;
+@@ -384,8 +398,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+       entry = OverlayEntry(
+         builder: (_) => _FilterHint(
+           text: context.appLocalizations.tutorialServerListHint,
+-          ok: false,
+-          onOk: () {},
++          ok: _interactionGate.stage5Ok,
++          onOk: _closeScreen,
+         ),
+       );
+       _filterHint = entry;
+@@ -465,18 +479,13 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+       }
+       return;
+     }
+-    // The bolt page, after the bolt: a held row is one more ping toward the three the page
+-    // asks for. It is a separate gesture from the bolt itself, so it is read here before the
+-    // page's own `done` gate.
++    // A held row starts a single-server delay check and unlocks OK.
+     if (step.number == 7 &&
+         _showingPings &&
+         TutorialBus.last.value == TutorialEvent.pingRowHeld) {
+       TutorialBus.last.value = null;
+-      _pingHolds += 1;
++      _interactionGate.serverDelayHeld();
+       setState(() {});
+-      if (_pingHolds >= 3) {
+-        _next();
+-      }
+       return;
+     }
+     // The filter-list page: one filter off is enough for the hint's OK, so the owner can finish
+@@ -489,14 +498,14 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+       _filterHint?.markNeedsBuild();
+       return;
+     }
+-    // The server list teaches the routing rules; one power toggle on a filter is the lesson
+-    // done — the owner used the control the hint described, so the page advances and the list
+-    // closes on its own.
++    // Three portal interactions unlock OK; seven close the list automatically.
+     if (step.number == 5 &&
+         _served &&
+         TutorialBus.last.value == TutorialEvent.filterToggled) {
+       TutorialBus.last.value = null;
+-      _closeScreen();
++      _interactionGate.portalInteraction();
++      _filterHint?.markNeedsBuild();
++      if (_interactionGate.stage5AutoAdvance) _closeScreen();
+       return;
+     }
+     // The tap/hold page: a held tile is now off (DIRECT), a tapped one on — the hint follows
+@@ -560,12 +569,11 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+       }
+       if (!_showingPings) {
+         _showingPings = true;
+-        _pingHolds = 0;
+         // Unlock the scroll so the owner can look around while the pings arrive.
+         tourScrollLocked.value = false;
+         setState(() {});
+       }
+-      // The page waits for three held pings or the owner's "Next" — no auto-advance.
++      // The page waits for a held single-server delay check before offering OK.
+       return;
+     }
+     // A single double tap completes the tile-layout gesture requested by step 4.
+@@ -592,7 +600,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+     _screenBase = null;
+     _closingScreen = false;
+     _chipToggles = 0;
+-    _pingHolds = 0;
++    _interactionGate.reset();
+     _filterToggles = 0;
+     _removeFilterHint();
+     _chipScrolls = 0;
+@@ -717,8 +725,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+     final step = _steps[_index];
+     // PortalModeSwitch hides the bolt along with the mode switch when there is
+     // only one mode. Keep a way forward without changing saved step indices.
+-    final pingControlUnavailable = step.number == 7 &&
+-        ref.watch(availableModesProvider).length < 2;
+     final size = MediaQuery.sizeOf(context);
+     final screen = size;
+     final rect = _targetRect(step.target);
+@@ -878,8 +884,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+               isLast: _index == _steps.length - 1,
+               holdsMore:
+                   (step.number == 1 && _showingChips) ||
+-                      (step.number == 7 && _showingPings) ||
+-                      pingControlUnavailable,
++                      (step.number == 7 && _showingPings && _interactionGate.stage7Ok),
+               onNext: _next,
+             ),
+             ),
+diff --git a/test/tutorial_copy_test.dart b/test/tutorial_copy_test.dart
+index d87a34d..548281e 100644
+--- a/test/tutorial_copy_test.dart
++++ b/test/tutorial_copy_test.dart
+@@ -7,6 +7,29 @@ import 'package:material_ui/material_ui.dart';
+ void main() {
+   TestWidgetsFlutterBinding.ensureInitialized();
+ 
++  test('stage 5 and 7 gates require the owner interactions', () {
++    final gate = TutorialInteractionGate();
++    for (var i = 0; i < 2; i++) {
++      gate.portalInteraction();
++      expect(gate.stage5Ok, isFalse);
++    }
++    gate.portalInteraction();
++    expect(gate.stage5Ok, isTrue);
++    expect(gate.stage5AutoAdvance, isFalse);
++    for (var i = 0; i < 3; i++) {
++      gate.portalInteraction();
++      expect(gate.stage5AutoAdvance, isFalse);
++    }
++    gate.portalInteraction();
++    expect(gate.stage5AutoAdvance, isTrue);
++    expect(gate.stage7Ok, isFalse);
++    gate.serverDelayHeld();
++    expect(gate.stage7Ok, isTrue);
++    gate.reset();
++    expect(gate.stage5Ok, isFalse);
++    expect(gate.stage7Ok, isFalse);
++  });
++
+   test('the second displayed tour step teaches tap to activate a filter', () async {
+     expect(tutorialSteps[1].number, 3);
+     expect(tutorialSteps[1].done, TutorialEvent.chipActivated);

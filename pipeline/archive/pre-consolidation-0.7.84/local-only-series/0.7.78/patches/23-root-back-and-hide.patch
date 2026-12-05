@@ -1,0 +1,204 @@
+diff --git a/lib/common/navigation_back.dart b/lib/common/navigation_back.dart
+new file mode 100644
+index 00000000..9783eeff
+--- /dev/null
++++ b/lib/common/navigation_back.dart
+@@ -0,0 +1,31 @@
++import 'package:flutter/widgets.dart';
++import '../enum/enum.dart';
++import '../providers/providers.dart';
++import '../state.dart';
++import 'app_ports.dart';
++import 'provider_reader.dart';
++import 'system.dart';
++
++/// Kept-alive desktop destinations each own a nested Navigator.
++final portalPageNavigators = <PageLabel, GlobalKey<NavigatorState>>{};
++GlobalKey<NavigatorState> portalPageNavigator(PageLabel page) =>
++    portalPageNavigators.putIfAbsent(page, GlobalKey<NavigatorState>.new);
++
++/// Back never pops the desktop application's root route.
++Future<void> portalBack(ProviderReader read) async {
++  final root = globalState.navigatorKey.currentState;
++  if (root != null && root.canPop()) {
++    await root.maybePop(); // Includes dialogs and local history (search/menus).
++    return;
++  }
++  final page = read(currentPageLabelProvider);
++  final nested = portalPageNavigators[page]?.currentState;
++  if (nested != null && await nested.maybePop()) return;
++  if (page != PageLabel.dashboard) {
++    read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
++    return;
++  }
++  if (system.isDesktop) {
++    await windowPort?.hide(); // Do not close the core, child, tray or process.
++  }
++}
+diff --git a/lib/manager/hotkey_manager.dart b/lib/manager/hotkey_manager.dart
+index 9c9b9209..27fd98da 100644
+--- a/lib/manager/hotkey_manager.dart
++++ b/lib/manager/hotkey_manager.dart
+@@ -1,4 +1,5 @@
+ import 'dart:async';
++import 'package:fl_clash/common/navigation_back.dart';
+ 
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/enum/enum.dart';
+@@ -215,7 +216,7 @@ class _HotKeyManagerState extends ConsumerState<HotKeyManager> {
+                 ref.read(systemActionProvider.notifier).handleClose(false),
+           ),
+           EscapeBackIntent: CallbackAction<EscapeBackIntent>(
+-            onInvoke: (_) => globalState.navigatorKey.currentState?.maybePop(),
++            onInvoke: (_) => portalBack(ref.read),
+           ),
+           DoNothingIntent: CallbackAction<DoNothingIntent>(
+             onInvoke: (_) => null,
+diff --git a/lib/pages/home.dart b/lib/pages/home.dart
+index 9c6af8c4..caf568a2 100644
+--- a/lib/pages/home.dart
++++ b/lib/pages/home.dart
+@@ -1,4 +1,5 @@
+ import 'dart:async';
++import 'package:fl_clash/common/navigation_back.dart';
+ 
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/enum/enum.dart';
+@@ -78,10 +79,10 @@ class _HomeShell extends ConsumerWidget {
+     final onDashboard =
+         ref.watch(currentPageLabelProvider) == PageLabel.dashboard;
+     return PopScope(
+-      canPop: onDashboard,
++      canPop: onDashboard && !system.isDesktop,
+       onPopInvokedWithResult: (didPop, _) {
+         if (didPop) return;
+-        _handleToPage(PageLabel.dashboard, ref);
++        unawaited(portalBack(ref.read));
+       },
+       child: Material(
+       color: SurfaceLevel.page.colorOf(context.colorScheme),
+@@ -232,12 +233,18 @@ class _NavigationPageState extends State<_NavigationPage> {
+   @override
+   Widget build(BuildContext context) {
+     final item = widget.item;
+-    final scopedView = PageFocusScope(child: widget.view);
++    final scopedView = Consumer(builder: (context, ref, _) {
++      final view = PageFocusScope(child: widget.view);
++      return item.label == PageLabel.dashboard ? view : RootPageBackScope(
++        onBack: () => unawaited(portalBack(ref.read)),
++        child: view,
++      );
++    });
+     final keptView = KeepScope(
+       key: ValueKey(item.label),
+       child: _nested
+           ? Navigator(
+-              key: ValueKey('${item.label.name}_navigator'),
++              key: portalPageNavigator(item.label),
+               observers: [_routes],
+               pages: [MaterialPage(child: scopedView)],
+               onDidRemovePage: (_) {},
+diff --git a/lib/ui/pop_scope.dart b/lib/ui/pop_scope.dart
+index a1e2f218..425175c3 100644
+--- a/lib/ui/pop_scope.dart
++++ b/lib/ui/pop_scope.dart
+@@ -4,6 +4,30 @@ import 'package:flutter/widgets.dart';
+ 
+ import 'inherited.dart';
+ 
++/// Supplies a back action only to the root view of a navigation destination.
++/// Pushed pages and sheets retain their own route's native back behavior.
++class RootPageBackScope extends StatelessWidget {
++  const RootPageBackScope({super.key, required this.onBack, required this.child});
++  final VoidCallback onBack;
++  final Widget child;
++  static VoidCallback? of(BuildContext context) {
++    final scope = context.dependOnInheritedWidgetOfExactType<_RootPageBack>();
++    return scope != null && identical(scope.route, ModalRoute.of(context))
++        ? scope.onBack : null;
++  }
++  @override
++  Widget build(BuildContext context) => _RootPageBack(
++    route: ModalRoute.of(context), onBack: onBack, child: child,
++  );
++}
++class _RootPageBack extends InheritedWidget {
++  const _RootPageBack({required this.route, required this.onBack, required super.child});
++  final ModalRoute<dynamic>? route;
++  final VoidCallback onBack;
++  @override
++  bool updateShouldNotify(_RootPageBack old) => route != old.route || onBack != old.onBack;
++}
++
+ class CommonPopScope extends StatelessWidget {
+   final Widget child;
+ 
+diff --git a/lib/ui/scaffold.dart b/lib/ui/scaffold.dart
+index 9d607396..39f43066 100644
+--- a/lib/ui/scaffold.dart
++++ b/lib/ui/scaffold.dart
+@@ -888,7 +888,7 @@ class CommonScaffoldState extends State<CommonScaffold>
+   @override
+   Widget build(BuildContext context) {
+     assert(widget.title != null || widget.titleWidget != null);
+-    final backAction = widget.backAction;
++    final backAction = widget.backAction ?? RootPageBackScope.of(context);
+     final form = _SheetForm.of(
+       context,
+       searchState: widget.searchState,
+diff --git a/test/manager/portal_back_test.dart b/test/manager/portal_back_test.dart
+new file mode 100644
+index 00000000..02b0f446
+--- /dev/null
++++ b/test/manager/portal_back_test.dart
+@@ -0,0 +1,50 @@
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/manager/hotkey_manager.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/state.dart';
++import 'package:flutter/services.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++class _Window implements WindowPort {
++  int hidden = 0;
++  int exited = 0;
++  @override
++  Future<void> hide() async { hidden++; }
++  @override
++  void forceExit() { exited++; }
++  @override
++  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
++}
++
++void main() {
++  for (final page in [PageLabel.dashboard, PageLabel.tools, PageLabel.proxies]) {
++    testWidgets('Escape backs out of $page without exiting the client', (tester) async {
++      final window = _Window();
++      final container = ProviderContainer(overrides: [safeModeProvider.overrideWithValue(true)]);
++      globalState.container = container;
++      final previousWindow = windowPort;
++      windowPort = window;
++      addTearDown(() { container.dispose(); windowPort = previousWindow; });
++      container.read(currentPageLabelProvider.notifier).toPage(page);
++      await tester.pumpWidget(UncontrolledProviderScope(
++        container: container,
++        child: MaterialApp(
++          navigatorKey: globalState.navigatorKey,
++          builder: (_, child) => HotKeyManager(child: child!),
++          home: const Scaffold(body: Focus(autofocus: true, child: Text('Home'))),
++        ),
++      ));
++      await tester.pumpAndSettle();
++      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
++      await tester.pumpAndSettle();
++      expect(window.exited, 0);
++      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++      expect(window.hidden, page == PageLabel.dashboard ? 1 : 0);
++      expect(find.text('Home'), findsOneWidget);
++      await tester.pumpWidget(const SizedBox.shrink());
++    });
++  }
++}

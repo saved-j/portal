@@ -1,0 +1,203 @@
+diff --git a/lib/core/desktop/xray_child.dart b/lib/core/desktop/xray_child.dart
+index 335fd6a4..d7f0edee 100644
+--- a/lib/core/desktop/xray_child.dart
++++ b/lib/core/desktop/xray_child.dart
+@@ -4,6 +4,7 @@ import 'dart:io';
+ 
+ import '../../common/path.dart';
+ import '../../common/print.dart';
++import '../../models/common.dart';
+ 
+ /// The Xray child on a desktop: a process, not a library.
+ ///
+@@ -21,11 +22,18 @@ class DesktopXrayChild {
+ 
+   static Process? _process;
+   static int? _port;
++  static int? _apiPort;
+   static String _document = '';
++  static num _lastUp = 0;
++  static num _lastDown = 0;
++  static bool _hasBaseline = false;
+ 
+   /// The loopback port the child listens on, null while it is not running.
+   static int? get port => _port;
+ 
++  /// The port the child's Stats API listens on, null while it is not running.
++  static int? get apiPort => _apiPort;
++
+   static bool get running => _process != null && _port != null;
+ 
+   /// The document the child was started with, so a restart can be skipped when nothing changed.
+@@ -65,14 +73,17 @@ class DesktopXrayChild {
+         jsonEncode(tags),
+       ], workingDirectory: binary.parent.path);
+       final out = '${result.stdout}'.trim();
+-      if (result.exitCode != 0 || !out.startsWith('{')) {
++      // The core prints its own banner ("[Warning] core: Xray … started") on stdout
++      // before the JSON rows; read the JSON from the first '{', not from the first char.
++      final jsonStart = out.indexOf('{');
++      if (result.exitCode != 0 || jsonStart < 0) {
+         return (
+           ok: false,
+           message: out.isEmpty ? 'measure exited with ${result.exitCode}' : out,
+           rows: '',
+         );
+       }
+-      return (ok: true, message: '', rows: out);
++      return (ok: true, message: '', rows: out.substring(jsonStart));
+     } catch (error) {
+       return (ok: false, message: '$error', rows: '');
+     }
+@@ -92,7 +103,8 @@ class DesktopXrayChild {
+       return false;
+     }
+     final freePort = await _freePort();
+-    final config = _withSocksInbound(document, freePort);
++    final apiPort = await _freePort();
++    final config = _withSocksInbound(document, freePort, apiPort);
+     if (config == null) {
+       commonPrint.log('desktop child: the document is not a JSON object');
+       return false;
+@@ -105,7 +117,11 @@ class DesktopXrayChild {
+     ], workingDirectory: binary.parent.path);
+     _process = process;
+     _port = freePort;
++    _apiPort = apiPort;
+     _document = document;
++    _lastUp = 0;
++    _lastDown = 0;
++    _hasBaseline = false;
+     // The child's own lines go to the app log: a node that cannot be reached is the child's
+     // answer, and it is the only place the reason exists.
+     process.stdout
+@@ -130,6 +146,7 @@ class DesktopXrayChild {
+     final process = _process;
+     _process = null;
+     _port = null;
++    _apiPort = null;
+     _document = '';
+     if (process == null) return;
+     process.kill();
+@@ -140,6 +157,67 @@ class DesktopXrayChild {
+     }
+   }
+ 
++  /// Reads the child's current throughput since the last read.
++  ///
++  /// The child counts the tunnel's bytes into a stats counter; the difference since the
++  /// previous read is the per-second speed the tray and dashboard show. Returns null when the
++  /// child is not running or the Stats API is unreachable.
++  static Future<Traffic?> readTraffic() async {
++    final apiPort = _apiPort;
++    if (apiPort == null) return null;
++    final binary = await _binaryPath();
++    if (binary == null) return null;
++    final uplink = await _queryStat(binary, apiPort, 'uplink');
++    final downlink = await _queryStat(binary, apiPort, 'downlink');
++    if (uplink == null || downlink == null) return null;
++    if (!_hasBaseline) {
++      _lastUp = uplink;
++      _lastDown = downlink;
++      _hasBaseline = true;
++      return const Traffic();
++    }
++    final up = uplink - _lastUp;
++    final down = downlink - _lastDown;
++    _lastUp = uplink;
++    _lastDown = downlink;
++    return Traffic(up: up > 0 ? up : 0, down: down > 0 ? down : 0);
++  }
++
++  /// The child's total bytes since it started.
++  static Traffic totalTraffic() => Traffic(up: _lastUp, down: _lastDown);
++
++  static Future<num?> _queryStat(
++    File binary,
++    int port,
++    String direction,
++  ) async {
++    try {
++      final result = await Process.run(binary.path, [
++        'api',
++        'stats',
++        '--server=127.0.0.1:$port',
++        '-name',
++        'inbound>>>portal-inlet>>>traffic>>>$direction',
++      ], workingDirectory: binary.parent.path);
++      final out = '${result.stdout}'.trim();
++      final jsonStart = out.indexOf('{');
++      if (result.exitCode != 0 || jsonStart < 0) return null;
++      final Object? decoded;
++      try {
++        decoded = jsonDecode(out.substring(jsonStart));
++      } catch (_) {
++        return null;
++      }
++      if (decoded is! Map<String, Object?>) return null;
++      final stat = decoded['stat'];
++      if (stat is! Map<String, Object?>) return null;
++      final value = stat['value'];
++      return value is num ? value : 0;
++    } catch (_) {
++      return null;
++    }
++  }
++
+   /// The engine document for a desktop simple portal: everything into the child's inlet.
+   ///
+   /// One proxy, one group, one rule. The engine keeps the tunnel, the DNS and the routes; the
+@@ -175,6 +253,7 @@ class DesktopXrayChild {
+   static Map<String, Object?>? _withSocksInbound(
+     String document,
+     int port,
++    int apiPort,
+   ) {
+     final Object? decoded;
+     try {
+@@ -193,7 +272,24 @@ class DesktopXrayChild {
+         'tag': 'portal-inlet',
+       },
+     ];
+-    return {...decoded, 'inbounds': inbounds};
++    return {
++      ...decoded,
++      'inbounds': inbounds,
++      'stats': <String, Object?>{},
++      'api': <String, Object?>{
++        'tag': 'api',
++        'listen': '127.0.0.1:$apiPort',
++        'services': <Object?>['StatsService'],
++      },
++      'policy': <String, Object?>{
++        'system': <String, Object?>{
++          'statsInboundUplink': true,
++          'statsInboundDownlink': true,
++          'statsOutboundUplink': true,
++          'statsOutboundDownlink': true,
++        },
++      },
++    };
+   }
+ 
+   static Future<File?> _binaryPath() async {
+diff --git a/lib/providers/actions/common.dart b/lib/providers/actions/common.dart
+index dad4863d..d1e90d76 100644
+--- a/lib/providers/actions/common.dart
++++ b/lib/providers/actions/common.dart
+@@ -57,6 +57,15 @@ class CommonAction extends _$CommonAction {
+     }
+     _isUpdatingTraffic = true;
+     try {
++      if (ref.read(patchClashConfigProvider).mode == Mode.global) {
++        final traffic = await DesktopXrayChild.readTraffic();
++        if (traffic != null) {
++          ref.read(trafficsProvider.notifier).addTraffic(traffic);
++        }
++        ref.read(totalTrafficProvider.notifier).value =
++            DesktopXrayChild.totalTraffic();
++        return;
++      }
+       final onlyStatisticsProxy = ref.read(
+         appSettingProvider.select((state) => state.onlyStatisticsProxy),
+       );

@@ -1,0 +1,15 @@
+diff --git a/lib/views/tools.dart b/lib/views/tools.dart
+index f687feee..ac2921a9 100644
+--- a/lib/views/tools.dart
++++ b/lib/views/tools.dart
+@@ -324,7 +324,9 @@ class _TutorialItem extends ConsumerWidget {
+                 // The tour runs over the working screen, framing its switch and tiles — not over
+                 // this settings page. Leave it first so the controls the tour points at are the
+                 // visible ones.
+-                Navigator.of(context).popUntil((route) => route.isFirst);
++                ref.read(currentPageLabelProvider.notifier).toPage(
++                  PageLabel.dashboard,
++                );
+                 WidgetsBinding.instance.addPostFrameCallback((_) {
+                   if (context.mounted) {
+                     unawaited(showPortalTutorial(context));

@@ -1,0 +1,48 @@
+diff --git a/setup.dart b/setup.dart
+--- a/setup.dart
++++ b/setup.dart
+@@ -126,6 +126,7 @@
+ List<String> createFlutterBuildArgs({
+   required String platform,
+   required bool verbose,
++  String? appVersion,
+ }) {
+   final flutterBuildArgs = <String>[
+     if (verbose) 'verbose',
+@@ -133,6 +134,9 @@
+   ];
+   if (platform == 'android') {
+     flutterBuildArgs.add('split-per-abi');
++  }
++  if (platform == 'windows' && appVersion != null && appVersion.isNotEmpty) {
++    flutterBuildArgs.add('build-name=$appVersion');
+   }
+   return flutterBuildArgs;
+ }
+@@ -370,6 +374,7 @@
+     for (final arg in createFlutterBuildArgs(
+       platform: platform,
+       verbose: verbose,
++      appVersion: appVersion,
+     ))
+       '--$arg',
+     if (androidArch != null)
+diff --git a/test/setup_test.dart b/test/setup_test.dart
+--- a/test/setup_test.dart
++++ b/test/setup_test.dart
+@@ -127,6 +127,15 @@
+         'dart-define-from-file=env.json',
+         'split-per-abi',
+       ]);
++    });
++
++    test('Windows executable version matches the release version', () {
++      final args = setup.createFlutterBuildArgs(
++        platform: 'windows',
++        verbose: false,
++        appVersion: '0.7.78',
++      );
++      expect(args, ['dart-define-from-file=env.json', 'build-name=0.7.78']);
+     });
+ 
+     test('refuses to package while a native build hook is skipped', () {

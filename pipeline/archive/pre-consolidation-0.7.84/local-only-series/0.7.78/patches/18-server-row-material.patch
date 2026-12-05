@@ -1,0 +1,13 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index c203b4ec..184e03cc 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -3023,7 +3023,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+                     ],
+                   ),
+           ),
+-          child: child,
++          child: Material(type: MaterialType.transparency, child: child),
+         );
+       },
+       // One tap picks the server; both facts about it are on the row at once, so nothing has

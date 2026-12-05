@@ -1,0 +1,71 @@
+diff --git a/lib/views/profiles/profiles.dart b/lib/views/profiles/profiles.dart
+index 4fa094a..7de8329 100644
+--- a/lib/views/profiles/profiles.dart
++++ b/lib/views/profiles/profiles.dart
+@@ -526,13 +526,11 @@ class ProfileItem extends ConsumerWidget {
+   @override
+   Widget build(BuildContext context, WidgetRef ref) {
+     final isUpdating = ref.watch(isUpdatingProvider(profile.updatingKey));
+-    final isSelected = profile.id == groupValue;
+     return ContextMenuRegion(
+       menuItems: isUpdating ? null : _menuItems(context, ref),
+       child: CommonCard(
+         enterActionsOnRight: true,
+         radius: AppCorner.xl,
+-        isSelected: isSelected,
+         // URL subscriptions choose a future mode through their format indicators. A tap on
+         // the card must not reassign the active core or bypass format validation.
+         onPressed: profile.type == ProfileType.url
+@@ -556,7 +554,6 @@ class ProfileItem extends ConsumerWidget {
+                 _GroupsCountChip(profileId: profile.id)
+               else
+                 _buildTrailing(context, isUpdating: isUpdating),
+-              if (isSelected) const SelectionBadge(size: 24),
+             ],
+           ),
+           title: _ProfileCardTitle(
+diff --git a/test/views/profiles/selected_format_card_test.dart b/test/views/profiles/selected_format_card_test.dart
+index 44b27f8..d0a4149 100644
+--- a/test/views/profiles/selected_format_card_test.dart
++++ b/test/views/profiles/selected_format_card_test.dart
+@@ -2,6 +2,7 @@ import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/views/profiles/profiles.dart';
++import 'package:fl_clash/widgets/widgets.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
+@@ -9,6 +10,32 @@ import 'package:material_ui/material_ui.dart';
+ import '../../helpers/test_app.dart';
+ 
+ void main() {
++  testWidgets('legacy active ID does not paint a profile checkmark', (tester) async {
++    final container = ProviderContainer();
++    addTearDown(container.dispose);
++    final profile = Profile.normal(
++      label: 'Subscription',
++      url: 'https://example.invalid/one',
++    ).copyWith(id: 1);
++    await tester.pumpWidget(UncontrolledProviderScope(
++      container: container,
++      child: TestApp(child: Scaffold(body: ProfileItem(
++        profile: profile,
++        groupValue: 1,
++        onChanged: (_) {},
++        readHealth: (_) async => (
++          mihomo: const FormatHealth(0, FormatProblem.missing),
++          xray: const FormatHealth(2, null),
++          wireguard: const FormatHealth(0, FormatProblem.missing),
++          amnezia: false,
++        ),
++      ))),
++    ));
++    await tester.pump();
++    expect(find.byType(SelectionBadge), findsNothing);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
+   testWidgets('subscription card cannot bypass its format indicator', (tester) async {
+     final container = ProviderContainer(overrides: [
+       safeModeProvider.overrideWithValue(true),

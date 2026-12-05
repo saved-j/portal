@@ -1,0 +1,127 @@
+diff --git a/lib/bootstrap.dart b/lib/bootstrap.dart
+index fda2142..c0259d3 100644
+--- a/lib/bootstrap.dart
++++ b/lib/bootstrap.dart
+@@ -19,6 +19,7 @@ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/pages/stable_import.dart';
+ import 'package:fl_clash/views/disclaimer.dart';
+ import 'package:fl_clash/views/navigation.dart';
++import 'package:fl_clash/views/profiles/subscription_lights.dart' show readSubscriptionHealth;
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter/services.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -138,7 +139,27 @@ class Bootstrap {
+         );
+     final profiles = await database.profilesDao.query().get();
+     container.read(profilesProvider.notifier).reorder(profiles);
++    final migrated = await migrateLegacyPortalSlots(container, profiles, (
++      profile,
++    ) async {
++      final health = await readSubscriptionHealth(profile);
++      return (
++        network: health.mihomo.usable,
++        simple: health.xray.usable
++            ? SimplePortalFormat.xray
++            : health.wireguard.usable
++            ? (health.amnezia
++                  ? SimplePortalFormat.amneziawg
++                  : SimplePortalFormat.wireguard)
++            : null,
++      );
++    });
+     reconcilePortalMode(container, profiles.map((profile) => profile.id));
++    if (migrated ||
++        container.read(patchClashConfigProvider).mode != config.patchClashConfig.mode ||
++        container.read(currentProfileIdProvider) != config.currentProfileId) {
++      await preferences.saveConfig(container.read(configProvider));
++    }
+     await AppLocalizations.load(
+       getLocaleForString(config.appSettingProps.locale) ??
+           WidgetsBinding.instance.platformDispatcher.locale,
+diff --git a/lib/providers/config.dart b/lib/providers/config.dart
+index 457bc23..1719341 100644
+--- a/lib/providers/config.dart
++++ b/lib/providers/config.dart
+@@ -207,6 +207,54 @@ void writeConfig(Ref ref, Config config) {
+   ref.read(excludeSSIDsProvider.notifier).value = config.excludeSSIDs;
+ }
+ 
++typedef PortalLegacyFormats = ({
++  bool network,
++  SimplePortalFormat? simple,
++});
++
++/// One-time migration for installations that predate independent mode slots.
++/// A saved document must prove its format before it is chosen; the old checkmark
++/// only determines which subscription is inspected first, not which core to use.
++Future<bool> migrateLegacyPortalSlots(
++  ProviderContainer container,
++  List<Profile> profiles,
++  Future<PortalLegacyFormats> Function(Profile) inspect,
++) async {
++  final slots = container.read(portalProfileSlotsProvider);
++  if (slots.networkProfileId != null || slots.simpleProfileId != null) {
++    return false;
++  }
++  final legacyId = container.read(currentProfileIdProvider);
++  final ordered = <Profile>[
++    ?profiles.where((p) => p.id == legacyId).firstOrNull,
++    ...profiles.where((p) => p.id != legacyId),
++  ];
++  var changed = false;
++  for (final profile in ordered) {
++    PortalLegacyFormats formats;
++    try {
++      formats = await inspect(profile);
++    } catch (_) {
++      continue;
++    }
++    final current = container.read(portalProfileSlotsProvider);
++    if (current.networkProfileId == null && formats.network) {
++      container.read(portalProfileSlotsProvider.notifier).selectNetwork(profile.id);
++      changed = true;
++    }
++    if (current.simpleProfileId == null && formats.simple != null) {
++      container.read(portalProfileSlotsProvider.notifier).selectSimple(
++        profile.id,
++        formats.simple!,
++      );
++      changed = true;
++    }
++    final next = container.read(portalProfileSlotsProvider);
++    if (next.networkProfileId != null && next.simpleProfileId != null) break;
++  }
++  return changed;
++}
++
+ /// Reconcile the saved mode only after profile rows have loaded from the database.
+ /// Never replace a missing slot with the first unrelated subscription.
+ void reconcilePortalMode(ProviderContainer container, Iterable<int> profileIds) {
+diff --git a/test/providers/config_test.dart b/test/providers/config_test.dart
+index fffe456..fa6e5eb 100644
+--- a/test/providers/config_test.dart
++++ b/test/providers/config_test.dart
+@@ -213,6 +213,23 @@ void main() {
+   });
+ 
+   group('boot mode reconciliation', () {
++    test('legacy selected profile migrates to a compatible remaining subscription', () async {
++      final profiles = [
++        Profile.normal(url: 'https://example.invalid/old').copyWith(id: 11),
++        Profile.normal(url: 'https://example.invalid/simple').copyWith(id: 22),
++      ];
++      container.read(currentProfileIdProvider.notifier).value = 11;
++      await migrateLegacyPortalSlots(container, profiles, (profile) async => (
++        network: false,
++        simple: profile.id == 22 ? SimplePortalFormat.xray : null,
++      ));
++      reconcilePortalMode(container, profiles.map((profile) => profile.id));
++      expect(container.read(portalProfileSlotsProvider).simpleProfileId, 22);
++      expect(container.read(portalProfileSlotsProvider).networkProfileId, isNull);
++      expect(container.read(patchClashConfigProvider).mode, Mode.global);
++      expect(container.read(currentProfileIdProvider), 22);
++    });
++
+     test('a surviving Simple slot replaces a stale saved Network mode and legacy ID', () {
+       container.read(currentProfileIdProvider.notifier).value = 11;
+       container.read(portalProfileSlotsProvider.notifier).restore((

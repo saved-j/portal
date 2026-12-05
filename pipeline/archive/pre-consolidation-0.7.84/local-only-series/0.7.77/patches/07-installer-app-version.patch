@@ -1,0 +1,13 @@
+diff --git a/setup.dart b/setup.dart
+index 9950e364..8baf2818 100755
+--- a/setup.dart
++++ b/setup.dart
+@@ -794,7 +794,7 @@ Future<void> _packageWindows(
+         p.join(build.rootDir, 'windows', 'packaging', 'exe', 'inno_setup.iss'),
+       ).readAsStringSync(),
+       config: config,
+-      version: build.version,
++      version: build.appVersion,
+       arch: build.arch,
+       sourceDir: bundle,
+       outputDir: build.distPath,

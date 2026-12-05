@@ -1,0 +1,78 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 9eefa2bf..ff024835 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -30,9 +30,6 @@ import 'package:flutter/services.dart';
+ 
+ const heroMaxWidth = 520.0;
+ 
+-/// The controls keep the width they have on a phone; the list takes the rest.
+-const _wideControlsWidth = 420.0;
+-
+ const _gap = 12.0;
+ 
+ /// The hero home page: the service's logo and name over the plan, the
+@@ -316,33 +313,23 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+             ) >
+             1;
+         if (wide) {
+-          // Bounded sibling scroll views: the server list cannot carry the controls away.
++          // One working screen, not a split: the connection controls stay fixed,
++          // the server list (with its filter strip) scrolls below them and both
++          // take the full width instead of spawning a second column.
+           return Padding(
+             padding: padding,
+             child: Column(
++              crossAxisAlignment: CrossAxisAlignment.stretch,
+               children: [
+                 header,
+                 const SizedBox(height: 8),
++                controls,
++                const SizedBox(height: 4),
+                 Expanded(
+-                  child: Row(
+-                    crossAxisAlignment: CrossAxisAlignment.start,
+-                    children: [
+-                      SizedBox(
+-                        width: _wideControlsWidth,
+-                        child: SingleChildScrollView(
+-                          physics: physics,
+-                          child: controls,
+-                        ),
+-                      ),
+-                      const SizedBox(width: 20),
+-                      Expanded(
+-                        child: SingleChildScrollView(
+-                          controller: heroScroll,
+-                          physics: physics,
+-                          child: servers,
+-                        ),
+-                      ),
+-                    ],
++                  child: SingleChildScrollView(
++                    controller: heroScroll,
++                    physics: physics,
++                    child: servers,
+                   ),
+                 ),
+               ],
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 4b693963..077fd717 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -165,9 +165,14 @@ void main() {
+     container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
+     await tester.pump();
+     final control = find.byType(PortalPlanCard);
++    final mode = tester.getRect(find.byType(PortalModeSwitch));
++    final list = tester.getRect(find.byType(PortalServerList));
++    expect(list.top, greaterThanOrEqualTo(mode.bottom));
++    expect(list.width, greaterThan(1100));
++    expect(list.left, closeTo(mode.left, 1));
+     final before = tester.getTopLeft(control);
+     final listBefore = tester.getTopLeft(find.byType(PortalServerList));
+-    await tester.dragFrom(const Offset(1000, 400), const Offset(0, -420));
++    await tester.dragFrom(Offset(list.center.dx, list.top + 80), const Offset(0, -420));
+     await tester.pump(const Duration(milliseconds: 300));
+     expect(
+       tester.getTopLeft(control),

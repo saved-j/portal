@@ -1,0 +1,139 @@
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index de2c3d1..0db1afd 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -1,5 +1,34 @@
+ part of '../action.dart';
+ 
++class _DuplicateSubscriptionException implements Exception {
++  final String message;
++  const _DuplicateSubscriptionException(this.message);
++
++  @override
++  String toString() => message;
++}
++
++/// Ignore presentation-only URL differences while preserving the query and path.
++({
++  String scheme,
++  String host,
++  int port,
++  String userInfo,
++  String path,
++  String query,
++})
++_subscriptionUrlKey(String value) {
++  final uri = Uri.parse(value.trim()).normalizePath();
++  return (
++    scheme: uri.scheme.toLowerCase(),
++    host: uri.host.toLowerCase(),
++    port: uri.port,
++    userInfo: uri.userInfo,
++    path: uri.path.isEmpty ? '/' : uri.path,
++    query: uri.query,
++  );
++}
++
+ @Riverpod(keepAlive: true)
+ class ProfilesAction extends _$ProfilesAction {
+   CoreController get _core => ref.read(coreHandlerProvider);
+@@ -620,10 +649,22 @@ class ProfilesAction extends _$ProfilesAction {
+     String ageSecretKey = '',
+     bool sendDeviceHeaders = true,
+   }) async {
+-    _showProfiles();
+-    final profile = await globalState.loadingRun(
+-      tag: LoadingTag.profiles,
+-      () => link.isShareLink
++    final profile = await globalState.loadingRun(tag: LoadingTag.profiles, () {
++      if (!link.isShareLink &&
++          ref
++              .read(profilesProvider)
++              .any(
++                (existing) =>
++                    existing.type == ProfileType.url &&
++                    _subscriptionUrlKey(existing.url) ==
++                        _subscriptionUrlKey(link),
++              )) {
++        throw _DuplicateSubscriptionException(
++          currentAppLocalizations.existsTip(currentAppLocalizations.link),
++        );
++      }
++      _showProfiles();
++      return link.isShareLink
+           ? _fromShareLinks(Profile.normal(label: label), [link])
+           : _withAgeSecretKey(
+               Profile.normal(
+@@ -632,9 +673,8 @@ class ProfilesAction extends _$ProfilesAction {
+                 sendDeviceHeaders: sendDeviceHeaders,
+               ).copyWith(ageSecretKey: ageSecretKey),
+               download,
+-            ),
+-      title: currentAppLocalizations.addProfile,
+-    );
++            );
++    }, title: currentAppLocalizations.addProfile);
+     if (profile != null) {
+       putProfile(profile);
+       noticeDeviceHeaders(profile, manual: true);
+diff --git a/lib/views/profiles/add.dart b/lib/views/profiles/add.dart
+index 6f5de84..7c79237 100644
+--- a/lib/views/profiles/add.dart
++++ b/lib/views/profiles/add.dart
+@@ -156,7 +156,11 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
+       }
+       await ref.read(profilesActionProvider.notifier).addProfileFromWireGuardText(value);
+     } else {
+-      await ref.read(profilesActionProvider.notifier).addProfileFromLink(value);
++      final profile = await ref.read(profilesActionProvider.notifier).addProfileFromLink(value);
++      if (profile == null) {
++        if (mounted) setState(() => _busy = false);
++        return;
++      }
+     }
+     if (!mounted) return;
+     if (widget.onDone != null) {
+diff --git a/test/providers/profiles_action_test.dart b/test/providers/profiles_action_test.dart
+index 893664c..d70854e 100644
+--- a/test/providers/profiles_action_test.dart
++++ b/test/providers/profiles_action_test.dart
+@@ -127,6 +127,39 @@ void main() {
+     return [for (final proxy in config['proxies'] as List) proxy as Map];
+   }
+ 
++  testWidgets('rejects an existing subscription URL before downloading', (
++    tester,
++  ) async {
++    const url = 'https://sub.example.com/feed?variant=one';
++    final action = _ScriptedProfilesAction([]);
++    container.dispose();
++    container = ProviderContainer(
++      overrides: [
++        profilesProvider.overrideWith(
++          () => TestProfiles([Profile.normal(url: url, label: 'First')]),
++        ),
++        profilesActionProvider.overrideWith(() => action),
++      ],
++    );
++    globalState.container = container;
++    await pumpHost(tester);
++
++    final result = await container
++        .read(profilesActionProvider.notifier)
++        .addProfileFromLink(
++          ' HTTPS://SUB.EXAMPLE.COM/feed?variant=one#fragment ',
++          label: 'Second',
++        );
++    await tester.pump(const Duration(seconds: 1));
++    await tester.pumpAndSettle();
++
++    expect(result, isNull);
++    expect(action.downloads, 0);
++    expect(container.read(profilesProvider), hasLength(1));
++    expect(find.textContaining('already exists'), findsWidgets);
++    expect(find.textContaining('variant=one'), findsNothing);
++  });
++
+   group('addProfileFromLink with a share link', () {
+     test('saves a file profile named after the proxy it holds', () async {
+       const link = 'vless://id@hk.example.com:443#HK';

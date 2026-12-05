@@ -1,0 +1,641 @@
+diff --git a/lib/views/profiles/subscription_lights.dart b/lib/views/profiles/subscription_lights.dart
+index f598776..61644e8 100644
+--- a/lib/views/profiles/subscription_lights.dart
++++ b/lib/views/profiles/subscription_lights.dart
+@@ -7,7 +7,9 @@ import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/profile.dart';
+ import 'package:fl_clash/models/provider_headers.dart';
++import 'package:fl_clash/providers/config.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+ typedef SubscriptionHealth = ({FormatHealth mihomo, FormatHealth xray});
+@@ -34,8 +36,8 @@ Future<SubscriptionHealth> readSubscriptionHealth(Profile profile) async {
+   return (mihomo: engine, xray: child);
+ }
+ 
+-/// Saved format health; a green dot does not claim the tunnel is online.
+-class SubscriptionFormatsLights extends StatefulWidget {
++/// Saved format presence. A selected ring does not claim the tunnel is online.
++class SubscriptionFormatsLights extends ConsumerStatefulWidget {
+   const SubscriptionFormatsLights({
+     super.key,
+     required this.profile,
+@@ -45,11 +47,12 @@ class SubscriptionFormatsLights extends StatefulWidget {
+   final SubscriptionHealthReader readHealth;
+ 
+   @override
+-  State<SubscriptionFormatsLights> createState() =>
++  ConsumerState<SubscriptionFormatsLights> createState() =>
+       _SubscriptionFormatsLightsState();
+ }
+ 
+-class _SubscriptionFormatsLightsState extends State<SubscriptionFormatsLights> {
++class _SubscriptionFormatsLightsState
++    extends ConsumerState<SubscriptionFormatsLights> {
+   FormatHealth _mihomo = const FormatHealth(0, FormatProblem.missing);
+   FormatHealth _xray = const FormatHealth(0, FormatProblem.missing);
+   bool _loaded = false;
+@@ -167,11 +170,21 @@ class _SubscriptionFormatsLightsState extends State<SubscriptionFormatsLights> {
+     );
+   }
+ 
++  bool _present(FormatHealth health, FormatKind kind) {
++    final verdict = formatLaunchLedger.verdict(
++      widget.profile.id,
++      widget.profile.lastUpdateDate,
++      kind,
++    );
++    return _loaded && (health.usable || verdict == LaunchVerdict.accepted);
++  }
++
+   Widget _statusRow(
+     String label,
+     FormatHealth health,
+     String key,
+     FormatKind kind,
++    bool selected,
+   ) {
+     final theme = Theme.of(context);
+     final verdict = formatLaunchLedger.verdict(
+@@ -182,32 +195,50 @@ class _SubscriptionFormatsLightsState extends State<SubscriptionFormatsLights> {
+     return Row(
+       mainAxisSize: MainAxisSize.min,
+       children: [
+-        _Light(
+-          on: _loaded && formatReady(health, verdict),
+-          failed:
+-              _loaded &&
+-              (verdict == LaunchVerdict.failed ||
+-                  (health.problem != null &&
+-                      health.problem != FormatProblem.missing)),
+-          color: theme.colorScheme.onSurfaceVariant,
++        InkWell(
++          key: Key('format-select-${kind.name}'),
++          onTap: formatReady(health, verdict)
++              ? () {
++                  final slots = ref.read(portalProfileSlotsProvider.notifier);
++                  if (kind == FormatKind.mihomo) {
++                    slots.selectNetwork(widget.profile.id);
++                  } else {
++                    slots.selectSimple(
++                      widget.profile.id,
++                      SimplePortalFormat.xray,
++                    );
++                  }
++                }
++              : null,
++          borderRadius: BorderRadius.circular(8),
++          child: Padding(
++            padding: const EdgeInsets.symmetric(vertical: 5),
++            child: Row(
++              mainAxisSize: MainAxisSize.min,
++              children: [
++                _Light(
++                  selected: selected,
++                  failed: verdict == LaunchVerdict.failed,
++                  color: theme.colorScheme.onSurfaceVariant,
++                ),
++                const SizedBox(width: 6),
++                Text(label, style: theme.textTheme.labelSmall),
++              ],
++            ),
++          ),
+         ),
+-        const SizedBox(width: 6),
+-        Text(label, style: theme.textTheme.labelSmall),
+         const SizedBox(width: 4),
+         IconButton(
+           key: Key(key),
+           tooltip: context.appLocalizations.details(label),
+-          // ListTile caps a trailing widget at 56 dp. Keep both rows inside it;
+-          // the default 48 dp touch target would clip the second format.
++          // ListTile caps a trailing widget at 56 dp. Keep both rows inside it.
+           constraints: const BoxConstraints.tightFor(width: 30, height: 24),
+           style: IconButton.styleFrom(
+             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+           ),
+           padding: EdgeInsets.zero,
+           icon: const GlyphIcon(AppGlyphs.info, size: 16),
+-          onPressed: _loaded
+-              ? () => unawaited(_showDetails(label, health, kind))
+-              : null,
++          onPressed: () => unawaited(_showDetails(label, health, kind)),
+         ),
+       ],
+     );
+@@ -216,36 +247,51 @@ class _SubscriptionFormatsLightsState extends State<SubscriptionFormatsLights> {
+   @override
+   Widget build(BuildContext context) {
+     if (widget.profile.type != ProfileType.url) return const SizedBox.shrink();
++    final slots = ref.watch(portalProfileSlotsProvider);
++    final hasMihomo = _present(_mihomo, FormatKind.mihomo);
++    final hasXray = _present(_xray, FormatKind.xray);
++    if (!hasMihomo && !hasXray) return const SizedBox.shrink();
+     return Column(
+       mainAxisSize: MainAxisSize.min,
+       crossAxisAlignment: CrossAxisAlignment.start,
+       children: [
+-        _statusRow('Mihomo', _mihomo, 'format-info-mihomo', FormatKind.mihomo),
+-        _statusRow('X-Ray', _xray, 'format-info-xray', FormatKind.xray),
++        if (hasMihomo)
++          _statusRow(
++            'Mihomo',
++            _mihomo,
++            'format-info-mihomo',
++            FormatKind.mihomo,
++            slots.networkProfileId == widget.profile.id,
++          ),
++        if (hasXray)
++          _statusRow(
++            'X-Ray',
++            _xray,
++            'format-info-xray',
++            FormatKind.xray,
++            slots.simpleProfileId == widget.profile.id &&
++                slots.simpleProfileFormat == SimplePortalFormat.xray,
++          ),
+       ],
+     );
+   }
+ }
+ 
+ class _Light extends StatelessWidget {
+-  const _Light({required this.on, required this.failed, required this.color});
+-  final bool on;
++  const _Light({
++    required this.selected,
++    required this.failed,
++    required this.color,
++  });
++  final bool selected;
+   final bool failed;
+   final Color color;
+-  static const _live = Color(0xFF00F5A0);
+-  static const _liveLight = Color(0xFF0E9F6E);
++  static const _selected = Color(0xFF00CFA8);
+   static const _rejected = Color(0xFFE06464);
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final active = Theme.of(context).brightness == Brightness.dark
+-        ? _live
+-        : _liveLight;
+-    final shade = on
+-        ? active
+-        : failed
+-        ? _rejected
+-        : color.withValues(alpha: 0.25);
++    final shade = failed ? _rejected : color.withValues(alpha: 0.55);
+     return Container(
+       width: 12,
+       height: 12,
+@@ -253,11 +299,8 @@ class _Light extends StatelessWidget {
+         shape: BoxShape.circle,
+         color: shade,
+         border: Border.all(
+-          color: on
+-              ? active
+-              : failed
+-              ? _rejected
+-              : color.withValues(alpha: 0.55),
++          color: selected ? _selected : shade,
++          width: selected ? 2 : 1,
+         ),
+       ),
+     );
+diff --git a/test/views/subscription_lights_test.dart b/test/views/subscription_lights_test.dart
+index 15f8661..a179fea 100644
+--- a/test/views/subscription_lights_test.dart
++++ b/test/views/subscription_lights_test.dart
+@@ -2,8 +2,11 @@ import 'dart:convert';
+ import 'dart:io';
+ 
+ import 'package:fl_clash/core/subscription_health.dart';
++import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/views/profiles/subscription_lights.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+@@ -54,11 +57,59 @@ void main() {
+   );
+ 
+   testWidgets(
+-    'cached nodes without rules are not called a missing Mihomo profile',
++    'X-Ray-only indicator chooses its Simple slot without changing the active profile',
++    (tester) async {
++      final container = ProviderContainer();
++      addTearDown(container.dispose);
++      container.listen(currentProfileIdProvider, (_, _) {});
++      container.read(currentProfileIdProvider.notifier).value = 11;
++      container.read(portalProfileSlotsProvider.notifier).restore((
++        networkProfileId: 11,
++        simpleProfileId: 11,
++        simpleProfileFormat: SimplePortalFormat.xray,
++      ));
++      final profile = Profile.normal(
++        url: 'https://example.invalid/subscription/22',
++      ).copyWith(id: 22);
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: TestApp(
++            child: Scaffold(
++              body: SubscriptionFormatsLights(
++                profile: profile,
++                readHealth: (_) async => (
++                  mihomo: const FormatHealth(0, FormatProblem.missing),
++                  xray: const FormatHealth(3, null),
++                ),
++              ),
++            ),
++          ),
++        ),
++      );
++      await tester.pump();
++      expect(find.text('Mihomo'), findsNothing);
++      expect(find.text('X-Ray'), findsOneWidget);
++      await tester.tap(find.byKey(const Key('format-select-xray')));
++      await tester.pump();
++      expect(container.read(portalProfileSlotsProvider), (
++        networkProfileId: 11,
++        simpleProfileId: 22,
++        simpleProfileFormat: SimplePortalFormat.xray,
++      ));
++      expect(container.read(currentProfileIdProvider), 11);
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump();
++    },
++  );
++
++  testWidgets(
++    'a profile without Mihomo rules only offers its usable X-Ray format',
+     (tester) async {
+       final profile = Profile.normal(url: 'https://example.invalid/secret');
+       await tester.pumpWidget(
+         TestApp(
++          wrapInProviderScope: true,
+           child: Scaffold(
+             body: SubscriptionFormatsLights(
+               profile: profile,
+@@ -71,13 +122,8 @@ void main() {
+         ),
+       );
+       await tester.pump();
+-      await tester.tap(find.byKey(const Key('format-info-mihomo')));
+-      await tester.pump(const Duration(milliseconds: 200));
+-      expect(find.textContaining('16'), findsOneWidget);
+-      expect(find.textContaining('no Mihomo profile'), findsNothing);
+-      expect(find.textContaining('routing rules'), findsOneWidget);
+-      await tester.tap(find.text('Confirm'));
+-      await tester.pump(const Duration(milliseconds: 200));
++      expect(find.text('Mihomo'), findsNothing);
++      expect(find.byKey(const Key('format-info-mihomo')), findsNothing);
+       formatLaunchLedger.note(
+         profile.id,
+         profile.lastUpdateDate,
+@@ -90,90 +136,131 @@ void main() {
+       expect(find.textContaining('core could not start'), findsOneWidget);
+       expect(find.textContaining('example.invalid'), findsNothing);
+       await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump();
+     },
+   );
+ 
+   testWidgets(
+-    'both format rows fit the phone ListTile trailing slot',
++    'a dual-format subscription can occupy both slots independently',
+     (tester) async {
+-      final profile = Profile.normal(url: 'https://example.invalid/secret');
+-      addTearDown(() => tester.binding.setSurfaceSize(null));
+-      for (final width in [411.0, 458.0]) {
+-        await tester.binding.setSurfaceSize(Size(width, 900));
+-        await tester.pumpWidget(
+-          TestApp(
++      final container = ProviderContainer();
++      addTearDown(container.dispose);
++      container.listen(currentProfileIdProvider, (_, _) {});
++      container.read(currentProfileIdProvider.notifier).value = 11;
++      container.read(portalProfileSlotsProvider.notifier).restore((
++        networkProfileId: 11,
++        simpleProfileId: 22,
++        simpleProfileFormat: SimplePortalFormat.xray,
++      ));
++      final profile = Profile.normal(
++        url: 'https://example.invalid/subscription/33',
++      ).copyWith(id: 33);
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: TestApp(
+             child: Scaffold(
+-              body: ListTile(
+-                title: const Text('Subscription'),
+-                trailing: SubscriptionFormatsLights(
+-                  profile: profile,
+-                  readHealth: (_) async => (
+-                    mihomo: const FormatHealth(16, null),
+-                    xray: const FormatHealth(17, null),
+-                  ),
++              body: SubscriptionFormatsLights(
++                profile: profile,
++                readHealth: (_) async => (
++                  mihomo: const FormatHealth(4, null),
++                  xray: const FormatHealth(3, null),
+                 ),
+               ),
+             ),
+           ),
+-        );
+-        await tester.pump();
+-        expect(tester.takeException(), isNull, reason: 'width=$width');
+-        final mihomo = tester.getRect(find.text('Mihomo'));
+-        final xray = tester.getRect(find.text('X-Ray'));
+-        final tile = tester.getRect(find.byType(ListTile));
+-        expect(xray.top, greaterThanOrEqualTo(mihomo.bottom), reason: 'width=$width');
+-        expect(xray.bottom, lessThanOrEqualTo(tile.bottom), reason: 'width=$width');
+-        expect(find.byKey(const Key('format-info-mihomo')), findsOneWidget);
+-        expect(find.byKey(const Key('format-info-xray')), findsOneWidget);
+-      }
++        ),
++      );
++      await tester.pump();
++      expect(find.byKey(const Key('format-select-mihomo')), findsOneWidget);
++      expect(find.byKey(const Key('format-select-xray')), findsOneWidget);
++      await tester.tap(find.byKey(const Key('format-select-mihomo')));
++      await tester.pump();
++      expect(container.read(portalProfileSlotsProvider).networkProfileId, 33);
++      expect(container.read(portalProfileSlotsProvider).simpleProfileId, 22);
++      await tester.tap(find.byKey(const Key('format-select-xray')));
++      await tester.pump();
++      expect(container.read(portalProfileSlotsProvider), (
++        networkProfileId: 33,
++        simpleProfileId: 33,
++        simpleProfileFormat: SimplePortalFormat.xray,
++      ));
++      expect(container.read(currentProfileIdProvider), 11);
+       await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump();
+     },
+   );
+ 
+-  testWidgets(
+-    'placeholder formats are two labelled rows with actionable details',
+-    (tester) async {
+-      final profile = Profile.normal(url: 'https://example.invalid/secret');
++  testWidgets('both format rows fit the phone ListTile trailing slot', (
++    tester,
++  ) async {
++    final profile = Profile.normal(url: 'https://example.invalid/secret');
++    addTearDown(() => tester.binding.setSurfaceSize(null));
++    for (final width in [411.0, 458.0]) {
++      await tester.binding.setSurfaceSize(Size(width, 900));
+       await tester.pumpWidget(
+         TestApp(
++          wrapInProviderScope: true,
+           child: Scaffold(
+-            body: SubscriptionFormatsLights(
+-              profile: profile,
+-              readHealth: (_) async => (
+-                mihomo: mihomoHealth(stubYaml),
+-                xray: xrayHealth(base64Encode(utf8.encode(stubLink))),
++            body: ListTile(
++              title: const Text('Subscription'),
++              trailing: SubscriptionFormatsLights(
++                profile: profile,
++                readHealth: (_) async => (
++                  mihomo: const FormatHealth(16, null),
++                  xray: const FormatHealth(17, null),
++                ),
+               ),
+             ),
+           ),
+         ),
+       );
+       await tester.pump();
+-      expect(find.text('Mihomo'), findsOneWidget);
+-      expect(find.text('X-Ray'), findsOneWidget);
+-      final m = find.byKey(const Key('format-info-mihomo'));
+-      final x = find.byKey(const Key('format-info-xray'));
+-      expect(m, findsOneWidget);
+-      expect(x, findsOneWidget);
+-      expect(tester.getTopLeft(x).dy, greaterThan(tester.getTopLeft(m).dy));
+-      await tester.tap(m);
+-      await tester.pump(const Duration(milliseconds: 200));
+-      expect(find.textContaining('Configured servers: 0'), findsNothing);
+-      expect(find.textContaining('no Mihomo profile'), findsNothing);
+-      expect(find.textContaining('App not supported'), findsOneWidget);
++      expect(tester.takeException(), isNull, reason: 'width=$width');
++      final mihomo = tester.getRect(find.text('Mihomo'));
++      final xray = tester.getRect(find.text('X-Ray'));
++      final tile = tester.getRect(find.byType(ListTile));
+       expect(
+-        find.textContaining('example.invalid'),
+-        findsNothing,
+-        reason: 'Subscription credentials must never appear in diagnostics.',
++        xray.top,
++        greaterThanOrEqualTo(mihomo.bottom),
++        reason: 'width=$width',
+       );
+-      await tester.tap(find.text('Confirm'));
+-      await tester.pump(const Duration(milliseconds: 200));
+-      await tester.tap(x);
+-      await tester.pump(const Duration(milliseconds: 200));
+-      expect(find.textContaining('Configured servers: 0'), findsNothing);
+-      expect(find.textContaining('no X-Ray profile'), findsNothing);
+-      expect(find.textContaining('App not supported'), findsOneWidget);
+-      expect(find.textContaining('example.invalid'), findsNothing);
+-      await tester.pumpWidget(const SizedBox.shrink());
+-    },
+-  );
++      expect(
++        xray.bottom,
++        lessThanOrEqualTo(tile.bottom),
++        reason: 'width=$width',
++      );
++      expect(find.byKey(const Key('format-info-mihomo')), findsOneWidget);
++      expect(find.byKey(const Key('format-info-xray')), findsOneWidget);
++    }
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
++  testWidgets('placeholder formats are not offered as selectable indicators', (
++    tester,
++  ) async {
++    final profile = Profile.normal(url: 'https://example.invalid/secret');
++    await tester.pumpWidget(
++      TestApp(
++        wrapInProviderScope: true,
++        child: Scaffold(
++          body: SubscriptionFormatsLights(
++            profile: profile,
++            readHealth: (_) async => (
++              mihomo: mihomoHealth(stubYaml),
++              xray: xrayHealth(base64Encode(utf8.encode(stubLink))),
++            ),
++          ),
++        ),
++      ),
++    );
++    await tester.pump();
++    expect(find.text('Mihomo'), findsNothing);
++    expect(find.text('X-Ray'), findsNothing);
++    expect(find.byKey(const Key('format-select-mihomo')), findsNothing);
++    expect(find.byKey(const Key('format-select-xray')), findsNothing);
++    expect(find.textContaining('example.invalid'), findsNothing);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump();
++  });
+ }
+diff --git a/test/views/dashboard/profile_switch_rows_test.dart b/test/views/dashboard/profile_switch_rows_test.dart
+index 5e79b26..c340daf 100644
+--- a/test/views/dashboard/profile_switch_rows_test.dart
++++ b/test/views/dashboard/profile_switch_rows_test.dart
+@@ -1,8 +1,11 @@
++import 'package:fl_clash/core/subscription_health.dart';
++import 'package:fl_clash/core/xray_subscription.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:fl_clash/views/profiles/subscription_lights.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
+@@ -53,10 +56,10 @@ void main() {
+           .update((state) => state.copyWith(mode: Mode.rule));
+       container.listen(groupsProvider, (_, _) {});
+       container.read(groupsProvider.notifier).value = [
+-        Group(
++        const Group(
+           type: GroupType.Selector,
+           name: 'PORTAL',
+-          all: const [Proxy(name: 'Previous engine server', type: 'vless')],
++          all: [Proxy(name: 'Previous engine server', type: 'vless')],
+         ),
+       ];
+       container.read(runTimeProvider.notifier).value = 1;
+@@ -121,10 +124,10 @@ void main() {
+           .update((state) => state.copyWith(mode: Mode.rule));
+       container.listen(groupsProvider, (_, _) {});
+       container.read(groupsProvider.notifier).value = [
+-        Group(
++        const Group(
+           type: GroupType.Selector,
+           name: 'PORTAL',
+-          all: const [Proxy(name: 'Previous engine server', type: 'vless')],
++          all: [Proxy(name: 'Previous engine server', type: 'vless')],
+         ),
+       ];
+       container.read(runTimeProvider.notifier).value = 1;
+@@ -157,4 +160,104 @@ void main() {
+       await tester.pump(const Duration(milliseconds: 350));
+     },
+   );
++
++  testWidgets(
++    'selecting X-Ray from another subscription shows only its servers on mode entry',
++    (tester) async {
++      const chosenServer = XrayServerConfig(
++        name: 'Chosen X-Ray server',
++        protocol: 'vless',
++        address: 'chosen.example.invalid',
++        port: 443,
++        config: <String, dynamic>{},
++      );
++      final container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(
++            () => TestProfiles([_profile(1), _profile(2)]),
++          ),
++          engineFormatStatusProvider.overrideWith(
++            (ref) async => (
++              status: ref.watch(currentProfileIdProvider) == 1
++                  ? EngineFormatStatus.ok
++                  : EngineFormatStatus.empty,
++              reason: '',
++            ),
++          ),
++          xrayServersProvider.overrideWith(
++            (ref) async => ref.watch(currentProfileIdProvider) == 2
++                ? const [chosenServer]
++                : const <XrayServerConfig>[],
++          ),
++          profilePortalRowsProvider.overrideWith((ref) async => const []),
++          profilePortalGroupsProvider.overrideWith((ref) async => const []),
++          portalNoteIndexProvider.overrideWith(
++            (ref) async => const PortalNoteIndex.empty(),
++          ),
++          viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
++        ],
++      );
++      addTearDown(container.dispose);
++      globalState.container = container;
++      container.listen(currentProfileIdProvider, (_, _) {});
++      container.listen(groupsProvider, (_, _) {});
++      container.read(currentProfileIdProvider.notifier).value = 1;
++      container.read(portalProfileSlotsProvider.notifier).restore((
++        networkProfileId: 1,
++        simpleProfileId: 1,
++        simpleProfileFormat: SimplePortalFormat.xray,
++      ));
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((state) => state.copyWith(mode: Mode.rule));
++      container.read(groupsProvider.notifier).value = [
++        const Group(
++          type: GroupType.Selector,
++          name: 'PORTAL',
++          all: [Proxy(name: 'Previous engine server', type: 'vless')],
++        ),
++      ];
++      container.read(runTimeProvider.notifier).value = 1;
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: TestApp(
++            locale: const Locale('en'),
++            child: Scaffold(
++              body: Column(
++                children: [
++                  SubscriptionFormatsLights(
++                    profile: _profile(2),
++                    readHealth: (_) async => (
++                      mihomo: const FormatHealth(0, FormatProblem.missing),
++                      xray: const FormatHealth(1, null),
++                    ),
++                  ),
++                  const Expanded(
++                    child: PortalServerList(showFilterStrip: false),
++                  ),
++                ],
++              ),
++            ),
++          ),
++        ),
++      );
++      await tester.pump(const Duration(milliseconds: 350));
++      expect(find.text('Previous engine server'), findsOneWidget);
++      await tester.tap(find.byKey(const Key('format-select-xray')));
++      await tester.pump();
++      expect(container.read(currentProfileIdProvider), 1);
++      expect(find.text('Previous engine server'), findsOneWidget);
++
++      container.read(runTimeProvider.notifier).value = null;
++      container.read(groupsProvider.notifier).value = const [];
++      container.read(setupActionProvider.notifier).changeMode(Mode.global);
++      await tester.pump(const Duration(milliseconds: 350));
++      expect(container.read(currentProfileIdProvider), 2);
++      expect(find.text('Chosen X-Ray server'), findsOneWidget);
++      expect(find.text('Previous engine server'), findsNothing);
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 350));
++    },
++  );
+ }

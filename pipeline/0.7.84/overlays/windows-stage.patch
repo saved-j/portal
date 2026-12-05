@@ -1,0 +1,85 @@
+diff --git a/core/config.go b/core/config.go
+index 6829ece89bb3a6173e5aef798bdda7ad6b5f5e48..11368b05eecc72be0d3887a0d6944ac229fbfaee 100644
+--- a/core/config.go
++++ b/core/config.go
+@@ -289,12 +289,36 @@ func applyConfig(params *SetupParams) error {
+ 	currentConfig = cfg
+ 	delayProfileID.Store(params.ProfileID)
+ 	delayHistoryScope.Store(&params.HistoryScope)
++
++	// Two-phase TUN start on Windows. mihomo installs its auto-detect
++	// interface finder only when the TUN listener opens (sing_tun.New), in the
++	// same apply that also starts the DNS resolvers and provider loads, so the
++	// earliest DNS/ping dials fire before the interface monitor has learned the
++	// physical NIC: FindInterfaceName then answers the tun/<invalid>, the dial
++	// goes out unbound and is captured by the metric-0 auto-route, surfacing as
++	// "reject loopback connection" / "dns resolve failed". Prizrak-Box avoids
++	// this by keeping tun off on the first load and enabling it on a later
++	// pass; reproduce that here. The first apply below warms the resolvers and
++	// providers with TUN off, then the second pass opens the TUN once the
++	// monitor is warm. A config whose TUN is already listening must not flap it,
++	// and non-Windows keeps the original single-pass behaviour.
++	tunWarmup := runtime.GOOS == "windows" && cfg.General.Tun.Enable && !tunListening()
++	if tunWarmup {
++		cfg.General.Tun.Enable = false
++	}
++
+ 	hub.ApplyConfig(mihomoConfig(cfg))
+ 	afterApply(cfg)
+ 	patchSelectGroup(cfg.Proxies, params.SelectedMap)
+ 	holdPicks(cfg.Proxies, carried, params.SelectedMap)
+ 	bumpRouteEpoch()
+ 	updateListeners(cfg)
++
++	if tunWarmup {
++		cfg.General.Tun.Enable = true
++		updateListeners(cfg)
++	}
++
+ 	reconcileGeoUpdater()
+ 	scheduleLoadMemoryRelease()
+ 	return err
+diff --git a/core/third_party/prizrak-core/component/dialer/bind_windows.go b/core/third_party/prizrak-core/component/dialer/bind_windows.go
+index 98a076d049f5d1451d7abdbf1a3d6d18f4c12c1c..3bf3b98f17b84228614b71507b5d758d14ba8118 100644
+--- a/core/third_party/prizrak-core/component/dialer/bind_windows.go
++++ b/core/third_party/prizrak-core/component/dialer/bind_windows.go
+@@ -6,6 +6,7 @@ import (
+ 	"fmt"
+ 	"net"
+ 	"net/netip"
++	"strings"
+ 	"syscall"
+ 	"unsafe"
+ 
+@@ -97,5 +98,19 @@ func bindIfaceToListenConfig(ifaceName string, lc *net.ListenConfig, _, address
+ }
+ 
+ func ParseNetwork(network string, addr netip.Addr) string {
++	// Force a dedicated address-family socket: Windows ignores IP_UNICAST_IF
++	// on dual-stack sockets, so a bare udp/tcp/ip network must be pinned to its
++	// concrete family (4/6) before the bind, or the dial goes out unbound and is
++	// captured by the TUN's metric-0 route.
++	if !strings.HasSuffix(network, "4") && !strings.HasSuffix(network, "6") {
++		switch network {
++		case "udp", "tcp", "ip":
++			if addr.Unmap().Is4() {
++				return network + "4"
++			} else if addr.Unmap().Is6() {
++				return network + "6"
++			}
++		}
++	}
+ 	return network
+ }
+diff --git a/core/third_party/prizrak-core/component/dialer/dialer.go b/core/third_party/prizrak-core/component/dialer/dialer.go
+index 6a05c8bc1e5f6af0a185698a6233be1a9d310e52..5d6a21026345bcb705f763f5c53eeaafe03fc7bf 100644
+--- a/core/third_party/prizrak-core/component/dialer/dialer.go
++++ b/core/third_party/prizrak-core/component/dialer/dialer.go
+@@ -138,6 +138,7 @@ func listenConfig(network, address string, rAddrPort netip.AddrPort, opt option)
+ }
+ 
+ func dialContext(ctx context.Context, network string, destination netip.Addr, port string, opt option) (net.Conn, error) {
++	network = ParseNetwork(network, destination)
+ 	var address string
+ 	destination, port = resolver.LookupIP4P(destination, port)
+ 	address = net.JoinHostPort(destination.String(), port)

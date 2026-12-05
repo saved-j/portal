@@ -1,0 +1,866 @@
+diff --git a/lib/core/subscription_health.dart b/lib/core/subscription_health.dart
+index 213c778f..f5a76bd7 100644
+--- a/lib/core/subscription_health.dart
++++ b/lib/core/subscription_health.dart
+@@ -144,6 +144,24 @@ bool _xrayConfigReady(Map config) {
+   return real > 0;
+ }
+ 
++/// A Simple-mode engine document must contain WireGuard nodes only.
++FormatHealth wireGuardHealth(String? content) {
++  final health = mihomoHealth(content);
++  if (!health.usable) return health;
++  try {
++    final proxies = (loadYaml(content!) as Map)['proxies'] as List;
++    if (proxies.every((node) =>
++        node is Map &&
++        node['type'] == 'wireguard' &&
++        _filled(node['private-key']) &&
++        _filled(node['public-key']) &&
++        (_filled(node['ip']) || _filled(node['ipv6'])))) {
++      return health;
++    }
++  } catch (_) { /* invalid shape */ }
++  return const FormatHealth(0, FormatProblem.unsupported);
++}
++
+ FormatHealth xrayHealth(String? content) {
+   if (content == null || content.trim().isEmpty) {
+     return const FormatHealth(0, FormatProblem.missing);
+@@ -195,7 +213,7 @@ FormatHealth xrayHealth(String? content) {
+   }
+ }
+ 
+-enum FormatKind { mihomo, xray }
++enum FormatKind { mihomo, xray, wireguard }
+ 
+ enum LaunchVerdict { accepted, failed }
+ 
+diff --git a/lib/core/wireguard_import.dart b/lib/core/wireguard_import.dart
+new file mode 100644
+index 00000000..75863bf9
+--- /dev/null
++++ b/lib/core/wireguard_import.dart
+@@ -0,0 +1,258 @@
++import 'dart:convert';
++
++/// Converts a WireGuard/AmneziaWG client INI into the bundled core's proxy.
++/// Throws [FormatException] instead of silently dropping settings that affect the tunnel.
++Map<String, Object?> parseWireGuardConf(
++  String source, {
++  String name = 'WireGuard',
++}) {
++  final sections = <String, List<Map<String, String>>>{};
++  Map<String, String>? current;
++  for (final raw in source.replaceFirst('\uFEFF', '').split(RegExp(r'\r?\n'))) {
++    final line = raw.trim();
++    if (line.isEmpty || line.startsWith('#') || line.startsWith(';')) continue;
++    if (line.startsWith('[') && line.endsWith(']')) {
++      final section = line.substring(1, line.length - 1).trim().toLowerCase();
++      if (section != 'interface' && section != 'peer') {
++        throw FormatException('Unsupported WireGuard section: $section');
++      }
++      current = <String, String>{};
++      sections.putIfAbsent(section, () => []).add(current);
++      continue;
++    }
++    final split = line.indexOf('=');
++    if (current == null || split < 1)
++      throw const FormatException('Invalid WireGuard line');
++    final key = line.substring(0, split).trim().toLowerCase();
++    final value = line.substring(split + 1).trim();
++    if (key.isEmpty || value.isEmpty || current.containsKey(key)) {
++      throw FormatException('Invalid or duplicate WireGuard field: $key');
++    }
++    current[key] = value;
++  }
++  final interfaces = sections['interface'] ?? [];
++  final peers = sections['peer'] ?? [];
++  if (interfaces.length != 1 || peers.length != 1) {
++    throw const FormatException('One Interface and one Peer are required');
++  }
++  final iface = interfaces.single;
++  final peer = peers.single;
++  const interfaceFields = {
++    'privatekey',
++    'address',
++    'dns',
++    'mtu',
++    'listenport',
++    'jc',
++    'jmin',
++    'jmax',
++    's1',
++    's2',
++    's3',
++    's4',
++    'h1',
++    'h2',
++    'h3',
++    'h4',
++    'i1',
++    'i2',
++    'i3',
++    'i4',
++    'i5',
++    'j1',
++    'j2',
++    'itime',
++    'version',
++    'awgversion',
++    'headerprotectionkey',
++    'contentpaddingaddition',
++    'rekeyaftertime',
++    'rekeytimeout',
++    'rejectaftertime',
++    'keepalivetimeout',
++    'maxhandshakeattempts',
++    'randomtrailers',
++    'disablecookies',
++  };
++  const peerFields = {
++    'publickey',
++    'presharedkey',
++    'endpoint',
++    'allowedips',
++    'persistentkeepalive',
++  };
++  for (final key in iface.keys) {
++    if (!interfaceFields.contains(key))
++      throw FormatException('Unsupported Interface field: $key');
++  }
++  for (final key in peer.keys) {
++    if (!peerFields.contains(key))
++      throw FormatException('Unsupported Peer field: $key');
++  }
++  String required(Map<String, String> fields, String key) =>
++      fields[key] ?? (throw FormatException('Missing WireGuard field: $key'));
++  String key32(String value) {
++    try {
++      if (base64Decode(value).length == 32) return value;
++    } catch (_) {
++      /* invalid key */
++    }
++    throw const FormatException('Invalid WireGuard key');
++  }
++
++  int number(String value, String field, {int min = 0, int max = 2147483647}) {
++    final result = int.tryParse(value);
++    if (result == null || result < min || result > max) {
++      throw FormatException('Invalid WireGuard number: $field');
++    }
++    return result;
++  }
++
++  List<String> list(String value) =>
++      value.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
++  final endpoint = required(peer, 'endpoint');
++  final separator = endpoint.lastIndexOf(':');
++  if (separator < 1) throw const FormatException('Invalid WireGuard endpoint');
++  final host = endpoint.substring(0, separator);
++  final server = host.startsWith('[') && host.endsWith(']')
++      ? host.substring(1, host.length - 1)
++      : host;
++  if (server.isEmpty || server.contains(':') && !host.startsWith('[')) {
++    throw const FormatException('Invalid WireGuard endpoint');
++  }
++  final addresses = list(required(iface, 'address'));
++  if (addresses.isEmpty)
++    throw const FormatException('Missing WireGuard address');
++  final proxy = <String, Object?>{
++    'name': name,
++    'type': 'wireguard',
++    'server': server,
++    'port': number(
++      endpoint.substring(separator + 1),
++      'Endpoint',
++      min: 1,
++      max: 65535,
++    ),
++    'private-key': key32(required(iface, 'privatekey')),
++    'public-key': key32(required(peer, 'publickey')),
++    'allowed-ips': list(required(peer, 'allowedips')),
++    'udp': true,
++  };
++  if ((proxy['allowed-ips'] as List).isEmpty)
++    throw const FormatException('Missing AllowedIPs');
++  for (final address in addresses) {
++    if (address.contains(':')) {
++      if (proxy.containsKey('ipv6'))
++        throw const FormatException('Multiple IPv6 addresses are unsupported');
++      proxy['ipv6'] = address;
++    } else {
++      if (proxy.containsKey('ip'))
++        throw const FormatException('Multiple IPv4 addresses are unsupported');
++      proxy['ip'] = address;
++    }
++  }
++  if (iface['dns'] case final dns?) proxy['dns'] = list(dns);
++  if (iface['mtu'] case final mtu?) proxy['mtu'] = number(mtu, 'MTU', min: 1);
++  if (iface['listenport'] case final listenPort?) {
++    number(listenPort, 'ListenPort', min: 1, max: 65535);
++  }
++  if (peer['presharedkey'] case final psk?)
++    proxy['pre-shared-key'] = key32(psk);
++  if (peer['persistentkeepalive'] case final keepalive?) {
++    proxy['persistent-keepalive'] = number(
++      keepalive,
++      'PersistentKeepalive',
++      max: 65535,
++    );
++  }
++  const integers = {
++    'jc': 'jc',
++    'jmin': 'jmin',
++    'jmax': 'jmax',
++    's1': 's1',
++    's2': 's2',
++    's3': 's3',
++    's4': 's4',
++    'itime': 'itime',
++  };
++  const strings = {
++    'h1': 'h1',
++    'h2': 'h2',
++    'h3': 'h3',
++    'h4': 'h4',
++    'i1': 'i1',
++    'i2': 'i2',
++    'i3': 'i3',
++    'i4': 'i4',
++    'i5': 'i5',
++    'j1': 'j1',
++    'j2': 'j2',
++    'j3': 'j3',
++    'headerprotectionkey': 'header-protection-key',
++    'contentpaddingaddition': 'content-padding-addition',
++    'rekeyaftertime': 'rekey-after-time',
++    'rekeytimeout': 'rekey-timeout',
++    'rejectaftertime': 'reject-after-time',
++    'keepalivetimeout': 'keepalive-timeout',
++    'maxhandshakeattempts': 'max-handshake-attempts',
++  };
++  final awg = <String, Object?>{};
++  for (final entry in integers.entries) {
++    if (iface[entry.key] case final value?)
++      awg[entry.value] = number(value, entry.key);
++  }
++  for (final entry in strings.entries) {
++    if (iface[entry.key] case final value?) awg[entry.value] = value;
++  }
++  for (final entry in {
++    'randomtrailers': 'random-trailers',
++    'disablecookies': 'disable-cookies',
++  }.entries) {
++    if (iface[entry.key] case final value?) {
++      if (value != 'true' && value != 'false' && value != '0' && value != '1') {
++        throw FormatException('Invalid WireGuard boolean: ${entry.key}');
++      }
++      awg[entry.value] = value == 'true' || value == '1';
++    }
++  }
++  final version = iface['version'] ?? iface['awgversion'];
++  if (version != null) {
++    if (!const {'1', '1.5', '2', '3', '3.1'}.contains(version)) {
++      throw const FormatException('Unsupported AmneziaWG version');
++    }
++    // Prizrak selects the v3 implementation with integer 3; v3.1 flags remain separate.
++    awg['version'] = version.startsWith('3')
++        ? 3
++        : number(version.split('.').first, 'Version');
++  }
++  if (awg['version'] == 3 &&
++      (awg.containsKey('j1') ||
++          awg.containsKey('j2') ||
++          awg.containsKey('j3') ||
++          awg.containsKey('itime'))) {
++    throw const FormatException(
++      'Legacy AmneziaWG fields cannot be used with version 3',
++    );
++  }
++  if (awg.isNotEmpty) proxy['amnezia-wg-option'] = awg;
++  return proxy;
++}
++
++String wireGuardProfileYaml(String source, {String name = 'WireGuard'}) {
++  final nodeName = name.trim().isEmpty ||
++          const {'GLOBAL', 'DIRECT', 'REJECT', 'PASS'}.contains(name.toUpperCase())
++      ? 'WireGuard'
++      : name;
++  final proxy = parseWireGuardConf(source, name: nodeName);
++  return jsonEncode({
++    'proxies': [proxy],
++    'proxy-groups': [
++      {
++        'name': 'GLOBAL',
++        'type': 'select',
++        'proxies': [nodeName],
++      },
++    ],
++    'rules': ['MATCH,GLOBAL'],
++  });
++}
+diff --git a/lib/providers/action.dart b/lib/providers/action.dart
+index 22d01932..e0f6dab2 100644
+--- a/lib/providers/action.dart
++++ b/lib/providers/action.dart
+@@ -16,6 +16,7 @@ import 'package:dio/dio.dart' show Headers, RequestOptions, Response;
+ import 'package:fl_clash/core/subscription_formats.dart';
+ import 'package:fl_clash/core/update_backoff.dart';
+ import 'package:fl_clash/core/xray_subscription.dart';
++import 'package:fl_clash/core/wireguard_import.dart';
+ import 'package:fl_clash/database/database.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/features/proxy_chains/store.dart';
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index c81b9723..de2c3d1b 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -22,7 +22,9 @@ class ProfilesAction extends _$ProfilesAction {
+   Future<void> deleteProfile(int id) async {
+     final selected = ref.read(currentProfileIdProvider) == id;
+     if (selected && ref.read(isStartProvider)) {
+-      final stopped = await ref.read(setupActionProvider.notifier).setRunning(false);
++      final stopped = await ref
++          .read(setupActionProvider.notifier)
++          .setRunning(false);
+       if (!stopped) return; // Never delete the document still serving a tunnel.
+     }
+     await ref.read(profilesProvider.notifier).del(id);
+@@ -406,13 +408,22 @@ class ProfilesAction extends _$ProfilesAction {
+     final platformFile = await globalState.safeRun(picker.pickerFile);
+     if (platformFile == null) return;
+     final bytes = await platformFile.readBytes();
++    final isWireGuard = platformFile.name.toLowerCase().endsWith('.conf');
++    final fileName = isWireGuard
++        ? platformFile.name.substring(0, platformFile.name.length - 5)
++        : platformFile.name;
++    final name = fileName.isEmpty ? 'WireGuard' : fileName;
+     _showProfiles();
+     final profile = await globalState.loadingRun(
+       tag: LoadingTag.profiles,
+       () => _withAgeSecretKey(
+-        Profile.normal(label: platformFile.name),
++        Profile.normal(label: name),
+         (profile) => profile.saveFile(
+-          bytes,
++          isWireGuard
++              ? utf8.encode(
++                  wireGuardProfileYaml(utf8.decode(bytes), name: name),
++                )
++              : bytes,
+           validate: (path, key) => _core.validateProfile(path, key),
+         ),
+       ),
+@@ -420,7 +431,42 @@ class ProfilesAction extends _$ProfilesAction {
+     );
+     if (profile != null) {
+       putProfile(profile);
++      if (isWireGuard) {
++        final amnezia = parseWireGuardConf(utf8.decode(bytes)).containsKey('amnezia-wg-option');
++        ref.read(portalProfileSlotsProvider.notifier).selectSimple(
++          profile.id,
++          amnezia ? SimplePortalFormat.amneziawg : SimplePortalFormat.wireguard,
++        );
++      }
++    }
++  }
++
++  /// Import pasted WireGuard/AmneziaWG client configuration as a local profile.
++  Future<Profile?> addProfileFromWireGuardText(
++    String source, {
++    String name = 'WireGuard',
++  }) async {
++    _showProfiles();
++    final profile = await globalState.loadingRun(
++      tag: LoadingTag.profiles,
++      () => _withAgeSecretKey(
++        Profile.normal(label: name),
++        (profile) => profile.saveFile(
++          utf8.encode(wireGuardProfileYaml(source, name: name)),
++          validate: (path, key) => _core.validateProfile(path, key),
++        ),
++      ),
++      title: currentAppLocalizations.addProfile,
++    );
++    if (profile != null) {
++      putProfile(profile);
++      final amnezia = parseWireGuardConf(source).containsKey('amnezia-wg-option');
++      ref.read(portalProfileSlotsProvider.notifier).selectSimple(
++        profile.id,
++        amnezia ? SimplePortalFormat.amneziawg : SimplePortalFormat.wireguard,
++      );
+     }
++    return profile;
+   }
+ 
+   int addCustomProfile(String label) {
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index dfe7a196..3fb13009 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -323,7 +323,10 @@ class SetupAction extends _$SetupAction {
+     final profile = running ? ref.read(currentProfileProvider) : null;
+     final mode = ref.read(patchClashConfigProvider).mode;
+     final kind = mode == Mode.global
+-        ? FormatKind.xray : FormatKind.mihomo;
++        ? ref.read(portalProfileSlotsProvider).simpleProfileFormat == SimplePortalFormat.xray
++            ? FormatKind.xray
++            : FormatKind.wireguard
++        : FormatKind.mihomo;
+     void record(bool accepted) {
+       if (profile == null ||
+           ref.read(safeModeProvider) ||
+@@ -397,7 +400,11 @@ class SetupAction extends _$SetupAction {
+   /// division of labour, with the descriptor swapped for a local port.
+   bool get _isSimplePortal =>
+       ref.read(patchClashConfigProvider.select((state) => state.mode)) ==
+-          Mode.global;
++          Mode.global &&
++      ref.read(portalProfileSlotsProvider).simpleProfileFormat !=
++          SimplePortalFormat.wireguard &&
++      ref.read(portalProfileSlotsProvider).simpleProfileFormat !=
++          SimplePortalFormat.amneziawg;
+ 
+   Future<bool> _start(_RunRequest request) async {
+     if (_isSimplePortal) {
+@@ -990,7 +997,10 @@ class SetupAction extends _$SetupAction {
+ 
+   /// The feed a mode needs, or null for a mode that has none (desktop's own modes).
+   PortalFeed? _feedOf(Mode mode) => switch (mode) {
+-        Mode.global => PortalFeed.xray,
++        Mode.global => ref.read(portalProfileSlotsProvider).simpleProfileFormat ==
++                SimplePortalFormat.xray
++            ? PortalFeed.xray
++            : PortalFeed.engine,
+         Mode.rule => PortalFeed.engine,
+         _ => null,
+       };
+@@ -1135,8 +1145,11 @@ class SetupAction extends _$SetupAction {
+           current?.lastUpdateDate != profile.lastUpdateDate) {
+         return;
+       }
++      final kind = ref.read(patchClashConfigProvider).mode == Mode.global
++          ? FormatKind.wireguard
++          : FormatKind.mihomo;
+       formatLaunchLedger.note(profile.id, profile.lastUpdateDate,
+-          FormatKind.mihomo, accepted ? LaunchVerdict.accepted : LaunchVerdict.failed);
++          kind, accepted ? LaunchVerdict.accepted : LaunchVerdict.failed);
+     }
+     final _SetupTaskResult result;
+     try {
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index a17c4f4e..342e8f89 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1,3 +1,5 @@
++import 'dart:io';
++
+ import 'package:fl_clash/core/desktop/xray_child.dart';
+ 
+ import 'package:fl_clash/common/common.dart';
+@@ -699,7 +701,7 @@ final selectedModeHealthProvider = FutureProvider.autoDispose.family<FormatHealt
+   if (profileId == null) {
+     return const FormatHealth(0, FormatProblem.missing);
+   }
+-  if (mode == Mode.global && slots.simpleProfileFormat != SimplePortalFormat.xray) {
++  if (mode == Mode.global && slots.simpleProfileFormat == null) {
+     return const FormatHealth(0, FormatProblem.unsupported);
+   }
+   final profile = ref.watch(
+@@ -707,6 +709,10 @@ final selectedModeHealthProvider = FutureProvider.autoDispose.family<FormatHealt
+   );
+   if (profile == null) return const FormatHealth(0, FormatProblem.missing);
+   final health = await readSubscriptionHealth(profile);
++  if (mode == Mode.global && slots.simpleProfileFormat != SimplePortalFormat.xray) {
++    final file = File(await appPath.getProfilePath(profile.id.toString()));
++    return wireGuardHealth(await file.exists() ? await file.readAsString() : null);
++  }
+   return mode == Mode.rule ? health.mihomo : health.xray;
+ });
+ 
+@@ -1100,10 +1106,12 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+     );
+     final groupName = ref.watch(portalGroupProvider);
+     final simple = mode == Mode.global;
++    final childFormat = simple &&
++        ref.watch(portalProfileSlotsProvider).simpleProfileFormat == SimplePortalFormat.xray;
+     // The owner that answers now wins; until it does, this mode's own rows do.
+     final shown = _portalShown(
+       ref,
+-      simple: simple,
++      simple: childFormat,
+       groups: groups,
+       groupName: groupName,
+       heldEngine: _heldEngine,
+@@ -1434,6 +1442,8 @@ class _PortalServerListState extends ConsumerState<PortalServerList> {
+     final theme = Theme.of(context);
+     final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
+     final simple = mode == Mode.global;
++    final childFormat = simple &&
++        ref.watch(portalProfileSlotsProvider).simpleProfileFormat == SimplePortalFormat.xray;
+     final filters = ref.watch(portalFiltersProvider);
+     // The engine is the live source of the groups; before its first answer on a cold start
+     // the profile's own file already names the same filters, so the strip shows at once.
+@@ -1500,12 +1510,12 @@ class _PortalServerListState extends ConsumerState<PortalServerList> {
+     // The simple portal is driven by the child, whose build of the same subscription names
+     // its own servers; the network mode draws the engine's. Each mode's rows come from its
+     // own source, and from no other.
+-    final xrayServers = simple
++    final xrayServers = childFormat
+         ? (ref.watch(xrayServersProvider).value ?? const <XrayServerConfig>[])
+         : const <XrayServerConfig>[];
+     final shown = _portalShown(
+       ref,
+-      simple: simple,
++      simple: childFormat,
+       groups: groups,
+       groupName: groupName,
+       heldEngine: _heldEngine,
+diff --git a/lib/views/profiles/add.dart b/lib/views/profiles/add.dart
+index 2802c18f..6f5de848 100644
+--- a/lib/views/profiles/add.dart
++++ b/lib/views/profiles/add.dart
+@@ -1,6 +1,7 @@
+ import 'dart:async';
+ 
+ import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/core/wireguard_import.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/pages/scan.dart';
+ import 'package:fl_clash/providers/providers.dart';
+@@ -131,7 +132,9 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
+       setState(() => _error = appLocalizations.emptyTip(appLocalizations.link));
+       return;
+     }
+-    if (!value.isUrl && !value.isShareLink) {
++    final wireGuard = RegExp(r'^\s*\[Interface\]', multiLine: true, caseSensitive: false).hasMatch(value) &&
++        RegExp(r'^\s*\[Peer\]', multiLine: true, caseSensitive: false).hasMatch(value);
++    if (!value.isUrl && !value.isShareLink && !wireGuard) {
+       setState(() => _error = appLocalizations.invalidLinkTip);
+       return;
+     }
+@@ -139,7 +142,22 @@ class _AddProfileFormState extends ConsumerState<AddProfileForm> {
+       _busy = true;
+       _error = null;
+     });
+-    await ref.read(profilesActionProvider.notifier).addProfileFromLink(value);
++    if (wireGuard) {
++      try {
++        parseWireGuardConf(value);
++      } on FormatException catch (error) {
++        if (mounted) {
++          setState(() {
++            _busy = false;
++            _error = error.message;
++          });
++        }
++        return;
++      }
++      await ref.read(profilesActionProvider.notifier).addProfileFromWireGuardText(value);
++    } else {
++      await ref.read(profilesActionProvider.notifier).addProfileFromLink(value);
++    }
+     if (!mounted) return;
+     if (widget.onDone != null) {
+       widget.onDone!();
+diff --git a/lib/views/profiles/subscription_lights.dart b/lib/views/profiles/subscription_lights.dart
+index 61644e81..0d671880 100644
+--- a/lib/views/profiles/subscription_lights.dart
++++ b/lib/views/profiles/subscription_lights.dart
+@@ -11,8 +11,14 @@ import 'package:fl_clash/providers/config.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:material_ui/material_ui.dart';
++import 'package:yaml/yaml.dart';
+ 
+-typedef SubscriptionHealth = ({FormatHealth mihomo, FormatHealth xray});
++typedef SubscriptionHealth = ({
++  FormatHealth mihomo,
++  FormatHealth xray,
++  FormatHealth wireguard,
++  bool amnezia,
++});
+ typedef SubscriptionHealthReader =
+     Future<SubscriptionHealth> Function(Profile profile);
+ 
+@@ -20,20 +26,34 @@ typedef SubscriptionHealthReader =
+ Future<SubscriptionHealth> readSubscriptionHealth(Profile profile) async {
+   FormatHealth engine;
+   FormatHealth child;
++  FormatHealth wireGuard;
++  var amnezia = false;
+   try {
+     final file = File(await appPath.getProfilePath(profile.id.toString()));
+-    engine = mihomoHealth(
+-      await file.exists() ? await file.readAsString() : null,
+-    );
++    final source = await file.exists() ? await file.readAsString() : null;
++    engine = mihomoHealth(source);
++    wireGuard = wireGuardHealth(source);
++    if (wireGuard.usable) {
++      final proxies = (loadYaml(source!) as Map)['proxies'] as List;
++      amnezia = proxies.any(
++        (node) => node is Map && node['amnezia-wg-option'] != null,
++      );
++    }
+   } catch (_) {
+     engine = const FormatHealth(0, FormatProblem.invalid);
++    wireGuard = const FormatHealth(0, FormatProblem.invalid);
+   }
+   try {
+     child = xrayHealth(await profile.readXrayFormat());
+   } catch (_) {
+     child = const FormatHealth(0, FormatProblem.invalid);
+   }
+-  return (mihomo: engine, xray: child);
++  return (
++    mihomo: engine,
++    xray: child,
++    wireguard: wireGuard,
++    amnezia: amnezia,
++  );
+ }
+ 
+ /// Saved format presence. A selected ring does not claim the tunnel is online.
+@@ -55,6 +75,8 @@ class _SubscriptionFormatsLightsState
+     extends ConsumerState<SubscriptionFormatsLights> {
+   FormatHealth _mihomo = const FormatHealth(0, FormatProblem.missing);
+   FormatHealth _xray = const FormatHealth(0, FormatProblem.missing);
++  FormatHealth _wireGuard = const FormatHealth(0, FormatProblem.missing);
++  bool _amnezia = false;
+   bool _loaded = false;
+ 
+   @override
+@@ -95,6 +117,8 @@ class _SubscriptionFormatsLightsState
+     setState(() {
+       _mihomo = result.mihomo;
+       _xray = result.xray;
++      _wireGuard = result.wireguard;
++      _amnezia = result.amnezia;
+       _loaded = true;
+     });
+   }
+@@ -205,7 +229,9 @@ class _SubscriptionFormatsLightsState
+                   } else {
+                     slots.selectSimple(
+                       widget.profile.id,
+-                      SimplePortalFormat.xray,
++                      kind == FormatKind.wireguard
++                          ? (_amnezia ? SimplePortalFormat.amneziawg : SimplePortalFormat.wireguard)
++                          : SimplePortalFormat.xray,
+                     );
+                   }
+                 }
+@@ -246,11 +272,14 @@ class _SubscriptionFormatsLightsState
+ 
+   @override
+   Widget build(BuildContext context) {
+-    if (widget.profile.type != ProfileType.url) return const SizedBox.shrink();
++    if (widget.profile.type != ProfileType.url && !_wireGuard.usable) {
++      return const SizedBox.shrink();
++    }
+     final slots = ref.watch(portalProfileSlotsProvider);
+-    final hasMihomo = _present(_mihomo, FormatKind.mihomo);
++    final hasMihomo = !_wireGuard.usable && _present(_mihomo, FormatKind.mihomo);
+     final hasXray = _present(_xray, FormatKind.xray);
+-    if (!hasMihomo && !hasXray) return const SizedBox.shrink();
++    final hasWireGuard = _present(_wireGuard, FormatKind.wireguard);
++    if (!hasMihomo && !hasXray && !hasWireGuard) return const SizedBox.shrink();
+     return Column(
+       mainAxisSize: MainAxisSize.min,
+       crossAxisAlignment: CrossAxisAlignment.start,
+@@ -272,6 +301,16 @@ class _SubscriptionFormatsLightsState
+             slots.simpleProfileId == widget.profile.id &&
+                 slots.simpleProfileFormat == SimplePortalFormat.xray,
+           ),
++        if (hasWireGuard)
++          _statusRow(
++            _amnezia ? 'AmneziaWG' : 'WireGuard',
++            _wireGuard,
++            'format-info-wireguard',
++            FormatKind.wireguard,
++            slots.simpleProfileId == widget.profile.id &&
++                (slots.simpleProfileFormat == SimplePortalFormat.wireguard ||
++                 slots.simpleProfileFormat == SimplePortalFormat.amneziawg),
++          ),
+       ],
+     );
+   }
+diff --git a/test/core/wireguard_import_test.dart b/test/core/wireguard_import_test.dart
+new file mode 100644
+index 00000000..c052845f
+--- /dev/null
++++ b/test/core/wireguard_import_test.dart
+@@ -0,0 +1,96 @@
++import 'dart:convert';
++
++import 'package:fl_clash/core/wireguard_import.dart';
++import 'package:test/test.dart';
++
++void main() {
++  final privateKey = base64Encode(List<int>.filled(32, 1));
++  final publicKey = base64Encode(List<int>.filled(32, 2));
++  final sharedKey = base64Encode(List<int>.filled(32, 3));
++
++  String conf(String extras) =>
++      '''
++[Interface]
++PrivateKey = $privateKey
++Address = 10.9.0.2/32, fd00::2/128
++DNS = 10.9.0.1, 2001:db8::53
++MTU = 1280
++ListenPort = 51821
++$extras
++[Peer]
++PublicKey = $publicKey
++PresharedKey = $sharedKey
++Endpoint = [2001:db8::1]:51820
++AllowedIPs = 0.0.0.0/0, ::/0
++PersistentKeepalive = 25
++''';
++
++  test('standard WireGuard fields survive in the core proxy and profile', () {
++    final proxy = parseWireGuardConf(conf(''), name: 'Synthetic');
++    expect(proxy, containsPair('type', 'wireguard'));
++    expect(proxy, containsPair('private-key', privateKey));
++    expect(proxy, containsPair('public-key', publicKey));
++    expect(proxy, containsPair('pre-shared-key', sharedKey));
++    expect(proxy, containsPair('server', '2001:db8::1'));
++    expect(proxy, containsPair('port', 51820));
++    expect(proxy, containsPair('ip', '10.9.0.2/32'));
++    expect(proxy, containsPair('ipv6', 'fd00::2/128'));
++    expect(proxy, containsPair('dns', ['10.9.0.1', '2001:db8::53']));
++    expect(proxy, containsPair('mtu', 1280));
++    expect(proxy, containsPair('allowed-ips', ['0.0.0.0/0', '::/0']));
++    expect(proxy, containsPair('persistent-keepalive', 25));
++    final document =
++        jsonDecode(wireGuardProfileYaml(conf(''), name: 'Synthetic')) as Map;
++    expect((document['proxies'] as List).single, proxy);
++    expect(document['rules'], ['MATCH,GLOBAL']);
++    final reserved = jsonDecode(wireGuardProfileYaml(conf(''), name: 'GLOBAL')) as Map;
++    expect((reserved['proxies'] as List).single['name'], 'WireGuard');
++  });
++
++  test('AmneziaWG legacy and 3.1 settings are mapped without dropping fields', () {
++    final legacy = parseWireGuardConf(
++      conf(
++        'JC=3\nJmin=20\nJmax=50\nS1=10\nS2=20\nH1=111\nH2=222\nH3=333\nH4=444\nI1=<b 0x01>\nVersion=1.5',
++      ),
++    );
++    final legacyOptions = legacy['amnezia-wg-option'] as Map;
++    expect(legacyOptions['version'], 1);
++    expect(legacyOptions['jc'], 3);
++    expect(legacyOptions['i1'], '<b 0x01>');
++    final v2 = parseWireGuardConf(conf('Version=2\nH1=100-200\nS3=30\nS4=40'));
++    final v2Options = v2['amnezia-wg-option'] as Map;
++    expect(v2Options['version'], 2);
++    expect(v2Options['h1'], '100-200');
++    expect(v2Options['s4'], 40);
++    final v3 = parseWireGuardConf(
++      conf(
++        'Version=3.1\nHeaderProtectionKey=$publicKey\nContentPaddingAddition=1\nRandomTrailers=true\nDisableCookies=1',
++      ),
++    );
++    final options = v3['amnezia-wg-option'] as Map;
++    expect(options['version'], 3);
++    expect(options['header-protection-key'], publicKey);
++    expect(options['random-trailers'], true);
++    expect(options['disable-cookies'], true);
++  });
++
++  test('incomplete and unsupported configurations fail closed', () {
++    expect(
++      () => parseWireGuardConf(conf('').replaceAll('PublicKey', 'OtherKey')),
++      throwsFormatException,
++    );
++    expect(
++      () => parseWireGuardConf(conf('PostUp = command')),
++      throwsFormatException,
++    );
++    expect(() => parseWireGuardConf(conf('Version=4')), throwsFormatException);
++    expect(
++      () => parseWireGuardConf(conf('').replaceAll('51820', '0')),
++      throwsFormatException,
++    );
++    expect(
++      () => parseWireGuardConf(conf('Version=3\nJ1=legacy')),
++      throwsFormatException,
++    );
++  });
++}
+diff --git a/test/views/dashboard/profile_switch_rows_test.dart b/test/views/dashboard/profile_switch_rows_test.dart
+index c340dafd..59ed2c84 100644
+--- a/test/views/dashboard/profile_switch_rows_test.dart
++++ b/test/views/dashboard/profile_switch_rows_test.dart
+@@ -231,6 +231,8 @@ void main() {
+                     readHealth: (_) async => (
+                       mihomo: const FormatHealth(0, FormatProblem.missing),
+                       xray: const FormatHealth(1, null),
++                      wireguard: const FormatHealth(0, FormatProblem.missing),
++                      amnezia: false,
+                     ),
+                   ),
+                   const Expanded(
+diff --git a/test/views/profiles/selected_format_card_test.dart b/test/views/profiles/selected_format_card_test.dart
+index f01eaffe..44b27f89 100644
+--- a/test/views/profiles/selected_format_card_test.dart
++++ b/test/views/profiles/selected_format_card_test.dart
+@@ -32,6 +32,8 @@ void main() {
+           readHealth: (_) async => (
+             mihomo: const FormatHealth(0, FormatProblem.missing),
+             xray: const FormatHealth(2, null),
++            wireguard: const FormatHealth(0, FormatProblem.missing),
++            amnezia: false,
+           ),
+         )),
+       ),
+diff --git a/test/views/subscription_lights_test.dart b/test/views/subscription_lights_test.dart
+index a179fea9..377cbd3b 100644
+--- a/test/views/subscription_lights_test.dart
++++ b/test/views/subscription_lights_test.dart
+@@ -81,6 +81,8 @@ void main() {
+                 readHealth: (_) async => (
+                   mihomo: const FormatHealth(0, FormatProblem.missing),
+                   xray: const FormatHealth(3, null),
++                  wireguard: const FormatHealth(0, FormatProblem.missing),
++                  amnezia: false,
+                 ),
+               ),
+             ),
+@@ -116,6 +118,8 @@ void main() {
+               readHealth: (_) async => (
+                 mihomo: const FormatHealth(16, FormatProblem.noRules),
+                 xray: const FormatHealth(17, null),
++                wireguard: const FormatHealth(0, FormatProblem.missing),
++                amnezia: false,
+               ),
+             ),
+           ),
+@@ -165,6 +169,8 @@ void main() {
+                 readHealth: (_) async => (
+                   mihomo: const FormatHealth(4, null),
+                   xray: const FormatHealth(3, null),
++                  wireguard: const FormatHealth(0, FormatProblem.missing),
++                  amnezia: false,
+                 ),
+               ),
+             ),
+@@ -209,6 +215,8 @@ void main() {
+                 readHealth: (_) async => (
+                   mihomo: const FormatHealth(16, null),
+                   xray: const FormatHealth(17, null),
++                  wireguard: const FormatHealth(0, FormatProblem.missing),
++                  amnezia: false,
+                 ),
+               ),
+             ),
+@@ -249,6 +257,8 @@ void main() {
+             readHealth: (_) async => (
+               mihomo: mihomoHealth(stubYaml),
+               xray: xrayHealth(base64Encode(utf8.encode(stubLink))),
++              wireguard: const FormatHealth(0, FormatProblem.missing),
++              amnezia: false,
+             ),
+           ),
+         ),

@@ -1,0 +1,420 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index b4fa72d9..a73560df 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -2531,6 +2531,18 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+     );
+   }
+ 
++  void _cycleDisplay() {
++    AppHaptics.commit();
++    final offset = _controller.hasClients ? _controller.offset : 0.0;
++    ref.read(portalDisplayProvider.notifier).cycle();
++    TutorialBus.fire(TutorialEvent.chipDoubleTapped);
++    WidgetsBinding.instance.addPostFrameCallback((_) {
++      if (!_controller.hasClients) return;
++      final max = _controller.position.maxScrollExtent;
++      _controller.jumpTo(offset.clamp(0.0, max));
++    });
++  }
++
+   void _syncEdges() {
+     if (!mounted || !_controller.hasClients) return;
+     final position = _controller.position;
+@@ -2618,20 +2630,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+         ),
+         Expanded(
+           child: GestureDetector(
+-            onDoubleTap: () {
+-              // The tile changes shape under the finger: the hand has to feel that it landed.
+-              AppHaptics.commit();
+-              TutorialBus.fire(TutorialEvent.chipDoubleTapped);
+-              // Changing the layout re-measures every chip; keep the strip where the
+-              // user left it instead of snapping back to the first one.
+-              final offset = _controller.hasClients ? _controller.offset : 0.0;
+-              ref.read(portalDisplayProvider.notifier).cycle();
+-              WidgetsBinding.instance.addPostFrameCallback((_) {
+-                if (!_controller.hasClients) return;
+-                final max = _controller.position.maxScrollExtent;
+-                _controller.jumpTo(offset.clamp(0.0, max));
+-              });
+-            },
++            onDoubleTap: _cycleDisplay,
+             child: NotificationListener<ScrollNotification>(
+               onNotification: (notification) {
+                 if (notification is ScrollStartNotification) {
+@@ -2661,6 +2660,13 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+                           final bypassed =
+                               bypassedNames.contains(item.name) ||
+                               (_isBuiltinOutbound(item.now ?? '') && !picked);
++                          void activate() {
++                            HapticFeedback.selectionClick();
++                            TutorialBus.fire(TutorialEvent.chipActivated);
++                            ref.read(portalGroupProvider.notifier).pick(item.name);
++                            ref.read(portalBypassProvider.notifier).activate(ref, item);
++                          }
++
+                           return KeyedSubtree(
+                             // The tour points at the first tile it can find.
+                             key: index == 0
+@@ -2671,6 +2677,11 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+                                 horizontal: 3,
+                               ),
+                               child: GestureDetector(
++                                // One recognizer owner resolves tap, double tap and hold.
++                                // The visual chip must not consume the tile's taps itself.
++                                behavior: HitTestBehavior.opaque,
++                                onTap: activate,
++                                onDoubleTap: _cycleDisplay,
+                                 // A tap brings the filter into the portal; a long press takes it
+                                 // out — the engine gets DIRECT, the chip goes grey, nobody has to
+                                 // hunt for DIRECT in the server list.
+@@ -2681,104 +2692,97 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+                                       .read(portalBypassProvider.notifier)
+                                       .deactivate(ref, item);
+                                 },
+-                                child: Opacity(
+-                                  opacity: bypassed ? 0.45 : 1,
+-                                  child: ChoiceChip(
+-                                    showCheckmark: false,
+-                                    // Three layouts, one row each: icon, icon+name, name.
+-                                    // Everything centres by construction.
+-                                    label: Builder(
+-                                      builder: (context) {
+-                                        // Three layouts: 0 icon · 1 icon+name · 2 name.
+-                                        final showIcon = display <= 1;
+-                                        final showName = display >= 1;
+-                                        final mark = SizedBox.square(
+-                                          dimension: 16,
+-                                          child: CommonTargetIcon(
+-                                            src: item.icon,
+-                                            fallback: GroupMonogram(item.name),
+-                                          ),
+-                                        );
+-                                        // A bypassed filter has no server on screen at all:
+-                                        // the user should see "nothing goes through here", not
+-                                        // the word DIRECT.
+-                                        // What the user just picked wins over what the engine
+-                                        // has confirmed: the chip must name the chosen server
+-                                        // in the same frame as the tap.
+-                                        final server = bypassed
+-                                            ? null
+-                                            : (picked
+-                                                  ? pendingByGroup[item.name]
+-                                                  : item.now);
+-                                        // Two storeys in every layout, all five of them: the filter on top,
+-                                        // the server it answers with underneath. The five layouts then
+-                                        // differ only in what the top storey carries — name, name+icon or the
+-                                        // icon alone — so a chip never changes its height when the owner
+-                                        // cycles the layout, and the answer is always in the same place.
+-                                        final top = <Widget>[
+-                                          if (showIcon) mark,
+-                                          if (showIcon && showName)
+-                                            const SizedBox(width: 6),
+-                                          if (showName)
+-                                            Flexible(
+-                                              child: Text(
+-                                                item.name,
+-                                                maxLines: 1,
+-                                                overflow: TextOverflow.ellipsis,
+-                                              ),
++                                child: IgnorePointer(
++                                  child: Opacity(
++                                    opacity: bypassed ? 0.45 : 1,
++                                    child: ChoiceChip(
++                                      showCheckmark: false,
++                                      // Three layouts, one row each: icon, icon+name, name.
++                                      // Everything centres by construction.
++                                      label: Builder(
++                                        builder: (context) {
++                                          // Three layouts: 0 icon · 1 icon+name · 2 name.
++                                          final showIcon = display <= 1;
++                                          final showName = display >= 1;
++                                          final mark = SizedBox.square(
++                                            dimension: 16,
++                                            child: CommonTargetIcon(
++                                              src: item.icon,
++                                              fallback: GroupMonogram(item.name),
+                                             ),
+-                                        ];
+-                                        // No placeholder: a chip with no server simply has no second
+-                                        // line. A dash would be a value the engine never gave.
+-                                        final bottom =
+-                                            server == null ||
+-                                                server == item.name
+-                                            ? null
+-                                            : server;
+-                                        return Column(
+-                                          mainAxisSize: MainAxisSize.min,
+-                                          crossAxisAlignment:
+-                                              CrossAxisAlignment.center,
+-                                          children: [
+-                                            Row(
+-                                              mainAxisSize: MainAxisSize.min,
+-                                              mainAxisAlignment:
+-                                                  MainAxisAlignment.center,
+-                                              children: top.isEmpty
+-                                                  ? [mark]
+-                                                  : top,
+-                                            ),
+-                                            if (bottom != null) ...[
+-                                              const SizedBox(height: 1),
+-                                              Text(
+-                                                bottom,
+-                                                maxLines: 1,
+-                                                overflow: TextOverflow.ellipsis,
+-                                                style: Theme.of(context)
+-                                                    .textTheme
+-                                                    .labelSmall
+-                                                    ?.copyWith(
+-                                                      color: Theme.of(context)
+-                                                          .colorScheme
+-                                                          .onSurfaceVariant,
+-                                                    ),
++                                          );
++                                          // A bypassed filter has no server on screen at all:
++                                          // the user should see "nothing goes through here", not
++                                          // the word DIRECT.
++                                          // What the user just picked wins over what the engine
++                                          // has confirmed: the chip must name the chosen server
++                                          // in the same frame as the tap.
++                                          final server = bypassed
++                                              ? null
++                                              : (picked
++                                                    ? pendingByGroup[item.name]
++                                                    : item.now);
++                                          // Two storeys in every layout, all five of them: the filter on top,
++                                          // the server it answers with underneath. The five layouts then
++                                          // differ only in what the top storey carries — name, name+icon or the
++                                          // icon alone — so a chip never changes its height when the owner
++                                          // cycles the layout, and the answer is always in the same place.
++                                          final top = <Widget>[
++                                            if (showIcon) mark,
++                                            if (showIcon && showName)
++                                              const SizedBox(width: 6),
++                                            if (showName)
++                                              Flexible(
++                                                child: Text(
++                                                  item.name,
++                                                  maxLines: 1,
++                                                  overflow: TextOverflow.ellipsis,
++                                                ),
++                                              ),
++                                          ];
++                                          // No placeholder: a chip with no server simply has no second
++                                          // line. A dash would be a value the engine never gave.
++                                          final bottom =
++                                              server == null ||
++                                                  server == item.name
++                                              ? null
++                                              : server;
++                                          return Column(
++                                            mainAxisSize: MainAxisSize.min,
++                                            crossAxisAlignment:
++                                                CrossAxisAlignment.center,
++                                            children: [
++                                              Row(
++                                                mainAxisSize: MainAxisSize.min,
++                                                mainAxisAlignment:
++                                                    MainAxisAlignment.center,
++                                                children: top.isEmpty
++                                                    ? [mark]
++                                                    : top,
+                                               ),
++                                              if (bottom != null) ...[
++                                                const SizedBox(height: 1),
++                                                Text(
++                                                  bottom,
++                                                  maxLines: 1,
++                                                  overflow: TextOverflow.ellipsis,
++                                                  style: Theme.of(context)
++                                                      .textTheme
++                                                      .labelSmall
++                                                      ?.copyWith(
++                                                        color: Theme.of(context)
++                                                            .colorScheme
++                                                            .onSurfaceVariant,
++                                                      ),
++                                                ),
++                                              ],
+                                             ],
+-                                          ],
+-                                        );
+-                                      },
++                                          );
++                                        },
++                                      ),
++                                      selected: item.name == active,
++                                      onSelected: (_) => activate(),
+                                     ),
+-                                    selected: item.name == active,
+-                                    onSelected: (_) {
+-                                      HapticFeedback.selectionClick();
+-                                      TutorialBus.fire(TutorialEvent.chipActivated);
+-                                      ref
+-                                          .read(portalGroupProvider.notifier)
+-                                          .pick(item.name);
+-                                      ref
+-                                          .read(portalBypassProvider.notifier)
+-                                          .activate(ref, item);
+-                                    },
+                                   ),
+                                 ),
+                               ),
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index f4eca525..5aa7464b 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -194,9 +194,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+   /// numbers the core has not produced yet when the previous page closes.
+   bool _waiting = false;
+ 
+-  /// How many times the owner has switched the tile look on the page that asks for it.
+-  int _chipTaps = 0;
+-
+   /// How many times the owner has toggled a filter on the tap/hold page. Three toggles, or
+   /// the OK, move the page on.
+   int _chipToggles = 0;
+@@ -241,6 +238,10 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+   /// moment the closing sheet takes to slide away.
+   bool _served = false;
+ 
++  // Depth before this step opened its screen; nested screens must close first.
++  int? _screenBase;
++  bool _closingScreen = false;
++
+   Timer? _waitTimer;
+ 
+   /// Closes the sheet this page opened when the owner has done enough inside it.
+@@ -306,9 +307,11 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+     final screens = (tutorialScreenOpened.value - tutorialScreenClosed.value).clamp(0, 9);
+     if (screens > _screens) {
+       // A screen the tour asked for just opened: hide the tour until the owner closes it.
++      final previousScreens = _screens;
+       _screens = screens;
+-      if (_steps[_index].opensScreen) {
++      if (_steps[_index].opensScreen && !_served) {
+         _served = true;
++        _screenBase = previousScreens;
+         // The filter list is a screen the owner works in, and the page after it points at the
+         // first tile: sweep the strip back to its start while the list hides it, and put up the
+         // hint that says what to do there.
+@@ -330,8 +333,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+       // done the moment it closes — the filter list included, whether a filter was toggled or
+       // the owner just backed out with the back button.
+       _screens = screens;
+-      _removeFilterHint();
+-      if (_steps[_index].opensScreen && _served) {
++      if (_steps[_index].opensScreen &&
++          _served &&
++          screens <= _screenBase!) {
+         _next();
+         return;
+       }
+@@ -346,17 +350,18 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+   void _showFilterHint() {
+     _removeFilterHint();
+     WidgetsBinding.instance.addPostFrameCallback((_) {
+-      if (!mounted || _filterHint != null) return;
++      if (!mounted ||
++          !_served ||
++          _steps[_index].number != 2 ||
++          _closingScreen ||
++          _filterHint != null) return;
+       final overlay = Overlay.of(context, rootOverlay: true);
+       late final OverlayEntry entry;
+       entry = OverlayEntry(
+         builder: (_) => _FilterHint(
+           text: context.appLocalizations.tutorialBody2Off,
+           ok: _filterToggles >= 1,
+-          onOk: () {
+-            _removeFilterHint();
+-            _nav?.pop();
+-          },
++          onOk: _closeScreen,
+         ),
+       );
+       _filterHint = entry;
+@@ -369,7 +374,11 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+   void _showServerListHint() {
+     _removeFilterHint();
+     WidgetsBinding.instance.addPostFrameCallback((_) {
+-      if (!mounted || _filterHint != null) return;
++      if (!mounted ||
++          !_served ||
++          _steps[_index].number != 5 ||
++          _closingScreen ||
++          _filterHint != null) return;
+       final overlay = Overlay.of(context, rootOverlay: true);
+       late final OverlayEntry entry;
+       entry = OverlayEntry(
+@@ -384,6 +393,16 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+     });
+   }
+ 
++  // Advance only when the route's completion updates the screen counters. Advancing
++  // before that notification lets the previous screen's close affect the next step.
++  void _closeScreen() {
++    final nav = _nav;
++    if (_closingScreen || nav == null || !nav.canPop()) return;
++    _closingScreen = true;
++    _removeFilterHint();
++    nav.pop();
++  }
++
+   void _removeFilterHint() {
+     if (_filterHint != null && _filterHint!.mounted) {
+       _filterHint!.remove();
+@@ -477,8 +496,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+         _served &&
+         TutorialBus.last.value == TutorialEvent.filterToggled) {
+       TutorialBus.last.value = null;
+-      _nav?.pop();
+-      _next();
++      _closeScreen();
+       return;
+     }
+     // The tap/hold page: a held tile is now off (DIRECT), a tapped one on — the hint follows
+@@ -544,13 +562,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+       // The page waits for three held pings or the owner's "Next" — no auto-advance.
+       return;
+     }
+-    // The look of the tiles changes under the finger, so one double tap is not enough to see it:
+-    // the page stays until four changes have happened or the owner presses Next himself.
+-    if (step.number == 4) {
+-      _chipTaps += 1;
+-      setState(() => _confirmed = true);
+-      if (_chipTaps < 4) return;
+-    }
++    // A single double tap completes the tile-layout gesture requested by step 4.
+     _next();
+   }
+ 
+@@ -571,7 +583,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+   void _next() {
+     _served = false;
+     _confirmed = false;
+-    _chipTaps = 0;
++    _screenBase = null;
++    _closingScreen = false;
+     _chipToggles = 0;
+     _pingHolds = 0;
+     _filterToggles = 0;
+@@ -840,7 +853,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+               isLast: _index == _steps.length - 1,
+               holdsMore:
+                   (step.number == 1 && _showingChips) ||
+-                      (step.number == 4 && _confirmed) ||
+                       (step.number == 7 && _showingPings),
+               onNext: _next,
+             ),
+@@ -1252,6 +1264,9 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async
+   final overlay = Overlay.of(context, rootOverlay: true);
+   late final OverlayEntry entry;
+   entry = OverlayEntry(
++    // Filter/server routes are opaque. Keep the tour and its close listeners alive
++    // underneath them instead of recreating it at fromStep when the route pops.
++    maintainState: true,
+     builder: (_) => PortalTutorial(
+       fromStep: fromStep,
+       onDone: () {

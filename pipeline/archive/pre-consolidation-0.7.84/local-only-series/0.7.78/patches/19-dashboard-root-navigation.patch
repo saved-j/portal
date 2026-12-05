@@ -1,0 +1,225 @@
+diff --git a/lib/views/dashboard/dashboard.dart b/lib/views/dashboard/dashboard.dart
+index f7014a94..10e5b0ee 100644
+--- a/lib/views/dashboard/dashboard.dart
++++ b/lib/views/dashboard/dashboard.dart
+@@ -5,6 +5,7 @@ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/views/tools.dart';
++import 'package:fl_clash/views/navigation.dart';
+ import 'package:fl_clash/widgets/widgets.dart';
+ import 'package:flutter/rendering.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -109,15 +110,17 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
+           IconButtonData(
+             glyph: AppGlyphs.settings,
+             tooltip: appLocalizations.tools,
+-            onPressed: () => Navigator.of(context).push(
+-              MaterialPageRoute(builder: (_) => const ToolsView()),
++            onPressed: () => openRootDestination(
++              context,
++              ref,
++              PageLabel.tools,
++              (_) => const ToolsView(),
+             ),
+           ),
+         if (mode != null && !hero && ref.watch(globalModeAllowedProvider))
+           IconButtonData(
+             glyph: mode == Mode.global ? AppGlyphs.proxies : AppGlyphs.rules,
+-            tooltip:
+-                '${appLocalizations.outboundMode}: ${mode.label}',
++            tooltip: '${appLocalizations.outboundMode}: ${mode.label}',
+             onPressed: () => ref
+                 .read(setupActionProvider.notifier)
+                 .pickMode(mode == Mode.global ? Mode.rule : Mode.global),
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 401dc65a..9eefa2bf 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -5,7 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
+ import 'package:collection/collection.dart';
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
+-import 'package:fl_clash/enum/enum.dart' show Mode;
++import 'package:fl_clash/enum/enum.dart' show Mode, PageLabel;
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/outbound_ip.dart';
+ import 'package:fl_clash/providers/providers.dart';
+@@ -16,6 +16,7 @@ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+ import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+ import 'package:fl_clash/views/profiles/profiles.dart';
+ import 'package:fl_clash/views/tools.dart';
++import 'package:fl_clash/views/navigation.dart';
+ import 'package:fl_clash/views/connection/connection_feeds.dart';
+ import 'package:fl_clash/widgets/widgets.dart';
+ import 'portal_controls.dart';
+@@ -214,10 +215,13 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+                 children: [
+                   IconButton(
+                     tooltip: context.appLocalizations.tools,
+-                    // Pushed, not page-switched: a page index has no history, so
+-                    // Back walked out of the app instead of returning here.
+-                    onPressed: () => Navigator.of(context).push(
+-                      MaterialPageRoute(builder: (_) => const ToolsView()),
++                    // Desktop shortcuts reuse their tab; phones keep route history.
++
++                    onPressed: () => openRootDestination(
++                      context,
++                      ref,
++                      PageLabel.tools,
++                      (_) => const ToolsView(),
+                     ),
+                     icon: const GlyphIcon(AppGlyphs.settings, size: 22),
+                   ),
+@@ -225,8 +229,11 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+                     // Shortcut to the per-app bypass list: the one setting a
+                     // user reaches for while looking at the server list.
+                     tooltip: context.appLocalizations.accessControl,
+-                    onPressed: () => Navigator.of(context).push(
+-                      MaterialPageRoute(builder: (_) => const AccessView()),
++                    onPressed: () => openRootDestination(
++                      context,
++                      ref,
++                      PageLabel.access,
++                      (_) => const AccessView(),
+                     ),
+                     icon: const GlyphIcon(AppGlyphs.appsList, size: 22),
+                   ),
+@@ -246,10 +253,11 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+                   tooltip: context.appLocalizations.connections,
+                   // The connections page is not in the phone navigation any
+                   // more, so switching the page index did nothing: push it.
+-                  onPressed: () => Navigator.of(context).push(
+-                    MaterialPageRoute(
+-                      builder: (_) => const ConnectionFeedsView(),
+-                    ),
++                  onPressed: () => openRootDestination(
++                    context,
++                    ref,
++                    PageLabel.connections,
++                    (_) => const ConnectionFeedsView(),
+                   ),
+                   icon: Badge(
+                     // Fixed colours: the hero is dark in both themes, so a
+@@ -267,9 +275,8 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+                   ref.read(portalProfilesBadgeProvider.notifier).toggle(),
+               child: IconButton(
+                 tooltip: context.appLocalizations.profiles,
+-                onPressed: () => Navigator.of(
+-                  context,
+-                ).push(MaterialPageRoute(builder: (_) => const ProfilesView())),
++                onPressed: () => openRootDestination(
++                  context, ref, PageLabel.profiles, (_) => const ProfilesView()),
+                 icon: Badge(
+                   backgroundColor: const Color(0xFF00F5A0),
+                   textColor: const Color(0xFF07110C),
+diff --git a/lib/views/navigation.dart b/lib/views/navigation.dart
+index 762c524b..9d9597ab 100644
+--- a/lib/views/navigation.dart
++++ b/lib/views/navigation.dart
+@@ -4,6 +4,27 @@ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/ui/icons/app_glyphs.dart';
+ import 'package:fl_clash/views/views.dart';
+ import 'package:material_ui/material_ui.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:fl_clash/common/system.dart';
++import 'package:fl_clash/providers/providers.dart';
++
++/// Reuse an existing desktop destination; retain the phone's route/back stack.
++void openRootDestination(
++  BuildContext context,
++  WidgetRef ref,
++  PageLabel label,
++  WidgetBuilder builder,
++) {
++  final root = ref
++      .read(navigationStateProvider)
++      .navigationItems
++      .any((item) => item.label == label);
++  if (system.isDesktop && root) {
++    ref.read(currentPageLabelProvider.notifier).toPage(label);
++  } else {
++    Navigator.of(context).push(MaterialPageRoute(builder: builder));
++  }
++}
+ 
+ class Navigation implements NavigationPort {
+   static Navigation? _instance;
+@@ -60,7 +81,8 @@ class Navigation implements NavigationPort {
+       NavigationItem(
+         glyph: AppGlyphs.appsList,
+         label: PageLabel.access,
+-        builder: (_) => const AccessView(key: GlobalObjectKey(PageLabel.access)),
++        builder: (_) =>
++            const AccessView(key: GlobalObjectKey(PageLabel.access)),
+       ),
+       NavigationItem(
+         glyph: AppGlyphs.logs,
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 19c4c7e3..4af429a6 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -14,6 +14,7 @@ import 'package:fl_clash/providers/routed_probe.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart';
++import 'package:fl_clash/views/navigation.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart';
+ import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
+ import 'package:fl_clash/widgets/widgets.dart';
+@@ -156,9 +157,9 @@ void main() {
+     container
+         .read(patchClashConfigProvider.notifier)
+         .update((s) => s.copyWith(mode: Mode.rule));
+-    container.read(appSettingProvider.notifier).update(
+-      (s) => s.copyWith(portalPingRulesEnabled: false),
+-    );
++    container
++        .read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(portalPingRulesEnabled: false));
+     await pump(tester);
+     tester.view.physicalSize = const Size(1280, 800);
+     container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
+@@ -173,12 +174,41 @@ void main() {
+       before,
+       reason: 'Scrolling servers must not move the connection controls.',
+     );
+-    expect(tester.getTopLeft(find.byType(PortalServerList)).dy, lessThan(listBefore.dy));
++    expect(
++      tester.getTopLeft(find.byType(PortalServerList)).dy,
++      lessThan(listBefore.dy),
++    );
+     expect(tester.takeException(), isNull);
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(seconds: 10));
+   });
+ 
++  testWidgets('desktop settings shortcut selects the existing tools tab', (
++    tester,
++  ) async {
++    setUp_(profiles: [_profile()]);
++    container.read(appSettingProvider.notifier).update(
++      (s) => s.copyWith(portalPingRulesEnabled: false, portalPingXrayEnabled: false),
++    );
++    navigationPort = navigation;
++    addTearDown(() => navigationPort = null);
++    await pump(tester);
++    tester.view.physicalSize = const Size(1280, 800);
++    container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
++    await tester.pump();
++    await tester.tap(find.byGlyph(AppGlyphs.settings).first);
++    await tester.pump();
++    expect(container.read(currentPageLabelProvider), PageLabel.tools);
++    expect(
++      find.byType(ToolsView),
++      findsNothing,
++      reason:
++          'The shortcut must not push a second Tools route over the dashboard.',
++    );
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(seconds: 1));
++  });
++
+   testWidgets('offers to add a profile when there is none', (tester) async {
+     setUp_();
+     await pump(tester);

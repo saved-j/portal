@@ -1,0 +1,40 @@
+diff --git a/lib/common/l10n_labels.dart b/lib/common/l10n_labels.dart
+index d78d2feb..9e3f29e6 100644
+--- a/lib/common/l10n_labels.dart
++++ b/lib/common/l10n_labels.dart
+@@ -15,6 +15,7 @@ extension PageLabelL10n on PageLabel {
+       PageLabel.logs => appLocalizations.logs,
+       PageLabel.requests => appLocalizations.recentRequests,
+       PageLabel.resources => appLocalizations.resources,
++      PageLabel.access => appLocalizations.accessControl,
+       PageLabel.connections => appLocalizations.connections,
+       PageLabel.dns => appLocalizations.dnsQueries,
+     };
+diff --git a/lib/enum/enum.dart b/lib/enum/enum.dart
+index 8a5a72b3..1cd1b418 100644
+--- a/lib/enum/enum.dart
++++ b/lib/enum/enum.dart
+@@ -526,6 +526,7 @@ enum PageLabel {
+   logs,
+   requests,
+   resources,
++  access,
+   connections,
+   dns,
+ }
+diff --git a/lib/views/navigation.dart b/lib/views/navigation.dart
+index 309f78f0..762c524b 100644
+--- a/lib/views/navigation.dart
++++ b/lib/views/navigation.dart
+@@ -57,6 +57,11 @@ class Navigation implements NavigationPort {
+             const ResourcesView(key: GlobalObjectKey(PageLabel.resources)),
+         modes: [NavigationItemMode.more],
+       ),
++      NavigationItem(
++        glyph: AppGlyphs.appsList,
++        label: PageLabel.access,
++        builder: (_) => const AccessView(key: GlobalObjectKey(PageLabel.access)),
++      ),
+       NavigationItem(
+         glyph: AppGlyphs.logs,
+         label: PageLabel.logs,

@@ -1,87 +1,80 @@
-# Portal pipeline: patches in, installers out
+# Patch pipeline
 
-Portal is **FlClashX upstream + a numbered patch set**. Patches are public; users are not
-expected to build anything — CI produces installers and attaches them to the GitHub release.
+## Authority
 
-## Why patches, not a drifting fork
+- Active series: `pipeline/CURRENT` -> `0.7.84`.
+- Pristine upstream: FlClashX `5b4d0669cd0105a7eb41078b17c36944bde7f044`.
+- Published source: Portal `daca3a1e3600ff8bdebcef1550a2d7bbd076ffba` (`v0.7.84`).
+- Registry: [REGISTRY.json](../pipeline/0.7.84/REGISTRY.json).
+- Scope: exact final release-source state, grouped by module, not replay of every historical experiment.
 
-FlClashX moves. A fork that accumulates its own commits has to be merged by hand every time
-upstream changes. A numbered patch set gives:
+The release tag is immutable for this maintenance operation. Do not replace it
+with a dirty developer checkout, rebuild/replace its packages, or silently fold
+later Windows/Intel build overlays into the base. See [RELEASE.md](RELEASE.md).
 
-- one-command upstream update (`fetch upstream` → `./apply.sh` → build);
-- a reviewable diff: every difference from stock FlClashX is a file you can read;
-- a hard failure when a patch no longer applies, instead of a silently wrong merge.
+## Commands
 
-`patches/*.patch` is the source of truth. Never edit the working tree and forget the patch.
-
-## Layout
-
-```
-portal/                    working tree (fork remote: saved-j/portal)
-├── apply.sh               apply / check / verify / upstream-log
-├── release.sh             tag → push → CI builds installers
-├── patches/               the whole difference from upstream
-│   └── 0001-core-*.patch
-└── docs/
-    ├── PIPELINE.md        this file
-    └── DPI.md             DPI evasion design
-```
-
-## Daily loop
+Run from the maintained repository, with Python 3 and Git available:
 
 ```bash
-cd ~/.work/portal
-./apply.sh check          # do the patches still apply to the current tree?
-./apply.sh                # clean upstream checkout + every patch → ~/.work/portal-work
-./apply.sh verify         # prove patches reproduce this tree (ignores pipeline files)
-./build.sh get && ./build.sh macos
+./apply.sh list
+./apply.sh check
+./apply.sh verify
+./apply.sh 0.7.84 verify
+./apply.sh apply /absolute/path/to/new-directory
 ```
 
-Updating from upstream:
+`check` verifies SHA-256, patch inventory, manifest agreement and exact changed-path
+coverage. `verify` starts from pristine upstream in an isolated Git index, applies
+all patches with `git apply --cached`, compares the resulting product tree, and
+reverses the complete series back to the exact upstream tree. It never resets,
+stages, cleans or edits the developer's working source/index.
 
-```bash
-git fetch upstream
-git checkout -B portal upstream/main
-./apply.sh check          # if a patch conflicts, rebase it here — not in the tree
-```
+`apply` performs the same gates and then materializes the replay into a new directory.
+The destination must not exist. Materialization writes raw Git blobs without
+checkout EOL conversion, preserving the pinned bytes of `android/gradlew.bat`.
+The materialized source is not itself a new release
+and has no generated credentials, package caches or locally built native binaries.
 
-## Building per platform
+Scratch indexes are retained under `TMPDIR` (or `.verification/` if unset), not
+permanently deleted. No legacy dispatcher is executed: the archived script contains
+obsolete behavior, including destructive temporary-directory cleanup.
 
-| Target | Command | Where it can run |
-|---|---|---|
-| macOS | `./build.sh macos` | any Mac with Xcode |
-| Android | `./build.sh apk` | any Mac with SDK + NDK (NDK is only needed by the gomobile core) |
-| Linux | `flutter build linux --release` | **Linux host only** — Flutter desktop builds are host-native |
-| Windows | `flutter build windows --release` | **Windows host only** |
-| iOS | — | no `ios/` target exists in the tree yet; needs `flutter create --platforms=ios` plus signing |
+## Product comparison boundary
 
-Cross-building Linux from macOS or Windows from macOS is not supported by Flutter. That is why
-the release matrix runs on CI runners (`ubuntu-24.04`, `windows-2022`, `macos-26`), not on one Mac.
+All tracked release-source entries are compared by blob ID and file mode except:
 
-## Release
+- `pipeline/**` (series, archive, manifests and maintenance tooling);
+- `docs/**`, root `README.md`, `README_EN.md`, `README_ZH.md`, `BUILD.md`;
+- root loose `*.patch` files and `apply.sh`.
 
-```bash
-./release.sh v0.1.0        # tags, pushes, CI builds linux/windows/macos/android
-```
+These are separately maintained documentation/series infrastructure, excluded on
+both sides to avoid a patch containing itself. Root changelogs, dependency locks,
+platform build scripts, tests, assets and vendored sources ARE included. The
+excluded historical documents and patch files have their own archive checksum manifest.
 
-CI (`build.yaml`) runs `dart`, `plugins`, `go`, `rust`, `android`, `desktop` (linux/windows/macos)
-and `upload`. The `upload` job has `contents: write` and attaches every artifact to the release,
-then `publish.yaml` can re-run AUR/announcement steps without rebuilding.
+The active series contains final-state, path-disjoint module patches. Shared state
+files are not split into misleading independently buildable features. Every changed
+product path belongs to exactly one group; tests spanning modules are in `60-tests`.
+Apply all groups in registry order. Do not add an old patch on top of the new series.
 
-Result for a user: open Releases, download the file for their OS, run it. No toolchain, no patches,
-no build steps. The patch set stays public for review and for anyone who prefers to rebuild.
+## Future changes
 
-## iOS
+1. Record the owner-approved behavior and its acceptance criteria before changing code.
+2. Preserve the released series and packages; create a new versioned working series.
+3. Edit one concern and recut its owning patch rather than stacking fix-of-fix diffs.
+4. Register paths, dependencies, checksums, source tests, builds and device results separately.
+5. Replay against the pinned base; require zero differing product paths.
+6. Build and exercise the intended platforms before promoting a release.
+7. Publishing branches, tags or packages is a separate owner-approved action.
 
-There is no `ios/` directory: FlClashX ships android/macos/linux/windows only. Adding iOS means
-creating the platform target, checking every plugin for an iOS implementation (the Rust helper and
-the gomobile core are the risky ones), and an Apple Developer account for signing. Unsigned builds
-cannot be installed on a non-jailbroken device, so "download and run" is not possible for iOS —
-TestFlight is the realistic distribution path.
+The current command implementation intentionally supports only `0.7.84`.
+A future series requires an explicit tool/registry update, not changing CURRENT alone.
+No automatic upstream update, downloads, build or publication happens during replay.
 
-## Rules that keep this reproducible
+## Archive
 
-1. Do not commit `pubspec.lock` churn caused by the China mirror (`pub.flutter-io.cn`). It rewrites
-   hosted URLs and would break upstream CI. Revert it before committing.
-2. `core/go.sum` must carry the checksums of the replaced modules; a build without them fails.
-3. Machine-level mirrors (rustup, crates.io) belong in tool config, not in the repo.
+[Archive index](../pipeline/archive/README.md) separates published historical series,
+loose root patches and local-only development series. Local worktrees are retained
+unchanged; their uncommitted changes are not declared released. The archive does not
+certify that each old series replays successfully.

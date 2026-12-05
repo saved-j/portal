@@ -1,0 +1,100 @@
+diff --git a/lib/views/profiles/profiles.dart b/lib/views/profiles/profiles.dart
+index 9b4da25..4fa094a 100644
+--- a/lib/views/profiles/profiles.dart
++++ b/lib/views/profiles/profiles.dart
+@@ -277,12 +277,14 @@ class ProfileItem extends ConsumerWidget {
+   final Profile profile;
+   final int? groupValue;
+   final void Function(int? value) onChanged;
++  final SubscriptionHealthReader readHealth;
+ 
+   const ProfileItem({
+     super.key,
+     required this.profile,
+     required this.groupValue,
+     required this.onChanged,
++    this.readHealth = readSubscriptionHealth,
+   });
+ 
+   Future<void> _handleDeleteProfile(BuildContext context, WidgetRef ref) async {
+@@ -531,9 +533,11 @@ class ProfileItem extends ConsumerWidget {
+         enterActionsOnRight: true,
+         radius: AppCorner.xl,
+         isSelected: isSelected,
+-        onPressed: () {
+-          onChanged(profile.id);
+-        },
++        // URL subscriptions choose a future mode through their format indicators. A tap on
++        // the card must not reassign the active core or bypass format validation.
++        onPressed: profile.type == ProfileType.url
++            ? null
++            : () => onChanged(profile.id),
+         child: ListItem(
+           key: Key(profile.id.toString()),
+           minTileHeight: _profileItemHeight,
+@@ -545,7 +549,7 @@ class ProfileItem extends ConsumerWidget {
+               // Which formats this link actually offers, before the timestamp: the lights
+               // answer "can this subscription run on both cores" at a glance.
+               if (profile.type == ProfileType.url) ...[
+-                SubscriptionFormatsLights(profile: profile),
++                SubscriptionFormatsLights(profile: profile, readHealth: readHealth),
+                 const SizedBox(width: 2),
+               ],
+               if (profile.type == ProfileType.custom)
+diff --git a/test/views/profiles/selected_format_card_test.dart b/test/views/profiles/selected_format_card_test.dart
+new file mode 100644
+index 0000000..f01eaff
+--- /dev/null
++++ b/test/views/profiles/selected_format_card_test.dart
+@@ -0,0 +1,51 @@
++import 'package:fl_clash/core/subscription_health.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/views/profiles/profiles.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../../helpers/test_app.dart';
++
++void main() {
++  testWidgets('subscription card cannot bypass its format indicator', (tester) async {
++    final container = ProviderContainer(overrides: [
++      safeModeProvider.overrideWithValue(true),
++    ]);
++    addTearDown(container.dispose);
++    container.listen(currentProfileIdProvider, (_, _) {});
++    container.read(currentProfileIdProvider.notifier).value = 1;
++    final changed = <int?>[];
++    final profile = Profile.normal(
++      label: 'Second subscription',
++      url: 'https://example.invalid/second',
++    ).copyWith(id: 2);
++    await tester.pumpWidget(UncontrolledProviderScope(
++      container: container,
++      child: TestApp(
++        locale: const Locale('en'),
++        child: Scaffold(body: ProfileItem(
++          profile: profile,
++          groupValue: 1,
++          onChanged: changed.add,
++          readHealth: (_) async => (
++            mihomo: const FormatHealth(0, FormatProblem.missing),
++            xray: const FormatHealth(2, null),
++          ),
++        )),
++      ),
++    ));
++    await tester.pump();
++    await tester.tap(find.text('Second subscription'));
++    await tester.pump();
++    expect(changed, isEmpty);
++    expect(container.read(currentProfileIdProvider), 1);
++    await tester.tap(find.byKey(const Key('format-select-xray')));
++    await tester.pump();
++    expect(container.read(portalProfileSlotsProvider).simpleProfileId, 2);
++    expect(container.read(currentProfileIdProvider), 1);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump();
++  });
++}

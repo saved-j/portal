@@ -1,0 +1,74 @@
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index 0db1afd..7ec8eb7 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -49,7 +49,12 @@ class ProfilesAction extends _$ProfilesAction {
+   }
+ 
+   Future<void> deleteProfile(int id) async {
+-    final selected = ref.read(currentProfileIdProvider) == id;
++    final mode = ref.read(patchClashConfigProvider).mode;
++    final slotsBefore = ref.read(portalProfileSlotsProvider);
++    final wasModeProfile = (mode == Mode.global
++        ? slotsBefore.simpleProfileId
++        : slotsBefore.networkProfileId) == id;
++    final selected = wasModeProfile || ref.read(currentProfileIdProvider) == id;
+     if (selected && ref.read(isStartProvider)) {
+       final stopped = await ref
+           .read(setupActionProvider.notifier)
+@@ -61,8 +66,22 @@ class ProfilesAction extends _$ProfilesAction {
+     await clearEffect(id);
+     await forgetProxyChains(ref, id);
+     if (selected) {
+-      // An unrelated profile is not a replacement for either chosen format.
+-      ref.read(currentProfileIdProvider.notifier).value = null;
++      final remaining = ref.read(portalProfileSlotsProvider);
++      final profiles = ref.read(profilesProvider);
++      final nextMode = mode == Mode.rule &&
++              remaining.simpleProfileFormat != null &&
++              profiles.getProfile(remaining.simpleProfileId) != null
++          ? Mode.global
++          : mode == Mode.global &&
++                  profiles.getProfile(remaining.networkProfileId) != null
++              ? Mode.rule
++              : null;
++      if (wasModeProfile && nextMode != null) {
++        // Switch only to a surviving mode slot; never pick an unrelated profile.
++        ref.read(setupActionProvider.notifier).changeMode(nextMode);
++      } else if (ref.read(currentProfileIdProvider) == id) {
++        ref.read(currentProfileIdProvider.notifier).value = null;
++      }
+     }
+   }
+ 
+diff --git a/test/providers/portal_slots_deletion_test.dart b/test/providers/portal_slots_deletion_test.dart
+index 021d8dd..9f64f5b 100644
+--- a/test/providers/portal_slots_deletion_test.dart
++++ b/test/providers/portal_slots_deletion_test.dart
+@@ -38,7 +38,7 @@ void main() {
+   TestWidgetsFlutterBinding.ensureInitialized();
+ 
+   test(
+-    'deleting the active Network subscription does not select an Xray-only one',
++    'deleting the active Network subscription falls back to the surviving Simple slot',
+     () async {
+       SharedPreferences.setMockInitialValues({});
+       final setup = _StopSpy();
+@@ -56,6 +56,7 @@ void main() {
+       addTearDown(container.dispose);
+       globalState.container = container;
+       container.read(currentProfileIdProvider.notifier).value = 11;
++      container.read(patchClashConfigProvider.notifier).update((config) => config.copyWith(mode: Mode.rule));
+       container.read(portalProfileSlotsProvider.notifier).restore((
+         networkProfileId: 11,
+         simpleProfileId: 22,
+@@ -73,7 +74,8 @@ void main() {
+         simpleProfileId: 22,
+         simpleProfileFormat: SimplePortalFormat.xray,
+       ));
+-      expect(container.read(currentProfileIdProvider), isNull);
++      expect(container.read(currentProfileIdProvider), 22);
++      expect(container.read(patchClashConfigProvider).mode, Mode.global);
+       expect(setup.stops, 1);
+     },
+   );

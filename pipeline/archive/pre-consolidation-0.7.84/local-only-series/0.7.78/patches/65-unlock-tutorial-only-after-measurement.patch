@@ -1,0 +1,77 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 1bdea3b..a2333ee 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -3129,28 +3129,38 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+         // the phone's own latency, because this app's uid is outside the tunnel.
+         final server = widget.xrayServer;
+         if (server != null) {
+-          TutorialBus.fire(TutorialEvent.pingRowHeld);
+-          unawaited(
+-            testDelayWithChild(
++          final name = widget.proxy.name;
++          final before = ref.read(tcpDelayProvider.notifier).measuredAt[name];
++          unawaited(() async {
++            await testDelayWithChild(
+               ref.read,
+               [server],
+               wasRunning: ref.read(runTimeProvider) != null,
+               force: true,
+-            ),
+-          );
++            );
++            if (!mounted) return;
++            if (ref.read(tcpDelayProvider.notifier).measuredAt[name] != before) {
++              TutorialBus.fire(TutorialEvent.pingRowHeld);
++            }
++          }());
+         }
+         return;
+       }
+       // One server, timed by the engine's own API. A closed portal is opened for the
+       // measurement and closed again — the owner asked for one number, not for a tunnel.
+-      TutorialBus.fire(TutorialEvent.pingRowHeld);
+-      unawaited(
+-        testDelayWithEngine(
++      final name = widget.proxy.name;
++      final before = ref.read(engineDelayProvider.notifier).ledger.measuredAt[name];
++      unawaited(() async {
++        await testDelayWithEngine(
+           ref.read,
+           [widget.proxy],
+           force: true,
+-        ),
+-      );
++        );
++        if (!mounted) return;
++        if (ref.read(engineDelayProvider.notifier).ledger.measuredAt[name] != before) {
++          TutorialBus.fire(TutorialEvent.pingRowHeld);
++        }
++      }());
+     }
+ 
+     return AnimatedBuilder(
+diff --git a/test/views/dashboard/tv_portal_controls_test.dart b/test/views/dashboard/tv_portal_controls_test.dart
+index 0f084e7..dda0b69 100644
+--- a/test/views/dashboard/tv_portal_controls_test.dart
++++ b/test/views/dashboard/tv_portal_controls_test.dart
+@@ -7,6 +7,7 @@ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart';
+ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
++import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter/services.dart';
+ import 'package:flutter_test/flutter_test.dart';
+@@ -209,9 +210,11 @@ void main() {
+     final bolt = find.byKey(const ValueKey('tv-server-test-Server Alpha'));
+     expect(bolt, findsOneWidget);
+     expect(Focus.of(tester.element(find.descendant(of: bolt, matching: find.byType(GlyphIcon)).first)).hasFocus, isTrue);
++    TutorialBus.last.value = null;
+     await tester.sendKeyEvent(LogicalKeyboardKey.select);
+     await tester.pump();
+     expect((container.read(setupActionProvider.notifier) as _NoCoreSetupAction).starts, 1);
++    expect(TutorialBus.last.value, isNot(TutorialEvent.pingRowHeld));
+     await tester.pumpWidget(const SizedBox.shrink());
+     container.dispose();
+     await tester.pump(const Duration(milliseconds: 1));

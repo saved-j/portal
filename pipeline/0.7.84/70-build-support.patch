@@ -1,0 +1,1702 @@
+diff --git a/.gitattributes b/.gitattributes
+index c54bd99ac5300f4293592c08be2e8f3705191141..bce14f352adda61610bd899646b5bca9b23a60db 100644
+--- a/.gitattributes
++++ b/.gitattributes
+@@ -1,2 +1,4 @@
+ # freezed emits lines of trailing spaces, and generated code is never edited by hand.
+ lib/**/generated/** -whitespace
++# Windows batch files must keep CRLF: git-am would otherwise normalise them to LF.
++*.bat text eol=crlf
+diff --git a/.gitignore b/.gitignore
+index e55850b2b67aab820c88d49e207df83830cc1f0c..df035c0bac56f59d03c4795fd3ec686084feaf29 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -78,3 +78,6 @@ devtools_options.yaml
+ .fvm/
+ .fvmrc
+ /coverage/lcov.info
++
++# Desktop cores are build inputs, produced by tool/ and never committed.
++tool/cores/
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index db315961ab75c11ce6ff6d37a6af8fdf2ae97a14..c4ae9f2be643fa56f9840d5a1850ea67d109c597 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,22 @@
+ # Changelog
+ 
++## v0.6.84 (2026-11-19)
++
++**Features**
++
++- **portal** The desktop simple portal runs Xray as its own process: it listens on a loopback socks inlet and carries the transport, while the engine keeps the tunnel, the DNS and the rules and sends all traffic into it. Changing a server restarts only Xray.
++- **portal** The server list on a desktop answers by the phone's rule: the rows come from the owner of the tunnel, not from the subscription file.
++- **tray** The menu-bar icon is the portal mark instead of the old "X", drawn as a template image so it follows the light and dark bars.
++- **about** The About page shows the version the build really carries.
++
++**Bug Fixes**
++
++- **portal** A server picked while the portal was closed is stored for the next start instead of being asked of a core that is not running and then rolled back.
++- **portal** A pick made in one filter no longer lands in another: the list and the chip always name the same group.
++- **portal** The simple portal is offered on desktop builds, where it used to be refused.
++- **update** A release counts as an update only when it publishes a build for this platform, so a desktop-only release is not offered to a phone.
++- **portal** A start from the Quick Settings tile updates the screen that is already open.
++
+ ## v0.5.3 (2026-11-14)
+ 
+ **Features**
+diff --git a/PATCH b/PATCH
+new file mode 100644
+index 0000000000000000000000000000000000000000..9e6181a6edf278d8fe3d626196e7a67223fae140
+--- /dev/null
++++ b/PATCH
+@@ -0,0 +1 @@
++285
+\ No newline at end of file
+diff --git a/build.sh b/build.sh
+new file mode 100755
+index 0000000000000000000000000000000000000000..eaf25435f95d3d07c58ed8861db73ba550cf1d6f
+--- /dev/null
++++ b/build.sh
+@@ -0,0 +1,162 @@
++#!/bin/bash
++# Portal build driver. One place for the environment; nothing lands in $HOME.
++#
++#   ./build.sh get        flutter pub get
++#   ./build.sh macos      macOS .app (host: macOS + Xcode)
++#   ./build.sh apk        Android .apk (host: any OS with SDK+NDK)
++#   ./build.sh linux      Linux bundle (host: Linux only)
++#   ./build.sh windows    Windows bundle (host: Windows only)
++#   ./build.sh ios        iOS — not available, see below
++#   ./build.sh run-macos  open the built .app
++#
++# Toolchain used on Mark's Mac: Flutter in /opt/homebrew/opt/flutter, JDK 17 keg-only,
++# Xcode via DEVELOPER_DIR, Rust toolchain 1.99.0 pinned by plugins/rust_api/rust/rust-toolchain.toml.
++# Mirrors are the builder's network choice, not the product's: PORTAL_CHINA_MIRRORS=1 turns
++# on the set used from China (flutter engine artifacts, rustup). Nothing is redirected by
++# default, and anything already exported wins.
++set -euo pipefail
++
++REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
++cd "$REPO"
++
++export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17}"
++export ANDROID_HOME="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}"
++export ANDROID_SDK_ROOT="$ANDROID_HOME"
++export ANDROID_USER_HOME="${ANDROID_USER_HOME:-$HOME/.work/.android}"
++export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$HOME/.work/.gradle}"
++export PUB_CACHE="${PUB_CACHE:-$HOME/.work/.pub-cache}"
++if [ "${PORTAL_CHINA_MIRRORS:-0}" = "1" ]; then
++  # Do NOT point PUB_HOSTED_URL at pub.flutter-io.cn: a different hosted URL invalidates
++  # pubspec.lock and re-resolves packages upward (material_ui 1.5.0 -> 1.11.0 breaks the
++  # build with "MaterialShapes is imported from both"). pub.dev answers from here; only the
++  # Flutter engine artifacts need the mirror.
++  export FLUTTER_STORAGE_BASE_URL="${FLUTTER_STORAGE_BASE_URL:-https://storage.flutter-io.cn}"
++  export RUSTUP_DIST_SERVER="${RUSTUP_DIST_SERVER:-https://mirrors.ustc.edu.cn/rust-static}"
++  export RUSTUP_UPDATE_ROOT="${RUSTUP_UPDATE_ROOT:-https://mirrors.ustc.edu.cn/rust-static/rustup}"
++fi
++export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
++# ~/.work/toolchain/bin first: create-dmg shim maps the npm --dmg-title onto --volname
++export PATH="$HOME/.work/toolchain/bin:/opt/homebrew/opt/flutter/bin:/opt/homebrew/bin:$HOME/.cargo/bin:$PATH"
++
++mkdir -p "$ANDROID_USER_HOME" "$GRADLE_USER_HOME" "$PUB_CACHE"
++
++# Named prerequisites, checked before the first expensive step: a machine that lacks one
++# fails here with the tool's name instead of halfway through a build.
++need() {
++  local tool=$1 hint=$2
++  if ! command -v "$tool" >/dev/null 2>&1; then
++    echo "error: $tool is required ($hint)" >&2
++    exit 1
++  fi
++}
++
++host_guard() {
++  # Flutter desktop builds are host-native: no cross-compiling for linux/windows.
++  local want="$1" os
++  os=$(uname -s)
++  case "$want:$os" in
++    linux:Linux|windows:*MINGW*|windows:*MSYS*|windows:CYGWIN*) ;;
++    linux:*)   echo "error: Linux bundles must be built on Linux (Flutter has no cross-compile). Use CI." >&2; exit 1 ;;
++    windows:*) echo "error: Windows bundles must be built on Windows. Use CI." >&2; exit 1 ;;
++  esac
++}
++
++# The core is a c-shared library, not a downloaded executable: it is loaded into the app's
++# own process and given the tun descriptor there, so there is nothing to spawn and nothing
++# to inherit across exec. build/xray-lib.sh produces it — BUILD.md says how — and nothing
++# here fetches a binary over the network any more, nor rebuilds one that is already there.
++#
++# A digest is optional, and off by default: a library built from a working tree changes with
++# every change to it, so a pinned value would have to move on every change too. Set
++# XRAY_LIB_SHA256 when the library comes from somewhere fixed — a CI artifact, a release
++# tarball — and a different file fails the build instead of shipping inside an APK.
++XRAY_LIB="android/app/src/main/jniLibs/arm64-v8a/libxray.so"
++XRAY_LIB_SHA256="${XRAY_LIB_SHA256:-}"
++
++xray_digest() {
++  # GNU coreutils on Linux, shasum on the Mac; both print "<hash>  <file>". Either is
++  # enough — requiring one spelling would fail on the other host for no reason.
++  if command -v sha256sum >/dev/null 2>&1; then
++    sha256sum "$1" | awk '{print $1}'
++  else
++    shasum -a 256 "$1" | awk '{print $1}'
++  fi
++}
++
++# Only asked for when a library actually has to be hashed: an unverified one needs no digest
++# tool, and the check must not veto a build that does not verify anything.
++need_digest_tool() {
++  if command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1; then
++    return 0
++  fi
++  echo "error: sha256sum or shasum is required (verifies the Xray library digest)" >&2
++  exit 1
++}
++
++# The library is an input to the APK, not something this script produces: build/xray-lib.sh
++# does that, and it is not run from here because building the core needs a Go toolchain and
++# a NDK that a machine packaging a release may not have. What is checked is that the file is
++# there, and — when a digest is stated — that it is the one expected.
++ensure_xray_lib() {
++  if [ ! -f "$XRAY_LIB" ]; then
++    cat >&2 <<EOF
++error: $XRAY_LIB is missing.
++
++The portal's core is that library; there is no executable to download any more. Build it
++with build/xray-lib.sh (see BUILD.md, "Android APK") and leave the result at
++
++  $XRAY_LIB
++
++An APK packaged without it installs and runs, and every start fails with
++"xray is not available in this build".
++EOF
++    return 1
++  fi
++  # Unset means "whatever build/xray-lib.sh produced": see the note next to XRAY_LIB_SHA256.
++  if [ -z "$XRAY_LIB_SHA256" ]; then
++    echo "xray: using $XRAY_LIB (no digest pinned)"
++    return 0
++  fi
++  need_digest_tool
++  local got
++  got=$(xray_digest "$XRAY_LIB")
++  if [ "$got" != "$XRAY_LIB_SHA256" ]; then
++    cat >&2 <<EOF
++error: $XRAY_LIB is not the library this build pins.
++  expected: $XRAY_LIB_SHA256
++  got:      $got
++
++Either the library was rebuilt, in which case XRAY_LIB_SHA256 moves in the same commit, or
++it came from somewhere else, which is a decision to make on purpose rather than to ship.
++EOF
++    return 1
++  fi
++  echo "xray: $XRAY_LIB matches $XRAY_LIB_SHA256"
++}
++
++case "${1:-get}" in
++  get)        need flutter "Flutter SDK"; flutter --version; flutter pub get ;;
++  macos)      need flutter "Flutter SDK"; need xcodebuild "Xcode command line tools"
++              APP_ENV=stable; dart setup.dart macos --env "$APP_ENV"
++              ls -lh build/macos/Build/Products/Release/*.dmg 2>/dev/null || true ;;
++  apk)        need flutter "Flutter SDK"
++              ensure_xray_lib || exit 1
++              dart setup.dart android --env stable
++              ls -lh build/app/outputs/flutter-apk/*.apk 2>/dev/null || true ;;
++  linux)      host_guard linux;   need dart "Dart SDK"; need flutter "Flutter SDK"
++              dart setup.dart linux --env stable ;;
++  windows)    host_guard windows; need flutter "Flutter SDK"
++              dart setup.dart windows --env stable ;;
++  ios)        cat >&2 <<'EOF'
++error: this tree has no ios/ target — FlClashX ships android/macos/linux/windows only.
++
++To enable iOS:
++  1. flutter create --platforms=ios .
++  2. verify every plugin has an iOS implementation (rust_api helper and the gomobile core are the risk)
++  3. build on macOS:  flutter build ios --release   (needs an Apple Developer account for signing)
++Unsigned builds do not install on non-jailbroken devices; TestFlight is the realistic distribution.
++EOF
++              exit 1 ;;
++  run-macos)  APP=$(ls -d build/macos/Build/Products/Release/*.app | head -1); open "$APP" ;;
++  *) echo "usage: $0 {get|macos|apk|linux|windows|ios|run-macos}" >&2; exit 2 ;;
++esac
+diff --git a/plugins/proxy/windows/.vscode/settings.json b/plugins/proxy/windows/.vscode/settings.json
+deleted file mode 100644
+index 9498efe594d166c5df931012ec2b7b07da288e83..0000000000000000000000000000000000000000
+--- a/plugins/proxy/windows/.vscode/settings.json
++++ /dev/null
+@@ -1,53 +0,0 @@
+-{
+-  "files.associations": {
+-    "*.ftl": "vue-html",
+-    "*.vue": "vue",
+-    "*.scss": "sass",
+-    "*.md": "markdown",
+-    ".gitignore": "ignore",
+-    "atomic": "cpp",
+-    "bit": "cpp",
+-    "cctype": "cpp",
+-    "clocale": "cpp",
+-    "cmath": "cpp",
+-    "compare": "cpp",
+-    "concepts": "cpp",
+-    "cstddef": "cpp",
+-    "cstdint": "cpp",
+-    "cstdio": "cpp",
+-    "cstdlib": "cpp",
+-    "cstring": "cpp",
+-    "ctime": "cpp",
+-    "cwchar": "cpp",
+-    "exception": "cpp",
+-    "initializer_list": "cpp",
+-    "ios": "cpp",
+-    "iosfwd": "cpp",
+-    "istream": "cpp",
+-    "iterator": "cpp",
+-    "limits": "cpp",
+-    "memory": "cpp",
+-    "new": "cpp",
+-    "ostream": "cpp",
+-    "sstream": "cpp",
+-    "stdexcept": "cpp",
+-    "streambuf": "cpp",
+-    "string": "cpp",
+-    "system_error": "cpp",
+-    "tuple": "cpp",
+-    "type_traits": "cpp",
+-    "typeinfo": "cpp",
+-    "utility": "cpp",
+-    "variant": "cpp",
+-    "xfacet": "cpp",
+-    "xiosbase": "cpp",
+-    "xlocale": "cpp",
+-    "xlocinfo": "cpp",
+-    "xlocnum": "cpp",
+-    "xmemory": "cpp",
+-    "xstddef": "cpp",
+-    "xstring": "cpp",
+-    "xtr1common": "cpp",
+-    "xutility": "cpp"
+-  }
+-}
+diff --git a/plugins/setup/setup_hooks/lib/src/build_cache.dart b/plugins/setup/setup_hooks/lib/src/build_cache.dart
+index 7bd17b98cdbadcf94450cf5fc09df06baa4b4c63..0f5c2502088678c5c8af255b598a2b67acce96de 100644
+--- a/plugins/setup/setup_hooks/lib/src/build_cache.dart
++++ b/plugins/setup/setup_hooks/lib/src/build_cache.dart
+@@ -241,7 +241,13 @@ class BuildCache {
+     try {
+       temporaryFile.renameSync(recordFile.path);
+     } on FileSystemException {
+-      if (recordFile.existsSync()) recordFile.deleteSync();
++      // Retain the incumbent record instead of deleting it: it is renamed
++      // aside, reversibly, before the new record is placed.
++      if (recordFile.existsSync()) {
++        recordFile.renameSync(
++          '${recordFile.path}.retained.${DateTime.now().microsecondsSinceEpoch}',
++        );
++      }
+       temporaryFile.renameSync(recordFile.path);
+     }
+   }
+diff --git a/plugins/setup/setup_hooks/lib/src/go_builder.dart b/plugins/setup/setup_hooks/lib/src/go_builder.dart
+index 56d479a23424bd4683c97389f276e08edbf79c69..0d46b7a5929db96e84ad00e24a56db797f412ffb 100644
+--- a/plugins/setup/setup_hooks/lib/src/go_builder.dart
++++ b/plugins/setup/setup_hooks/lib/src/go_builder.dart
+@@ -66,7 +66,12 @@ class GoBuilder {
+           return [outFile];
+         } finally {
+           if (stagingDir.existsSync()) {
+-            stagingDir.deleteSync(recursive: true);
++            // Retain the staging directory instead of deleting it: a failed
++            // build's partial output stays recoverable, and a successful one
++            // leaves only an empty retained sibling.
++            stagingDir.renameSync(
++              '${stagingDir.path}.retained.${DateTime.now().microsecondsSinceEpoch}',
++            );
+           }
+         }
+       },
+diff --git a/plugins/setup/setup_hooks/lib/src/util.dart b/plugins/setup/setup_hooks/lib/src/util.dart
+index efdb19d3ea044c9458c5d3c4ef1c75165a85beee..3a55813f965f766d755aca9f735adffc24c2c830 100644
+--- a/plugins/setup/setup_hooks/lib/src/util.dart
++++ b/plugins/setup/setup_hooks/lib/src/util.dart
+@@ -166,8 +166,12 @@ void _renameOver(File from, File to) {
+   try {
+     from.renameSync(to.path);
+   } on FileSystemException {
+-    // Windows refuses to rename over an existing file.
+-    if (to.existsSync()) to.deleteSync();
++    // Windows refuses to rename over an existing file. Retain the incumbent
++    // instead of deleting it: it is renamed aside, reversibly, and only then
++    // is the new file placed.
++    if (to.existsSync()) {
++      to.renameSync('${to.path}.retained.${DateTime.now().microsecondsSinceEpoch}');
++    }
+     from.renameSync(to.path);
+   }
+ }
+diff --git a/plugins/wifi_ssid/android/build.gradle b/plugins/wifi_ssid/android/build.gradle
+index 5691631e05fc3b2af26387b364a111b1bf3c4b05..86cb475cd371c92924ae62825a6aef4025b2793b 100644
+--- a/plugins/wifi_ssid/android/build.gradle
++++ b/plugins/wifi_ssid/android/build.gradle
+@@ -21,6 +21,23 @@ allprojects {
+ 
+ apply plugin: 'com.android.library'
+ 
++// The app decides the SDK floor and writes it in android/gradle/libs.versions.toml; a plugin
++// that hardcodes a number pins the app to an old minimum the day the app raises it. Read the
++// catalog instead, and keep a fallback for a build of this package on its own.
++def sdkFloorFromCatalog = {
++    def dir = rootProject.projectDir
++    for (int depth = 0; depth < 5 && dir != null; depth++, dir = dir.parentFile) {
++        for (name in ['gradle/libs.versions.toml', 'android/gradle/libs.versions.toml']) {
++            def catalog = new File(dir, name)
++            if (catalog.exists()) {
++                def match = (catalog.text =~ /(?m)^\s*minSdk\s*=\s*"(\d+)"/)
++                if (match.find()) return match.group(1).toInteger()
++            }
++        }
++    }
++    return 24
++}()
++
+ android {
+     namespace 'com.follow.clash.wifi_ssid'
+     compileSdk 37
+@@ -31,7 +48,7 @@ android {
+     }
+ 
+     defaultConfig {
+-        minSdk 24
++        minSdk sdkFloorFromCatalog
+     }
+ }
+ 
+diff --git a/pubspec.yaml b/pubspec.yaml
+index 7bc1003b686c2b1aa83e1ad9d69a3745ddd38145..c4577c837b3738832cacb2c9e6638822e56f6ac0 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -1,7 +1,7 @@
+ name: fl_clash
+ description: FlClashX, a fork of FlClash - a multi-platform proxy client based on ClashMeta for Remnawave users.
+ publish_to: 'none'
+-version: 0.5.3+2026111401
++version: 0.7.84+2026113002
+ environment:
+   sdk: '>=3.10.0 <4.0.0'
+ 
+@@ -103,8 +103,10 @@ flutter:
+     - assets/fonts/
+     - assets/images/
+     - assets/images/avatar/
++    - assets/xray/
+     - assets/images/flags/
+     - assets/images/services/
++    - assets/images/portal_glyph.png
+     - assets/ca/ca-certificates.crt
+     - path: assets/images/tray/unix/
+       platforms: [ linux, macos ]
+diff --git a/release.sh b/release.sh
+new file mode 100755
+index 0000000000000000000000000000000000000000..fb86a4e368a2bb3c7cf7046867e56bada33b498b
+--- /dev/null
++++ b/release.sh
+@@ -0,0 +1,43 @@
++#!/bin/bash
++# Publish a Portal release: tag → push → CI builds every platform → assets land in the
++# GitHub release. Users download installers; nobody has to build anything.
++#
++#   ./release.sh v0.1.0            real release
++#   ./release.sh v0.1.0 --draft    draft release (CI still uploads assets)
++#
++# Requires: gh authenticated (gh auth status), clean working tree, CI green on the commit.
++set -euo pipefail
++
++VERSION="${1:-}"
++MODE="${2:-}"
++[[ -n "$VERSION" ]] || { echo "usage: $0 vX.Y.Z [--draft]" >&2; exit 2; }
++[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "error: tag must look like v1.2.3" >&2; exit 2; }
++
++REPO_DIR="${REPO_DIR:-$HOME/.work/portal}"
++cd "$REPO_DIR"
++
++git fetch --quiet origin
++[[ -z "$(git status --porcelain)" ]] || { echo "error: working tree is dirty — commit or stash first" >&2; exit 1; }
++git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null && { echo "error: tag $VERSION already exists" >&2; exit 1; }
++
++# The patch set must reproduce this tree, otherwise the release is not reproducible.
++./apply.sh check
++
++echo "tagging $VERSION on $(git log -1 --format='%h %s')"
++git tag -a "$VERSION" -m "Portal $VERSION"
++git push --quiet origin HEAD "$VERSION"
++echo "pushed. CI: $(gh repo view --json nameWithOwner -q .nameWithOwner) → Actions → build"
++
++if [[ "$MODE" == "--draft" ]]; then
++  echo "note: CI creates the release; mark it draft afterwards in the web UI if needed"
++fi
++
++cat <<EOF
++
++What users download from the release page (built by CI, not by them):
++  macOS    FlClashX-*-macos-*.dmg        (or .zip)
++  Windows  FlClashX-*-windows-*.zip      (or -setup.exe)
++  Linux    FlClashX-*-linux-*.AppImage   (+ .deb/.rpm when packaged)
++  Android  FlClashX-*-android-*.apk
++  iOS      not built — the tree has no ios/ target yet
++EOF
+diff --git a/setup.dart b/setup.dart
+index 6efb7b87fb36ad4c033f07f18804c8abf1fe0242..4fbcb71919e5a47aeac33dd583d79264985b6118 100755
+--- a/setup.dart
++++ b/setup.dart
+@@ -5,8 +5,8 @@ import 'package:args/args.dart';
+ import 'package:path/path.dart' as p;
+ import 'package:yaml/yaml.dart';
+ 
+-const _appName = 'FlClashX';
+-const _bundleId = 'com.follow.clashx';
++const _appName = 'Portal';
++const _bundleId = 'io.portal.xfc';
+ const _distDir = 'dist';
+ 
+ const _allTargets = <String, String>{
+@@ -126,6 +126,7 @@ ArgParser createSetupArgParser() {
+ List<String> createFlutterBuildArgs({
+   required String platform,
+   required bool verbose,
++  String? appVersion,
+ }) {
+   final flutterBuildArgs = <String>[
+     if (verbose) 'verbose',
+@@ -134,6 +135,9 @@ List<String> createFlutterBuildArgs({
+   if (platform == 'android') {
+     flutterBuildArgs.add('split-per-abi');
+   }
++  if (platform == 'windows' && appVersion != null && appVersion.isNotEmpty) {
++    flutterBuildArgs.add('build-name=$appVersion');
++  }
+   return flutterBuildArgs;
+ }
+ 
+@@ -183,10 +187,90 @@ String createPackageTargets(String platform, String? customTargets) {
+ /// pre-release gets its own bundle id and name, so it installs beside the
+ /// stable app; null for every other build, which goes without the file.
+ String? macosChannelConfig(String env) => env == 'pre'
+-    ? 'PRODUCT_BUNDLE_IDENTIFIER = com.follow.clashx.pre\n'
++    ? 'PRODUCT_BUNDLE_IDENTIFIER = io.portal.xfc.pre\n'
+           'APP_DISPLAY_NAME = $_appName Pre\n'
+     : null;
+ 
++/// Move stale build outputs to Finder's Trash instead of permanently deleting them.
++void trashMacosPath(String path) {
++  if (!Platform.isMacOS) {
++    throw UnsupportedError('Trash-safe macOS packaging requires macOS');
++  }
++  trashPath(path);
++}
++
++/// Moves a stale build output to the platform Trash — or, where no native
++/// Trash command exists (Windows), a reversible sibling `.trash` quarantine —
++/// instead of permanently deleting it. Nothing is ever unlinked: a path that
++/// cannot be moved stays in place and the build fails loudly rather than
++/// writing over a silently dirty stage.
++void trashPath(String path) {
++  if (FileSystemEntity.typeSync(path, followLinks: false) ==
++      FileSystemEntityType.notFound) {
++    return;
++  }
++  if (Platform.isMacOS) {
++    _runTrash('/usr/bin/trash', [path]);
++  } else if (Platform.isLinux) {
++    // gio prefers the freedesktop Trash; trash-put is the sessionless fallback,
++    // and where neither is installed (headless WSL) a sibling `.trash`
++    // quarantine keeps the build reversible without a network install.
++    if (_tryTrash('gio', ['trash', path])) return;
++    if (_tryTrash('trash-put', [path])) return;
++    quarantinePath(path);
++  } else {
++    quarantinePath(path);
++  }
++}
++
++void _runTrash(String executable, List<String> arguments) {
++  final ProcessResult result;
++  try {
++    result = Process.runSync(executable, arguments);
++  } on ProcessException catch (error) {
++    throw ProcessException(
++      executable,
++      arguments,
++      'cannot move stale output to Trash (${error.message}); '
++          'move it aside manually and retry — it is never permanently deleted',
++      1,
++    );
++  }
++  if (result.exitCode != 0) {
++    throw ProcessException(
++      executable,
++      arguments,
++      '${result.stderr}',
++      result.exitCode,
++    );
++  }
++}
++
++bool _tryTrash(String executable, List<String> arguments) {
++  try {
++    return Process.runSync(executable, arguments).exitCode == 0;
++  } catch (_) {
++    return false;
++  }
++}
++
++/// Renames the entity into a sibling `.trash` directory: atomic, reversible,
++/// and never a deletion. Used where no native Trash command exists.
++void quarantinePath(String path) {
++  final type = FileSystemEntity.typeSync(path, followLinks: false);
++  if (type == FileSystemEntityType.notFound) return;
++  final entity = type == FileSystemEntityType.directory
++      ? Directory(path)
++      : File(path);
++  final quarantine = Directory(p.join(entity.parent.path, '.trash'));
++  quarantine.createSync(recursive: true);
++  final destination = p.join(
++    quarantine.path,
++    '${p.basename(path)}.${DateTime.now().microsecondsSinceEpoch}',
++  );
++  entity.renameSync(destination);
++}
++
+ /// The `.app` name a DMG of [env] installs, kept apart from the stable one in
+ /// `/Applications`.
+ String macosBundleName(String env) =>
+@@ -217,6 +301,11 @@ class DesktopIdentity {
+   final String windowsDataDir;
+ }
+ 
++// The Helper keeps the names its service identity is compiled with
++// (`services/helper/src/service/identity.rs`): the SCM entry, the port key, the
++// socket and the unit all follow from the binary's own name, so renaming the
++// file at packaging time would leave a service nothing registers. The app is
++// Portal; the Helper is still FlClashXHelperService.
+ const stableDesktop = DesktopIdentity(
+   pre: false,
+   executable: _appName,
+@@ -226,19 +315,19 @@ const stableDesktop = DesktopIdentity(
+   packageName: 'flclashx',
+   installDir: _appName,
+   helperUnit: 'flclashx-helper',
+-  windowsDataDir: r'com.follow\clashx',
++  windowsDataDir: r'io.portal\xfc',
+ );
+ 
+ const preDesktop = DesktopIdentity(
+   pre: true,
+-  executable: 'FlClashXPre',
++  executable: 'PortalPre',
+   helper: 'FlClashXPreHelperService',
+   displayName: '$_appName Pre',
+   bundleId: '$_bundleId.pre',
+   packageName: 'flclashx-pre',
+-  installDir: 'FlClashXPre',
++  installDir: 'PortalPre',
+   helperUnit: 'flclashx-pre-helper',
+-  windowsDataDir: r'com.follow\clashx.pre',
++  windowsDataDir: r'io.portal\xfc.pre',
+ );
+ 
+ const _preWindowsAppId = '3B6E2F0A-9C41-4D57-8A2E-7F1D5C0B9E63';
+@@ -266,6 +355,42 @@ void renameForChannel(String dir, DesktopIdentity identity, {String ext = ''}) {
+   }
+ }
+ 
++/// The Helper file the installer, the runtime and the build hook must agree on.
++String helperExecutable(DesktopIdentity identity, {String ext = '.exe'}) =>
++    '${identity.helper}$ext';
++
++/// The Helper the build hook produced, as `build_config.yaml` declares it.
++String helperNameOfBuildConfig(String source) =>
++    ((loadYaml(source) as Map?)?['helper_name'] as String?) ?? '';
++
++/// A bundle whose Helper is missing, or named otherwise than the installer
++/// renders it, installs a service that never starts: refuse it before ISCC.
++void requireHelperPayload({
++  required String bundleDir,
++  required DesktopIdentity identity,
++  required String buildHelperName,
++}) {
++  if (buildHelperName.isNotEmpty && buildHelperName != identity.helper) {
++    throw ProcessException(
++      'build_config.yaml',
++      const [],
++      'builds $buildHelperName, but ${identity.helper} is the Helper the '
++          'installer and the runtime name',
++      1,
++    );
++  }
++  final helper = File(p.join(bundleDir, helperExecutable(identity)));
++  if (!helper.existsSync()) {
++    throw ProcessException(
++      bundleDir,
++      const [],
++      'has no ${helperExecutable(identity)} for the service the installer '
++      'registers',
++      1,
++    );
++  }
++}
++
+ /// Without the channel reaching CMake a pre-release would share stable data.
+ void requireChannelMarker(String binary, List<int> marker) {
+   final bytes = File(binary).readAsBytesSync();
+@@ -315,11 +440,19 @@ class _Build {
+   final bool verbose;
+ 
+   late final String version = _readPubspecVersion();
+-  late final String appVersion = appVersionOf(
+-    pubspecVersion: version,
+-    environment: Platform.environment,
+-  );
++  // The version the build carries is the version it says it is. `PORTAL_VERSION_NAME` is what
++  // the APK and the macOS bundle are stamped with, so the About page reads the same number
++  // instead of the pubspec's base version — two numbers in one build is the defect this line
++  // removes.
++  late final String appVersion =
++      (Platform.environment['PORTAL_VERSION_NAME'] ?? '').trim().isNotEmpty
++      ? Platform.environment['PORTAL_VERSION_NAME']!.trim()
++      : appVersionOf(
++          pubspecVersion: version,
++          environment: Platform.environment,
++        );
+   late final String coreVersion = _readCoreVersion();
++  late final String helperName = _readHelperName();
+   late final String distPath = p.join(rootDir, _distDir);
+ 
+   String _readPubspecVersion() {
+@@ -337,6 +470,10 @@ class _Build {
+     return ((config as Map?)?['core_version'] as String?) ?? '';
+   }
+ 
++  String _readHelperName() => helperNameOfBuildConfig(
++    File(p.join(rootDir, 'build_config.yaml')).readAsStringSync(),
++  );
++
+   Map<dynamic, dynamic> packagingConfig(String format) {
+     final file = File(
+       p.join(rootDir, platform, 'packaging', format, 'make_config.yaml'),
+@@ -348,6 +485,7 @@ class _Build {
+     for (final arg in createFlutterBuildArgs(
+       platform: platform,
+       verbose: verbose,
++      appVersion: appVersion,
+     ))
+       '--$arg',
+     if (androidArch != null)
+@@ -487,14 +625,29 @@ Future<void> _packageAndroid(_Build build, {String? androidArch}) async {
+ }
+ 
+ Future<void> _packageMacos(_Build build, {required String env}) async {
++  final identity = Platform.environment['APPLE_DEVELOPER_ID'] ?? '';
++  // Gatekeeper blocks an unsigned image, so a release build refuses to write one instead of
++  // producing a DMG that the user then has to be told how to bypass. A local build says so
++  // explicitly — PORTAL_ALLOW_UNSIGNED=1 — never a silent default.
++  final allowUnsigned = Platform.environment['PORTAL_ALLOW_UNSIGNED'] == '1';
++  if (identity.isEmpty && !allowUnsigned) {
++    throw const ProcessException(
++      'codesign',
++      [],
++      'APPLE_DEVELOPER_ID is not set: refusing to cut a distributable DMG. '
++          'Set PORTAL_ALLOW_UNSIGNED=1 for a local build that will not install elsewhere.',
++      1,
++    );
++  }
+   final channel = File(
+     p.join(build.rootDir, 'macos', 'Runner', 'Configs', 'Channel.xcconfig'),
+   );
+   final channelConfig = macosChannelConfig(env);
+   try {
+     if (channelConfig == null) {
+-      if (channel.existsSync()) channel.deleteSync();
++      trashMacosPath(channel.path);
+     } else {
++      trashMacosPath(channel.path);
+       channel.writeAsStringSync(channelConfig);
+     }
+     await build.mustRun('flutter', [
+@@ -504,21 +657,35 @@ Future<void> _packageMacos(_Build build, {required String env}) async {
+       ...build.flutterBuildArgs(),
+     ]);
+   } finally {
+-    if (channel.existsSync()) channel.deleteSync();
++    trashMacosPath(channel.path);
+   }
+   final products = p.join(build.rootDir, 'build/macos/Build/Products/Release');
+   final built = p.join(products, '$_appName.app');
+   final app = p.join(products, macosBundleName(env));
+   if (app != built) {
+-    if (Directory(app).existsSync()) Directory(app).deleteSync(recursive: true);
++    trashMacosPath(app);
+     Directory(built).renameSync(app);
+   }
+-  final identity = Platform.environment['APPLE_DEVELOPER_ID'] ?? '';
++  // The bundle's own version is the version it reports: a DMG whose Info.plist says 0.5.6 while
++  // the app says 0.6.84 is two numbers for one build, and that is what the About page and the
++  // update check read before the dart define was fixed.
++  _applyMacosVersion(app);
++  // The desktop simple portal needs the Xray core beside the engine: on a desktop the child
++  // is a process, not a library, so the binary ships inside the bundle and is started from
++  // there. PORTAL_XRAY_BIN points at a build of it; without one the app still starts, and the
++  // simple portal says the core is missing instead of pretending it is there.
++  _stageDesktopXray(build, app);
+   if (identity.isNotEmpty) {
+     await _signMacosApp(build, app, identity);
++  } else {
++    // A bundle with no signature at all is not "unsigned" to macOS when it arrives by
++    // download — it is "damaged", and the owner's only way out is a command in Terminal.
++    // An ad-hoc signature (identity `-`) turns that into the ordinary "unidentified
++    // developer" question, which Finder can answer.
++    await _adhocSignMacosApp(build, app);
+   }
+   final staging = Directory(p.join(build.rootDir, 'build', 'dmg'));
+-  if (staging.existsSync()) staging.deleteSync(recursive: true);
++  trashMacosPath(staging.path);
+   staging.createSync(recursive: true);
+   // Without a signing identity create-dmg still writes the image, then exits
+   // non-zero over the signature it could not add.
+@@ -543,11 +710,10 @@ Future<void> _packageMacos(_Build build, {required String env}) async {
+   } else if (code != 0) {
+     stderr.writeln('create-dmg exited with $code; the DMG is unsigned.');
+   }
+-  build.copy(
+-    created.first.path,
+-    build.dist(artifactName('macos', build.arch, '.dmg')),
+-  );
+-  staging.deleteSync(recursive: true);
++  final output = build.dist(artifactName('macos', build.arch, '.dmg'));
++  trashMacosPath(output);
++  build.copy(created.first.path, output);
++  trashMacosPath(staging.path);
+ }
+ 
+ List<String> macosSigningOrder(String app) {
+@@ -575,6 +741,71 @@ List<String> macosSigningOrder(String app) {
+   ];
+ }
+ 
++/// Stamps the bundle's Info.plist with the version the build carries.
++void _applyMacosVersion(String app) {
++  final name = (Platform.environment['PORTAL_VERSION_NAME'] ?? '').trim();
++  if (name.isEmpty) return;
++  final plist = p.join(app, 'Contents', 'Info.plist');
++  for (final key in ['CFBundleShortVersionString', 'CFBundleVersion']) {
++    Process.runSync('plutil', ['-replace', key, '-string', name, plist]);
++  }
++  stdout.writeln('macos: bundle version set to $name');
++}
++
++/// Puts the Xray binary into a bundle directory under the name that platform uses.
++void _stageDesktopXrayBinary(String directory, String name) {
++  final env = Platform.environment['PORTAL_XRAY_BIN'] ?? '';
++  final candidates = <String>[
++    if (env.isNotEmpty) env,
++    p.join(
++      Directory.current.path,
++      'tool',
++      'cores',
++      Platform.isWindows ? 'xray-windows-amd64.exe' : 'xray-$name',
++    ),
++    p.join(Directory.current.path, 'tool', 'cores', name),
++  ];
++  final source = candidates.firstWhere(
++    (path) => File(path).existsSync(),
++    orElse: () => '',
++  );
++  if (source.isEmpty) {
++    stderr.writeln(
++      'xray: no desktop binary staged (set PORTAL_XRAY_BIN); '
++      'the simple portal will report it missing',
++    );
++    return;
++  }
++  final target = p.join(directory, name);
++  File(source).copySync(target);
++  stdout.writeln('xray: staged ${p.basename(source)} as $name');
++}
++
++/// Puts the Xray binary where the app looks for it: next to the main executable.
++void _stageDesktopXray(Object build, String app) {
++  final env = Platform.environment['PORTAL_XRAY_BIN'] ?? '';
++  final candidates = <String>[
++    if (env.isNotEmpty) env,
++    p.join(Directory.current.path, 'tool', 'cores', 'xray-darwin-arm64'),
++    p.join(Directory.current.path, 'tool', 'cores', 'xray'),
++  ];
++  final source = candidates.firstWhere(
++    (path) => File(path).existsSync(),
++    orElse: () => '',
++  );
++  if (source.isEmpty) {
++    stderr.writeln(
++      'xray: no desktop binary staged (set PORTAL_XRAY_BIN); '
++      'the simple portal will report it missing',
++    );
++    return;
++  }
++  final target = p.join(app, 'Contents', 'MacOS', 'xray');
++  File(source).copySync(target);
++  Process.runSync('chmod', ['755', target]);
++  stdout.writeln('xray: staged ${p.basename(source)} into the bundle');
++}
++
+ Future<void> _signMacosApp(_Build build, String app, String identity) async {
+   final entitlements = {
+     // Xcode's ad-hoc signature carries get-task-allow, which notarization rejects.
+@@ -602,6 +833,24 @@ Future<void> _signMacosApp(_Build build, String app, String identity) async {
+   ]);
+ }
+ 
++/// Signs the bundle with the ad-hoc identity, inside out.
++///
++/// The order matters for the same reason it does with a real identity: a nested binary signed
++/// after its bundle invalidates the bundle's seal.
++Future<void> _adhocSignMacosApp(_Build build, String app) async {
++  for (final code in macosSigningOrder(app)) {
++    await build.mustRun('codesign', ['--force', '--sign', '-', code]);
++  }
++  await build.mustRun('codesign', ['--force', '--sign', '-', app]);
++  await build.mustRun('codesign', [
++    '--verify',
++    '--deep',
++    '--strict',
++    '--verbose=2',
++    app,
++  ]);
++}
++
+ Future<void> _codesign(
+   _Build build,
+   String identity,
+@@ -648,19 +897,23 @@ Future<void> _packageWindows(
+     'runner',
+     'Release',
+   );
++  _stageDesktopXrayBinary(built, 'xray.exe');
+   var bundle = built;
+   if (identity.pre) {
+     requireChannelMarker(p.join(built, '$_appName.exe'), utf16le('clashx.pre'));
+     bundle = p.join(build.rootDir, 'build', 'windows', winArch, 'pre_bundle');
+-    if (Directory(bundle).existsSync()) {
+-      Directory(bundle).deleteSync(recursive: true);
+-    }
++    trashPath(bundle);
+     await build.copyTree(built, bundle);
+     renameForChannel(bundle, identity, ext: '.exe');
+   }
++  requireHelperPayload(
++    bundleDir: bundle,
++    identity: identity,
++    buildHelperName: build.helperName,
++  );
+   if (targets.contains('zip')) {
+     final zip = build.dist(artifactName('windows', build.arch, '.zip'));
+-    if (File(zip).existsSync()) File(zip).deleteSync();
++    trashPath(zip);
+     await build.mustRun('powershell', [
+       '-NoProfile',
+       '-Command',
+@@ -675,7 +928,7 @@ Future<void> _packageWindows(
+         p.join(build.rootDir, 'windows', 'packaging', 'exe', 'inno_setup.iss'),
+       ).readAsStringSync(),
+       config: config,
+-      version: build.version,
++      version: build.appVersion,
+       arch: build.arch,
+       sourceDir: bundle,
+       outputDir: build.distPath,
+@@ -684,12 +937,15 @@ Future<void> _packageWindows(
+       identity: identity,
+     );
+     final scriptFile = File(p.join(build.rootDir, 'build', 'setup.iss'));
++    final setupOutput = build.dist(
++      artifactName('windows', build.arch, '-setup.exe'),
++    );
++    trashPath(scriptFile.path);
++    trashPath(setupOutput);
+     scriptFile.parent.createSync(recursive: true);
+     scriptFile.writeAsStringSync(script);
+     await build.mustRun(_innoSetupCompiler(), [scriptFile.path]);
+-    stdout.writeln(
+-      'created: ${build.dist(artifactName('windows', build.arch, '-setup.exe'))}',
+-    );
++    stdout.writeln('created: $setupOutput');
+   }
+ }
+ 
+@@ -774,6 +1030,20 @@ String renderInnoSetup(
+       'exe',
+       'clear_stale_proxy.ps1',
+     ),
++    'UPGRADE_SNAPSHOT_SCRIPT': p.join(
++      rootDir,
++      'windows',
++      'packaging',
++      'exe',
++      'upgrade_snapshot.ps1',
++    ),
++    'RESTORE_SNAPSHOT_SCRIPT': p.join(
++      rootDir,
++      'windows',
++      'packaging',
++      'exe',
++      'restore_snapshot.ps1',
++    ),
+   };
+   var rendered = template;
+   values.forEach((key, value) {
+@@ -810,6 +1080,7 @@ Future<void> _packageLinux(
+       utf8.encode(identity.bundleId),
+     );
+   }
++  _stageDesktopXrayBinary(bundle, 'xray');
+   if (targets.contains('deb')) await _packageDeb(build, bundle, identity);
+   if (targets.contains('rpm')) await _packageRpm(build, bundle, identity);
+   if (targets.contains('appimage')) {
+@@ -932,7 +1203,7 @@ Future<void> _packageDeb(
+ ) async {
+   final config = build.packagingConfig('deb');
+   final root = p.join(build.rootDir, 'build', 'deb_root');
+-  if (Directory(root).existsSync()) Directory(root).deleteSync(recursive: true);
++  trashPath(root);
+   await _installTree(build, root, bundle, config, identity);
+   final control = File(p.join(root, 'DEBIAN', 'control'));
+   control.parent.createSync(recursive: true);
+@@ -949,13 +1220,15 @@ Future<void> _packageDeb(
+       ['#!/bin/sh', 'set -e', ...postrm, ''].join('\n'),
+     );
+   }
++  final output = build.dist(artifactName('linux', build.arch, '.deb'));
++  trashPath(output);
+   await build.mustRun('dpkg-deb', [
+     '--build',
+     '--root-owner-group',
+     root,
+-    build.dist(artifactName('linux', build.arch, '.deb')),
++    output,
+   ]);
+-  Directory(root).deleteSync(recursive: true);
++  trashPath(root);
+ }
+ 
+ String rpmSpecOf(
+@@ -974,11 +1247,17 @@ String rpmSpecOf(
+     _scripts(config, 'postuninstall_scripts'),
+     identity,
+   );
++  // rpmbuild refuses a '-' in Version:, and this tree's version carries one
++  // (0.5.3-portal-duo). The tail of the version is exactly what Release: is for, so it
++  // moves there and the leading numbers stay parseable as an rpm version.
++  final dash = version.indexOf('-');
++  final rpmVersion = dash < 0 ? version : version.substring(0, dash);
++  final rpmRelease = dash < 0 ? '1' : '${version.substring(dash + 1)}.1';
+   return [
+     ..._scripts(config, 'spec_macros'),
+     'Name: ${identity.packageName}',
+-    'Version: $version',
+-    'Release: 1',
++    'Version: $rpmVersion',
++    'Release: $rpmRelease',
+     'Summary: $name',
+     'License: ${config['license'] ?? 'Other'}',
+     'Group: ${config['group'] ?? 'Applications/Internet'}',
+@@ -1014,7 +1293,7 @@ Future<void> _packageRpm(
+   final config = build.packagingConfig('rpm');
+   final rpmArch = build.arch == 'arm64' ? 'aarch64' : 'x86_64';
+   final top = p.join(build.rootDir, 'build', 'rpmbuild');
+-  if (Directory(top).existsSync()) Directory(top).deleteSync(recursive: true);
++  trashPath(top);
+   final root = p.join(top, 'BUILD', 'root');
+   await _installTree(build, root, bundle, config, identity);
+   final spec = File(p.join(top, '${identity.executable}.spec'));
+@@ -1035,11 +1314,13 @@ Future<void> _packageRpm(
+   if (built.isEmpty) {
+     throw const ProcessException('rpmbuild', [], 'no RPM was created', 1);
+   }
++  final output = build.dist(artifactName('linux', build.arch, '.rpm'));
++  trashPath(output);
+   build.copy(
+     built.first.path,
+-    build.dist(artifactName('linux', build.arch, '.rpm')),
++    output,
+   );
+-  Directory(top).deleteSync(recursive: true);
++  trashPath(top);
+ }
+ 
+ Future<void> _packageAppImage(
+@@ -1049,9 +1330,7 @@ Future<void> _packageAppImage(
+ ) async {
+   final config = build.packagingConfig('appimage');
+   final appDir = p.join(build.rootDir, 'build', 'AppDir');
+-  if (Directory(appDir).existsSync()) {
+-    Directory(appDir).deleteSync(recursive: true);
+-  }
++  trashPath(appDir);
+   final usr = p.join(appDir, 'usr');
+   // Flutter loads its AOT code from lib/libapp.so beside the executable, so
+   // the bundle keeps the layout Flutter built.
+@@ -1107,12 +1386,14 @@ Future<void> _packageAppImage(
+   );
+   Process.runSync('chmod', ['755', p.join(usr, 'bin', identity.executable)]);
+   _normalizeModes(appDir);
++  final output = build.dist(artifactName('linux', build.arch, '.AppImage'));
++  trashPath(output);
+   await build.mustRun(
+     'appimagetool',
+-    [appDir, build.dist(artifactName('linux', build.arch, '.AppImage'))],
++    [appDir, output],
+     environment: {'ARCH': appImageEnvArch(build.arch)},
+   );
+-  Directory(appDir).deleteSync(recursive: true);
++  trashPath(appDir);
+ }
+ 
+ String _detectArch() {
+@@ -1149,11 +1430,29 @@ Future<int> _ensureDependencies(String platform) async {
+   }
+ }
+ 
++/// Whether the build may install the tooling it needs: global npm packages, distro
++/// packages through sudo.
++///
++/// Off unless asked. A build that changes the machine it runs on cannot be reproduced
++/// elsewhere, and the change arrives through a privileged prompt nobody asked for; the
++/// missing piece is reported by name instead, with the command that installs it.
++bool get installDependencies =>
++    Platform.environment['PORTAL_INSTALL_DEPS'] == '1' ||
++    Platform.environment['PORTAL_INSTALL_DEPS'] == 'true';
++
+ Future<int> _ensureMacosDependencies() async {
+   if (await _hasCommand('create-dmg')) {
+     stdout.writeln('create-dmg already installed, skipping.');
+     return 0;
+   }
++  if (!installDependencies) {
++    stderr.writeln(
++      'create-dmg is missing. Install it with:\n'
++      '  npm install -g --allow-scripts=fs-xattr,macos-alias create-dmg\n'
++      'or re-run with PORTAL_INSTALL_DEPS=1 to let this script do it.',
++    );
++    return 1;
++  }
+   stdout.writeln('Installing create-dmg...');
+   // create-dmg's native helpers build on install, which npm blocks by default.
+   final result = await Process.run('npm', [
+@@ -1193,6 +1492,14 @@ Future<int> _ensureLinuxDependencies() async {
+ 
+   if (missingGroups.isEmpty) {
+     stdout.writeln('All Linux build dependencies already installed, skipping.');
++  } else if (!installDependencies) {
++    final missing = [for (final group in missingGroups) ...group];
++    stderr.writeln(
++      'Missing Linux build dependencies: ${missing.join(' ')}\n'
++      'Install them with: sudo apt-get install -y ${missing.join(' ')}\n'
++      'or re-run with PORTAL_INSTALL_DEPS=1 to let this script do it.',
++    );
++    return 1;
+   } else {
+     stdout.writeln('Updating apt package lists...');
+     final updateExit = await _runLinuxDependencyCommand([
+@@ -1221,6 +1528,19 @@ Future<int> _ensureLinuxDependencies() async {
+     stdout.writeln('appimagetool already installed, skipping.');
+     return 0;
+   }
++  if (!installDependencies) {
++    // Fetched over sudo into /usr/local: a privileged download is exactly what a build must
++    // not do on its own, and it is unpinned besides.
++    stderr.writeln(
++      'appimagetool is missing from /usr/local/bin. Fetch it yourself:\n'
++      '  sudo wget -O /usr/local/bin/appimagetool '
++      'https://github.com/AppImage/AppImageKit/releases/download/continuous/'
++      'appimagetool-${appImageToolArch(_detectArch())}.AppImage\n'
++      '  sudo chmod +x /usr/local/bin/appimagetool\n'
++      'or re-run with PORTAL_INSTALL_DEPS=1 to let this script do it.',
++    );
++    return 1;
++  }
+   stdout.writeln('Downloading appimagetool...');
+   final downloadName =
+       'appimagetool-${appImageToolArch(_detectArch())}.AppImage';
+diff --git a/tool/profile_generation_crash_probe.dart b/tool/profile_generation_crash_probe.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..9d4629a132210d86ccca48dd25cbd051ed7f144e
+--- /dev/null
++++ b/tool/profile_generation_crash_probe.dart
+@@ -0,0 +1,175 @@
++import 'dart:io';
++import 'dart:convert';
++import 'package:fl_clash/core/profile_generation.dart';
++
++Future<void> main(List<String> args) async {
++  if (args.isNotEmpty) {
++    final dir = args[1];
++    if (args[0] == 'recover') {
++      await recoverProfileGenerations(
++        dir,
++        afterRecoveryRename: (count) async {
++          if (args.length > 2 && count == int.parse(args[2])) exit(74);
++        },
++      );
++      return;
++    }
++    final stop = int.parse(args[2]);
++    await publishProfileGeneration(
++      [
++        for (final name in ['main', 'main.xray.txt', 'main.endpoints.json'])
++          (live: '$dir/$name', staged: '$dir/$name.staged'),
++      ],
++      quarantine: (_) async => false,
++      afterInstall: (count) async {
++        if (count == stop) exit(73); // No catch/finally is executed.
++      },
++    );
++    if (stop >= 0) throw StateError('crash hook missed');
++    return;
++  }
++  final root = await Directory(
++    '.dart_tool/test_scratch',
++  ).create(recursive: true);
++  var passed = 0;
++  for (final absent in [false, true]) {
++    for (var stop = 0; stop <= 3; stop++) {
++      final dir = await root.createTemp('crash_v4_');
++      for (final name in ['main', 'main.xray.txt', 'main.endpoints.json']) {
++        if (!absent || name == 'main') {
++          await File(
++            '${dir.path}/$name',
++          ).writeAsString('old $name', flush: true);
++        }
++        await File(
++          '${dir.path}/$name.staged',
++        ).writeAsString('new $name', flush: true);
++      }
++      Future<ProcessResult> run(List<String> args) => Process.run(
++        Platform.resolvedExecutable,
++        [Platform.script.toFilePath(), ...args],
++      );
++      final crash = await run(['publish', dir.path, '$stop']);
++      if (crash.exitCode != 73) throw StateError('child: ${crash.stderr}');
++      for (var retry = 0; retry < 2; retry++) {
++        final recovery = await run(['recover', dir.path]);
++        if (recovery.exitCode != 0) throw StateError('${recovery.stderr}');
++        for (final name in ['main', 'main.xray.txt', 'main.endpoints.json']) {
++          final file = File('${dir.path}/$name');
++          if (absent && name != 'main') {
++            if (await file.exists()) {
++              throw StateError('absent member restored incorrectly');
++            }
++          } else if (await file.readAsString() != 'old $name') {
++            throw StateError('mixed generation');
++          }
++        }
++      }
++      passed++;
++    }
++  }
++
++  Future<ProcessResult> run(List<String> args) => Process.run(
++    Platform.resolvedExecutable,
++    [Platform.script.toFilePath(), ...args],
++  );
++  Future<Directory> fixture() async {
++    final dir = await root.createTemp('recovery_v4_');
++    for (final name in ['main', 'main.xray.txt', 'main.endpoints.json']) {
++      await File('${dir.path}/$name').writeAsString('old $name', flush: true);
++      await File(
++        '${dir.path}/$name.staged',
++      ).writeAsString('new $name', flush: true);
++    }
++    return dir;
++  }
++
++  for (var stop = 1; stop <= 6; stop++) {
++    final dir = await fixture();
++    if ((await run(['publish', dir.path, '3'])).exitCode != 73) {
++      throw StateError('publish');
++    }
++    if ((await run(['recover', dir.path, '$stop'])).exitCode != 74) {
++      throw StateError('recovery hook');
++    }
++    if ((await run(['recover', dir.path])).exitCode != 0) {
++      throw StateError('retry');
++    }
++    for (final name in ['main', 'main.xray.txt', 'main.endpoints.json']) {
++      if (await File('${dir.path}/$name').readAsString() != 'old $name') {
++        throw StateError('recovery mixture');
++      }
++    }
++    passed++;
++  }
++  for (final corruption in [
++    'traversal',
++    'unrelated',
++    'truncated',
++    'missingBackup',
++    'corruptBackup',
++  ]) {
++    final dir = await fixture();
++    if ((await run(['publish', dir.path, '0'])).exitCode != 73) {
++      throw StateError('publish');
++    }
++    // A second publisher must not overwrite the pending transaction.
++    if ((await run(['publish', dir.path, '-1'])).exitCode == 0) {
++      throw StateError('pending accepted');
++    }
++    final manifest = File('${dir.path}/main.generation.pending/manifest.json');
++    final json = jsonDecode(await manifest.readAsString()) as Map;
++    if (corruption == 'truncated') {
++      await manifest.writeAsString('{', flush: true);
++    } else if (corruption == 'corruptBackup') {
++      await File(
++        '${dir.path}/main.generation.pending/old.2',
++      ).writeAsString('corrupt', flush: true);
++    } else if (corruption == 'missingBackup') {
++      await File(
++        '${dir.path}/main.generation.pending/old.2',
++      ).rename('${dir.path}/retainedBackup');
++    } else {
++      (json['members'] as List)[2]['live'] = corruption == 'traversal'
++          ? '../outside'
++          : 'unrelated';
++      await manifest.writeAsString(jsonEncode(json), flush: true);
++    }
++    if ((await run(['recover', dir.path])).exitCode == 0) {
++      throw StateError('corrupt accepted');
++    }
++    for (final name in ['main', 'main.xray.txt', 'main.endpoints.json']) {
++      if (await File('${dir.path}/$name').readAsString() != 'old $name') {
++        throw StateError('corrupt mutated live');
++      }
++    }
++    passed++;
++  }
++  final complete = await fixture();
++  if ((await run(['publish', complete.path, '-1'])).exitCode != 0 ||
++      (await run(['recover', complete.path])).exitCode != 0) {
++    throw StateError('commit');
++  }
++  for (final name in ['main', 'main.xray.txt', 'main.endpoints.json']) {
++    if (await File('${complete.path}/$name').readAsString() != 'new $name') {
++      throw StateError('lost commit');
++    }
++  }
++  passed++;
++  final partial = await fixture();
++  await publishProfileGeneration([
++    (live: '${partial.path}/main', staged: '${partial.path}/main.staged'),
++  ], quarantine: (_) async => false);
++  await recoverProfileGenerations(partial.path);
++  if (await File('${partial.path}/main').readAsString() != 'new main' ||
++      await File('${partial.path}/main.xray.txt').readAsString() !=
++          'old main.xray.txt' ||
++      await File('${partial.path}/main.endpoints.json').readAsString() !=
++          'old main.endpoints.json') {
++    throw StateError('omitted siblings');
++  }
++  passed++;
++  stdout.writeln(
++    'PASS $passed/21 crash, recovery, validation, commit and omission cases; scratch retained',
++  );
++}
+diff --git a/tool/profile_generation_probe.dart b/tool/profile_generation_probe.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..8eb181c86bc796e8e70cedac98b38a4dd3a3cacd
+--- /dev/null
++++ b/tool/profile_generation_probe.dart
+@@ -0,0 +1,95 @@
++import 'dart:io';
++
++import 'package:fl_clash/core/profile_generation.dart';
++
++Future<void> main() async {
++  final root = await Directory(
++    '.dart_tool/test_scratch',
++  ).create(recursive: true);
++  final dir = await root.createTemp('generation_probe_');
++  var passed = 0;
++  Future<bool> quarantine(String path) async {
++    if (!await File(path).exists()) return true;
++    final target =
++        '${dir.path}/retained_${DateTime.now().microsecondsSinceEpoch}_$passed';
++    await File(path).rename(target);
++    return true;
++  }
++
++  try {
++    for (final failAfter in [1, 2]) {
++      final members = <ProfileGenerationMember>[];
++      for (final name in [
++        'main_$failAfter',
++        'main_$failAfter.xray.txt',
++        'main_$failAfter.endpoints.json',
++      ]) {
++        final live = '${dir.path}/$name';
++        final staged = '$live.staged';
++        await File(live).writeAsString('old $name');
++        await File(staged).writeAsString('new $name');
++        members.add((live: live, staged: staged));
++      }
++      try {
++        await publishProfileGeneration(
++          members,
++          quarantine: quarantine,
++          afterInstall: (count) async {
++            if (count == failAfter) throw StateError('injected');
++          },
++        );
++        throw StateError('expected injected failure');
++      } on StateError catch (error) {
++        if (error.message != 'injected') rethrow;
++      }
++      for (final name in [
++        'main_$failAfter',
++        'main_$failAfter.xray.txt',
++        'main_$failAfter.endpoints.json',
++      ]) {
++        final value = await File('${dir.path}/$name').readAsString();
++        if (value != 'old $name') throw StateError('mixed generation');
++      }
++      passed++;
++    }
++    final main = '${dir.path}/absent_main';
++    final xray = '${dir.path}/absent_main.xray.txt';
++    final endpoints = '${dir.path}/absent_main.endpoints.json';
++    await File(main).writeAsString('old');
++    for (final path in [main, xray, endpoints]) {
++      await File('$path.staged').writeAsString('new');
++    }
++    try {
++      await publishProfileGeneration(
++        [
++          (live: main, staged: '$main.staged'),
++          (live: xray, staged: '$xray.staged'),
++          (live: endpoints, staged: '$endpoints.staged'),
++        ],
++        quarantine: quarantine,
++        afterInstall: (count) async {
++          if (count == 2) throw StateError('injected');
++        },
++      );
++      throw StateError('expected injected failure');
++    } on StateError catch (error) {
++      if (error.message != 'injected') rethrow;
++    }
++    if (await File(main).readAsString() != 'old' ||
++        await File(xray).exists() ||
++        await File(endpoints).exists()) {
++      throw StateError('absent siblings not recovered');
++    }
++    passed++;
++    stdout.writeln('PASS $passed/3 generation recovery probes');
++  } finally {
++    final result = await Process.run('/usr/bin/trash', [dir.path]);
++    if (result.exitCode != 0) {
++      // Some sandboxes deny the macOS Trash service. Keep a reversible
++      // quarantine inside the test root instead of deleting probe data.
++      await dir.rename(
++        '${root.path}/retained_${DateTime.now().microsecondsSinceEpoch}',
++      );
++    }
++  }
++}
+diff --git a/tool/profile_rollback_v79_boundary_probe.dart b/tool/profile_rollback_v79_boundary_probe.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..f148ab46004941275d1e2d271e6b36b86c215350
+--- /dev/null
++++ b/tool/profile_rollback_v79_boundary_probe.dart
+@@ -0,0 +1,106 @@
++import 'dart:convert';
++import 'dart:io';
++import 'dart:typed_data';
++
++import 'package:fl_clash/core/profile_rollback_rotation.dart';
++
++Uint8List bytes(String value) => Uint8List.fromList(utf8.encode(value));
++
++// A real profile file is named `<id>.yaml`; the snapshot manifest must be
++// sealed with that same base name, otherwise the rotation reader rejects it.
++// This probe reproduces the owner-boundary with real naming and real process
++// exits at the two refresh boundaries the rotation intent must survive:
++//   superseded — rotation published but the generation was never written
++//   published  — rotation published and the live generation moved on
++Future<void> writeSnapshot(String directory, String owner, String main) async {
++  await Directory(directory).create();
++  await File('$directory/main').writeAsString(main, flush: true);
++  await File('$directory/meta.json').writeAsString('meta-$main', flush: true);
++  await sealRollbackSnapshot(directory, owner);
++}
++
++Future<void> main(List<String> args) async {
++  if (args.isNotEmpty) {
++    final mode = args[0];
++    final root = args[1];
++    final path = '$root/owner.yaml';
++    if (mode == 'recover') {
++      await recoverRollbackRotations(root);
++      return;
++    }
++    final stage = '$path.rollback.staging.synthetic';
++    await writeSnapshot(stage, 'owner.yaml', 'B');
++    await publishRollbackRotation(
++      path,
++      stage,
++      before: rollbackFileIdentity((
++        main: bytes('B'),
++        xray: null,
++        endpoints: null,
++      )),
++      after: rollbackFileIdentity((
++        main: bytes('C'),
++        xray: null,
++        endpoints: null,
++      )),
++    );
++    if (mode == 'superseded') exit(80); // generation never published
++    await File(path).writeAsString('C', flush: true); // generation published
++    exit(81);
++  }
++  final scratch = Directory(
++    Platform.environment['SCRATCH_DIR'] ?? '.dart_tool/test_scratch',
++  );
++  await scratch.create(recursive: true);
++  var failures = 0;
++  for (final mode in ['superseded', 'published']) {
++    final root = await scratch.createTemp('rollback_v79_$mode');
++    final path = '${root.path}/owner.yaml';
++    try {
++      await File(path).writeAsString('B', flush: true);
++      await writeSnapshot('$path.rollback', 'owner.yaml', 'A');
++      final expectedExit = mode == 'superseded' ? 80 : 81;
++      final child = await Process.run(Platform.resolvedExecutable, [
++        Platform.script.toFilePath(),
++        mode,
++        root.path,
++      ]);
++      if (child.exitCode != expectedExit) {
++        throw StateError('child $mode: ${child.exitCode} ${child.stderr}');
++      }
++      for (var i = 0; i < 2; i++) {
++        final recovery = await Process.run(Platform.resolvedExecutable, [
++          Platform.script.toFilePath(),
++          'recover',
++          root.path,
++        ]);
++        if (recovery.exitCode != 0) {
++          throw StateError('recovery $mode: ${recovery.stderr}');
++        }
++      }
++      final snapshot = '$path.rollback';
++      final expectedSnapshot = mode == 'superseded' ? 'A' : 'B';
++      final expectedLive = mode == 'superseded' ? 'B' : 'C';
++      if (!await validateRollbackSnapshot(snapshot, 'owner.yaml') ||
++          await File('$snapshot/main').readAsString() != expectedSnapshot ||
++          await File('$snapshot/meta.json').readAsString() !=
++              'meta-$expectedSnapshot' ||
++          await File(path).readAsString() != expectedLive) {
++        stdout.writeln('FAIL $mode');
++        failures++;
++      }
++    } finally {
++      final retained = '${root.path}.retained';
++      await root.rename(retained);
++      if (await root.exists() || !await Directory(retained).exists()) {
++        stderr.writeln('quarantine verification failed');
++        failures++;
++      }
++    }
++  }
++  stdout.writeln(
++    'rollback v79 boundary probe failures=$failures; superseded and '
++    'published recoveries in fresh processes; fixtures quarantined',
++  );
++  if (failures != 0) exitCode = 1;
++}
+diff --git a/tool/profile_rollback_v7_rotation_probe.dart b/tool/profile_rollback_v7_rotation_probe.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..31c19341bf22bcb68a2c8de008cd0c4f07721786
+--- /dev/null
++++ b/tool/profile_rollback_v7_rotation_probe.dart
+@@ -0,0 +1,173 @@
++import 'dart:convert';
++import 'dart:io';
++import 'dart:typed_data';
++
++import 'package:fl_clash/core/profile_rollback_rotation.dart';
++
++Uint8List bytes(String value) => Uint8List.fromList(utf8.encode(value));
++
++Future<void> writeSnapshot(
++  String directory,
++  String owner,
++  String main, {
++  bool full = true,
++}) async {
++  await Directory(directory).create();
++  await File('$directory/main').writeAsString(main, flush: true);
++  await File('$directory/meta.json').writeAsString('meta-$main', flush: true);
++  if (full) {
++    await File('$directory/xray').writeAsString('xray-$main', flush: true);
++    await File(
++      '$directory/endpoints.json',
++    ).writeAsString('endpoints-$main', flush: true);
++  }
++  await sealRollbackSnapshot(directory, owner);
++}
++
++Future<void> main(List<String> args) async {
++  if (args.isNotEmpty) {
++    final mode = args[0];
++    final root = args[1];
++    final full = args[2] == 'full';
++    final path = '$root/owner';
++    if (mode == 'recover') {
++      await recoverRollbackRotations(root);
++      return;
++    }
++    final stage = '$path.rollback.staging.synthetic';
++    await writeSnapshot(stage, 'owner', 'B', full: full);
++    if (mode == 'stage') exit(71);
++    await publishRollbackRotation(
++      path,
++      stage,
++      before: rollbackFileIdentity((
++        main: bytes('B'),
++        xray: full ? bytes('live-xray-B') : null,
++        endpoints: full ? bytes('live-endpoints-B') : null,
++      )),
++      after: rollbackFileIdentity((
++        main: bytes('C'),
++        xray: full ? bytes('live-xray-C') : null,
++        endpoints: full ? bytes('live-endpoints-C') : null,
++      )),
++      afterBoundary: (boundary) async {
++        if (mode == 'intent' && boundary == 0) exit(72);
++        if (mode == 'displace' && boundary == 1) exit(73);
++        if (mode == 'publish' && boundary == 2) exit(74);
++      },
++    );
++    await File(path).writeAsString('C', flush: true);
++    if (full) {
++      await File('$path.xray.txt').writeAsString('live-xray-C', flush: true);
++      await File(
++        '$path.endpoints.json',
++      ).writeAsString('live-endpoints-C', flush: true);
++    }
++    exit(75);
++  }
++  final scratch = Directory(
++    Platform.environment['SCRATCH_DIR'] ?? '.dart_tool/test_scratch',
++  );
++  await scratch.create(recursive: true);
++  var failures = 0;
++  for (final full in [true, false]) {
++    for (final boundary in ['stage', 'intent', 'displace', 'publish', 'live']) {
++      final root = await scratch.createTemp('rollback_v7_$boundary');
++      final path = '${root.path}/owner';
++      try {
++        await File(path).writeAsString('B', flush: true);
++        if (full) {
++          await File(
++            '$path.xray.txt',
++          ).writeAsString('live-xray-B', flush: true);
++          await File(
++            '$path.endpoints.json',
++          ).writeAsString('live-endpoints-B', flush: true);
++        }
++        await writeSnapshot('$path.rollback', 'owner', 'A', full: full);
++        final child = await Process.run(Platform.resolvedExecutable, [
++          Platform.script.toFilePath(),
++          boundary,
++          root.path,
++          full ? 'full' : 'absent',
++        ]);
++        final expectedExit = {
++          'stage': 71,
++          'intent': 72,
++          'displace': 73,
++          'publish': 74,
++          'live': 75,
++        }[boundary];
++        if (child.exitCode != expectedExit) {
++          throw StateError(
++            'child $boundary: ${child.exitCode} ${child.stderr}',
++          );
++        }
++        for (var i = 0; i < 2; i++) {
++          final recovery = await Process.run(Platform.resolvedExecutable, [
++            Platform.script.toFilePath(),
++            'recover',
++            root.path,
++            full ? 'full' : 'absent',
++          ]);
++          if (recovery.exitCode != 0) {
++            throw StateError('recovery $boundary: ${recovery.stderr}');
++          }
++        }
++        final expected = boundary == 'live' ? 'B' : 'A';
++        final snapshot = '$path.rollback';
++        if (!await validateRollbackSnapshot(snapshot, 'owner') ||
++            await File('$snapshot/main').readAsString() != expected ||
++            await File('$snapshot/meta.json').readAsString() !=
++                'meta-$expected' ||
++            (await File('$snapshot/xray').exists()) != full ||
++            (await File('$snapshot/endpoints.json').exists()) != full ||
++            (full &&
++                (await File('$snapshot/xray').readAsString() !=
++                        'xray-$expected' ||
++                    await File('$snapshot/endpoints.json').readAsString() !=
++                        'endpoints-$expected')) ||
++            await File(path).readAsString() !=
++                (boundary == 'live' ? 'C' : 'B')) {
++          stdout.writeln('FAIL $boundary ${full ? 'full' : 'absent'}');
++          failures++;
++        }
++        if (boundary == 'live') {
++          final manifest = File('$snapshot/manifest.json');
++          final original = await manifest.readAsString();
++          final altered = original.replaceFirst(
++            '"owner":"owner"',
++            '"owner":"other"',
++          );
++          await manifest.writeAsString(altered, flush: true);
++          try {
++            await validateRollbackSnapshot(snapshot, 'owner');
++            failures++;
++          } on StateError {
++            // Wrong owner fails closed.
++          }
++          await manifest.writeAsString(original, flush: true);
++          await File('$snapshot/main').writeAsString('tampered', flush: true);
++          try {
++            await validateRollbackSnapshot(snapshot, 'owner');
++            failures++;
++          } on StateError {
++            // Digest mismatch fails closed.
++          }
++        }
++      } finally {
++        final retained = '${root.path}.retained';
++        await root.rename(retained);
++        if (await root.exists() || !await Directory(retained).exists()) {
++          stderr.writeln('quarantine verification failed');
++          failures++;
++        }
++      }
++    }
++  }
++  stdout.writeln(
++    'rotation probe failures=$failures; 10 crash cases, '
++    'two fresh recoveries each; fixtures quarantined',
++  );
++  if (failures != 0) exitCode = 1;
++}

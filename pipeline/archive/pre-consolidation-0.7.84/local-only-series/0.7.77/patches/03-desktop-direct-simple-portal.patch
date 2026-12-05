@@ -1,0 +1,33 @@
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index 3dd20109..b1f49127 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -481,27 +486,10 @@ class SetupAction extends _$SetupAction {
+       return false;
+     }
+     _commitPortalPick(document);
+-    bool applied;
+-    try {
+-      applied = await applyProfile(
+-        force: true,
+-        silence: true,
+-        preloadInvoke: () => _startCoreRunning(request),
+-      );
+-    } catch (_) {
+-      applied = false;
+-    }
+-    if (!applied) {
+-      await DesktopXrayChild.stop();
+-      _rollbackRunning(request);
+-      _reportPortalFailureReason('the engine refused the document');
+-      return false;
+-    }
+-    _reconcileTun();
+     ref.read(runningVpnOptionsProvider.notifier).value =
+         await ref.read(vpnOptionsProvider.future);
+     commonPrint.log(
+-      'portal desktop: engine carries the tunnel, child on '
++      'portal desktop: child reads the tunnel on '
+       '127.0.0.1:${DesktopXrayChild.port} with ${document.name}',
+     );
+     return true;

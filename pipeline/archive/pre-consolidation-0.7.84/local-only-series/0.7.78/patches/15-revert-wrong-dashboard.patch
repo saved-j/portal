@@ -1,0 +1,55 @@
+diff --git a/lib/views/dashboard/layout.dart b/lib/views/dashboard/layout.dart
+index 8380c163..753c9461 100644
+--- a/lib/views/dashboard/layout.dart
++++ b/lib/views/dashboard/layout.dart
+@@ -3,12 +3,20 @@ import 'dart:math' as math;
+ import 'package:material_ui/material_ui.dart';
+ 
+ const _minDesktopWidth = 640.0;
++const _minTwoColumnWidth = 560.0;
++const _minFourColumnWidth = 860.0;
++const _minStandardFourColumnWidth = 1040.0;
+ const _minStandardHeight = 824.0;
+ const _stackedMaxWidth = 900.0;
+ 
+-/// The dashboard is always one column: the left navigation panel plus a single
+-/// solid block of full-width cards, whatever the window size.
+-int dashboardColumnsOf(double width) => 1;
++/// Columns the dashboard may use: one on a phone in portrait, two as soon as the window is
++/// wide enough for a pair of cards, four when it is a desktop-sized window. A landscape phone
++/// gets its two columns from the first rule, which is the point — the interface stretches
++/// instead of sitting in the middle of the screen.
++int dashboardColumnsOf(double width) {
++  if (width < _minTwoColumnWidth) return 1;
++  return width < _minFourColumnWidth ? 2 : 4;
++}
+ 
+ /// The side margin the stacked cards keep.
+ ///
+@@ -44,7 +52,12 @@ enum DashboardDensity {
+     if (short < _minDesktopWidth) {
+       return mobile;
+     }
+-    return size.height < _minStandardHeight ? compact : standard;
++    final narrowColumns =
++        dashboardColumnsOf(size.width) == 4 &&
++        size.width < _minStandardFourColumnWidth;
++    return narrowColumns || size.height < _minStandardHeight
++        ? compact
++        : standard;
+   }
+ }
+ 
+diff --git a/lib/views/dashboard/wide.dart b/lib/views/dashboard/wide.dart
+index c53bf3ea..148ab09a 100644
+--- a/lib/views/dashboard/wide.dart
++++ b/lib/views/dashboard/wide.dart
+@@ -44,7 +44,7 @@ extension DashboardWidgetWide on DashboardWidget {
+ 
+   int wideSpan(int columns) => switch (wideRowKind) {
+     WideRowKind.announcement => columns,
+-    WideRowKind.bottom => math.max(1, columns ~/ 2),
++    WideRowKind.bottom => columns ~/ 2,
+     WideRowKind.middle => 1,
+     WideRowKind.top || WideRowKind.control => math.min(2, columns),
+   };

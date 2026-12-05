@@ -1,0 +1,83 @@
+diff --git a/lib/bootstrap.dart b/lib/bootstrap.dart
+index cb8021c..fda2142 100644
+--- a/lib/bootstrap.dart
++++ b/lib/bootstrap.dart
+@@ -138,6 +138,7 @@ class Bootstrap {
+         );
+     final profiles = await database.profilesDao.query().get();
+     container.read(profilesProvider.notifier).reorder(profiles);
++    reconcilePortalMode(container, profiles.map((profile) => profile.id));
+     await AppLocalizations.load(
+       getLocaleForString(config.appSettingProps.locale) ??
+           WidgetsBinding.instance.platformDispatcher.locale,
+diff --git a/lib/providers/config.dart b/lib/providers/config.dart
+index 78c4289..457bc23 100644
+--- a/lib/providers/config.dart
++++ b/lib/providers/config.dart
+@@ -207,6 +207,36 @@ void writeConfig(Ref ref, Config config) {
+   ref.read(excludeSSIDsProvider.notifier).value = config.excludeSSIDs;
+ }
+ 
++/// Reconcile the saved mode only after profile rows have loaded from the database.
++/// Never replace a missing slot with the first unrelated subscription.
++void reconcilePortalMode(ProviderContainer container, Iterable<int> profileIds) {
++  final ids = profileIds.toSet();
++  final slots = container.read(portalProfileSlotsProvider);
++  final network = slots.networkProfileId;
++  final simple = slots.simpleProfileId;
++  final networkReady = network != null && ids.contains(network);
++  final simpleReady = simple != null &&
++      slots.simpleProfileFormat != null &&
++      ids.contains(simple);
++  final configured = container.read(patchClashConfigProvider).mode;
++  final mode = switch (configured) {
++    Mode.rule when !networkReady && simpleReady => Mode.global,
++    Mode.global when !simpleReady && networkReady => Mode.rule,
++    _ => configured,
++  };
++  final selected = mode == Mode.global
++      ? (simpleReady ? simple : null)
++      : (networkReady ? network : null);
++  if (mode != configured) {
++    container.read(patchClashConfigProvider.notifier).update(
++      (config) => config.copyWith(mode: mode),
++    );
++  }
++  if (selected != null && container.read(currentProfileIdProvider) != selected) {
++    container.read(currentProfileIdProvider.notifier).value = selected;
++  }
++}
++
+ List<Override> buildConfigOverrides(Config config) {
+   return [
+     appSettingProvider.overrideWithBuild((_, _) => config.appSettingProps),
+diff --git a/test/providers/config_test.dart b/test/providers/config_test.dart
+index ca381f5..fffe456 100644
+--- a/test/providers/config_test.dart
++++ b/test/providers/config_test.dart
+@@ -212,6 +212,25 @@ void main() {
+     });
+   });
+ 
++  group('boot mode reconciliation', () {
++    test('a surviving Simple slot replaces a stale saved Network mode and legacy ID', () {
++      container.read(currentProfileIdProvider.notifier).value = 11;
++      container.read(portalProfileSlotsProvider.notifier).restore((
++        networkProfileId: 11,
++        simpleProfileId: 22,
++        simpleProfileFormat: SimplePortalFormat.xray,
++      ));
++      container.read(patchClashConfigProvider.notifier).update(
++        (config) => config.copyWith(mode: Mode.rule),
++      );
++
++      reconcilePortalMode(container, [22]);
++
++      expect(container.read(patchClashConfigProvider).mode, Mode.global);
++      expect(container.read(currentProfileIdProvider), 22);
++    });
++  });
++
+   group('writeConfig', () {
+     test('choosing another Simple subscription never switches the active core', () {
+       final ref = container.read(Provider<Ref>((ref) => ref));

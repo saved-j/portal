@@ -1,0 +1,1372 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 62b59963..09a43354 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1127,12 +1127,18 @@
+   "subscriptionMihomoAbsent": "Mihomo / ghost: the format is not served",
+   "subscriptionXrayPresent": "Xray: the format is served",
+   "subscriptionXrayAbsent": "Xray: the format is not served",
+-  "subscriptionFormatCount": "Configured servers: {count}",
++  "subscriptionFormatCount": "Servers in the saved file: {count}",
+   "@subscriptionFormatCount": {"placeholders": {"count": {"type": "int"}}},
+   "subscriptionFormatMissing": "No saved format is available.",
+   "subscriptionFormatUnusable": "No usable servers in this saved format.",
+   "subscriptionFormatPlaceholder": "The provider returned an App not supported placeholder.",
+-  "subscriptionFormatCached": "This is a saved copy, not a live connection test.",
++  "subscriptionFormatCached": "This version has not been confirmed by a core start yet.",
++  "subscriptionFormatLaunched": "The core accepted this saved version.",
++  "subscriptionFormatStartFailed": "The core could not start with this version. Check the log.",
++  "subscriptionFormatNoRules": "This file has servers, but no routing rules for Portal Network.",
++  "subscriptionFormatUnsupported": "This file has share links, but not a runnable X-Ray configuration.",
++  "subscriptionFormatInvalid": "The saved file contains an incomplete or unsupported node definition.",
++  "subscriptionFormatNoNodes": "The saved file contains no usable node definitions.",
+   "subscriptionFormatUnavailable": "This subscription has no {format} profile.",
+   "@subscriptionFormatUnavailable": {"placeholders": {"format": {"type": "String"}}},
+   "speedKilobytes": "{value} KB/s",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index a5edcb80..03fbef10 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1155,12 +1155,18 @@
+   "subscriptionMihomoAbsent": "Mihomo / призрак: формат не отдаётся",
+   "subscriptionXrayPresent": "Xray: формат есть",
+   "subscriptionXrayAbsent": "Xray: формат не отдаётся",
+-  "subscriptionFormatCount": "Серверов в файле: {count}",
++  "subscriptionFormatCount": "Серверов в сохранённом файле: {count}",
+   "@subscriptionFormatCount": {"placeholders": {"count": {"type": "int"}}},
+   "subscriptionFormatMissing": "Сохранённого формата нет.",
+   "subscriptionFormatUnusable": "В сохранённом формате нет рабочих серверов.",
+   "subscriptionFormatPlaceholder": "Провайдер вернул заглушку App not supported.",
+-  "subscriptionFormatCached": "Это сохранённая копия, а не проверка действующего соединения.",
++  "subscriptionFormatCached": "Запуск ядра с этой версией пока не подтверждён.",
++  "subscriptionFormatLaunched": "Ядро приняло эту версию файла.",
++  "subscriptionFormatStartFailed": "Ядро не запустилось с этой версией. Подробности в журнале.",
++  "subscriptionFormatNoRules": "В файле есть серверы, но нет правил для «Сети порталов».",
++  "subscriptionFormatUnsupported": "В файле ссылки на узлы, но нет конфигурации X-Ray, которую клиент умеет запускать.",
++  "subscriptionFormatInvalid": "В сохранённом файле неполный или неподдерживаемый конфиг узла.",
++  "subscriptionFormatNoNodes": "В сохранённом файле нет пригодных узлов.",
+   "subscriptionFormatUnavailable": "У подписки нет профиля {format}.",
+   "@subscriptionFormatUnavailable": {"placeholders": {"format": {"type": "String"}}},
+   "speedKilobytes": "{value} КБ/с",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 259813d5..11a7a78a 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1127,12 +1127,18 @@
+   "subscriptionMihomoAbsent": "Mihomo / 幻影：格式不可用",
+   "subscriptionXrayPresent": "Xray：格式可用",
+   "subscriptionXrayAbsent": "Xray：格式不可用",
+-  "subscriptionFormatCount": "配置中的服务器：{count}",
++  "subscriptionFormatCount": "已保存文件中的服务器：{count}",
+   "@subscriptionFormatCount": {"placeholders": {"count": {"type": "int"}}},
+   "subscriptionFormatMissing": "没有已保存的格式。",
+   "subscriptionFormatUnusable": "已保存的格式中没有可用服务器。",
+   "subscriptionFormatPlaceholder": "服务商返回了 App not supported 占位配置。",
+-  "subscriptionFormatCached": "这是已保存的副本，不代表当前连接已通过检测。",
++  "subscriptionFormatCached": "尚未确认此版本能成功启动核心。",
++  "subscriptionFormatLaunched": "核心已接受此版本的文件。",
++  "subscriptionFormatStartFailed": "核心无法使用此版本启动。请查看日志。",
++  "subscriptionFormatNoRules": "文件包含服务器，但缺少门户网络的路由规则。",
++  "subscriptionFormatUnsupported": "文件包含节点分享链接，但不是当前客户端可运行的 X-Ray 配置。",
++  "subscriptionFormatInvalid": "已保存文件包含不完整或不支持的节点配置。",
++  "subscriptionFormatNoNodes": "已保存文件中没有可用的节点配置。",
+   "subscriptionFormatUnavailable": "此订阅没有 {format} 配置。",
+   "@subscriptionFormatUnavailable": {"placeholders": {"format": {"type": "String"}}},
+   "speedKilobytes": "{value} KB/s",
+diff --git a/lib/core/subscription_health.dart b/lib/core/subscription_health.dart
+index 46c56927..fea83e52 100644
+--- a/lib/core/subscription_health.dart
++++ b/lib/core/subscription_health.dart
+@@ -1,9 +1,12 @@
++import 'dart:convert';
++
+ import 'package:yaml/yaml.dart';
++import 'package:flutter/foundation.dart' show ChangeNotifier;
+ 
+ import 'subscription_availability.dart' show parseShareLinks;
+ import 'xray_subscription.dart' show parseXraySubscription;
+ 
+-/// Usability of a saved subscription, never inferred from its byte length.
++/// An offline structural check of a saved format, not a core-start result.
+ class FormatHealth {
+   const FormatHealth(this.serverCount, this.problem);
+ 
+@@ -12,15 +15,49 @@ class FormatHealth {
+   bool get usable => problem == null && serverCount > 0;
+ }
+ 
+-enum FormatProblem { missing, invalid, noNodes, noRules, placeholder }
++enum FormatProblem {
++  missing,
++  invalid,
++  noNodes,
++  noRules,
++  placeholder,
++  unsupported,
++}
+ 
+ bool _realEndpoint(Object? host, Object? port, Object? name) {
+   final address = '$host'.trim().toLowerCase();
+   final number = port is int ? port : int.tryParse('$port') ?? 0;
+   final label = '$name'.toLowerCase();
+-  return address.isNotEmpty && address != 'null' &&
+-      address != '0.0.0.0' && address != '127.0.0.1' && address != '::' &&
+-      number > 1 && number <= 65535 && !label.contains('app not supported');
++  return address.isNotEmpty &&
++      address != 'null' &&
++      address != '0.0.0.0' &&
++      address != '127.0.0.1' &&
++      address != '::' &&
++      number > 1 &&
++      number <= 65535 &&
++      !label.contains('app not supported');
++}
++
++bool _filled(Object? value) => value is String && value.trim().isNotEmpty;
++
++/// This preflight does not replace Mihomo's complete adapter parser at startup.
++bool _mihomoNodeReady(Map node) {
++  if (!_realEndpoint(node['server'], node['port'], node['name'])) return false;
++  final type = '${node['type'] ?? ''}'.toLowerCase();
++  return switch (type) {
++    'vless' || 'vmess' => _filled(node['uuid']),
++    'trojan' || 'hysteria2' || 'anytls' => _filled(node['password']),
++    'ss' => _filled(node['password']) && _filled(node['cipher']),
++    'socks5' ||
++    'http' ||
++    'hysteria' ||
++    'tuic' ||
++    'wireguard' ||
++    'ssh' ||
++    'snell' ||
++    'mieru' => true,
++    _ => false,
++  };
+ }
+ 
+ FormatHealth mihomoHealth(String? content) {
+@@ -34,36 +71,155 @@ FormatHealth mihomoHealth(String? content) {
+     if (proxies is! List || proxies.isEmpty) {
+       return const FormatHealth(0, FormatProblem.noNodes);
+     }
+-    final count = proxies.where((entry) => entry is Map &&
+-        _realEndpoint(entry['server'], entry['port'], entry['name'])).length;
+-    if (count == 0) return const FormatHealth(0, FormatProblem.placeholder);
+-    if (document['rules'] is! List && document['sub-rules'] is! List) {
+-      return FormatHealth(count, FormatProblem.noRules);
++    final real = proxies
++        .where(
++          (entry) =>
++              entry is Map &&
++              _realEndpoint(entry['server'], entry['port'], entry['name']),
++        )
++        .length;
++    if (real == 0) return const FormatHealth(0, FormatProblem.placeholder);
++    if (proxies.any((entry) => entry is! Map || !_mihomoNodeReady(entry))) {
++      return FormatHealth(real, FormatProblem.invalid);
++    }
++    final rules = document['rules'];
++    final subRules = document['sub-rules'];
++    if ((rules is! List || rules.isEmpty) &&
++        (subRules is! List || subRules.isEmpty)) {
++      return FormatHealth(real, FormatProblem.noRules);
+     }
+-    return FormatHealth(count, null);
++    return FormatHealth(real, null);
+   } catch (_) {
+     return const FormatHealth(0, FormatProblem.invalid);
+   }
+ }
+ 
++bool _xrayEndpointReady(Map item, String protocol) {
++  if (!_realEndpoint(item['address'], item['port'], 'node')) return false;
++  return switch (protocol) {
++    'vless' || 'vmess' =>
++      item['users'] is List &&
++          (item['users'] as List).isNotEmpty &&
++          (item['users'] as List).every(
++            (user) => user is Map && _filled(user['id']),
++          ),
++    'trojan' || 'shadowsocks' => _filled(item['password']),
++    _ => false,
++  };
++}
++
++bool _xrayConfigReady(Map config) {
++  final outbounds = config['outbounds'];
++  if (outbounds is! List || outbounds.isEmpty) return false;
++  var real = 0;
++  for (final outbound in outbounds) {
++    if (outbound is! Map) return false;
++    final protocol = '${outbound['protocol'] ?? ''}'.toLowerCase();
++    if (const {'freedom', 'blackhole', 'dns'}.contains(protocol)) continue;
++    final settings = outbound['settings'];
++    if (settings is! Map) return false;
++    if (protocol == 'hysteria') {
++      final stream = outbound['streamSettings'];
++      final options = stream is Map ? stream['hysteriaSettings'] : null;
++      if (!_realEndpoint(settings['address'], settings['port'], 'node') ||
++          options is! Map ||
++          !_filled(options['auth'])) {
++        return false;
++      }
++      real++;
++      continue;
++    }
++    final entries = protocol == 'vless' || protocol == 'vmess'
++        ? settings['vnext']
++        : settings['servers'];
++    if (entries is! List ||
++        entries.isEmpty ||
++        entries.any(
++          (entry) => entry is! Map || !_xrayEndpointReady(entry, protocol),
++        )) {
++      return false;
++    }
++    real += entries.length;
++  }
++  return real > 0;
++}
++
+ FormatHealth xrayHealth(String? content) {
+   if (content == null || content.trim().isEmpty) {
+     return const FormatHealth(0, FormatProblem.missing);
+   }
+   try {
+     final configs = parseXraySubscription(content);
+-    final links = parseShareLinks(content);
+-    if (configs.isEmpty && links.isEmpty) {
++    if (configs.isEmpty) {
++      final links = parseShareLinks(content);
++      if (links.isNotEmpty) {
++        if (links.every(
++          (node) => !_realEndpoint(node['server'], node['port'], node['name']),
++        )) {
++          return const FormatHealth(0, FormatProblem.placeholder);
++        }
++        // The current start path reads full JSON documents, not bare links.
++        return const FormatHealth(0, FormatProblem.unsupported);
++      }
+       return const FormatHealth(0, FormatProblem.noNodes);
+     }
+-    final count = configs.where((server) =>
+-      _realEndpoint(server.address, server.port, server.name)).length +
+-      links.where((node) => _realEndpoint(
+-        node['server'], node['port'], node['name'])).length;
+-    return count > 0
++    final decoded = jsonDecode(content);
++    final documents = decoded is List ? decoded : [decoded];
++    if (documents.length != configs.length ||
++        documents.any((item) => item is! Map || !_xrayConfigReady(item))) {
++      return const FormatHealth(0, FormatProblem.invalid);
++    }
++    final count = configs
++        .where(
++          (server) => _realEndpoint(server.address, server.port, server.name),
++        )
++        .length;
++    return count == configs.length
+         ? FormatHealth(count, null)
+         : const FormatHealth(0, FormatProblem.placeholder);
+   } catch (_) {
+     return const FormatHealth(0, FormatProblem.invalid);
+   }
+ }
++
++enum FormatKind { mihomo, xray }
++
++enum LaunchVerdict { accepted, failed }
++
++/// Tracks actual core answers for the saved revision that produced them.
++/// Old success cannot turn a freshly downloaded broken file green.
++class FormatLaunchLedger extends ChangeNotifier {
++  final _answers =
++      <(int, FormatKind), ({DateTime? revision, LaunchVerdict verdict})>{};
++
++  void note(
++    int profileId,
++    DateTime? revision,
++    FormatKind format,
++    LaunchVerdict answer,
++  ) {
++    final key = (profileId, format);
++    final previous = _answers[key];
++    if (previous?.revision != null &&
++        revision != null &&
++        previous!.revision!.isAfter(revision)) {
++      return;
++    }
++    _answers[key] = (revision: revision, verdict: answer);
++    notifyListeners();
++  }
++
++  LaunchVerdict? verdict(int profileId, DateTime? revision, FormatKind format) {
++    final saved = _answers[(profileId, format)];
++    if (saved == null || saved.revision != revision) return null;
++    return saved.verdict;
++  }
++}
++
++final formatLaunchLedger = FormatLaunchLedger();
++
++/// Structural preflight is provisional. A real core rejection wins; a real
++/// acceptance can confirm a format whose offline preflight did not know it.
++bool formatReady(FormatHealth health, LaunchVerdict? launch) =>
++    launch == LaunchVerdict.accepted ||
++    (health.usable && launch != LaunchVerdict.failed);
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index b1159653..4929e648 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -271,7 +271,7 @@ class MessageLookup extends MessageLookupByLibrary {
+   static String m100(days) =>
+       "Your subscription expires in ${Intl.plural(days, one: '1 day', other: '${days} days')}";
+ 
+-  static String m101(count) => "Configured servers: ${count}";
++  static String m101(count) => "Servers in the saved file: ${count}";
+ 
+   static String m102(format) => "This subscription has no ${format} profile.";
+ 
+@@ -2020,16 +2020,34 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Your subscription expires today",
+     ),
+     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
+-      "This is a saved copy, not a live connection test.",
++      "This version has not been confirmed by a core start yet.",
+     ),
+     "subscriptionFormatCount": m101,
++    "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
++      "The saved file contains an incomplete or unsupported node definition.",
++    ),
++    "subscriptionFormatLaunched": MessageLookupByLibrary.simpleMessage(
++      "The core accepted this saved version.",
++    ),
+     "subscriptionFormatMissing": MessageLookupByLibrary.simpleMessage(
+       "No saved format is available.",
+     ),
++    "subscriptionFormatNoNodes": MessageLookupByLibrary.simpleMessage(
++      "The saved file contains no usable node definitions.",
++    ),
++    "subscriptionFormatNoRules": MessageLookupByLibrary.simpleMessage(
++      "This file has servers, but no routing rules for Portal Network.",
++    ),
+     "subscriptionFormatPlaceholder": MessageLookupByLibrary.simpleMessage(
+       "The provider returned an App not supported placeholder.",
+     ),
++    "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
++      "The core could not start with this version. Check the log.",
++    ),
+     "subscriptionFormatUnavailable": m102,
++    "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
++      "This file has share links, but not a runnable X-Ray configuration.",
++    ),
+     "subscriptionFormatUnusable": MessageLookupByLibrary.simpleMessage(
+       "No usable servers in this saved format.",
+     ),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index ad10db9b..10832c96 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -270,7 +270,7 @@ class MessageLookup extends MessageLookupByLibrary {
+   static String m100(days) =>
+       "Ваша подписка истекает через ${Intl.plural(days, one: '${days} день', few: '${days} дня', many: '${days} дней', other: '${days} дня')}";
+ 
+-  static String m101(count) => "Серверов в файле: ${count}";
++  static String m101(count) => "Серверов в сохранённом файле: ${count}";
+ 
+   static String m102(format) => "У подписки нет профиля ${format}.";
+ 
+@@ -2108,16 +2108,34 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Ваша подписка истекает сегодня",
+     ),
+     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
+-      "Это сохранённая копия, а не проверка действующего соединения.",
++      "Запуск ядра с этой версией пока не подтверждён.",
+     ),
+     "subscriptionFormatCount": m101,
++    "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
++      "В сохранённом файле неполный или неподдерживаемый конфиг узла.",
++    ),
++    "subscriptionFormatLaunched": MessageLookupByLibrary.simpleMessage(
++      "Ядро приняло эту версию файла.",
++    ),
+     "subscriptionFormatMissing": MessageLookupByLibrary.simpleMessage(
+       "Сохранённого формата нет.",
+     ),
++    "subscriptionFormatNoNodes": MessageLookupByLibrary.simpleMessage(
++      "В сохранённом файле нет пригодных узлов.",
++    ),
++    "subscriptionFormatNoRules": MessageLookupByLibrary.simpleMessage(
++      "В файле есть серверы, но нет правил для «Сети порталов».",
++    ),
+     "subscriptionFormatPlaceholder": MessageLookupByLibrary.simpleMessage(
+       "Провайдер вернул заглушку App not supported.",
+     ),
++    "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
++      "Ядро не запустилось с этой версией. Подробности в журнале.",
++    ),
+     "subscriptionFormatUnavailable": m102,
++    "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
++      "В файле ссылки на узлы, но нет конфигурации X-Ray, которую клиент умеет запускать.",
++    ),
+     "subscriptionFormatUnusable": MessageLookupByLibrary.simpleMessage(
+       "В сохранённом формате нет рабочих серверов.",
+     ),
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index d8ac10a7..4a2c8d60 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -234,7 +234,7 @@ class MessageLookup extends MessageLookupByLibrary {
+ 
+   static String m100(days) => "您的订阅将在 ${days} 天后到期";
+ 
+-  static String m101(count) => "配置中的服务器：${count}";
++  static String m101(count) => "已保存文件中的服务器：${count}";
+ 
+   static String m102(format) => "此订阅没有 ${format} 配置。";
+ 
+@@ -1562,16 +1562,34 @@ class MessageLookup extends MessageLookupByLibrary {
+       "您的订阅今天到期",
+     ),
+     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
+-      "这是已保存的副本，不代表当前连接已通过检测。",
++      "尚未确认此版本能成功启动核心。",
+     ),
+     "subscriptionFormatCount": m101,
++    "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
++      "已保存文件包含不完整或不支持的节点配置。",
++    ),
++    "subscriptionFormatLaunched": MessageLookupByLibrary.simpleMessage(
++      "核心已接受此版本的文件。",
++    ),
+     "subscriptionFormatMissing": MessageLookupByLibrary.simpleMessage(
+       "没有已保存的格式。",
+     ),
++    "subscriptionFormatNoNodes": MessageLookupByLibrary.simpleMessage(
++      "已保存文件中没有可用的节点配置。",
++    ),
++    "subscriptionFormatNoRules": MessageLookupByLibrary.simpleMessage(
++      "文件包含服务器，但缺少门户网络的路由规则。",
++    ),
+     "subscriptionFormatPlaceholder": MessageLookupByLibrary.simpleMessage(
+       "服务商返回了 App not supported 占位配置。",
+     ),
++    "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
++      "核心无法使用此版本启动。请查看日志。",
++    ),
+     "subscriptionFormatUnavailable": m102,
++    "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
++      "文件包含节点分享链接，但不是当前客户端可运行的 X-Ray 配置。",
++    ),
+     "subscriptionFormatUnusable": MessageLookupByLibrary.simpleMessage(
+       "已保存的格式中没有可用服务器。",
+     ),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 94b132bd..20cb1c0f 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -9431,10 +9431,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `Configured servers: {count}`
++  /// `Servers in the saved file: {count}`
+   String subscriptionFormatCount(int count) {
+     return Intl.message(
+-      'Configured servers: $count',
++      'Servers in the saved file: $count',
+       name: 'subscriptionFormatCount',
+       desc: '',
+       args: [count],
+@@ -9471,16 +9471,76 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `This is a saved copy, not a live connection test.`
++  /// `This version has not been confirmed by a core start yet.`
+   String get subscriptionFormatCached {
+     return Intl.message(
+-      'This is a saved copy, not a live connection test.',
++      'This version has not been confirmed by a core start yet.',
+       name: 'subscriptionFormatCached',
+       desc: '',
+       args: [],
+     );
+   }
+ 
++  /// `The core accepted this saved version.`
++  String get subscriptionFormatLaunched {
++    return Intl.message(
++      'The core accepted this saved version.',
++      name: 'subscriptionFormatLaunched',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `The core could not start with this version. Check the log.`
++  String get subscriptionFormatStartFailed {
++    return Intl.message(
++      'The core could not start with this version. Check the log.',
++      name: 'subscriptionFormatStartFailed',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `This file has servers, but no routing rules for Portal Network.`
++  String get subscriptionFormatNoRules {
++    return Intl.message(
++      'This file has servers, but no routing rules for Portal Network.',
++      name: 'subscriptionFormatNoRules',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `This file has share links, but not a runnable X-Ray configuration.`
++  String get subscriptionFormatUnsupported {
++    return Intl.message(
++      'This file has share links, but not a runnable X-Ray configuration.',
++      name: 'subscriptionFormatUnsupported',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `The saved file contains an incomplete or unsupported node definition.`
++  String get subscriptionFormatInvalid {
++    return Intl.message(
++      'The saved file contains an incomplete or unsupported node definition.',
++      name: 'subscriptionFormatInvalid',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `The saved file contains no usable node definitions.`
++  String get subscriptionFormatNoNodes {
++    return Intl.message(
++      'The saved file contains no usable node definitions.',
++      name: 'subscriptionFormatNoNodes',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `This subscription has no {format} profile.`
+   String subscriptionFormatUnavailable(String format) {
+     return Intl.message(
+diff --git a/lib/providers/action.dart b/lib/providers/action.dart
+index 0cade22a..22d01932 100644
+--- a/lib/providers/action.dart
++++ b/lib/providers/action.dart
+@@ -11,6 +11,7 @@ import 'package:fl_clash/core/desktop/xray_child.dart';
+ import 'package:fl_clash/core/auto_ping_interval.dart';
+ import 'package:fl_clash/core/portal_document.dart';
+ import 'package:fl_clash/core/portal_feed.dart';
++import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:dio/dio.dart' show Headers, RequestOptions, Response;
+ import 'package:fl_clash/core/subscription_formats.dart';
+ import 'package:fl_clash/core/update_backoff.dart';
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index b1f49127..d88be804 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -314,7 +314,35 @@ class SetupAction extends _$SetupAction {
+         return true;
+       }
+     }
+-    return _run(running, initialize: running && initialize);
++    final profile = running ? ref.read(currentProfileProvider) : null;
++    final mode = ref.read(patchClashConfigProvider).mode;
++    final kind = mode == Mode.global
++        ? FormatKind.xray : FormatKind.mihomo;
++    void record(bool accepted) {
++      if (profile == null ||
++          ref.read(safeModeProvider) ||
++          ref.read(patchClashConfigProvider).mode != mode) {
++        return;
++      }
++      final current = ref.read(currentProfileProvider);
++      if (current?.id != profile.id ||
++          current?.lastUpdateDate != profile.lastUpdateDate) {
++        return;
++      }
++      formatLaunchLedger.note(profile.id, profile.lastUpdateDate, kind,
++          accepted ? LaunchVerdict.accepted : LaunchVerdict.failed);
++    }
++    try {
++      final opened = await _run(running, initialize: running && initialize);
++      if (running && (!opened || kind == FormatKind.xray || initialize)) {
++        // On a normal Mihomo start, the config push completes later in _runSetup.
++        record(opened);
++      }
++      return opened;
++    } catch (_) {
++      if (running) record(false);
++      rethrow;
++    }
+   }
+ 
+   Future<bool> _run(
+@@ -1049,6 +1077,22 @@ class SetupAction extends _$SetupAction {
+     Future<void> Function()? preloadInvoke,
+   }) async {
+     _configRequests++;
++    final profile = ref.read(currentProfileProvider);
++    void recordEngineAnswer(bool accepted) {
++      if (profile == null ||
++          ref.read(safeModeProvider) ||
++          ref.read(patchClashConfigProvider).mode != Mode.rule ||
++          !ref.read(isStartProvider)) {
++        return;
++      }
++      final current = ref.read(currentProfileProvider);
++      if (current?.id != profile.id ||
++          current?.lastUpdateDate != profile.lastUpdateDate) {
++        return;
++      }
++      formatLaunchLedger.note(profile.id, profile.lastUpdateDate,
++          FormatKind.mihomo, accepted ? LaunchVerdict.accepted : LaunchVerdict.failed);
++    }
+     final _SetupTaskResult result;
+     try {
+       result = await _setupScheduler.run(() {
+@@ -1066,6 +1110,7 @@ class SetupAction extends _$SetupAction {
+       // The engine's own complaint, kept for whoever is waiting on this push: a switch that
+       // times out should say what the Core said, not how long it waited.
+       _lastConfigError = compactError(error);
++      recordEngineAnswer(false);
+       rethrow;
+     }
+     if (result == _SetupTaskResult.failed) {
+@@ -1076,11 +1121,13 @@ class SetupAction extends _$SetupAction {
+       _lastConfigError = '';
+     }
+     if (result != _SetupTaskResult.handoffToCoreRestart) {
++      recordEngineAnswer(result == _SetupTaskResult.completed);
+       if (result == _SetupTaskResult.completed) _reconcileTun();
+       return result;
+     }
+     // Release the current serial task before restartCore reapplies the profile.
+     final restarted = await _restartCoreAfterAuthorization();
++    if (!restarted) recordEngineAnswer(false);
+     return restarted ? _SetupTaskResult.completed : _SetupTaskResult.failed;
+   }
+ 
+diff --git a/lib/views/profiles/subscription_lights.dart b/lib/views/profiles/subscription_lights.dart
+index 5dc34a34..c462be96 100644
+--- a/lib/views/profiles/subscription_lights.dart
++++ b/lib/views/profiles/subscription_lights.dart
+@@ -11,7 +11,8 @@ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+ typedef SubscriptionHealth = ({FormatHealth mihomo, FormatHealth xray});
+-typedef SubscriptionHealthReader = Future<SubscriptionHealth> Function(Profile profile);
++typedef SubscriptionHealthReader =
++    Future<SubscriptionHealth> Function(Profile profile);
+ 
+ /// Read the saved files without creating a missing profile file.
+ Future<SubscriptionHealth> readSubscriptionHealth(Profile profile) async {
+@@ -19,7 +20,9 @@ Future<SubscriptionHealth> readSubscriptionHealth(Profile profile) async {
+   FormatHealth child;
+   try {
+     final file = File(await appPath.getProfilePath(profile.id.toString()));
+-    engine = mihomoHealth(await file.exists() ? await file.readAsString() : null);
++    engine = mihomoHealth(
++      await file.exists() ? await file.readAsString() : null,
++    );
+   } catch (_) {
+     engine = const FormatHealth(0, FormatProblem.invalid);
+   }
+@@ -33,7 +36,11 @@ Future<SubscriptionHealth> readSubscriptionHealth(Profile profile) async {
+ 
+ /// Saved format health; a green dot does not claim the tunnel is online.
+ class SubscriptionFormatsLights extends StatefulWidget {
+-  const SubscriptionFormatsLights({super.key, required this.profile, this.readHealth = readSubscriptionHealth});
++  const SubscriptionFormatsLights({
++    super.key,
++    required this.profile,
++    this.readHealth = readSubscriptionHealth,
++  });
+   final Profile profile;
+   final SubscriptionHealthReader readHealth;
+ 
+@@ -50,9 +57,20 @@ class _SubscriptionFormatsLightsState extends State<SubscriptionFormatsLights> {
+   @override
+   void initState() {
+     super.initState();
++    formatLaunchLedger.addListener(_refreshLaunchResult);
+     unawaited(_load());
+   }
+ 
++  void _refreshLaunchResult() {
++    if (mounted) setState(() {});
++  }
++
++  @override
++  void dispose() {
++    formatLaunchLedger.removeListener(_refreshLaunchResult);
++    super.dispose();
++  }
++
+   @override
+   void didUpdateWidget(SubscriptionFormatsLights oldWidget) {
+     super.didUpdateWidget(oldWidget);
+@@ -66,7 +84,8 @@ class _SubscriptionFormatsLightsState extends State<SubscriptionFormatsLights> {
+   Future<void> _load() async {
+     final profile = widget.profile;
+     final result = await widget.readHealth(profile);
+-    if (!mounted || profile.id != widget.profile.id ||
++    if (!mounted ||
++        profile.id != widget.profile.id ||
+         profile.lastUpdateDate != widget.profile.lastUpdateDate) {
+       return;
+     }
+@@ -82,16 +101,26 @@ class _SubscriptionFormatsLightsState extends State<SubscriptionFormatsLights> {
+     return switch (health.problem) {
+       null => l10n.subscriptionFormatCached,
+       FormatProblem.missing => l10n.subscriptionFormatMissing,
+-      FormatProblem.noRules => l10n.portalNoRules,
++      FormatProblem.noRules => l10n.subscriptionFormatNoRules,
+       FormatProblem.placeholder => l10n.subscriptionFormatPlaceholder,
+-      FormatProblem.invalid || FormatProblem.noNodes =>
+-        l10n.subscriptionFormatUnusable,
++      FormatProblem.unsupported => l10n.subscriptionFormatUnsupported,
++      FormatProblem.invalid => l10n.subscriptionFormatInvalid,
++      FormatProblem.noNodes => l10n.subscriptionFormatNoNodes,
+     };
+   }
+ 
+-  Future<void> _showDetails(String label, FormatHealth health) async {
++  Future<void> _showDetails(
++    String label,
++    FormatHealth health,
++    FormatKind kind,
++  ) async {
+     final l10n = context.appLocalizations;
+     final updated = widget.profile.lastUpdateDate;
++    final verdict = formatLaunchLedger.verdict(
++      widget.profile.id,
++      updated,
++      kind,
++    );
+     await showDialog<void>(
+       context: context,
+       builder: (dialogContext) => AlertDialog(
+@@ -100,15 +129,24 @@ class _SubscriptionFormatsLightsState extends State<SubscriptionFormatsLights> {
+           mainAxisSize: MainAxisSize.min,
+           crossAxisAlignment: CrossAxisAlignment.start,
+           children: [
+-            if (health.usable)
++            if (health.serverCount > 0)
+               Text(l10n.subscriptionFormatCount(health.serverCount))
+-            else
++            else if (health.problem == FormatProblem.missing)
+               Text(l10n.subscriptionFormatUnavailable(label)),
+             const SizedBox(height: 8),
+-            Text(_reason(dialogContext, health)),
++            if (verdict != LaunchVerdict.accepted && health.problem != null)
++              Text(_reason(dialogContext, health)),
++            if (verdict == LaunchVerdict.accepted)
++              Text(l10n.subscriptionFormatLaunched)
++            else if (verdict == LaunchVerdict.failed)
++              Text(l10n.subscriptionFormatStartFailed)
++            else if (health.usable)
++              Text(l10n.subscriptionFormatCached),
+             if (updated != null) ...[
+               const SizedBox(height: 8),
+-              Text('${l10n.lastUpdated}: ${updated.toLocal().toIso8601String().split('T').first}'),
++              Text(
++                '${l10n.lastUpdated}: ${MaterialLocalizations.of(dialogContext).formatMediumDate(updated.toLocal())} ${TimeOfDay.fromDateTime(updated.toLocal()).format(dialogContext)}',
++              ),
+             ],
+             if (widget.profile.headers.deviceLimitReached) ...[
+               const SizedBox(height: 8),
+@@ -119,20 +157,40 @@ class _SubscriptionFormatsLightsState extends State<SubscriptionFormatsLights> {
+             ],
+           ],
+         ),
+-        actions: [TextButton(
+-          onPressed: () => Navigator.of(dialogContext).pop(),
+-          child: Text(l10n.confirm),
+-        )],
++        actions: [
++          TextButton(
++            onPressed: () => Navigator.of(dialogContext).pop(),
++            child: Text(l10n.confirm),
++          ),
++        ],
+       ),
+     );
+   }
+ 
+-  Widget _statusRow(String label, FormatHealth health, String key) {
++  Widget _statusRow(
++    String label,
++    FormatHealth health,
++    String key,
++    FormatKind kind,
++  ) {
+     final theme = Theme.of(context);
++    final verdict = formatLaunchLedger.verdict(
++      widget.profile.id,
++      widget.profile.lastUpdateDate,
++      kind,
++    );
+     return Row(
+       mainAxisSize: MainAxisSize.min,
+       children: [
+-        _Light(on: _loaded && health.usable, color: theme.colorScheme.onSurfaceVariant),
++        _Light(
++          on: _loaded && formatReady(health, verdict),
++          failed:
++              _loaded &&
++              (verdict == LaunchVerdict.failed ||
++                  (health.problem != null &&
++                      health.problem != FormatProblem.missing)),
++          color: theme.colorScheme.onSurfaceVariant,
++        ),
+         const SizedBox(width: 6),
+         Text(label, style: theme.textTheme.labelSmall),
+         const SizedBox(width: 4),
+@@ -142,7 +200,9 @@ class _SubscriptionFormatsLightsState extends State<SubscriptionFormatsLights> {
+           constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+           padding: EdgeInsets.zero,
+           icon: const GlyphIcon(AppGlyphs.info, size: 16),
+-          onPressed: () => unawaited(_showDetails(label, health)),
++          onPressed: _loaded
++              ? () => unawaited(_showDetails(label, health, kind))
++              : null,
+         ),
+       ],
+     );
+@@ -155,30 +215,45 @@ class _SubscriptionFormatsLightsState extends State<SubscriptionFormatsLights> {
+       mainAxisSize: MainAxisSize.min,
+       crossAxisAlignment: CrossAxisAlignment.start,
+       children: [
+-        _statusRow('Mihomo', _mihomo, 'format-info-mihomo'),
+-        _statusRow('X-Ray', _xray, 'format-info-xray'),
++        _statusRow('Mihomo', _mihomo, 'format-info-mihomo', FormatKind.mihomo),
++        _statusRow('X-Ray', _xray, 'format-info-xray', FormatKind.xray),
+       ],
+     );
+   }
+ }
+ 
+ class _Light extends StatelessWidget {
+-  const _Light({required this.on, required this.color});
++  const _Light({required this.on, required this.failed, required this.color});
+   final bool on;
++  final bool failed;
+   final Color color;
+   static const _live = Color(0xFF00F5A0);
+   static const _liveLight = Color(0xFF0E9F6E);
++  static const _rejected = Color(0xFFE06464);
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final active = Theme.of(context).brightness == Brightness.dark ? _live : _liveLight;
++    final active = Theme.of(context).brightness == Brightness.dark
++        ? _live
++        : _liveLight;
++    final shade = on
++        ? active
++        : failed
++        ? _rejected
++        : color.withValues(alpha: 0.25);
+     return Container(
+       width: 12,
+       height: 12,
+       decoration: BoxDecoration(
+         shape: BoxShape.circle,
+-        color: on ? active : color.withValues(alpha: 0.25),
+-        border: Border.all(color: on ? active : color.withValues(alpha: 0.55)),
++        color: shade,
++        border: Border.all(
++          color: on
++              ? active
++              : failed
++              ? _rejected
++              : color.withValues(alpha: 0.55),
++        ),
+       ),
+     );
+   }
+diff --git a/test/core/subscription_health_test.dart b/test/core/subscription_health_test.dart
+index 6dd968b8..c50c94c0 100644
+--- a/test/core/subscription_health_test.dart
++++ b/test/core/subscription_health_test.dart
+@@ -1,4 +1,5 @@
+ import 'dart:convert';
++import 'dart:io';
+ 
+ import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:flutter_test/flutter_test.dart';
+@@ -21,18 +22,72 @@ rules:
+   });
+ 
+   test('base64 X-Ray placeholder is not a usable subscription', () {
+-    const stub = 'vless://00000000-0000-0000-0000-000000000000@0.0.0.0:1?encryption=none#App%20not%20supported';
++    const stub =
++        'vless://00000000-0000-0000-0000-000000000000@0.0.0.0:1?encryption=none#App%20not%20supported';
+     final result = xrayHealth(base64Encode(utf8.encode(stub)));
+     expect(result.usable, isFalse);
+     expect(result.serverCount, 0);
++    expect(result.problem, FormatProblem.placeholder);
+   });
+ 
+-  test('X-Ray body without servers is not mislabeled as a provider placeholder', () {
+-    final result = xrayHealth('no servers here');
+-    expect(result.problem, FormatProblem.noNodes);
++  test(
++    'X-Ray body without servers is not mislabeled as a provider placeholder',
++    () {
++      final result = xrayHealth('no servers here');
++      expect(result.problem, FormatProblem.noNodes);
++      expect(result.usable, isFalse);
++    },
++  );
++
++  test('a YAML node with an unknown type is not ready for the engine', () {
++    const yaml = '''
++proxies:
++  - name: Node
++    type: unknown-protocol
++    server: example.org
++    port: 443
++rules:
++  - MATCH,Node
++''';
++    final result = mihomoHealth(yaml);
+     expect(result.usable, isFalse);
++    expect(result.problem, FormatProblem.invalid);
+   });
+ 
++  test('a X-Ray node with no user credential is not ready for the child', () {
++    final result = xrayHealth(
++      jsonEncode({
++        'outbounds': [
++          {
++            'tag': 'Node',
++            'protocol': 'vless',
++            'settings': {
++              'vnext': [
++                {'address': 'example.org', 'port': 443},
++              ],
++            },
++          },
++        ],
++      }),
++    );
++    expect(result.usable, isFalse);
++    expect(result.problem, FormatProblem.invalid);
++  });
++
++  test(
++    'a share-link list is not a runnable X-Ray document in the current client',
++    () {
++      final result = xrayHealth(
++        base64Encode(
++          utf8.encode(
++            'vless://3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce@example.org:443#Node',
++          ),
++        ),
++      );
++      expect(result.usable, isFalse);
++    },
++  );
++
+   test('real format status counts only usable nodes', () {
+     const yaml = '''
+ proxies:
+@@ -47,18 +102,115 @@ rules:
+     final mihomo = mihomoHealth(yaml);
+     expect(mihomo.usable, isTrue);
+     expect(mihomo.serverCount, 1);
+-    final xray = xrayHealth(jsonEncode({
+-      'inbounds': [{'protocol': 'socks', 'port': 10808}],
+-      'outbounds': [{'tag': 'Working', 'protocol': 'vless', 'settings': {
+-        'vnext': [{'address': 'example.org', 'port': 443}],
+-      }}],
+-    }));
++    final xray = xrayHealth(
++      jsonEncode({
++        'inbounds': [
++          {'protocol': 'socks', 'port': 10808},
++        ],
++        'outbounds': [
++          {
++            'tag': 'Working',
++            'protocol': 'vless',
++            'settings': {
++              'vnext': [
++                {
++                  'address': 'example.org',
++                  'port': 443,
++                  'users': [
++                    {'id': '3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce'},
++                  ],
++                },
++              ],
++            },
++          },
++        ],
++      }),
++    );
+     expect(xray.usable, isTrue);
+     expect(xray.serverCount, 1);
+   });
+ 
++  test(
++    'a failed launch overrides a cached green light for that exact revision',
++    () {
++      final ledger = FormatLaunchLedger();
++      final revision = DateTime.utc(2026, 1, 1);
++      const healthy = FormatHealth(2, null);
++      expect(
++        formatReady(healthy, ledger.verdict(5, revision, FormatKind.xray)),
++        isTrue,
++      );
++      ledger.note(5, revision, FormatKind.xray, LaunchVerdict.failed);
++      expect(
++        formatReady(healthy, ledger.verdict(5, revision, FormatKind.xray)),
++        isFalse,
++      );
++      expect(ledger.verdict(5, revision, FormatKind.mihomo), isNull);
++      expect(
++        ledger.verdict(
++          5,
++          revision.add(const Duration(seconds: 1)),
++          FormatKind.xray,
++        ),
++        isNull,
++      );
++      ledger.note(5, revision, FormatKind.xray, LaunchVerdict.accepted);
++      expect(
++        formatReady(healthy, ledger.verdict(5, revision, FormatKind.xray)),
++        isTrue,
++      );
++      ledger.dispose();
++    },
++  );
++
++  test(
++    'opt-in M1 subscription samples separate a cached profile from its live response',
++    () {
++      final root = Platform.environment['PORTAL_M1_FORMATS_DIR'];
++      if (root == null) return;
++      final cached = mihomoHealth(
++        File('$root/tmvpn_m1_portal_cached.yaml').readAsStringSync(),
++      );
++      final live = mihomoHealth(
++        File('$root/tmvpn_m1_mihomo.yaml').readAsStringSync(),
++      );
++      final child = xrayHealth(
++        File('$root/tmvpn_m1_portal_cached.xray.txt').readAsStringSync(),
++      );
++      expect(cached.serverCount, 16);
++      expect(cached.problem, FormatProblem.noRules);
++      expect(live.usable, isTrue);
++      expect(child.usable, isTrue);
++      expect(child.serverCount, 17);
++    },
++  );
++
++  test(
++    'opt-in local Mihomo cache with routing rules stays structurally accepted',
++    () {
++      final path = Platform.environment['PORTAL_LOCAL_MIHOMO_FIXTURE'];
++      if (path == null) return;
++      final result = mihomoHealth(File(path).readAsStringSync());
++      expect(result.usable, isTrue);
++      expect(result.serverCount, 25);
++    },
++  );
++
++  test(
++    'opt-in local X-Ray cache with hysteria stays structurally accepted',
++    () {
++      final path = Platform.environment['PORTAL_LOCAL_XRAY_FIXTURE'];
++      if (path == null) return;
++      final result = xrayHealth(File(path).readAsStringSync());
++      expect(result.usable, isTrue);
++      expect(result.serverCount, 26);
++    },
++  );
++
+   test('a format with no routing rules is not marked usable in rules mode', () {
+-    final result = mihomoHealth('proxies:\n  - name: Working\n    server: example.org\n    port: 443\n');
++    final result = mihomoHealth(
++      'proxies:\n  - name: Working\n    server: example.org\n    port: 443\n',
++    );
+     expect(result.usable, isFalse);
+   });
+ }
+diff --git a/test/providers/setup_action_test.dart b/test/providers/setup_action_test.dart
+index 50de253a..e04d8200 100644
+--- a/test/providers/setup_action_test.dart
++++ b/test/providers/setup_action_test.dart
+@@ -6,6 +6,7 @@ import 'package:fl_clash/core/controller.dart';
+ import 'package:fl_clash/core/interface.dart';
+ import 'package:fl_clash/core/method.dart';
+ import 'package:fl_clash/core/spill.dart';
++import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
+ import 'package:fl_clash/models/models.dart';
+@@ -292,6 +293,73 @@ void main() {
+       expect(scoped.read(isStartProvider), isFalse);
+     });
+ 
++    test('records a successful engine start for the selected subscription revision', () async {
++      final profile = Profile.normal(url: 'https://example.invalid/saved');
++      final selected = container.listen(currentProfileIdProvider, (_, _) {});
++      addTearDown(selected.close);
++      container.read(profilesProvider.notifier).put(profile);
++      container.read(currentProfileIdProvider.notifier).value = profile.id;
++      container.read(patchClashConfigProvider.notifier).update(
++        (s) => s.copyWith(mode: Mode.rule),
++      );
++      markInitialized();
++      expect(container.read(currentProfileProvider)?.id, profile.id);
++      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
++      final started = await container.read(setupActionProvider.notifier)
++          .setRunning(true, initialize: true);
++      expect(started, isTrue);
++      expect(container.read(profilesProvider).map((p) => p.id).toList(), contains(profile.id));
++      expect(container.read(currentProfileIdProvider), profile.id);
++      expect(container.read(currentProfileProvider)?.id, profile.id);
++      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
++      expect(formatLaunchLedger.verdict(
++          profile.id, profile.lastUpdateDate, FormatKind.mihomo),
++          LaunchVerdict.accepted);
++    });
++
++    test('safe mode does not claim that a saved format started a core', () async {
++      final scopedAction = TestSetupAction();
++      final scoped = ProviderContainer(overrides: [
++        profilesProvider.overrideWith(TestProfiles.new),
++        setupActionProvider.overrideWith(() => scopedAction),
++        commonActionProvider.overrideWith(TestCommonAction.new),
++        safeModeProvider.overrideWithValue(true),
++      ]);
++      addTearDown(scoped.dispose);
++      globalState.container = scoped;
++      final selected = scoped.listen(currentProfileIdProvider, (_, _) {});
++      addTearDown(selected.close);
++      final profile = Profile.normal(url: 'https://example.invalid/safe-mode');
++      scoped.read(profilesProvider.notifier).put(profile);
++      scoped.read(currentProfileIdProvider.notifier).value = profile.id;
++      scoped.read(patchClashConfigProvider.notifier).update(
++        (s) => s.copyWith(mode: Mode.rule),
++      );
++      await scoped.read(setupActionProvider.notifier)
++          .setRunning(true, initialize: true);
++      expect(formatLaunchLedger.verdict(
++          profile.id, profile.lastUpdateDate, FormatKind.mihomo), isNull);
++      await scoped.read(setupActionProvider.notifier).setRunning(false);
++    });
++
++    test('records a rejected engine start without making a cached file green', () async {
++      final profile = Profile.normal(url: 'https://example.invalid/other');
++      final selected = container.listen(currentProfileIdProvider, (_, _) {});
++      addTearDown(selected.close);
++      container.read(profilesProvider.notifier).put(profile);
++      container.read(currentProfileIdProvider.notifier).value = profile.id;
++      container.read(patchClashConfigProvider.notifier).update(
++        (s) => s.copyWith(mode: Mode.rule),
++      );
++      action.coreRunningError = StateError('listener rejected');
++      markInitialized();
++      await expectLater(container.read(setupActionProvider.notifier)
++          .setRunning(true), throwsStateError);
++      expect(formatLaunchLedger.verdict(
++          profile.id, profile.lastUpdateDate, FormatKind.mihomo),
++          LaunchVerdict.failed);
++    });
++
+     test('starts the core once initialization is done', () async {
+       markInitialized();
+ 
+diff --git a/test/views/subscription_lights_test.dart b/test/views/subscription_lights_test.dart
+index 20c21965..753acbe6 100644
+--- a/test/views/subscription_lights_test.dart
++++ b/test/views/subscription_lights_test.dart
+@@ -20,62 +20,123 @@ proxies:
+ rules:
+   - MATCH,App not supported
+ ''';
+-const stubLink = 'vless://00000000-0000-0000-0000-000000000000@0.0.0.0:1?encryption=none#App%20not%20supported';
++const stubLink =
++    'vless://00000000-0000-0000-0000-000000000000@0.0.0.0:1?encryption=none#App%20not%20supported';
+ 
+ void main() {
+   TestWidgetsFlutterBinding.ensureInitialized();
+ 
+-  test('the profile reader does not mistake saved placeholders for valid formats', () async {
+-    final root = await Directory.systemTemp.createTemp('portal-format-lights-');
+-    await useAppPaths(root);
+-    final profile = Profile.normal(url: 'https://example.invalid/secret');
+-    final file = await profile.file;
+-    await file.writeAsString(stubYaml);
+-    await File('${file.path}.xray.txt').writeAsString(base64Encode(utf8.encode(stubLink)));
+-    try {
+-      final health = await readSubscriptionHealth(profile);
+-      expect(health.mihomo.usable, isFalse);
+-      expect(health.xray.usable, isFalse);
+-      expect(health.mihomo.serverCount, 0);
+-      expect(health.xray.serverCount, 0);
+-    } finally {
+-      await root.rename('${Platform.environment['HOME']}/.Trash/${root.uri.pathSegments.where((s) => s.isNotEmpty).last}');
+-    }
+-  });
++  test(
++    'the profile reader does not mistake saved placeholders for valid formats',
++    () async {
++      final root = await Directory.systemTemp.createTemp(
++        'portal-format-lights-',
++      );
++      await useAppPaths(root);
++      final profile = Profile.normal(url: 'https://example.invalid/secret');
++      final file = await profile.file;
++      await file.writeAsString(stubYaml);
++      await File(
++        '${file.path}.xray.txt',
++      ).writeAsString(base64Encode(utf8.encode(stubLink)));
++      try {
++        final health = await readSubscriptionHealth(profile);
++        expect(health.mihomo.usable, isFalse);
++        expect(health.xray.usable, isFalse);
++        expect(health.mihomo.serverCount, 0);
++        expect(health.xray.serverCount, 0);
++      } finally {
++        await root.rename(
++          '${Platform.environment['HOME']}/.Trash/${root.uri.pathSegments.where((s) => s.isNotEmpty).last}',
++        );
++      }
++    },
++  );
+ 
+-  testWidgets('placeholder formats are two labelled rows with actionable details', (tester) async {
+-    final profile = Profile.normal(url: 'https://example.invalid/secret');
+-    await tester.pumpWidget(TestApp(child: Scaffold(body:
+-      SubscriptionFormatsLights(
+-        profile: profile,
+-        readHealth: (_) async => (
+-          mihomo: mihomoHealth(stubYaml),
+-          xray: xrayHealth(base64Encode(utf8.encode(stubLink))),
++  testWidgets(
++    'cached nodes without rules are not called a missing Mihomo profile',
++    (tester) async {
++      final profile = Profile.normal(url: 'https://example.invalid/secret');
++      await tester.pumpWidget(
++        TestApp(
++          child: Scaffold(
++            body: SubscriptionFormatsLights(
++              profile: profile,
++              readHealth: (_) async => (
++                mihomo: const FormatHealth(16, FormatProblem.noRules),
++                xray: const FormatHealth(17, null),
++              ),
++            ),
++          ),
+         ),
+-      ),
+-    )));
+-    await tester.pump();
+-    expect(find.text('Mihomo'), findsOneWidget);
+-    expect(find.text('X-Ray'), findsOneWidget);
+-    final m = find.byKey(const Key('format-info-mihomo'));
+-    final x = find.byKey(const Key('format-info-xray'));
+-    expect(m, findsOneWidget);
+-    expect(x, findsOneWidget);
+-    expect(tester.getTopLeft(x).dy, greaterThan(tester.getTopLeft(m).dy));
+-    await tester.tap(m);
+-    await tester.pump(const Duration(milliseconds: 200));
+-    expect(find.textContaining('Configured servers: 0'), findsNothing);
+-    expect(find.textContaining('no Mihomo profile'), findsOneWidget);
+-    expect(find.textContaining('App not supported'), findsOneWidget);
+-    expect(find.textContaining('example.invalid'), findsNothing,
+-        reason: 'Subscription credentials must never appear in diagnostics.');
+-    await tester.tap(find.text('Confirm'));
+-    await tester.pump(const Duration(milliseconds: 200));
+-    await tester.tap(x);
+-    await tester.pump(const Duration(milliseconds: 200));
+-    expect(find.textContaining('Configured servers: 0'), findsNothing);
+-    expect(find.textContaining('no X-Ray profile'), findsOneWidget);
+-    expect(find.textContaining('example.invalid'), findsNothing);
+-    await tester.pumpWidget(const SizedBox.shrink());
+-  });
++      );
++      await tester.pump();
++      await tester.tap(find.byKey(const Key('format-info-mihomo')));
++      await tester.pump(const Duration(milliseconds: 200));
++      expect(find.textContaining('16'), findsOneWidget);
++      expect(find.textContaining('no Mihomo profile'), findsNothing);
++      expect(find.textContaining('routing rules'), findsOneWidget);
++      await tester.tap(find.text('Confirm'));
++      await tester.pump(const Duration(milliseconds: 200));
++      formatLaunchLedger.note(
++        profile.id,
++        profile.lastUpdateDate,
++        FormatKind.xray,
++        LaunchVerdict.failed,
++      );
++      await tester.pump();
++      await tester.tap(find.byKey(const Key('format-info-xray')));
++      await tester.pump(const Duration(milliseconds: 200));
++      expect(find.textContaining('core could not start'), findsOneWidget);
++      expect(find.textContaining('example.invalid'), findsNothing);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  testWidgets(
++    'placeholder formats are two labelled rows with actionable details',
++    (tester) async {
++      final profile = Profile.normal(url: 'https://example.invalid/secret');
++      await tester.pumpWidget(
++        TestApp(
++          child: Scaffold(
++            body: SubscriptionFormatsLights(
++              profile: profile,
++              readHealth: (_) async => (
++                mihomo: mihomoHealth(stubYaml),
++                xray: xrayHealth(base64Encode(utf8.encode(stubLink))),
++              ),
++            ),
++          ),
++        ),
++      );
++      await tester.pump();
++      expect(find.text('Mihomo'), findsOneWidget);
++      expect(find.text('X-Ray'), findsOneWidget);
++      final m = find.byKey(const Key('format-info-mihomo'));
++      final x = find.byKey(const Key('format-info-xray'));
++      expect(m, findsOneWidget);
++      expect(x, findsOneWidget);
++      expect(tester.getTopLeft(x).dy, greaterThan(tester.getTopLeft(m).dy));
++      await tester.tap(m);
++      await tester.pump(const Duration(milliseconds: 200));
++      expect(find.textContaining('Configured servers: 0'), findsNothing);
++      expect(find.textContaining('no Mihomo profile'), findsNothing);
++      expect(find.textContaining('App not supported'), findsOneWidget);
++      expect(
++        find.textContaining('example.invalid'),
++        findsNothing,
++        reason: 'Subscription credentials must never appear in diagnostics.',
++      );
++      await tester.tap(find.text('Confirm'));
++      await tester.pump(const Duration(milliseconds: 200));
++      await tester.tap(x);
++      await tester.pump(const Duration(milliseconds: 200));
++      expect(find.textContaining('Configured servers: 0'), findsNothing);
++      expect(find.textContaining('no X-Ray profile'), findsNothing);
++      expect(find.textContaining('App not supported'), findsOneWidget);
++      expect(find.textContaining('example.invalid'), findsNothing);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
+ }

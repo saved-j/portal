@@ -1,0 +1,40 @@
+diff --git a/test/models/config_test.dart b/test/models/config_test.dart
+index 4db83577..62fee10a 100644
+--- a/test/models/config_test.dart
++++ b/test/models/config_test.dart
+@@ -130,7 +130,7 @@ void main() {
+       expect(restored.openLogs, false);
+       expect(restored.closeConnections, true);
+       expect(restored.tabAnimation, TabAnimation.fade);
+-      expect(restored.autoCheckUpdate, false);
++      expect(restored.autoCheckUpdate, true);
+       expect(restored.sidebarExpanded, true);
+       expect(restored.minimizeOnExit, false);
+       expect(restored.restoreStrategy, RestoreStrategy.compatible);
+@@ -452,7 +452,7 @@ void main() {
+ 
+       expect(config.mixedPort, defaultMixedPort);
+       expect(config.allowLan, false);
+-      expect(config.mode, Mode.rule);
++      expect(config.mode, Mode.global);
+       expect(config.externalController, '');
+       expect(config.geodataLoader, GeodataLoader.memconservative);
+       expect(config.interfaceNameMode, InterfaceNameMode.clear);
+@@ -526,7 +526,7 @@ void main() {
+         mixedPort: 8899,
+         allowLan: true,
+         findProcessMode: FindProcessMode.off,
+-        mode: Mode.global,
++        mode: Mode.rule,
+         logLevel: LogLevel.debug,
+         ipv6: false,
+         tcpConcurrent: false,
+@@ -933,7 +933,7 @@ void main() {
+       );
+       expect(config.vpnProps.accessControlProps.acceptList, ['a']);
+       expect(config.patchClashConfig.mixedPort, 7891);
+-      expect(config.patchClashConfig.mode, Mode.rule);
++      expect(config.patchClashConfig.mode, Mode.global);
+       expect(config.patchClashConfig.tun.enable, true);
+       expect(config.patchClashConfig.tun.stack, TunStack.mips);
+       expect(config.hotKeyActions, [

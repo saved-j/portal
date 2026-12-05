@@ -1,0 +1,413 @@
+diff --git a/lib/enum/enum.dart b/lib/enum/enum.dart
+index 1cd1b41..6dbe21e 100644
+--- a/lib/enum/enum.dart
++++ b/lib/enum/enum.dart
+@@ -117,6 +117,9 @@ enum DelayTestPhase { queued, running }
+ 
+ enum Mode { rule, global, direct }
+ 
++/// The engine format chosen for the Simple Portal subscription slot.
++enum SimplePortalFormat { xray, wireguard, amneziawg }
++
+ enum ViewMode { mobile, laptop, desktop }
+ 
+ enum LogLevel { debug, info, warning, error, silent }
+diff --git a/lib/models/config.dart b/lib/models/config.dart
+index 2478e80..68ec243 100644
+--- a/lib/models/config.dart
++++ b/lib/models/config.dart
+@@ -631,6 +631,9 @@ abstract class ThemeProps with _$ThemeProps {
+ abstract class Config with _$Config {
+   const factory Config({
+     int? currentProfileId,
++    int? networkProfileId,
++    int? simpleProfileId,
++    SimplePortalFormat? simpleProfileFormat,
+     @Default([]) List<HotKeyAction> hotKeyActions,
+     @JsonKey(fromJson: AppSettingProps.safeFromJson)
+     @Default(defaultAppSettingProps)
+diff --git a/lib/models/generated/config.freezed.dart b/lib/models/generated/config.freezed.dart
+index 25703ea..276065b 100644
+--- a/lib/models/generated/config.freezed.dart
++++ b/lib/models/generated/config.freezed.dart
+@@ -3403,7 +3403,7 @@ $TextScaleCopyWith<$Res> get textScale {
+ /// @nodoc
+ mixin _$Config implements DiagnosticableTreeMixin {
+ 
+- int? get currentProfileId; List<HotKeyAction> get hotKeyActions;@JsonKey(fromJson: AppSettingProps.safeFromJson) AppSettingProps get appSettingProps; DAVProps? get davProps; NetworkProps get networkProps; VpnProps get vpnProps;@JsonKey(fromJson: ThemeProps.safeFromJson) ThemeProps get themeProps; ProxiesStyleProps get proxiesStyleProps;@JsonKey(name: 'windowGeometry') WindowProps get windowProps; PatchClashConfig get patchClashConfig; List<String> get excludeSSIDs;
++ int? get currentProfileId; int? get networkProfileId; int? get simpleProfileId; SimplePortalFormat? get simpleProfileFormat; List<HotKeyAction> get hotKeyActions;@JsonKey(fromJson: AppSettingProps.safeFromJson) AppSettingProps get appSettingProps; DAVProps? get davProps; NetworkProps get networkProps; VpnProps get vpnProps;@JsonKey(fromJson: ThemeProps.safeFromJson) ThemeProps get themeProps; ProxiesStyleProps get proxiesStyleProps;@JsonKey(name: 'windowGeometry') WindowProps get windowProps; PatchClashConfig get patchClashConfig; List<String> get excludeSSIDs;
+ /// Create a copy of Config
+ /// with the given fields replaced by the non-null parameter values.
+ @JsonKey(includeFromJson: false, includeToJson: false)
+@@ -3418,26 +3418,26 @@ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+   final _this = this as Config;
+   properties
+     ..add(DiagnosticsProperty('type', 'Config'))
+-    ..add(DiagnosticsProperty('currentProfileId', _this.currentProfileId))..add(DiagnosticsProperty('hotKeyActions', _this.hotKeyActions))..add(DiagnosticsProperty('appSettingProps', _this.appSettingProps))..add(DiagnosticsProperty('davProps', _this.davProps))..add(DiagnosticsProperty('networkProps', _this.networkProps))..add(DiagnosticsProperty('vpnProps', _this.vpnProps))..add(DiagnosticsProperty('themeProps', _this.themeProps))..add(DiagnosticsProperty('proxiesStyleProps', _this.proxiesStyleProps))..add(DiagnosticsProperty('windowProps', _this.windowProps))..add(DiagnosticsProperty('patchClashConfig', _this.patchClashConfig))..add(DiagnosticsProperty('excludeSSIDs', _this.excludeSSIDs));
++    ..add(DiagnosticsProperty('currentProfileId', _this.currentProfileId))..add(DiagnosticsProperty('networkProfileId', _this.networkProfileId))..add(DiagnosticsProperty('simpleProfileId', _this.simpleProfileId))..add(DiagnosticsProperty('simpleProfileFormat', _this.simpleProfileFormat))..add(DiagnosticsProperty('hotKeyActions', _this.hotKeyActions))..add(DiagnosticsProperty('appSettingProps', _this.appSettingProps))..add(DiagnosticsProperty('davProps', _this.davProps))..add(DiagnosticsProperty('networkProps', _this.networkProps))..add(DiagnosticsProperty('vpnProps', _this.vpnProps))..add(DiagnosticsProperty('themeProps', _this.themeProps))..add(DiagnosticsProperty('proxiesStyleProps', _this.proxiesStyleProps))..add(DiagnosticsProperty('windowProps', _this.windowProps))..add(DiagnosticsProperty('patchClashConfig', _this.patchClashConfig))..add(DiagnosticsProperty('excludeSSIDs', _this.excludeSSIDs));
+ }
+ 
+ @override
+ bool operator ==(Object other) {
+   final _this = this as Config;
+-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Config&&(identical(other.currentProfileId, _this.currentProfileId) || other.currentProfileId == _this.currentProfileId)&&const DeepCollectionEquality().equals(other.hotKeyActions, _this.hotKeyActions)&&(identical(other.appSettingProps, _this.appSettingProps) || other.appSettingProps == _this.appSettingProps)&&(identical(other.davProps, _this.davProps) || other.davProps == _this.davProps)&&(identical(other.networkProps, _this.networkProps) || other.networkProps == _this.networkProps)&&(identical(other.vpnProps, _this.vpnProps) || other.vpnProps == _this.vpnProps)&&(identical(other.themeProps, _this.themeProps) || other.themeProps == _this.themeProps)&&(identical(other.proxiesStyleProps, _this.proxiesStyleProps) || other.proxiesStyleProps == _this.proxiesStyleProps)&&(identical(other.windowProps, _this.windowProps) || other.windowProps == _this.windowProps)&&(identical(other.patchClashConfig, _this.patchClashConfig) || other.patchClashConfig == _this.patchClashConfig)&&const DeepCollectionEquality().equals(other.excludeSSIDs, _this.excludeSSIDs));
++  return identical(this, other) || (other.runtimeType == runtimeType&&other is Config&&(identical(other.currentProfileId, _this.currentProfileId) || other.currentProfileId == _this.currentProfileId)&&(identical(other.networkProfileId, _this.networkProfileId) || other.networkProfileId == _this.networkProfileId)&&(identical(other.simpleProfileId, _this.simpleProfileId) || other.simpleProfileId == _this.simpleProfileId)&&(identical(other.simpleProfileFormat, _this.simpleProfileFormat) || other.simpleProfileFormat == _this.simpleProfileFormat)&&const DeepCollectionEquality().equals(other.hotKeyActions, _this.hotKeyActions)&&(identical(other.appSettingProps, _this.appSettingProps) || other.appSettingProps == _this.appSettingProps)&&(identical(other.davProps, _this.davProps) || other.davProps == _this.davProps)&&(identical(other.networkProps, _this.networkProps) || other.networkProps == _this.networkProps)&&(identical(other.vpnProps, _this.vpnProps) || other.vpnProps == _this.vpnProps)&&(identical(other.themeProps, _this.themeProps) || other.themeProps == _this.themeProps)&&(identical(other.proxiesStyleProps, _this.proxiesStyleProps) || other.proxiesStyleProps == _this.proxiesStyleProps)&&(identical(other.windowProps, _this.windowProps) || other.windowProps == _this.windowProps)&&(identical(other.patchClashConfig, _this.patchClashConfig) || other.patchClashConfig == _this.patchClashConfig)&&const DeepCollectionEquality().equals(other.excludeSSIDs, _this.excludeSSIDs));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+   final _this = this as Config;
+-  return Object.hash(runtimeType,_this.currentProfileId,const DeepCollectionEquality().hash(_this.hotKeyActions),_this.appSettingProps,_this.davProps,_this.networkProps,_this.vpnProps,_this.themeProps,_this.proxiesStyleProps,_this.windowProps,_this.patchClashConfig,const DeepCollectionEquality().hash(_this.excludeSSIDs));
++  return Object.hash(runtimeType,_this.currentProfileId,_this.networkProfileId,_this.simpleProfileId,_this.simpleProfileFormat,const DeepCollectionEquality().hash(_this.hotKeyActions),_this.appSettingProps,_this.davProps,_this.networkProps,_this.vpnProps,_this.themeProps,_this.proxiesStyleProps,_this.windowProps,_this.patchClashConfig,const DeepCollectionEquality().hash(_this.excludeSSIDs));
+ }
+ 
+ @override
+ String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
+   final _this = this as Config;
+-  return 'Config(currentProfileId: ${_this.currentProfileId}, hotKeyActions: ${_this.hotKeyActions}, appSettingProps: ${_this.appSettingProps}, davProps: ${_this.davProps}, networkProps: ${_this.networkProps}, vpnProps: ${_this.vpnProps}, themeProps: ${_this.themeProps}, proxiesStyleProps: ${_this.proxiesStyleProps}, windowProps: ${_this.windowProps}, patchClashConfig: ${_this.patchClashConfig}, excludeSSIDs: ${_this.excludeSSIDs})';
++  return 'Config(currentProfileId: ${_this.currentProfileId}, networkProfileId: ${_this.networkProfileId}, simpleProfileId: ${_this.simpleProfileId}, simpleProfileFormat: ${_this.simpleProfileFormat}, hotKeyActions: ${_this.hotKeyActions}, appSettingProps: ${_this.appSettingProps}, davProps: ${_this.davProps}, networkProps: ${_this.networkProps}, vpnProps: ${_this.vpnProps}, themeProps: ${_this.themeProps}, proxiesStyleProps: ${_this.proxiesStyleProps}, windowProps: ${_this.windowProps}, patchClashConfig: ${_this.patchClashConfig}, excludeSSIDs: ${_this.excludeSSIDs})';
+ }
+ 
+ 
+@@ -3448,7 +3448,7 @@ abstract mixin class $ConfigCopyWith<$Res>  {
+   factory $ConfigCopyWith(Config value, $Res Function(Config) _then) = _$ConfigCopyWithImpl;
+ @useResult
+ $Res call({
+- int? currentProfileId, List<HotKeyAction> hotKeyActions,@JsonKey(fromJson: AppSettingProps.safeFromJson) AppSettingProps appSettingProps, DAVProps? davProps, NetworkProps networkProps, VpnProps vpnProps,@JsonKey(fromJson: ThemeProps.safeFromJson) ThemeProps themeProps, ProxiesStyleProps proxiesStyleProps,@JsonKey(name: 'windowGeometry') WindowProps windowProps, PatchClashConfig patchClashConfig, List<String> excludeSSIDs
++ int? currentProfileId, int? networkProfileId, int? simpleProfileId, SimplePortalFormat? simpleProfileFormat, List<HotKeyAction> hotKeyActions,@JsonKey(fromJson: AppSettingProps.safeFromJson) AppSettingProps appSettingProps, DAVProps? davProps, NetworkProps networkProps, VpnProps vpnProps,@JsonKey(fromJson: ThemeProps.safeFromJson) ThemeProps themeProps, ProxiesStyleProps proxiesStyleProps,@JsonKey(name: 'windowGeometry') WindowProps windowProps, PatchClashConfig patchClashConfig, List<String> excludeSSIDs
+ });
+ 
+ 
+@@ -3465,10 +3465,13 @@ class _$ConfigCopyWithImpl<$Res>
+ 
+ /// Create a copy of Config
+ /// with the given fields replaced by the non-null parameter values.
+-@pragma('vm:prefer-inline') @override $Res call({Object? currentProfileId = freezed,Object? hotKeyActions = null,Object? appSettingProps = null,Object? davProps = freezed,Object? networkProps = null,Object? vpnProps = null,Object? themeProps = null,Object? proxiesStyleProps = null,Object? windowProps = null,Object? patchClashConfig = null,Object? excludeSSIDs = null,}) {
++@pragma('vm:prefer-inline') @override $Res call({Object? currentProfileId = freezed,Object? networkProfileId = freezed,Object? simpleProfileId = freezed,Object? simpleProfileFormat = freezed,Object? hotKeyActions = null,Object? appSettingProps = null,Object? davProps = freezed,Object? networkProps = null,Object? vpnProps = null,Object? themeProps = null,Object? proxiesStyleProps = null,Object? windowProps = null,Object? patchClashConfig = null,Object? excludeSSIDs = null,}) {
+   return _then(Config(
+ currentProfileId: freezed == currentProfileId ? _self.currentProfileId : currentProfileId // ignore: cast_nullable_to_non_nullable
+-as int?,hotKeyActions: null == hotKeyActions ? _self.hotKeyActions : hotKeyActions // ignore: cast_nullable_to_non_nullable
++as int?,networkProfileId: freezed == networkProfileId ? _self.networkProfileId : networkProfileId // ignore: cast_nullable_to_non_nullable
++as int?,simpleProfileId: freezed == simpleProfileId ? _self.simpleProfileId : simpleProfileId // ignore: cast_nullable_to_non_nullable
++as int?,simpleProfileFormat: freezed == simpleProfileFormat ? _self.simpleProfileFormat : simpleProfileFormat // ignore: cast_nullable_to_non_nullable
++as SimplePortalFormat?,hotKeyActions: null == hotKeyActions ? _self.hotKeyActions : hotKeyActions // ignore: cast_nullable_to_non_nullable
+ as List<HotKeyAction>,appSettingProps: null == appSettingProps ? _self.appSettingProps : appSettingProps // ignore: cast_nullable_to_non_nullable
+ as AppSettingProps,davProps: freezed == davProps ? _self.davProps : davProps // ignore: cast_nullable_to_non_nullable
+ as DAVProps?,networkProps: null == networkProps ? _self.networkProps : networkProps // ignore: cast_nullable_to_non_nullable
+@@ -3638,10 +3641,10 @@ return $default(_that);case _:
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? currentProfileId,  List<HotKeyAction> hotKeyActions, @JsonKey(fromJson: AppSettingProps.safeFromJson)  AppSettingProps appSettingProps,  DAVProps? davProps,  NetworkProps networkProps,  VpnProps vpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson)  ThemeProps themeProps,  ProxiesStyleProps proxiesStyleProps, @JsonKey(name: 'windowGeometry')  WindowProps windowProps,  PatchClashConfig patchClashConfig,  List<String> excludeSSIDs)?  $default,{required TResult orElse(),}) {final _that = this;
++@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? currentProfileId,  int? networkProfileId,  int? simpleProfileId,  SimplePortalFormat? simpleProfileFormat,  List<HotKeyAction> hotKeyActions, @JsonKey(fromJson: AppSettingProps.safeFromJson)  AppSettingProps appSettingProps,  DAVProps? davProps,  NetworkProps networkProps,  VpnProps vpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson)  ThemeProps themeProps,  ProxiesStyleProps proxiesStyleProps, @JsonKey(name: 'windowGeometry')  WindowProps windowProps,  PatchClashConfig patchClashConfig,  List<String> excludeSSIDs)?  $default,{required TResult orElse(),}) {final _that = this;
+ switch (_that) {
+ case _Config() when $default != null:
+-return $default(_that.currentProfileId,_that.hotKeyActions,_that.appSettingProps,_that.davProps,_that.networkProps,_that.vpnProps,_that.themeProps,_that.proxiesStyleProps,_that.windowProps,_that.patchClashConfig,_that.excludeSSIDs);case _:
++return $default(_that.currentProfileId,_that.networkProfileId,_that.simpleProfileId,_that.simpleProfileFormat,_that.hotKeyActions,_that.appSettingProps,_that.davProps,_that.networkProps,_that.vpnProps,_that.themeProps,_that.proxiesStyleProps,_that.windowProps,_that.patchClashConfig,_that.excludeSSIDs);case _:
+   return orElse();
+ 
+ }
+@@ -3659,10 +3662,10 @@ return $default(_that.currentProfileId,_that.hotKeyActions,_that.appSettingProps
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? currentProfileId,  List<HotKeyAction> hotKeyActions, @JsonKey(fromJson: AppSettingProps.safeFromJson)  AppSettingProps appSettingProps,  DAVProps? davProps,  NetworkProps networkProps,  VpnProps vpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson)  ThemeProps themeProps,  ProxiesStyleProps proxiesStyleProps, @JsonKey(name: 'windowGeometry')  WindowProps windowProps,  PatchClashConfig patchClashConfig,  List<String> excludeSSIDs)  $default,) {final _that = this;
++@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? currentProfileId,  int? networkProfileId,  int? simpleProfileId,  SimplePortalFormat? simpleProfileFormat,  List<HotKeyAction> hotKeyActions, @JsonKey(fromJson: AppSettingProps.safeFromJson)  AppSettingProps appSettingProps,  DAVProps? davProps,  NetworkProps networkProps,  VpnProps vpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson)  ThemeProps themeProps,  ProxiesStyleProps proxiesStyleProps, @JsonKey(name: 'windowGeometry')  WindowProps windowProps,  PatchClashConfig patchClashConfig,  List<String> excludeSSIDs)  $default,) {final _that = this;
+ switch (_that) {
+ case _Config():
+-return $default(_that.currentProfileId,_that.hotKeyActions,_that.appSettingProps,_that.davProps,_that.networkProps,_that.vpnProps,_that.themeProps,_that.proxiesStyleProps,_that.windowProps,_that.patchClashConfig,_that.excludeSSIDs);case _:
++return $default(_that.currentProfileId,_that.networkProfileId,_that.simpleProfileId,_that.simpleProfileFormat,_that.hotKeyActions,_that.appSettingProps,_that.davProps,_that.networkProps,_that.vpnProps,_that.themeProps,_that.proxiesStyleProps,_that.windowProps,_that.patchClashConfig,_that.excludeSSIDs);case _:
+   throw StateError('Unexpected subclass');
+ 
+ }
+@@ -3679,10 +3682,10 @@ return $default(_that.currentProfileId,_that.hotKeyActions,_that.appSettingProps
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? currentProfileId,  List<HotKeyAction> hotKeyActions, @JsonKey(fromJson: AppSettingProps.safeFromJson)  AppSettingProps appSettingProps,  DAVProps? davProps,  NetworkProps networkProps,  VpnProps vpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson)  ThemeProps themeProps,  ProxiesStyleProps proxiesStyleProps, @JsonKey(name: 'windowGeometry')  WindowProps windowProps,  PatchClashConfig patchClashConfig,  List<String> excludeSSIDs)?  $default,) {final _that = this;
++@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? currentProfileId,  int? networkProfileId,  int? simpleProfileId,  SimplePortalFormat? simpleProfileFormat,  List<HotKeyAction> hotKeyActions, @JsonKey(fromJson: AppSettingProps.safeFromJson)  AppSettingProps appSettingProps,  DAVProps? davProps,  NetworkProps networkProps,  VpnProps vpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson)  ThemeProps themeProps,  ProxiesStyleProps proxiesStyleProps, @JsonKey(name: 'windowGeometry')  WindowProps windowProps,  PatchClashConfig patchClashConfig,  List<String> excludeSSIDs)?  $default,) {final _that = this;
+ switch (_that) {
+ case _Config() when $default != null:
+-return $default(_that.currentProfileId,_that.hotKeyActions,_that.appSettingProps,_that.davProps,_that.networkProps,_that.vpnProps,_that.themeProps,_that.proxiesStyleProps,_that.windowProps,_that.patchClashConfig,_that.excludeSSIDs);case _:
++return $default(_that.currentProfileId,_that.networkProfileId,_that.simpleProfileId,_that.simpleProfileFormat,_that.hotKeyActions,_that.appSettingProps,_that.davProps,_that.networkProps,_that.vpnProps,_that.themeProps,_that.proxiesStyleProps,_that.windowProps,_that.patchClashConfig,_that.excludeSSIDs);case _:
+   return null;
+ 
+ }
+@@ -3694,10 +3697,13 @@ return $default(_that.currentProfileId,_that.hotKeyActions,_that.appSettingProps
+ @JsonSerializable()
+ 
+ class _Config with DiagnosticableTreeMixin implements Config {
+-  const _Config({this.currentProfileId,  List<HotKeyAction> hotKeyActions = const [], @JsonKey(fromJson: AppSettingProps.safeFromJson) this.appSettingProps = defaultAppSettingProps, this.davProps, this.networkProps = defaultNetworkProps, this.vpnProps = defaultVpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson) required this.themeProps, this.proxiesStyleProps = defaultProxiesStyleProps, @JsonKey(name: 'windowGeometry') this.windowProps = defaultWindowProps, this.patchClashConfig = defaultClashConfig,  List<String> excludeSSIDs = const []}): _hotKeyActions = hotKeyActions,_excludeSSIDs = excludeSSIDs;
++  const _Config({this.currentProfileId, this.networkProfileId, this.simpleProfileId, this.simpleProfileFormat,  List<HotKeyAction> hotKeyActions = const [], @JsonKey(fromJson: AppSettingProps.safeFromJson) this.appSettingProps = defaultAppSettingProps, this.davProps, this.networkProps = defaultNetworkProps, this.vpnProps = defaultVpnProps, @JsonKey(fromJson: ThemeProps.safeFromJson) required this.themeProps, this.proxiesStyleProps = defaultProxiesStyleProps, @JsonKey(name: 'windowGeometry') this.windowProps = defaultWindowProps, this.patchClashConfig = defaultClashConfig,  List<String> excludeSSIDs = const []}): _hotKeyActions = hotKeyActions,_excludeSSIDs = excludeSSIDs;
+   factory _Config.fromJson(Map<String, dynamic> json) => _$ConfigFromJson(json);
+ 
+ @override final  int? currentProfileId;
++@override final  int? networkProfileId;
++@override final  int? simpleProfileId;
++@override final  SimplePortalFormat? simpleProfileFormat;
+  final  List<HotKeyAction> _hotKeyActions;
+ @override@JsonKey() List<HotKeyAction> get hotKeyActions {
+   if (_hotKeyActions is EqualUnmodifiableListView) return _hotKeyActions;
+@@ -3735,23 +3741,23 @@ Map<String, dynamic> toJson() {
+ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+     properties
+     ..add(DiagnosticsProperty('type', 'Config'))
+-    ..add(DiagnosticsProperty('currentProfileId', currentProfileId))..add(DiagnosticsProperty('hotKeyActions', hotKeyActions))..add(DiagnosticsProperty('appSettingProps', appSettingProps))..add(DiagnosticsProperty('davProps', davProps))..add(DiagnosticsProperty('networkProps', networkProps))..add(DiagnosticsProperty('vpnProps', vpnProps))..add(DiagnosticsProperty('themeProps', themeProps))..add(DiagnosticsProperty('proxiesStyleProps', proxiesStyleProps))..add(DiagnosticsProperty('windowProps', windowProps))..add(DiagnosticsProperty('patchClashConfig', patchClashConfig))..add(DiagnosticsProperty('excludeSSIDs', excludeSSIDs));
++    ..add(DiagnosticsProperty('currentProfileId', currentProfileId))..add(DiagnosticsProperty('networkProfileId', networkProfileId))..add(DiagnosticsProperty('simpleProfileId', simpleProfileId))..add(DiagnosticsProperty('simpleProfileFormat', simpleProfileFormat))..add(DiagnosticsProperty('hotKeyActions', hotKeyActions))..add(DiagnosticsProperty('appSettingProps', appSettingProps))..add(DiagnosticsProperty('davProps', davProps))..add(DiagnosticsProperty('networkProps', networkProps))..add(DiagnosticsProperty('vpnProps', vpnProps))..add(DiagnosticsProperty('themeProps', themeProps))..add(DiagnosticsProperty('proxiesStyleProps', proxiesStyleProps))..add(DiagnosticsProperty('windowProps', windowProps))..add(DiagnosticsProperty('patchClashConfig', patchClashConfig))..add(DiagnosticsProperty('excludeSSIDs', excludeSSIDs));
+ }
+ 
+ @override
+ bool operator ==(Object other) {
+-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Config&&(identical(other.currentProfileId, currentProfileId) || other.currentProfileId == currentProfileId)&&const DeepCollectionEquality().equals(other.hotKeyActions, _hotKeyActions)&&(identical(other.appSettingProps, appSettingProps) || other.appSettingProps == appSettingProps)&&(identical(other.davProps, davProps) || other.davProps == davProps)&&(identical(other.networkProps, networkProps) || other.networkProps == networkProps)&&(identical(other.vpnProps, vpnProps) || other.vpnProps == vpnProps)&&(identical(other.themeProps, themeProps) || other.themeProps == themeProps)&&(identical(other.proxiesStyleProps, proxiesStyleProps) || other.proxiesStyleProps == proxiesStyleProps)&&(identical(other.windowProps, windowProps) || other.windowProps == windowProps)&&(identical(other.patchClashConfig, patchClashConfig) || other.patchClashConfig == patchClashConfig)&&const DeepCollectionEquality().equals(other.excludeSSIDs, _excludeSSIDs));
++    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Config&&(identical(other.currentProfileId, currentProfileId) || other.currentProfileId == currentProfileId)&&(identical(other.networkProfileId, networkProfileId) || other.networkProfileId == networkProfileId)&&(identical(other.simpleProfileId, simpleProfileId) || other.simpleProfileId == simpleProfileId)&&(identical(other.simpleProfileFormat, simpleProfileFormat) || other.simpleProfileFormat == simpleProfileFormat)&&const DeepCollectionEquality().equals(other.hotKeyActions, _hotKeyActions)&&(identical(other.appSettingProps, appSettingProps) || other.appSettingProps == appSettingProps)&&(identical(other.davProps, davProps) || other.davProps == davProps)&&(identical(other.networkProps, networkProps) || other.networkProps == networkProps)&&(identical(other.vpnProps, vpnProps) || other.vpnProps == vpnProps)&&(identical(other.themeProps, themeProps) || other.themeProps == themeProps)&&(identical(other.proxiesStyleProps, proxiesStyleProps) || other.proxiesStyleProps == proxiesStyleProps)&&(identical(other.windowProps, windowProps) || other.windowProps == windowProps)&&(identical(other.patchClashConfig, patchClashConfig) || other.patchClashConfig == patchClashConfig)&&const DeepCollectionEquality().equals(other.excludeSSIDs, _excludeSSIDs));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+-    return Object.hash(runtimeType,currentProfileId,const DeepCollectionEquality().hash(_hotKeyActions),appSettingProps,davProps,networkProps,vpnProps,themeProps,proxiesStyleProps,windowProps,patchClashConfig,const DeepCollectionEquality().hash(_excludeSSIDs));
++    return Object.hash(runtimeType,currentProfileId,networkProfileId,simpleProfileId,simpleProfileFormat,const DeepCollectionEquality().hash(_hotKeyActions),appSettingProps,davProps,networkProps,vpnProps,themeProps,proxiesStyleProps,windowProps,patchClashConfig,const DeepCollectionEquality().hash(_excludeSSIDs));
+ }
+ 
+ @override
+ String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
+-    return 'Config(currentProfileId: $currentProfileId, hotKeyActions: $hotKeyActions, appSettingProps: $appSettingProps, davProps: $davProps, networkProps: $networkProps, vpnProps: $vpnProps, themeProps: $themeProps, proxiesStyleProps: $proxiesStyleProps, windowProps: $windowProps, patchClashConfig: $patchClashConfig, excludeSSIDs: $excludeSSIDs)';
++    return 'Config(currentProfileId: $currentProfileId, networkProfileId: $networkProfileId, simpleProfileId: $simpleProfileId, simpleProfileFormat: $simpleProfileFormat, hotKeyActions: $hotKeyActions, appSettingProps: $appSettingProps, davProps: $davProps, networkProps: $networkProps, vpnProps: $vpnProps, themeProps: $themeProps, proxiesStyleProps: $proxiesStyleProps, windowProps: $windowProps, patchClashConfig: $patchClashConfig, excludeSSIDs: $excludeSSIDs)';
+ }
+ 
+ 
+@@ -3762,7 +3768,7 @@ abstract mixin class _$ConfigCopyWith<$Res> implements $ConfigCopyWith<$Res> {
+   factory _$ConfigCopyWith(_Config value, $Res Function(_Config) _then) = __$ConfigCopyWithImpl;
+ @override @useResult
+ $Res call({
+- int? currentProfileId, List<HotKeyAction> hotKeyActions,@JsonKey(fromJson: AppSettingProps.safeFromJson) AppSettingProps appSettingProps, DAVProps? davProps, NetworkProps networkProps, VpnProps vpnProps,@JsonKey(fromJson: ThemeProps.safeFromJson) ThemeProps themeProps, ProxiesStyleProps proxiesStyleProps,@JsonKey(name: 'windowGeometry') WindowProps windowProps, PatchClashConfig patchClashConfig, List<String> excludeSSIDs
++ int? currentProfileId, int? networkProfileId, int? simpleProfileId, SimplePortalFormat? simpleProfileFormat, List<HotKeyAction> hotKeyActions,@JsonKey(fromJson: AppSettingProps.safeFromJson) AppSettingProps appSettingProps, DAVProps? davProps, NetworkProps networkProps, VpnProps vpnProps,@JsonKey(fromJson: ThemeProps.safeFromJson) ThemeProps themeProps, ProxiesStyleProps proxiesStyleProps,@JsonKey(name: 'windowGeometry') WindowProps windowProps, PatchClashConfig patchClashConfig, List<String> excludeSSIDs
+ });
+ 
+ 
+@@ -3779,10 +3785,13 @@ class __$ConfigCopyWithImpl<$Res>
+ 
+ /// Create a copy of Config
+ /// with the given fields replaced by the non-null parameter values.
+-@override @pragma('vm:prefer-inline') $Res call({Object? currentProfileId = freezed,Object? hotKeyActions = null,Object? appSettingProps = null,Object? davProps = freezed,Object? networkProps = null,Object? vpnProps = null,Object? themeProps = null,Object? proxiesStyleProps = null,Object? windowProps = null,Object? patchClashConfig = null,Object? excludeSSIDs = null,}) {
++@override @pragma('vm:prefer-inline') $Res call({Object? currentProfileId = freezed,Object? networkProfileId = freezed,Object? simpleProfileId = freezed,Object? simpleProfileFormat = freezed,Object? hotKeyActions = null,Object? appSettingProps = null,Object? davProps = freezed,Object? networkProps = null,Object? vpnProps = null,Object? themeProps = null,Object? proxiesStyleProps = null,Object? windowProps = null,Object? patchClashConfig = null,Object? excludeSSIDs = null,}) {
+   return _then(_Config(
+ currentProfileId: freezed == currentProfileId ? _self.currentProfileId : currentProfileId // ignore: cast_nullable_to_non_nullable
+-as int?,hotKeyActions: null == hotKeyActions ? _self._hotKeyActions : hotKeyActions // ignore: cast_nullable_to_non_nullable
++as int?,networkProfileId: freezed == networkProfileId ? _self.networkProfileId : networkProfileId // ignore: cast_nullable_to_non_nullable
++as int?,simpleProfileId: freezed == simpleProfileId ? _self.simpleProfileId : simpleProfileId // ignore: cast_nullable_to_non_nullable
++as int?,simpleProfileFormat: freezed == simpleProfileFormat ? _self.simpleProfileFormat : simpleProfileFormat // ignore: cast_nullable_to_non_nullable
++as SimplePortalFormat?,hotKeyActions: null == hotKeyActions ? _self._hotKeyActions : hotKeyActions // ignore: cast_nullable_to_non_nullable
+ as List<HotKeyAction>,appSettingProps: null == appSettingProps ? _self.appSettingProps : appSettingProps // ignore: cast_nullable_to_non_nullable
+ as AppSettingProps,davProps: freezed == davProps ? _self.davProps : davProps // ignore: cast_nullable_to_non_nullable
+ as DAVProps?,networkProps: null == networkProps ? _self.networkProps : networkProps // ignore: cast_nullable_to_non_nullable
+diff --git a/lib/models/generated/config.g.dart b/lib/models/generated/config.g.dart
+index 39dfd80..7b0e22c 100644
+--- a/lib/models/generated/config.g.dart
++++ b/lib/models/generated/config.g.dart
+@@ -532,6 +532,12 @@ const _$LiquidGlassModeEnumMap = {
+ 
+ _Config _$ConfigFromJson(Map<String, dynamic> json) => _Config(
+   currentProfileId: (json['currentProfileId'] as num?)?.toInt(),
++  networkProfileId: (json['networkProfileId'] as num?)?.toInt(),
++  simpleProfileId: (json['simpleProfileId'] as num?)?.toInt(),
++  simpleProfileFormat: $enumDecodeNullable(
++    _$SimplePortalFormatEnumMap,
++    json['simpleProfileFormat'],
++  ),
+   hotKeyActions:
+       (json['hotKeyActions'] as List<dynamic>?)
+           ?.map((e) => HotKeyAction.fromJson(e as Map<String, dynamic>))
+@@ -576,6 +582,10 @@ _Config _$ConfigFromJson(Map<String, dynamic> json) => _Config(
+ 
+ Map<String, dynamic> _$ConfigToJson(_Config instance) => <String, dynamic>{
+   'currentProfileId': instance.currentProfileId,
++  'networkProfileId': instance.networkProfileId,
++  'simpleProfileId': instance.simpleProfileId,
++  'simpleProfileFormat':
++      _$SimplePortalFormatEnumMap[instance.simpleProfileFormat],
+   'hotKeyActions': instance.hotKeyActions,
+   'appSettingProps': instance.appSettingProps,
+   'davProps': instance.davProps,
+@@ -587,3 +597,9 @@ Map<String, dynamic> _$ConfigToJson(_Config instance) => <String, dynamic>{
+   'patchClashConfig': instance.patchClashConfig,
+   'excludeSSIDs': instance.excludeSSIDs,
+ };
++
++const _$SimplePortalFormatEnumMap = {
++  SimplePortalFormat.xray: 'xray',
++  SimplePortalFormat.wireguard: 'wireguard',
++  SimplePortalFormat.amneziawg: 'amneziawg',
++};
+diff --git a/lib/providers/config.dart b/lib/providers/config.dart
+index 8884c30..6c2ec46 100644
+--- a/lib/providers/config.dart
++++ b/lib/providers/config.dart
+@@ -1,5 +1,7 @@
+ import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:riverpod_annotation/riverpod_annotation.dart';
+ 
+ part 'generated/config.g.dart';
+@@ -53,6 +55,30 @@ class CurrentProfileId extends _$CurrentProfileId
+   }
+ }
+ 
++typedef PortalProfileSlots = ({
++  int? networkProfileId,
++  int? simpleProfileId,
++  SimplePortalFormat? simpleProfileFormat,
++});
++
++class PortalProfileSlotsNotifier extends Notifier<PortalProfileSlots> {
++  PortalProfileSlotsNotifier([this._initial]);
++
++  final PortalProfileSlots? _initial;
++
++  @override
++  PortalProfileSlots build() =>
++      _initial ??
++      (networkProfileId: null, simpleProfileId: null, simpleProfileFormat: null);
++
++  void restore(PortalProfileSlots slots) => state = slots;
++}
++
++final portalProfileSlotsProvider =
++    NotifierProvider<PortalProfileSlotsNotifier, PortalProfileSlots>(
++      PortalProfileSlotsNotifier.new,
++    );
++
+ @riverpod
+ class DavSetting extends _$DavSetting with AutoDisposeNotifierMixin {
+   @override
+@@ -103,6 +129,7 @@ Config _config(Ref ref) {
+   final networkProps = ref.watch(networkSettingProvider);
+   final themeProps = ref.watch(themeSettingProvider);
+   final currentProfileId = ref.watch(currentProfileIdProvider);
++  final portalSlots = ref.watch(portalProfileSlotsProvider);
+   final davProps = ref.watch(davSettingProvider);
+   final hotKeyActions = ref.watch(hotKeyActionsProvider);
+   final proxiesStyleProps = ref.watch(proxiesStyleSettingProvider);
+@@ -115,6 +142,9 @@ Config _config(Ref ref) {
+     networkProps: networkProps,
+     themeProps: themeProps,
+     currentProfileId: currentProfileId,
++    networkProfileId: portalSlots.networkProfileId,
++    simpleProfileId: portalSlots.simpleProfileId,
++    simpleProfileFormat: portalSlots.simpleProfileFormat,
+     davProps: davProps,
+     hotKeyActions: hotKeyActions,
+     proxiesStyleProps: proxiesStyleProps,
+@@ -130,6 +160,11 @@ void writeConfig(Ref ref, Config config) {
+   ref.read(networkSettingProvider.notifier).value = config.networkProps;
+   ref.read(themeSettingProvider.notifier).value = config.themeProps;
+   ref.read(currentProfileIdProvider.notifier).value = config.currentProfileId;
++  ref.read(portalProfileSlotsProvider.notifier).restore((
++    networkProfileId: config.networkProfileId,
++    simpleProfileId: config.simpleProfileId,
++    simpleProfileFormat: config.simpleProfileFormat,
++  ));
+   ref.read(davSettingProvider.notifier).value = config.davProps;
+   ref.read(hotKeyActionsProvider.notifier).value = config.hotKeyActions;
+   ref.read(proxiesStyleSettingProvider.notifier).value =
+@@ -148,6 +183,13 @@ List<Override> buildConfigOverrides(Config config) {
+     currentProfileIdProvider.overrideWithBuild(
+       (_, _) => config.currentProfileId,
+     ),
++    portalProfileSlotsProvider.overrideWith(
++      () => PortalProfileSlotsNotifier((
++        networkProfileId: config.networkProfileId,
++        simpleProfileId: config.simpleProfileId,
++        simpleProfileFormat: config.simpleProfileFormat,
++      )),
++    ),
+     davSettingProvider.overrideWithBuild((_, _) => config.davProps),
+     hotKeyActionsProvider.overrideWithBuild((_, _) => config.hotKeyActions),
+     proxiesStyleSettingProvider.overrideWithBuild(
+diff --git a/test/models/config_test.dart b/test/models/config_test.dart
+index 52ac40a..4db8357 100644
+--- a/test/models/config_test.dart
++++ b/test/models/config_test.dart
+@@ -792,6 +792,21 @@ void main() {
+       expect(props.password, isEmpty);
+     });
+ 
++    test('independent portal subscription slots survive JSON round-trip', () {
++      final config = Config.fromJson({
++        'themeProps': jsonDecode(jsonEncode(const ThemeProps().toJson())),
++        'currentProfileId': 11,
++        'networkProfileId': 11,
++        'simpleProfileId': 22,
++        'simpleProfileFormat': 'xray',
++      });
++      final saved = roundTrip(() => config.toJson(), Config.fromJson).toJson();
++      expect(saved['networkProfileId'], 11);
++      expect(saved['simpleProfileId'], 22);
++      expect(saved['simpleProfileFormat'], 'xray');
++      expect(saved['currentProfileId'], 11);
++    });
++
+     test('default Config round-trip', () {
+       const config = Config(themeProps: ThemeProps());
+       final restored = roundTrip(() => config.toJson(), Config.fromJson);
+diff --git a/test/providers/config_test.dart b/test/providers/config_test.dart
+index 004bc23..c45e7d0 100644
+--- a/test/providers/config_test.dart
++++ b/test/providers/config_test.dart
+@@ -213,6 +213,25 @@ void main() {
+   });
+ 
+   group('writeConfig', () {
++    test('restores distinct portal slots without replacing the active profile', () {
++      final ref = container.read(Provider<Ref>((ref) => ref));
++      writeConfig(
++        ref,
++        const Config(
++          themeProps: ThemeProps(),
++          currentProfileId: 11,
++          networkProfileId: 11,
++          simpleProfileId: 22,
++          simpleProfileFormat: SimplePortalFormat.xray,
++        ),
++      );
++      final saved = container.read(configProvider);
++      expect(saved.networkProfileId, 11);
++      expect(saved.simpleProfileId, 22);
++      expect(saved.simpleProfileFormat, SimplePortalFormat.xray);
++      expect(saved.currentProfileId, 11);
++    });
++
+     test('restores an open controller with the secret it was given', () {
+       final ref = container.read(Provider<Ref>((ref) => ref));
+ 
+@@ -234,14 +253,25 @@ void main() {
+ 
+   group('buildConfigOverrides', () {
+     test('produces correct overrides', () {
+-      const config = Config(themeProps: ThemeProps(), currentProfileId: 7);
++      const config = Config(
++        themeProps: ThemeProps(),
++        currentProfileId: 7,
++        networkProfileId: 7,
++        simpleProfileId: 8,
++        simpleProfileFormat: SimplePortalFormat.xray,
++      );
+       final overrides = buildConfigOverrides(config);
+-      expect(overrides.length, 11);
++      expect(overrides.length, 12);
+ 
+       final overrideContainer = ProviderContainer(overrides: overrides);
+       addTearDown(overrideContainer.dispose);
+ 
+       expect(overrideContainer.read(currentProfileIdProvider), 7);
++      expect(overrideContainer.read(portalProfileSlotsProvider), (
++        networkProfileId: 7,
++        simpleProfileId: 8,
++        simpleProfileFormat: SimplePortalFormat.xray,
++      ));
+       expect(
+         overrideContainer.read(patchClashConfigProvider),
+         config.patchClashConfig,

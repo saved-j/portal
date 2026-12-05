@@ -1,0 +1,630 @@
+diff --git a/core/fetch_subscription.go b/core/fetch_subscription.go
+index 7058f5a8..62bea539 100644
+--- a/core/fetch_subscription.go
++++ b/core/fetch_subscription.go
+@@ -10,8 +10,9 @@ import (
+ 
+ // fetchSubscriptionParams is one request on behalf of the app.
+ type fetchSubscriptionParams struct {
+-	URL       string `json:"url"`
+-	UserAgent string `json:"userAgent"`
++	URL       string            `json:"url"`
++	UserAgent string            `json:"userAgent"`
++	Headers   map[string]string `json:"headers"`
+ }
+ 
+ // fetchSubscriptionReply is the whole answer: the body and the headers it came with.
+@@ -38,6 +39,11 @@ func handleFetchSubscription(params fetchSubscriptionParams) (fetchSubscriptionR
+ 	if params.UserAgent != "" {
+ 		request.Header.Set("User-Agent", params.UserAgent)
+ 	}
++	for _, key := range []string{"x-hwid", "x-device-os", "x-ver-os", "x-device-model"} {
++		if value := params.Headers[key]; value != "" {
++			request.Header.Set(key, value)
++		}
++	}
+ 	client := &http.Client{Timeout: 45 * time.Second}
+ 	response, err := client.Do(request)
+ 	if err != nil {
+diff --git a/core/fetch_subscription_test.go b/core/fetch_subscription_test.go
+new file mode 100644
+index 00000000..77a5eb1c
+--- /dev/null
++++ b/core/fetch_subscription_test.go
+@@ -0,0 +1,47 @@
++package core
++
++import (
++	"encoding/json"
++	"net/http"
++	"net/http/httptest"
++	"testing"
++)
++
++func TestFetchSubscriptionCarriesDeviceIdentityAndClientFormat(t *testing.T) {
++	var observed http.Header
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		observed = r.Header.Clone()
++		w.Header().Set("X-Hwid-Active", "true")
++		_, _ = w.Write([]byte("proxies: []"))
++	}))
++	defer server.Close()
++	payload, err := json.Marshal(map[string]any{
++		"url": server.URL, "userAgent": "mihomo/1.19.34",
++		"headers": map[string]string{
++			"x-hwid": "PortalDuo @ vivo v2454da", "x-device-os": "Android",
++			"x-ver-os": "16", "x-device-model": "vivo V2454DA",
++		},
++	})
++	if err != nil {
++		t.Fatal(err)
++	}
++	var params fetchSubscriptionParams
++	if err := json.Unmarshal(payload, &params); err != nil {
++		t.Fatal(err)
++	}
++	reply, err := handleFetchSubscription(params)
++	if err != nil {
++		t.Fatal(err)
++	}
++	for name, expected := range map[string]string{
++		"User-Agent": "mihomo/1.19.34", "X-Hwid": "PortalDuo @ vivo v2454da",
++		"X-Device-Os": "Android", "X-Ver-Os": "16", "X-Device-Model": "vivo V2454DA",
++	} {
++		if got := observed.Get(name); got != expected {
++			t.Errorf("%s = %q, want %q", name, got, expected)
++		}
++	}
++	if got := http.Header(reply.Headers).Get("X-Hwid-Active"); got != "true" {
++		t.Errorf("provider flag = %q, want true", got)
++	}
++}
+diff --git a/lib/core/controller.dart b/lib/core/controller.dart
+index 741dab9b..eff0bde1 100644
+--- a/lib/core/controller.dart
++++ b/lib/core/controller.dart
+@@ -158,11 +158,13 @@ class CoreController {
+   Future<Uint8List?> fetchSubscription(
+     String url, {
+     String userAgent = '',
++    Map<String, String> headers = const {},
+     void Function(Map<String, List<String>> headers)? onHeaders,
+   }) {
+     return _interface.fetchSubscription(
+       url,
+       userAgent: userAgent,
++      headers: headers,
+       onHeaders: onHeaders,
+     );
+   }
+diff --git a/lib/core/interface.dart b/lib/core/interface.dart
+index 13f7f455..8876667e 100644
+--- a/lib/core/interface.dart
++++ b/lib/core/interface.dart
+@@ -48,6 +48,7 @@ mixin CoreInterface {
+   Future<Uint8List?> fetchSubscription(
+     String url, {
+     String userAgent,
++    Map<String, String> headers,
+     void Function(Map<String, List<String>> headers)? onHeaders,
+   });
+ 
+@@ -338,19 +339,21 @@ abstract class CoreHandlerInterface with CoreInterface {
+   Future<Uint8List?> fetchSubscription(
+     String url, {
+     String userAgent = '',
++    Map<String, String> headers = const {},
+     void Function(Map<String, List<String>> headers)? onHeaders,
+   }) async {
+     final data = await _invokeMethod<Map<String, dynamic>>(
+       method: CoreMethod.fetchSubscription,
+-      arguments: {'url': url, 'userAgent': userAgent},
++      arguments: {'url': url, 'userAgent': userAgent, 'headers': headers},
+     );
+     if (data == null) return null;
+-    final headers = data['headers'];
+-    if (headers is Map && onHeaders != null) {
++    final responseHeaders = data['headers'];
++    if (responseHeaders is Map && onHeaders != null) {
+       onHeaders({
+-        for (final entry in headers.entries)
++        for (final entry in responseHeaders.entries)
+           '${entry.key}': [
+-            for (final value in (entry.value is List ? entry.value as List : [entry.value]))
++            for (final value
++                in (entry.value is List ? entry.value as List : [entry.value]))
+               '$value',
+           ],
+       });
+diff --git a/lib/core/panel_api.dart b/lib/core/panel_api.dart
+index b80104bc..0b3a5656 100644
+--- a/lib/core/panel_api.dart
++++ b/lib/core/panel_api.dart
+@@ -17,20 +17,23 @@ class PanelApi {
+   final Future<String?> Function(String url, Map<String, String> headers) get;
+ 
+   /// The endpoint the panel's clients call, on the same host as the subscription.
+-  Uri get endpoint => Uri.parse(subscriptionUrl).replace(
+-        path: '/api/subscription/resolve',
+-        query: '',
+-      );
++  Uri get endpoint => Uri.parse(
++    subscriptionUrl,
++  ).replace(path: '/api/subscription/resolve', query: '');
+ 
+   /// Asks for the named server list.
+   ///
+   /// The client is identified by the user agent, exactly as a subscription download is;
+   /// that is what makes the panel answer with the named JSON rather than an error.
+-  Future<PanelSubscription?> fetch({String userAgent = 'Incy/3.9.9'}) async {
+-    final body = await get(
+-      endpoint.toString(),
+-      {'User-Agent': userAgent, 'Accept': 'application/json'},
+-    );
++  Future<PanelSubscription?> fetch({
++    String userAgent = 'Incy/3.9.9',
++    Map<String, String> headers = const {},
++  }) async {
++    final body = await get(endpoint.toString(), {
++      ...headers,
++      'User-Agent': userAgent,
++      'Accept': 'application/json',
++    });
+     if (body == null || body.trim().isEmpty) return null;
+     try {
+       final decoded = jsonDecode(body);
+@@ -61,11 +64,22 @@ class PanelSubscription {
+     return PanelSubscription(
+       servers: [
+         for (final item in list)
+-          if (item is Map) PanelServer.fromJson(Map<String, dynamic>.from(item)),
++          if (item is Map)
++            PanelServer.fromJson(Map<String, dynamic>.from(item)),
+       ],
+-      trafficLimit: _firstInt(json, ['trafficLimit', 'total', 'limit', 'TRAFFIC_LIMIT']),
++      trafficLimit: _firstInt(json, [
++        'trafficLimit',
++        'total',
++        'limit',
++        'TRAFFIC_LIMIT',
++      ]),
+       trafficUsed: _firstInt(json, ['trafficUsed', 'used', 'TRAFFIC_USED']),
+-      expiresAt: _firstDate(json, ['expiresAt', 'expires', 'expire', 'Expires']),
++      expiresAt: _firstDate(json, [
++        'expiresAt',
++        'expires',
++        'expire',
++        'Expires',
++      ]),
+     );
+   }
+ 
+@@ -93,13 +107,17 @@ class PanelServer {
+   final int? port;
+ 
+   static PanelServer fromJson(Map<String, dynamic> json) => PanelServer(
+-        name: _firstString(json, ['serverName', 'SERVER_NAME', 'name', 'title']) ?? '',
+-        flag: _firstString(json, ['serverFlag', 'SERVER_FLAG', 'flag', 'emoji']) ?? '',
+-        description:
+-            _firstString(json, ['description', 'desc', 'subtitle', 'note']) ?? '',
+-        address: _firstString(json, ['address', 'host', 'server']) ?? '',
+-        port: _firstInt(json, ['port']),
+-      );
++    name:
++        _firstString(json, ['serverName', 'SERVER_NAME', 'name', 'title']) ??
++        '',
++    flag:
++        _firstString(json, ['serverFlag', 'SERVER_FLAG', 'flag', 'emoji']) ??
++        '',
++    description:
++        _firstString(json, ['description', 'desc', 'subtitle', 'note']) ?? '',
++    address: _firstString(json, ['address', 'host', 'server']) ?? '',
++    port: _firstInt(json, ['port']),
++  );
+ 
+   /// `🇪🇪 Эстония · Максимальная скорость`, the row the owner reads.
+   String get label {
+diff --git a/lib/models/profile.dart b/lib/models/profile.dart
+index 6cbc9805..7e8dfb46 100644
+--- a/lib/models/profile.dart
++++ b/lib/models/profile.dart
+@@ -231,6 +231,7 @@ extension ProfileExtension on Profile {
+   Future<Profile> update({
+     required ValidateConfig validate,
+     SubscriptionFetch? fetch,
++
+     /// The same link, asked without any conversion on the way: the second core's probe has
+     /// to see the body the panel sent, not the body the engine was handed.
+     SubscriptionFetch? probeFetch,
+@@ -346,7 +347,7 @@ extension ProfileExtension on Profile {
+     // The same link answers differently per client, so the second format is asked for
+     // separately. A failure here must not fail the profile: the panel may simply not
+     // serve one, and that is a red light, not an error.
+-    final xray = await _fetchXrayBody(url, probeFetch, timeout);
++    final xray = await _fetchXrayBody(url, probeFetch, timeout, headers);
+     final disposition = response.headers.value('content-disposition');
+     final userinfo = response.headers.value('subscription-userinfo');
+     final providerHeaders = providerHeadersOf(response.headers.map);
+@@ -362,30 +363,35 @@ extension ProfileExtension on Profile {
+       if (!entry.value.startsWith('base64:')) continue;
+       final decoded = _decodeProviderBase64(entry.value);
+       if (decoded != null) {
+-        commonPrint.log('sub header ${entry.key} decoded: ${decoded.length} chars');
++        commonPrint.log(
++          'sub header ${entry.key} decoded: ${decoded.length} chars',
++        );
+       }
+     }
+     // The panel names its servers behind its own API, so the same link is asked once for the
+     // names. A failure here is normal (a panel without that endpoint) and changes nothing.
+-    unawaited(_probePanelNames(url));
+-    final statusOk = (response.statusCode ?? 0) >= 200 && (response.statusCode ?? 0) < 300;
++    unawaited(_probePanelNames(url, headers));
++    final statusOk =
++        (response.statusCode ?? 0) >= 200 && (response.statusCode ?? 0) < 300;
+     try {
+-      final saved = await copyWith(
+-        label: label.takeFirstValid([
+-          ProviderHeaders(providerHeaders).title,
+-          getFileNameForDisposition(disposition),
+-          defaultLabel,
+-        ]),
+-        subscriptionInfo: SubscriptionInfo.formHString(userinfo),
+-        providerHeaders: providerHeaders,
+-        autoUpdateDuration:
+-            ProviderHeaders(providerHeaders).updateInterval ?? autoUpdateDuration,
+-      ).saveFile(
+-        await decompressDownload(response.data ?? Uint8List(0)),
+-        validate: _guardEmptyBody(validate),
+-        isCurrent: isCurrent,
+-        xrayBody: xray,
+-      );
++      final saved =
++          await copyWith(
++            label: label.takeFirstValid([
++              ProviderHeaders(providerHeaders).title,
++              getFileNameForDisposition(disposition),
++              defaultLabel,
++            ]),
++            subscriptionInfo: SubscriptionInfo.formHString(userinfo),
++            providerHeaders: providerHeaders,
++            autoUpdateDuration:
++                ProviderHeaders(providerHeaders).updateInterval ??
++                autoUpdateDuration,
++          ).saveFile(
++            await decompressDownload(response.data ?? Uint8List(0)),
++            validate: _guardEmptyBody(validate),
++            isCurrent: isCurrent,
++            xrayBody: xray,
++          );
+       // The save is the engine feed's own verdict: the body parsed, the core accepted it and
+       // the file was published. A refusal below is the other half of the same judgement.
+       portalFeeds.note(
+@@ -462,21 +468,26 @@ extension ProfileExtension on Profile {
+     return parseShareLinks(text).isNotEmpty;
+   }
+ 
+-
+   /// Asks the panel's own API for the names it gives its servers, and logs what arrives.
+   ///
+   /// This is how the panel's own clients do it: same link, client identified by the user
+   /// agent, JSON back. A failure changes nothing — the app still has its nodes.
+-  static Future<PanelSubscription?> _probePanelNames(String subscriptionUrl) async {
++  static Future<PanelSubscription?> _probePanelNames(
++    String subscriptionUrl,
++    Map<String, String> headers,
++  ) async {
+     try {
+       final api = PanelApi(
+         subscriptionUrl: subscriptionUrl,
+         get: (url, headers) async {
+-          final response = await request.getTextResponseForUrl(url, headers: headers);
++          final response = await request.getTextResponseForUrl(
++            url,
++            headers: headers,
++          );
+           return response.data;
+         },
+       );
+-      final panel = await api.fetch();
++      final panel = await api.fetch(headers: headers);
+       if (panel == null) {
+         commonPrint.log('panel resolve: no json at ${api.endpoint}');
+         return null;
+@@ -491,6 +502,7 @@ extension ProfileExtension on Profile {
+       return null;
+     }
+   }
++
+   /// The second core's body lives beside the profile, named after it.
+   ///
+   /// It is a sibling rather than a field in the profile record because it is a large
+@@ -520,6 +532,7 @@ extension ProfileExtension on Profile {
+ 
+   Future<String> get _xraySiblingPath async =>
+       '${await appPath.getProfilePath(id.toString())}.xray.txt';
++
+   /// Refuses to hand an empty download to the validator, which would otherwise accept a
+   /// file that has nothing in it and replace a working config with a blank one.
+   static ValidateConfig _guardEmptyBody(ValidateConfig validate) {
+@@ -541,6 +554,7 @@ extension ProfileExtension on Profile {
+     String url,
+     SubscriptionFetch fetch,
+     Duration timeout,
++    Map<String, String> deviceHeaders,
+   ) async {
+     var note = 'no client name was answered';
+     // A body that parses is not yet the best body: the panel writes its note for a server
+@@ -552,27 +566,35 @@ extension ProfileExtension on Profile {
+     // The name that carried the notes last time is asked first: a panel answers the same way
+     // for the same client, and this saves the extra requests on every update.
+     final agents = [
+-      if (_agentWithNotes(url) case final remembered?)
+-        remembered,
+-      ...xrayUserAgentCandidates.where((agent) => agent != _agentWithNotes(url)),
++      if (_agentWithNotes(url) case final remembered?) remembered,
++      ...xrayUserAgentCandidates.where(
++        (agent) => agent != _agentWithNotes(url),
++      ),
+     ];
+     for (final agent in agents) {
+       try {
+         final response = await fetch(
+           url,
+           timeout: timeout,
+-          headers: {'User-Agent': agent},
++          headers: {...deviceHeaders, 'User-Agent': agent},
+         );
+         // The panel compresses its answer and says so; a body read as raw bytes is not
+         // decoded by the client on the way in, so a gzip stream reached the parser as
+         // garbage and every candidate looked like "no format". Decode it here, where the
+         // header is still known.
+         final raw = response.data;
+-        final body = raw == null ? null : _decodedBody(raw, response.headers.value('content-encoding'));
+-        final text = body == null ? '' : utf8.decode(body, allowMalformed: true);
++        final body = raw == null
++            ? null
++            : _decodedBody(raw, response.headers.value('content-encoding'));
++        final text = body == null
++            ? ''
++            : utf8.decode(body, allowMalformed: true);
+         final format = detectFormat(text);
+-        final servers = format == SubscriptionFormat.xray ? _serverCountOf(text) : 0;
+-        note = 'http ${response.statusCode} '
++        final servers = format == SubscriptionFormat.xray
++            ? _serverCountOf(text)
++            : 0;
++        note =
++            'http ${response.statusCode} '
+             '${format?.name ?? 'no format'} '
+             '${servers == 0 ? 'no servers' : '$servers servers'}';
+         commonPrint.log(
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index 86ec17dc..9dbd25e4 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -64,10 +64,10 @@ class ProfilesAction extends _$ProfilesAction {
+       // that is down is not hammered by every start.
+       // The ledger is a plain object outside the providers on purpose: the fetch path counts
+       // an attempt there whether or not a screen is open.
+-      final failures = portalFeeds.snapshot.values
+-          .fold<int>(0, (most, strikes) => strikes.failures > most
+-              ? strikes.failures
+-              : most);
++      final failures = portalFeeds.snapshot.values.fold<int>(
++        0,
++        (most, strikes) => strikes.failures > most ? strikes.failures : most,
++      );
+       final lastAttempt = profile.lastUpdateDate;
+       if (failures > 0 && lastAttempt != null) {
+         final wait = updateBackoffAfter(failures);
+@@ -717,6 +717,7 @@ class ProfilesAction extends _$ProfilesAction {
+       final body = await _core.fetchSubscription(
+         url,
+         userAgent: headers['User-Agent'] ?? '',
++        headers: headers,
+         onHeaders: (value) => sent = value,
+       );
+       if (body == null) return null;
+@@ -758,7 +759,8 @@ class ProfilesAction extends _$ProfilesAction {
+     // written for is the engine's. The app's own HTTP stack is the fallback for a build whose
+     // core cannot reach the network.
+     final core = await _coreFetch(url, headers: headers);
+-    final response = core ??
++    final response =
++        core ??
+         await (fetch ?? request.getFileResponseForUrl)(
+           url,
+           timeout: timeout,
+@@ -782,9 +784,7 @@ class ProfilesAction extends _$ProfilesAction {
+     }
+     try {
+       final decoded = await _core.decodeShareLinks([text]);
+-      final proxies = [
+-        for (final item in decoded) ...item,
+-      ];
++      final proxies = [for (final item in decoded) ...item];
+       if (proxies.isEmpty) return response;
+       final yaml = await encodeYamlTask({'proxies': proxies});
+       commonPrint.log(
+@@ -794,7 +794,9 @@ class ProfilesAction extends _$ProfilesAction {
+     } catch (error) {
+       // A body the core cannot read is left as it arrived: the profile's own validation then
+       // says so in the words the owner already knows, instead of a half-written profile.
+-      commonPrint.log('subscription conversion skipped: ${compactError(error)}');
++      commonPrint.log(
++        'subscription conversion skipped: ${compactError(error)}',
++      );
+     }
+     return response;
+   }
+diff --git a/test/core/panel_api_hwid_test.dart b/test/core/panel_api_hwid_test.dart
+new file mode 100644
+index 00000000..cf996806
+--- /dev/null
++++ b/test/core/panel_api_hwid_test.dart
+@@ -0,0 +1,26 @@
++import 'package:fl_clash/core/panel_api.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  test(
++    'panel resolver keeps device identity beside its client format',
++    () async {
++      Map<String, String>? seen;
++      final api = PanelApi(
++        subscriptionUrl: 'https://example.invalid/subscription/token',
++        get: (_, headers) async {
++          seen = headers;
++          return null;
++        },
++      );
++      await api.fetch(
++        headers: const {
++          'x-hwid': 'PortalDuo @ vivo v2454da',
++          'x-device-os': 'Android',
++        },
++      );
++      expect(seen, containsPair('x-hwid', 'PortalDuo @ vivo v2454da'));
++      expect(seen, containsPair('User-Agent', 'Incy/3.9.9'));
++    },
++  );
++}
+diff --git a/test/core/service_test.dart b/test/core/service_test.dart
+index 703545f9..c9dec1be 100644
+--- a/test/core/service_test.dart
++++ b/test/core/service_test.dart
+@@ -1,4 +1,5 @@
+ import 'dart:async';
++import 'dart:convert';
+ import 'dart:io';
+ 
+ import 'package:fl_clash/core/desktop/lifecycle.dart';
+@@ -75,6 +76,40 @@ void main() {
+     );
+   });
+ 
++  test('the core subscription request carries the device identity', () async {
++    when(
++      () => rpcClient.invoke<Map<String, dynamic>>(
++        method: CoreMethod.fetchSubscription,
++        arguments: any(named: 'arguments'),
++        timeout: any(named: 'timeout'),
++      ),
++    ).thenAnswer(
++      (_) async => {
++        'body': base64Encode(utf8.encode('proxies: []')),
++        'headers': <String, List<String>>{},
++      },
++    );
++    await service.fetchSubscription(
++      'https://example.invalid/sub',
++      userAgent: 'mihomo/1.19.34',
++      headers: const {'x-hwid': 'PortalDuo @ vivo v2454da'},
++    );
++    final payload =
++        verify(
++              () => rpcClient.invoke<Map<String, dynamic>>(
++                method: CoreMethod.fetchSubscription,
++                arguments: captureAny(named: 'arguments'),
++                timeout: any(named: 'timeout'),
++              ),
++            ).captured.single
++            as Map;
++    expect(payload['userAgent'], 'mihomo/1.19.34');
++    expect(
++      payload['headers'],
++      containsPair('x-hwid', 'PortalDuo @ vivo v2454da'),
++    );
++  });
++
+   test('forwards lifecycle crash events once', () async {
+     final listener = _CrashListener();
+     coreEventManager.addListener(listener);
+diff --git a/test/models/profile_hwid_probe_test.dart b/test/models/profile_hwid_probe_test.dart
+new file mode 100644
+index 00000000..77da4ec3
+--- /dev/null
++++ b/test/models/profile_hwid_probe_test.dart
+@@ -0,0 +1,81 @@
++import 'dart:convert';
++import 'dart:io';
++import 'dart:typed_data';
++
++import 'package:dio/dio.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../helpers/app_paths.dart';
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++
++  test('Xray format probe sends the same HWID as the engine fetch', () async {
++    final root = await Directory.systemTemp.createTemp('portal-hwid-probe-');
++    await useAppPaths(root);
++    const device = {
++      'x-hwid': 'PortalDuo @ vivo v2454da',
++      'x-device-os': 'Android',
++      'x-ver-os': '16',
++      'x-device-model': 'vivo V2454DA',
++    };
++    final engineRequests = <Map<String, String>>[];
++    final xrayRequests = <Map<String, String>>[];
++    const url = 'http://127.0.0.1:1/subscription';
++    Response<Uint8List> response(String body) => Response(
++      requestOptions: RequestOptions(path: url),
++      statusCode: 200,
++      data: Uint8List.fromList(utf8.encode(body)),
++    );
++    try {
++      final profile = Profile.normal(url: url, sendDeviceHeaders: true);
++      final saved = await profile.update(
++        validate: (_, _) async => '',
++        deviceHeaders: () async => device,
++        fetch:
++            (
++              _, {
++              timeout = const Duration(seconds: 1),
++              headers = const {},
++            }) async {
++              engineRequests.add(Map.of(headers));
++              return response('proxies:\n  - name: test\n    type: direct\n');
++            },
++        probeFetch:
++            (
++              _, {
++              timeout = const Duration(seconds: 1),
++              headers = const {},
++            }) async {
++              xrayRequests.add(Map.of(headers));
++              return response(
++                jsonEncode({
++                  'inbounds': [
++                    {'tag': 'in', 'protocol': 'socks', 'port': 10808},
++                  ],
++                  'meta': {'serverDescription': 'Test server'},
++                  'outbounds': [
++                    {'tag': 'test', 'protocol': 'vless', 'settings': {}},
++                  ],
++                }),
++              );
++            },
++      );
++      expect(engineRequests.single, containsPair('x-hwid', device['x-hwid']));
++      expect(xrayRequests, isNotEmpty);
++      for (final headers in xrayRequests) {
++        for (final entry in device.entries) {
++          expect(headers, containsPair(entry.key, entry.value));
++        }
++        expect(headers['User-Agent'], isNotEmpty);
++      }
++      expect(await saved.readXrayFormat(), isNotNull);
++    } finally {
++      final trash = Directory('${Platform.environment['HOME']}/.Trash');
++      await root.rename(
++        '${trash.path}/${root.uri.pathSegments.where((s) => s.isNotEmpty).last}',
++      );
++    }
++  });
++}

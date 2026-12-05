@@ -1,0 +1,74 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 07d27ff..b9f0951 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -409,7 +409,13 @@ class PortalBypassNotifier extends Notifier<Map<String, String?>> {
+   /// is not waited for. A chip that greys only when the core confirms reads as a dead
+   /// control, and the user's job is not to watch the tunnel.
+   void toggle(WidgetRef ref, Group group) {
+-    if (state.containsKey(group.name)) {
++    final selected = ref.read(selectedProxyNameProvider(group.name)) ??
++        group.now ??
++        '';
++    final pending = ref.read(portalPendingProvider)[group.name] != null;
++    final bypassed = state.containsKey(group.name) ||
++        (_isBuiltinOutbound(selected) && !pending);
++    if (bypassed) {
+       activate(ref, group);
+     } else {
+       deactivate(ref, group);
+diff --git a/test/views/proxies_list_test.dart b/test/views/proxies_list_test.dart
+index 164b573..ddfe7ea 100644
+--- a/test/views/proxies_list_test.dart
++++ b/test/views/proxies_list_test.dart
+@@ -7,6 +7,7 @@ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/context.dart';
+ import 'package:fl_clash/views/proxies/card.dart';
+ import 'package:fl_clash/views/proxies/list.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart' show portalBypassProvider;
+ import 'package:fl_clash/views/views.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -20,6 +21,42 @@ void main() {
+   setUpAll(() => registerFallbackValue(Duration.zero));
+   proxiesBarTests();
+   proxyDescriptionTests();
++  testWidgets('power restores a filter already routed DIRECT before any local bypass', (tester) async {
++    final profile = Profile.normal().copyWith(currentGroupName: 'Auto');
++    const group = Group(
++      name: 'Auto',
++      type: GroupType.Selector,
++      hidden: false,
++      now: 'DIRECT',
++      all: [Proxy(name: 'Server A', type: 'ss'), Proxy(name: 'DIRECT', type: 'Direct')],
++    );
++    final container = ProviderContainer(overrides: [
++      profilesProvider.overrideWith(() => TestProfiles([profile])),
++      currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++      currentGroupsStateProvider.overrideWithValue(const GroupsState(value: [group])),
++      groupsProvider.overrideWithValue(const [group]),
++    ]);
++    addTearDown(container.dispose);
++    globalState.container = container;
++    await tester.pumpWidget(UncontrolledProviderScope(
++      container: container,
++      child: const TestApp(child: ProxiesView()),
++    ));
++    container.read(proxiesStyleSettingProvider.notifier).update(
++      (state) => state.copyWith(type: ProxiesType.list),
++    );
++    await tester.pumpAndSettle();
++    await tester.tap(find.byTooltip('Back into the portal'));
++    await tester.pump();
++    expect(container.read(portalBypassProvider).containsKey('Auto'), isFalse);
++    expect(container.read(currentProfileProvider)?.selectedMap['Auto'], 'Server A');
++    await tester.tap(find.byTooltip('Straight out, past the portal'));
++    await tester.pump();
++    expect(container.read(portalBypassProvider).containsKey('Auto'), isTrue);
++    expect(container.read(currentProfileProvider)?.selectedMap['Auto'], 'DIRECT');
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
+   testWidgets('a group description takes the place of the location it '
+       'picked, which shows only without one', (tester) async {
+     tester.view.physicalSize = const Size(500, 1000);

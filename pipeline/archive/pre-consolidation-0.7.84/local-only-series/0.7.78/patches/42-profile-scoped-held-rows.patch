@@ -1,0 +1,194 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 04dacd7..b9dad73 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1029,6 +1029,11 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+ 
+   @override
+   Widget build(BuildContext context) {
++    ref.listen(currentProfileIdProvider, (previous, next) {
++      if (previous == next) return;
++      _heldEngine = null;
++      _heldChild = null;
++    });
+     final theme = Theme.of(context);
+     final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
+     final modes = ref.watch(availableModesProvider);
+@@ -1406,8 +1411,9 @@ class _PortalServerListState extends ConsumerState<PortalServerList> {
+     });
+     ref.listen(currentProfileIdProvider, (previous, next) {
+       if (previous == next) return;
+-      // Another subscription: its rows, their dates and the sweep in flight are not this
+-      // profile's answers.
++      // Held groups belong to the old subscription even when they have the right core.
++      _heldEngine = null;
++      _heldChild = null;
+       ref.read(tcpDelayProvider.notifier).resetForProfile();
+       ref.read(engineDelayProvider.notifier).resetForProfile();
+     });
+diff --git a/test/views/dashboard/profile_switch_rows_test.dart b/test/views/dashboard/profile_switch_rows_test.dart
+new file mode 100644
+index 0000000..5e79b26
+--- /dev/null
++++ b/test/views/dashboard/profile_switch_rows_test.dart
+@@ -0,0 +1,160 @@
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/state.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../../helpers/test_app.dart';
++import '../../helpers/test_profiles.dart';
++
++Profile _profile(int id) => Profile(
++  id: id,
++  type: ProfileType.url,
++  url: 'https://example.invalid/subscription/$id',
++  label: 'Subscription $id',
++  autoUpdateDuration: Duration.zero,
++);
++
++void main() {
++  testWidgets(
++    'a different subscription never inherits the previous engine rows',
++    (tester) async {
++      final container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(
++            () => TestProfiles([_profile(1), _profile(2)]),
++          ),
++          engineFormatStatusProvider.overrideWith((ref) async {
++            return ref.watch(currentProfileIdProvider) == 1
++                ? (status: EngineFormatStatus.ok, reason: '')
++                : (
++                    status: EngineFormatStatus.empty,
++                    reason: 'no engine document',
++                  );
++          }),
++          xrayServersProvider.overrideWith((ref) async => const []),
++          profilePortalRowsProvider.overrideWith((ref) async => const []),
++          profilePortalGroupsProvider.overrideWith((ref) async => const []),
++          portalNoteIndexProvider.overrideWith(
++            (ref) async => const PortalNoteIndex.empty(),
++          ),
++          viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
++        ],
++      );
++      addTearDown(container.dispose);
++      globalState.container = container;
++      container.listen(currentProfileIdProvider, (_, _) {});
++      container.read(currentProfileIdProvider.notifier).value = 1;
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((state) => state.copyWith(mode: Mode.rule));
++      container.listen(groupsProvider, (_, _) {});
++      container.read(groupsProvider.notifier).value = [
++        Group(
++          type: GroupType.Selector,
++          name: 'PORTAL',
++          all: const [Proxy(name: 'Previous engine server', type: 'vless')],
++        ),
++      ];
++      container.read(runTimeProvider.notifier).value = 1;
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: const TestApp(
++            locale: Locale('en'),
++            child: Scaffold(body: PortalServerList(showFilterStrip: false)),
++          ),
++        ),
++      );
++      await tester.pump(const Duration(milliseconds: 350));
++      expect(find.text('Previous engine server'), findsOneWidget);
++
++      container.read(runTimeProvider.notifier).value = null;
++      container.read(groupsProvider.notifier).value = const [];
++      container.read(currentProfileIdProvider.notifier).value = 2;
++      await tester.pump();
++      expect(
++        find.text('Previous engine server'),
++        findsNothing,
++        reason:
++            'The selected subscription has no Mihomo document or cached rows.',
++      );
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 350));
++    },
++  );
++
++  testWidgets(
++    'mode control drops its held group when the subscription changes',
++    (tester) async {
++      final container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(
++            () => TestProfiles([_profile(1), _profile(2)]),
++          ),
++          engineFormatStatusProvider.overrideWith((ref) async {
++            return ref.watch(currentProfileIdProvider) == 1
++                ? (status: EngineFormatStatus.ok, reason: '')
++                : (
++                    status: EngineFormatStatus.empty,
++                    reason: 'no engine document',
++                  );
++          }),
++          xrayServersProvider.overrideWith((ref) async => const []),
++          profilePortalRowsProvider.overrideWith((ref) async => const []),
++          profilePortalGroupsProvider.overrideWith((ref) async => const []),
++          portalNoteIndexProvider.overrideWith(
++            (ref) async => const PortalNoteIndex.empty(),
++          ),
++          viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
++        ],
++      );
++      addTearDown(container.dispose);
++      globalState.container = container;
++      container.listen(currentProfileIdProvider, (_, _) {});
++      container.read(currentProfileIdProvider.notifier).value = 1;
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((state) => state.copyWith(mode: Mode.rule));
++      container.listen(groupsProvider, (_, _) {});
++      container.read(groupsProvider.notifier).value = [
++        Group(
++          type: GroupType.Selector,
++          name: 'PORTAL',
++          all: const [Proxy(name: 'Previous engine server', type: 'vless')],
++        ),
++      ];
++      container.read(runTimeProvider.notifier).value = 1;
++      container
++          .read(appSettingProvider.notifier)
++          .update((state) => state.copyWith(portalPingRulesEnabled: false));
++      container.read(delayTestingGroupsProvider.notifier).start('PORTAL');
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: const TestApp(
++            locale: Locale('en'),
++            child: Scaffold(body: PortalModeSwitch()),
++          ),
++        ),
++      );
++      await tester.pump(const Duration(milliseconds: 350));
++      expect(find.byType(CircularProgressIndicator), findsOneWidget);
++
++      container.read(runTimeProvider.notifier).value = null;
++      container.read(groupsProvider.notifier).value = const [];
++      container.read(currentProfileIdProvider.notifier).value = 2;
++      await tester.pump();
++      expect(
++        find.byType(CircularProgressIndicator),
++        findsNothing,
++        reason: 'The old profile group cannot keep the mode control testing.',
++      );
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 350));
++    },
++  );
++}

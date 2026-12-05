@@ -1,135 +1,66 @@
-<div align="center">
+# Portal Duo
 
-# Portal
+Portal combines two independent operating modes in one Flutter application:
+**Portal Network**, powered by Prizrak-Core (mihomo-derived), and **Simple Portal**,
+powered by X-ray. It is based on [FlClashX](https://github.com/pluralplay/FlClashX).
 
-**Две сети в одном приложении: правила и портал.**
-**Two networks in one app: rules and the portal.**
-**一个应用里的两张网：规则路由与门户。**
+## Download the stable beta
 
-[![Скачать](https://img.shields.io/badge/download-latest-00F5A0?style=for-the-badge)](https://github.com/saved-j/portal/releases/latest)
-[![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=for-the-badge)](LICENSE)
-[![Platforms](https://img.shields.io/badge/platform-Android%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey?style=for-the-badge)](#платформы)
+[Portal Duo v0.7.84](https://github.com/saved-j/portal/releases/tag/v0.7.84)
+is the published stable-beta baseline designated by the owner. GitHub currently
+marks this release as non-prerelease; no release flags or binaries were changed
+by the source-maintenance work.
 
-</div>
+- Android ARM64: `Portal.apk`
+- Android ARM32: `Portal_legacy.apk`
+- Android x86_64: `Portal_x86-64.apk`
+- Android universal: `Portal_universal.apk`
+- macOS Apple Silicon: `Portal_Mac_ARM.dmg`
+- macOS Intel: `Portal_Mac_X86.dmg`
+- Windows x64 installer / portable: `Portal_Win_x64.exe` / `Portal_Win_x64.zip`
 
----
+Each published package has a `.sha256` sidecar. Linux source/build support exists,
+but there is no Linux asset in this release. iOS is not a published target.
+macOS packages use ad-hoc signing, not Developer ID notarization; Windows signing
+must not be assumed. See [release provenance](docs/RELEASE.md) for verified hashes,
+source identity, platform caveats and the distinction between publication and testing.
 
-## Зачем нужен Portal
+## Maintainer entry points
 
-**Clash-приложения на Mihomo хороши тем, что умеют динамические сплит-туннели: правило решает, что
-идёт напрямую, а что через портал. Xray-приложения хороши тем, что быстро подхватывают все обходы,
-нужные против блокировок.**
+- [Architecture and module ownership](docs/ARCHITECTURE.md)
+- [Build prerequisites and platform commands](docs/BUILDING.md)
+- [Patch workflow and exact replay](docs/PIPELINE.md)
+- [Baseline scope and capability index](pipeline/0.7.84/REQUIREMENTS.md)
+- [Grouped patch register](pipeline/0.7.84/PATCHES.md)
+- [Known limitations and deferred work](docs/BACKLOG.md)
+- [Historical archive](pipeline/archive/README.md)
 
-Для серьёзной работы нужно и то, и другое: и новые протоколы, и сплит-туннели. А по уму — в одном
-приложении.
+## Reproduce the published source
 
-Мы сделали **два ядра в одном приложении** на базе [FlClashX](https://github.com/pluralplay/FlClashX),
-вдохновившись [MULTICORE](https://github.com/fatyzzz/multicore): **Prizrak** (сборка mihomo) несёт
-«Сеть порталов», **Xray** — «Простой портал». Режимы полностью раздельные: свои серверы, свои
-замеры, свои настройки. Переключение на горячую — меньше секунды, без перезапуска приложения.
-Интерфейс упрощён до двух понятных состояний вместо десятка экранов.
+The active series is `pipeline/0.7.84/`, pinned to pristine FlClashX commit
+`5b4d0669cd0105a7eb41078b17c36944bde7f044` and Portal release commit
+`daca3a1e3600ff8bdebcef1550a2d7bbd076ffba`.
 
-## Два режима
+```bash
+./apply.sh list
+./apply.sh check
+./apply.sh verify
+# Optional: materialize into a NEW directory; never overwrites an existing one.
+./apply.sh apply /absolute/path/to/new-replay-directory
+```
 
-**Сеть порталов** — это когда каждый отдельный сервис по правилам из mihomo-подписки уходит своим
-маршрутом. Ютуб через Нидерланды, Телеграм через Польшу, а российские сервисы — через Россию:
-вдруг вы уехали в отпуск и нужно зайти в свой банк. У каждого сервиса свой маршрут, а не один
-сервер на всё сразу.
+Verification checks patch digests, complete disjoint path coverage, exact product
+blob IDs and file modes, and reverse replay back to pristine upstream. It does not
+build installers or claim that every later-uploaded platform binary came from the
+tag without additional build inputs. Existing developer worktrees remain untouched.
 
-**Простой портал** — классический клиент Xray: почти весь трафик заворачивается в один выбранный
-сервер, плюс ряд статических сплит-туннелей, намертво прописанных в конфиге.
+## License and upstream projects
 
-Один список подписок питает оба ядра; какое из них несёт трафик — решает приложение, а не подписка.
-Если подписка поддерживает только один тип — активным для такой подписки будет только один режим.
-
-## Что уже есть
-
-- Переключение режимов и серверов на горячую, без закрытия портала
-- Замер задержки по каждому серверу — из живого ядра, а не отдельным пингом
-- Плитка в шторке: включает портал без запущенного приложения
-- Автообновление подписки в фоне
-- Тёмная тема, анимация реальных соединений, тактильная отдача
-- Без рекламы, без аккаунтов, без телеметрии
-
-## Платформы
-
-| Платформа | Статус |
-|---|---|
-| Android | **готово** — `Portal.apk` (arm64), `Portal_legacy.apk` (arm32), `Portal_universal.apk` |
-| macOS | в работе |
-| Windows | в работе |
-| Linux | в работе |
-| iOS | в работе |
-
-Portal Duo для десктопа выйдет на том же двухъядерном движке, что и Android-версия.
-
-## Скачать
-
-Все сборки — на странице [Releases](https://github.com/saved-j/portal/releases/latest).
-Каждая собирается из этого репозитория и подписана.
-
-- `Portal.apk` — arm64, для современных телефонов
-- `Portal_legacy.apk` — arm32, для старых устройств
-- `Portal_universal.apk` — универсальная, если не знаешь, какая нужна
-
-## Сборка
-
-См. [BUILD.md](BUILD.md): там закреплены версии Flutter, JDK, Gradle, Android SDK/NDK, Go и Rust,
-приведены команды для APK, deb, rpm, AppImage, Windows и macOS и сказано, что в репозиторий не
-попадает (ключ подписи и бинарник Xray — он скачивается по закреплённому SHA-256).
-
-## Структура
-
-- `lib/` — приложение на Flutter (Dart)
-- `core/` — обвязка Go-ядра
-- `services/helper/` — привилегированный хелпер для TUN на десктопе (Rust)
-- `plugins/` — локальные Flutter-пакеты (окно, трей, прокси, rust_api, wifi_ssid)
-- `android/`, `macos/`, `linux/`, `windows/` — платформенные оболочки
-- `pipeline/1.03/` — текущая серия патчей против апстрима FlClashX: один патч — одна тема,
-  каждый применяется к замороженному дереву отдельно
-
-## English
-
-**Clash clients built on Mihomo are good at dynamic split tunnels: a rule decides what goes direct
-and what goes through the portal. Xray clients are good at picking up the newest obfuscation
-quickly, because that is where it lands first.**
-
-Serious work needs both — new protocols *and* split tunnels — and, honestly, in one application.
-
-Portal runs **two cores in one app**, built on [FlClashX](https://github.com/pluralplay/FlClashX)
-and inspired by [MULTICORE](https://github.com/fatyzzz/multicore): **Prizrak** (a mihomo build)
-carries the *portal network*, **Xray** carries the *simple portal*. The two modes are fully
-separate — their own servers, their own latency figures, their own settings — and switching between
-them hot takes under a second, without restarting the app. The interface is trimmed to two
-understandable states instead of a dozen screens.
-
-- **Portal network** — each individual service is tunnelled along its own route, as the rules in the
-  mihomo profile say: YouTube through the Netherlands, Telegram through Poland, Russian services
-  through Russia — for the holiday when you need your own bank. Every service gets its own route
-  instead of one server for everything.
-- **Simple portal** — a classic Xray client: almost all traffic goes into one chosen server, plus a
-  set of static split tunnels written into the config for good.
-
-One subscription list feeds both cores; the app decides which core carries the traffic, not the
-subscription. A profile that supports only one type makes only one mode active for it.
-
-Next: Portal Duo for Windows, Linux, macOS and iOS, on the same two-core engine.
-
-| Platform | Status |
-|---|---|
-| Android | **shipped** — `Portal.apk` (arm64), `Portal_legacy.apk` (arm32), `Portal_universal.apk` |
-| macOS · Windows · Linux · iOS | in progress |
-
-## 中文
-
-Portal 基于 [FlClashX](https://github.com/pluralplay/FlClashX)，在一个应用里运行两个内核：
-**Prizrak**（mihomo 构建）负责「门户网络」的规则与分流，**Xray** 负责「简单门户」。两种模式
-完全独立——各自的服务器、各自的延迟、各自的设置——热切换不到一秒，无需重启应用。
-Windows、Linux、macOS 与 iOS 版本正在开发中。
-
-## License
-
-GPL-3.0. Portal is a fork of [FlClashX](https://github.com/pluralplay/FlClashX), which is a fork
-of [FlClash](https://github.com/chen08209/FlClash). The Prizrak core is a build of
-[mihomo](https://github.com/MetaCubeX/mihomo); the simple portal runs
-[Xray-core](https://github.com/XTLS/Xray-core). See [LICENSE](LICENSE).
+GPL-3.0; see [LICENSE](LICENSE). Portal retains upstream notices from
+[FlClashX](https://github.com/pluralplay/FlClashX),
+[FlClash](https://github.com/chen08209/FlClash),
+[Prizrak-Core](https://github.com/legiz-ru/Prizrak-Core),
+[mihomo](https://github.com/MetaCubeX/mihomo) and
+[Xray-core](https://github.com/XTLS/Xray-core).
+Vendored dependencies retain their own licenses. The design was also inspired by
+[MULTICORE](https://github.com/fatyzzz/multicore).

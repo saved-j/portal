@@ -1,0 +1,583 @@
+diff --git a/lib/core/desktop/launcher.dart b/lib/core/desktop/launcher.dart
+index 6eb0f43817eac2abbaebbf8221b6b59274b71c1e..a090198a4b35cdc84f4d62b123f0816d6961d033 100644
+--- a/lib/core/desktop/launcher.dart
++++ b/lib/core/desktop/launcher.dart
+@@ -38,6 +38,20 @@ final class DirectCoreLauncher implements CoreProcessLauncher {
+   }) async {
+     final process = await _startProcess(await _corePath(), [address]);
+     final lease = DirectCoreLease(sessionId: sessionId, process: process);
++    commonPrint.log(
++      '[life] core started pid=${process.pid} address=$address session=$sessionId',
++    );
++    // Why a tunnel went away is the one fact a log has to carry: a core that exits on its
++    // own leaves the portal looking switched on and doing nothing.
++    unawaited(
++      process.exitCode.then((code) {
++        commonPrint.log(
++          '[life] core exited code=$code pid=${process.pid} session=$sessionId'
++          '${lease.crashHeadline == null ? '' : ' headline=${lease.crashHeadline}'}',
++          logLevel: LogLevel.warning,
++        );
++      }),
++    );
+     process.stdout.listen((_) {});
+     process.stderr.listen((data) {
+       final error = utf8.decode(data);
+diff --git a/lib/core/desktop/measure_config_file.dart b/lib/core/desktop/measure_config_file.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..792482cc87290b93a901041675768283fe2b17fa
+--- /dev/null
++++ b/lib/core/desktop/measure_config_file.dart
+@@ -0,0 +1,78 @@
++import 'dart:io';
++
++/// Moves the complete per-measurement directory to the OS Trash or Recycle Bin.
++/// A failed move is an error: the caller must tell the user that the config remains.
++Future<void> trashMeasureDirectory(
++  String path, {
++  Future<ProcessResult> Function(
++    String,
++    List<String>, {
++    Map<String, String>? environment,
++  })?
++  run,
++  String? platform,
++}) async {
++  final execute =
++      run ??
++      (String command, List<String> args, {Map<String, String>? environment}) =>
++          Process.run(command, args, environment: environment);
++  final os = platform ?? Platform.operatingSystem;
++  late final ProcessResult result;
++  if (os == 'macos') {
++    result = await execute('/usr/bin/trash', [path]);
++  } else if (os == 'windows') {
++    result = await execute(
++      'powershell.exe',
++      [
++        '-NoProfile',
++        '-NonInteractive',
++        '-Command',
++        r'Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($env:PORTAL_MEASURE_TRASH_PATH, [Microsoft.VisualBasic.FileIO.UIOption]::OnlyErrorDialogs, [Microsoft.VisualBasic.FileIO.RecycleOption]::SendToRecycleBin)',
++      ],
++      environment: {'PORTAL_MEASURE_TRASH_PATH': path},
++    );
++  } else if (os == 'linux') {
++    result = await execute('gio', ['trash', path]);
++  } else {
++    throw const MeasureCleanupException();
++  }
++  if (result.exitCode != 0 || await Directory(path).exists()) {
++    throw const MeasureCleanupException();
++  }
++}
++
++class MeasureCleanupException implements Exception {
++  const MeasureCleanupException();
++}
++
++/// Owns a unique config directory and attempts to trash it on every exit path.
++/// The callbacks permit tests to exercise both exits without writing credentials.
++Future<T> withTemporaryMeasureConfig<T>(
++  String config,
++  Future<T> Function(String configPath) work, {
++  Future<Directory> Function()? createDirectory,
++  Future<void> Function(String path, String contents)? writeConfig,
++  Future<void> Function(String path)? trashDirectory,
++}) async {
++  final create =
++      createDirectory ??
++      () => Directory.systemTemp.createTemp('portal-xray-measure-');
++  final write =
++      writeConfig ??
++      (String path, String contents) async {
++        await File(path).writeAsString(contents);
++      };
++  final trash = trashDirectory ?? trashMeasureDirectory;
++  final directory = await create();
++  try {
++    final path = '${directory.path}${Platform.pathSeparator}config.json';
++    await write(path, config);
++    return await work(path);
++  } finally {
++    try {
++      await trash(directory.path);
++    } catch (_) {
++      throw const MeasureCleanupException();
++    }
++  }
++}
+diff --git a/lib/core/desktop/measure_process.dart b/lib/core/desktop/measure_process.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..9d73e6c45519a3029159adbc825db10f763b4c82
+--- /dev/null
++++ b/lib/core/desktop/measure_process.dart
+@@ -0,0 +1,40 @@
++import 'dart:async';
++import 'dart:convert';
++import 'dart:io';
++
++/// Runs one measurement as an owned child. A timeout always reaps the child; wrapping
++/// Process.run in Future.timeout would leave the Xray process running in the background.
++Future<({int exitCode, String stdout, bool timedOut})> runMeasureProcess(
++  String executable,
++  List<String> arguments, {
++  String? workingDirectory,
++  Map<String, String>? environment,
++  required Duration deadline,
++}) async {
++  final process = await Process.start(
++    executable,
++    arguments,
++    workingDirectory: workingDirectory,
++    environment: environment,
++  );
++  final stdout = process.stdout.transform(utf8.decoder).join();
++  final stderr = process.stderr.drain<void>();
++  var timedOut = false;
++  final exit = await process.exitCode.timeout(
++    deadline,
++    onTimeout: () async {
++      timedOut = true;
++      process.kill();
++      return process.exitCode.timeout(
++        const Duration(seconds: 1),
++        onTimeout: () {
++          process.kill(ProcessSignal.sigkill);
++          return process.exitCode;
++        },
++      );
++    },
++  );
++  final output = await stdout;
++  await stderr;
++  return (exitCode: exit, stdout: output, timedOut: timedOut);
++}
+diff --git a/lib/core/desktop/rpc_client.dart b/lib/core/desktop/rpc_client.dart
+index 6aa889b30d81e54954fe592d230d2b2fa8aee274..01ebd196f96b7a6e882900aeab19a6e363406a2a 100644
+--- a/lib/core/desktop/rpc_client.dart
++++ b/lib/core/desktop/rpc_client.dart
+@@ -27,6 +27,7 @@ abstract interface class CoreRpcChannel {
+     required CoreMethod method,
+     Object? arguments,
+     Duration? timeout,
++    void Function()? onSent,
+   });
+ 
+   Future<void> close();
+@@ -68,6 +69,7 @@ final class CoreRpcClient implements CoreRpcChannel {
+     required CoreMethod method,
+     Object? arguments,
+     Duration? timeout,
++    void Function()? onSent,
+   }) async {
+     if (_closeOperation != null) {
+       throw const CoreMethodException(
+@@ -96,6 +98,8 @@ final class CoreRpcClient implements CoreRpcChannel {
+           CoreMethodCall(id: id, method: method, arguments: arguments),
+         ),
+       );
++      // The request has actually left for Core, before any result can come back.
++      onSent?.call();
+       return await _awaitResponse(
+             method: method,
+             completer: completer,
+diff --git a/lib/core/desktop/xray_child.dart b/lib/core/desktop/xray_child.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..9282231bd79c1c8a83a2f7a0a2289fc67e6eda21
+--- /dev/null
++++ b/lib/core/desktop/xray_child.dart
+@@ -0,0 +1,393 @@
++import 'dart:async';
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:flutter/foundation.dart';
++
++import '../../common/path.dart';
++import '../../common/print.dart';
++import '../../models/common.dart';
++import 'measure_config_file.dart';
++import 'measure_process.dart';
++
++/// The Xray child on a desktop: a process, not a library.
++///
++/// On Android the child runs inside this app's process and the service hands it the tunnel's
++/// descriptor. A desktop has no such handover — the tunnel belongs to the helper's TUN and to
++/// the engine that reads it — so the same role is played by a separate process: Xray listens
++/// on a loopback socks inlet with the node the owner picked, and the engine sends the whole
++/// tunnel into that inlet. The transport work is the child's, the TUN, DNS and rules stay the
++/// engine's, which is how a desktop can carry both cores at once.
++///
++/// The port is process state, not a setting: it lives as long as the child does, and the
++/// bridge config is built from it.
++class DesktopXrayChild {
++  DesktopXrayChild._();
++
++  static Process? _process;
++  static int? _port;
++  static final _readyPort = ValueNotifier<int?>(null);
++
++  /// Changes only when the inlet is ready, replaced, stopped, or its process exits.
++  static ValueListenable<int?> get readyPort => _readyPort;
++  static int? _apiPort;
++  static String _document = '';
++  static num _lastUp = 0;
++  static num _lastDown = 0;
++  static bool _hasBaseline = false;
++  static final _sampleClock = Stopwatch();
++
++  /// The loopback port the child listens on, null while it is not running.
++  static int? get port => _port;
++
++  /// The port the child's Stats API listens on, null while it is not running.
++  static int? get apiPort => _apiPort;
++
++  static bool get running => _process != null && _port != null;
++
++  /// The document the child was started with, so a restart can be skipped when nothing changed.
++  static String get document => _document;
++
++  /// One measurement sweep, run by the core itself.
++  ///
++  /// The sweep is the phone's: the same Go code that answers `XrayMeasure` inside libxray is
++  /// built into this binary as the `measure` subcommand, so a desktop row and a phone row are
++  /// produced by one implementation — the core dials each outbound with its own tag and says
++  /// how long the request took. Nothing listens on loopback, and the tunnel's own instance is
++  /// untouched, which is what lets a sweep run while the portal is up.
++  ///
++  /// Returns the rows as the core wrote them, or an error message.
++  static Future<({bool ok, String message, String rows})> measure({
++    required String config,
++    required List<String> tags,
++    required String url,
++    int timeoutMs = 8000,
++    Duration processDeadline = const Duration(seconds: 12),
++  }) async {
++    final binary = await _binaryPath();
++    if (binary == null) {
++      return (ok: false, message: 'the xray binary is missing', rows: '');
++    }
++    try {
++      // Each concurrent batch owns a separate file until its process has exited.
++      return await withTemporaryMeasureConfig(config, (path) async {
++        final result = await runMeasureProcess(
++          binary.path,
++          ['measure', path, url, '$timeoutMs', jsonEncode(tags)],
++          workingDirectory: binary.parent.path,
++          environment: _assetEnvironment(binary),
++          deadline: processDeadline,
++        );
++        final out = result.stdout.trim();
++        if (result.timedOut) {
++          return (ok: false, message: 'measure process timed out', rows: '');
++        }
++        // The core may print its banner before the JSON rows.
++        final jsonStart = out.indexOf('{');
++        if (result.exitCode != 0 || jsonStart < 0) {
++          return (
++            ok: false,
++            message: 'measure exited with ${result.exitCode}',
++            rows: '',
++          );
++        }
++        return (ok: true, message: '', rows: out.substring(jsonStart));
++      });
++    } on MeasureCleanupException {
++      return (
++        ok: false,
++        message: 'measurement config could not be moved to Trash',
++        rows: '',
++      );
++    } catch (_) {
++      return (
++        ok: false,
++        message: 'measurement process or config write failed',
++        rows: '',
++      );
++    }
++  }
++
++  /// Starts the child on [document], a full Xray config for every node of the subscription.
++  ///
++  /// The config is the engine-format document with one thing added: a socks inbound on a free
++  /// loopback port. Everything else — every node, the selected one, the observatory — is what
++  /// the Android child runs, so both platforms carry the same document.
++  static Future<bool> start(String document) async {
++    if (running && document == _document) return true;
++    await stop();
++    final binary = await _binaryPath();
++    if (binary == null) {
++      commonPrint.log('desktop child: the xray binary is missing');
++      return false;
++    }
++    final freePort = await _freePort();
++    final apiPort = await _freePort();
++    final config = _withSocksInbound(document, freePort, apiPort);
++    if (config == null) {
++      commonPrint.log('desktop child: the document is not a JSON object');
++      return false;
++    }
++    final file = File('${await appPath.homeDirPath}/xray-desktop.json');
++    await file.writeAsString(
++      const JsonEncoder.withIndent('  ').convert(config),
++    );
++    final process = await Process.start(
++      binary.path,
++      ['-c', file.path],
++      workingDirectory: binary.parent.path,
++      environment: _assetEnvironment(binary),
++    );
++    _process = process;
++    _port = freePort;
++    _apiPort = apiPort;
++    _document = document;
++    _lastUp = 0;
++    _lastDown = 0;
++    _hasBaseline = false;
++    // The child's own lines go to the app log: a node that cannot be reached is the child's
++    // answer, and it is the only place the reason exists.
++    process.stdout
++        .transform(utf8.decoder)
++        .transform(const LineSplitter())
++        .listen((line) => commonPrint.log('xray: $line'));
++    process.stderr
++        .transform(utf8.decoder)
++        .transform(const LineSplitter())
++        .listen((line) => commonPrint.log('xray: $line'));
++    final opened = await _waitForPort(freePort);
++    if (!opened) {
++      commonPrint.log('desktop child: the inlet did not open on $freePort');
++      await stop();
++      return false;
++    }
++    if (!identical(_process, process)) return false;
++    _readyPort.value = freePort;
++    unawaited(
++      process.exitCode.then((code) {
++        if (!identical(_process, process)) return;
++        _process = null;
++        _port = null;
++        _apiPort = null;
++        _document = '';
++        _readyPort.value = null;
++        commonPrint.log('desktop child: exited with code $code');
++      }),
++    );
++    commonPrint.log('desktop child: listening on 127.0.0.1:$freePort');
++    return true;
++  }
++
++  static Future<void> stop() async {
++    final process = _process;
++    _process = null;
++    _port = null;
++    _apiPort = null;
++    _document = '';
++    _readyPort.value = null;
++    if (process == null) return;
++    process.kill();
++    try {
++      await process.exitCode.timeout(const Duration(seconds: 2));
++    } on TimeoutException {
++      process.kill(ProcessSignal.sigkill);
++    }
++  }
++
++  /// Reads the child's current throughput since the last read.
++  ///
++  /// The child counts the tunnel's bytes into a stats counter; the difference since the
++  /// previous read is the per-second speed the tray and dashboard show. Returns null when the
++  /// child is not running or the Stats API is unreachable.
++  static Future<Traffic?> readTraffic() async {
++    final apiPort = _apiPort;
++    if (apiPort == null) return null;
++    final binary = await _binaryPath();
++    if (binary == null) return null;
++    final uplink = await _queryStat(binary, apiPort, 'uplink');
++    final downlink = await _queryStat(binary, apiPort, 'downlink');
++    if (apiPort != _apiPort || uplink == null || downlink == null) return null;
++    if (!_hasBaseline) {
++      _lastUp = uplink;
++      _lastDown = downlink;
++      _hasBaseline = true;
++      _sampleClock
++        ..reset()
++        ..start();
++      return const Traffic();
++    }
++    final seconds = _sampleClock.elapsedMicroseconds / 1000000.0;
++    _sampleClock
++      ..reset()
++      ..start();
++    final up = uplink - _lastUp;
++    final down = downlink - _lastDown;
++    _lastUp = uplink;
++    _lastDown = downlink;
++    return Traffic(
++      up: up > 0 && seconds > 0 ? (up / seconds).round() : 0,
++      down: down > 0 && seconds > 0 ? (down / seconds).round() : 0,
++    );
++  }
++
++  /// The child's total bytes since it started.
++  static Traffic totalTraffic() => Traffic(up: _lastUp, down: _lastDown);
++
++  static Future<num?> _queryStat(
++    File binary,
++    int port,
++    String direction,
++  ) async {
++    try {
++      final result = await Process.run(binary.path, [
++        'api',
++        'stats',
++        '--server=127.0.0.1:$port',
++        '-name',
++        'inbound>>>portal-inlet>>>traffic>>>$direction',
++      ], workingDirectory: binary.parent.path);
++      final out = '${result.stdout}'.trim();
++      final jsonStart = out.indexOf('{');
++      if (result.exitCode != 0 || jsonStart < 0) return null;
++      final Object? decoded;
++      try {
++        decoded = jsonDecode(out.substring(jsonStart));
++      } catch (_) {
++        return null;
++      }
++      if (decoded is! Map<String, Object?>) return null;
++      final stat = decoded['stat'];
++      if (stat is! Map<String, Object?>) return null;
++      final value = stat['value'];
++      return value is num ? value : 0;
++    } catch (_) {
++      return null;
++    }
++  }
++
++  /// The engine document for a desktop simple portal: everything into the child's inlet.
++  ///
++  /// One proxy, one group, one rule. The engine keeps the tunnel, the DNS and the routes; the
++  /// only outbound it knows is the child, so nothing of the network mode can leak into this
++  /// mode's traffic.
++  static String bridgeProfile(int inletPort, {int? mixedPort}) {
++    final buffer = StringBuffer()
++      ..writeln('mode: rule')
++      ..writeln('log-level: warning')
++      ..writeln('ipv6: false')
++      ..writeln('proxies:')
++      ..writeln('  - name: portal-xray')
++      ..writeln('    type: socks5')
++      ..writeln('    server: 127.0.0.1')
++      ..writeln('    port: $inletPort')
++      ..writeln('    udp: true')
++      ..writeln('proxy-groups:')
++      ..writeln('  - name: PORTAL')
++      ..writeln('    type: select')
++      ..writeln('    proxies:')
++      ..writeln('      - portal-xray')
++      ..writeln('rules:')
++      ..writeln('  - DOMAIN-SUFFIX,local,DIRECT')
++      ..writeln('  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve')
++      ..writeln('  - MATCH,PORTAL');
++    if (mixedPort != null && mixedPort > 0) {
++      buffer..writeln('mixed-port: $mixedPort');
++    }
++    return buffer.toString();
++  }
++
++  static Map<String, Object?>? _withSocksInbound(
++    String document,
++    int port,
++    int apiPort,
++  ) {
++    final Object? decoded;
++    try {
++      decoded = jsonDecode(document);
++    } catch (error) {
++      commonPrint.log(
++        'desktop child: cannot read the document: $compactError(error)',
++      );
++      return null;
++    }
++    if (decoded is! Map<String, Object?>) return null;
++    final inbounds = <Object?>[
++      {
++        'listen': '127.0.0.1',
++        'port': port,
++        'protocol': 'socks',
++        'settings': {'udp': true},
++        'tag': 'portal-inlet',
++      },
++    ];
++    return {
++      ...decoded,
++      'inbounds': inbounds,
++      'stats': <String, Object?>{},
++      'api': <String, Object?>{
++        'tag': 'api',
++        'listen': '127.0.0.1:$apiPort',
++        'services': <Object?>['StatsService'],
++      },
++      'policy': <String, Object?>{
++        'system': <String, Object?>{
++          'statsInboundUplink': true,
++          'statsInboundDownlink': true,
++          'statsOutboundUplink': true,
++          'statsOutboundDownlink': true,
++        },
++      },
++    };
++  }
++
++  /// Full panel documents reference geosite/geoip. Flutter already bundles them;
++  /// point Xray at those assets rather than stripping the panel's DNS policy.
++  static Map<String, String> _assetEnvironment(File binary) {
++    final configured = Platform.environment['XRAY_LOCATION_ASSET'];
++    final candidates = [
++      if (configured != null) configured,
++      '${binary.parent.parent.path}/Frameworks/App.framework/Resources/flutter_assets/assets/xray',
++      '${binary.parent.path}/data/flutter_assets/assets/xray',
++      '${Directory.current.path}/assets/xray',
++    ];
++    for (final path in candidates) {
++      if (File('$path/geosite.dat').existsSync())
++        return {'XRAY_LOCATION_ASSET': path};
++    }
++    return const {};
++  }
++
++  static Future<File?> _binaryPath() async {
++    final name = Platform.isWindows ? 'xray.exe' : 'xray';
++    final beside = File('${await appPath.homeDirPath}/$name');
++    if (await beside.exists()) return beside;
++    final executable = File(Platform.resolvedExecutable);
++    final bundled = File('${executable.parent.path}/$name');
++    if (await bundled.exists()) return bundled;
++    return null;
++  }
++
++  static Future<int> _freePort() async {
++    final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
++    final port = socket.port;
++    await socket.close();
++    return port;
++  }
++
++  static Future<bool> _waitForPort(int port) async {
++    for (var attempt = 0; attempt < 40; attempt++) {
++      try {
++        final socket = await Socket.connect(
++          InternetAddress.loopbackIPv4,
++          port,
++          timeout: const Duration(milliseconds: 200),
++        );
++        socket.destroy();
++        return true;
++      } catch (_) {
++        await Future<void>.delayed(const Duration(milliseconds: 100));
++      }
++    }
++    return false;
++  }
++}

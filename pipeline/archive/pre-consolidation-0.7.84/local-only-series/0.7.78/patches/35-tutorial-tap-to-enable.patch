@@ -1,0 +1,436 @@
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -107,7 +107,7 @@
+ /// from the list, so the numbering stays honest.
+ /// The version of the tour below. Bump it with the steps: `AppSettingProps.tutorialVersion`
+ /// is compared against it when the app starts.
+-const tutorialVersion = 54;
++const tutorialVersion = 55;
+ 
+ const tutorialSteps = <TutorialStep>[
+   // The switch, and only the switch. The app opens in the simple portal, so the switch is off by
+diff --git a/test/tutorial_copy_test.dart b/test/tutorial_copy_test.dart
+new file mode 100644
+--- /dev/null
++++ b/test/tutorial_copy_test.dart
+@@ -0,0 +1,34 @@
++import 'package:fl_clash/l10n/l10n.dart';
++import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
++import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++
++  test('the second displayed tour step teaches tap to activate a filter', () async {
++    expect(tutorialSteps[1].number, 3);
++    expect(tutorialSteps[1].done, TutorialEvent.chipActivated);
++
++    final phrases = <Locale, ({String tap, String hold})>{
++      const Locale('ru'): (tap: 'Нажмите', hold: 'Удерживайте'),
++      const Locale('en'): (tap: 'Tap', hold: 'Hold'),
++      const Locale('es'): (tap: 'Toca', hold: 'mantén'),
++      const Locale('fr'): (tap: 'Touchez', hold: 'maintenez'),
++      const Locale('ja'): (tap: 'タップ', hold: '長押し'),
++      const Locale('ko'): (tap: '탭', hold: '길게'),
++      const Locale('zh', 'CN'): (tap: '点击', hold: '长按'),
++    };
++    for (final entry in phrases.entries) {
++      final text = await AppLocalizations.load(entry.key);
++      expect(tutorialSteps[1].body(text), contains(entry.value.tap), reason: '${entry.key} activation');
++      expect(tutorialSteps[1].body(text), contains(entry.value.hold), reason: '${entry.key} deactivation');
++      expect(text.tutorialChipOff, contains(entry.value.tap), reason: '${entry.key} retry');
++    }
++
++    final ru = await AppLocalizations.load(const Locale('ru'));
++    expect(ru.tutorialBody4, isNot(contains('включили удержанием')));
++    expect(tutorialVersion, greaterThan(54));
++  });
++}
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1096,10 +1096,10 @@
+   "tutorialBody1": "The portal network splits traffic, sending different apps through different countries. That is dynamic split tunnelling.\n\nIf you do not need it, the app works in the “simple mode”, where almost all traffic goes through one country.\n\nSwitch the mode here.",
+   "tutorialTitle2": "The filter list",
+   "tutorialBody2": "The button on the left opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.",
+-  "tutorialTitle3": "A filter on the finger",
+-  "tutorialBody3": "Holding a finger on a tile switches that filter on and off — that is how tunnelling is set for individual services.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.",
++  "tutorialTitle3": "Tap to enable a filter",
++  "tutorialBody3": "Tap a tile to switch its filter on. Hold the tile to switch it off — that is how tunnelling is set for individual services.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.",
+   "tutorialTitle4": "Tile view",
+-  "tutorialBody4": "A double tap on the tile changes how the tiles look — the same way you can switch off a filter you switched on by holding it.",
++  "tutorialBody4": "Double-tap a tile to change how the tiles look.",
+   "tutorialTitle5": "All filters at once",
+   "tutorialBody5": "Every filter is set at once on a single screen. Close it to come back to the portal.",
+   "tutorialTitle6": "Start",
+@@ -1160,7 +1160,7 @@
+   "autoPingExplainedBody": "Please read this carefully.\n\nUnlike other apps, ours measures the real delay through the tunnel instead of giving you pretty numbers.\n\nPing is only how fast a server answers, and it says nothing about THROUGHPUT. A server can answer fast and still have a very narrow channel: the ping looks great and there is no speed.\n\nSo do not dismiss servers with a less pretty delay — try them too.",
+   "tutorialTitle8": "The number on a row",
+   "tutorialBody8": "A server's number is its real delay through the tunnel. Hold a row to measure that one only.",
+-  "tutorialChipOff": "The filter is off. Hold it again to switch it back on.",
++  "tutorialChipOff": "The filter is off. Tap the tile to switch it back on.",
+   "site": "Website",
+   "tutorialTitle9": "Tile in the shade",
+   "accessControlAllow": "Allow",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1042,8 +1042,8 @@
+   "tutorialBody1": "La red de portales reparte el tráfico y hace que distintas aplicaciones salgan por distintos países. Eso se llama túnel dividido dinámico.\n\nSi no lo necesitas, la aplicación funciona en el «modo simple», cuando casi todo el tráfico sale por un solo país.\n\nCambia el modo aquí.",
+   "tutorialTitle2": "La lista de filtros",
+   "tutorialBody2": "El botón a la izquierda de la fila de mosaicos abre la lista de filtros. Aquí puedes apagar los filtros que no necesitas quitándolos de la lista.",
+-  "tutorialTitle3": "Un filtro con el dedo",
+-  "tutorialBody3": "Manteniendo el dedo sobre un mosaico se enciende y se apaga ese filtro: así se ajusta el túnel para servicios concretos.\n\nPor ejemplo, puedes dejar el túnel SOLO para Telegram, YouTube e Instagram.",
++  "tutorialTitle3": "Toca para activar un filtro",
++  "tutorialBody3": "Toca un mosaico para encender el filtro; mantén pulsado el mosaico para apagarlo. Así ajustas el túnel para servicios concretos.\n\nPor ejemplo, puedes dejar el túnel SOLO para Telegram, YouTube e Instagram.",
+   "tutorialTitle4": "Aspecto de los mosaicos",
+   "tutorialBody4": "Un doble toque en un mosaico cambia el aspecto de los mosaicos.",
+   "tutorialTitle5": "Todos los filtros a la vez",
+@@ -1092,7 +1092,7 @@
+   "autoPingExplainedBody": "Léelo con atención.\n\nA diferencia de otras aplicaciones, la nuestra mide la latencia real a través del túnel, no solo te da cifras bonitas.\n\nEl ping es solo la velocidad de respuesta del servidor y no refleja el ANCHO DE BANDA. Un servidor puede responder rápido y tener un canal muy estrecho: el ping se ve bien y no hay velocidad.\n\nAsí que no descartes los servidores con una latencia menos bonita: pruébalos también.",
+   "tutorialTitle8": "Mosaico en la cortina",
+   "tutorialBody8": "El mosaico inicia el portal desde cualquier pantalla: abre la cortina, toca el lápiz, desplázate hasta tus aplicaciones y añade «Portal».",
+-  "tutorialChipOff": "El filtro está apagado. Mantén pulsado otra vez para encenderlo.",
++  "tutorialChipOff": "El filtro está apagado. Toca el mosaico para encenderlo.",
+   "accessControlAllow": "Allow",
+   "accessControlDeny": "Deny",
+   "startVpnNetwork": "VPN se inicia con túneles separados",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1042,8 +1042,8 @@
+   "tutorialBody1": "Le réseau des portails répartit le trafic et fait sortir chaque application par un pays différent. C'est le tunnel divisé dynamique.\n\nSi vous n'en avez pas besoin, l'application fonctionne en « mode simple », où presque tout le trafic passe par un seul pays.\n\nChangez de mode ici.",
+   "tutorialTitle2": "La liste des filtres",
+   "tutorialBody2": "Le bouton à gauche de la rangée de tuiles ouvre la liste des filtres. Vous pouvez y désactiver les filtres inutiles en les retirant de la liste.",
+-  "tutorialTitle3": "Un filtre au doigt",
+-  "tutorialBody3": "Un appui long sur une tuile active ou désactive ce filtre : c'est ainsi que le tunnel se règle service par service.\n\nPar exemple, on peut garder le tunnel UNIQUEMENT pour Telegram, YouTube et Instagram.",
++  "tutorialTitle3": "Touchez pour activer un filtre",
++  "tutorialBody3": "Touchez une tuile pour activer le filtre ; maintenez-la pour le désactiver. Vous réglez ainsi le tunnel service par service.\n\nPar exemple, on peut garder le tunnel UNIQUEMENT pour Telegram, YouTube et Instagram.",
+   "tutorialTitle4": "Aspect des tuiles",
+   "tutorialBody4": "Un double appui sur une tuile change l'aspect des tuiles.",
+   "tutorialTitle5": "Tous les filtres d'un coup",
+@@ -1092,7 +1092,7 @@
+   "autoPingExplainedBody": "Lisez ceci attentivement.\n\nContrairement à d'autres applications, la nôtre mesure la latence réelle à travers le tunnel, au lieu de vous donner de jolis chiffres.\n\nLe ping n'est que la vitesse de réponse d'un serveur et ne dit rien du DÉBIT. Un serveur peut répondre vite avec un canal très étroit : le ping est beau et la vitesse absente.\n\nN'écartez donc pas les serveurs dont la latence est moins belle — essayez-les aussi.",
+   "tutorialTitle8": "Tuile dans le volet",
+   "tutorialBody8": "La tuile lance le portail depuis n'importe quel écran : ouvrez le volet, touchez le crayon, faites défiler jusqu'à vos applications et ajoutez « Portal ».",
+-  "tutorialChipOff": "Le filtre est désactivé. Maintenez à nouveau pour le rallumer.",
++  "tutorialChipOff": "Le filtre est désactivé. Touchez la tuile pour le réactiver.",
+   "accessControlAllow": "Allow",
+   "accessControlDeny": "Deny",
+   "startVpnNetwork": "VPN démarre avec des tunnels séparés",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1042,8 +1042,8 @@
+   "tutorialBody1": "ポータルネットワークは通信を分割し、アプリごとに別の国を通します。これを動的スプリットトンネリングと呼びます。\n\n必要なければ「シンプルモード」で使えます。ほぼすべての通信が 1 つの国を通ります。\n\nここでモードを切り替えます。",
+   "tutorialTitle2": "フィルター一覧",
+   "tutorialBody2": "タイル行の左にあるボタンでフィルター一覧が開きます。不要なフィルターはここで一覧から外してオフにできます。",
+-  "tutorialTitle3": "タイルを長押し",
+-  "tutorialBody3": "タイルを長押しするとそのフィルターのオン／オフが切り替わり、サービスごとにトンネルを設定できます。\n\nたとえば Telegram・YouTube・Instagram だけをトンネルに通せます。",
++  "tutorialTitle3": "タップしてフィルターをオンにする",
++  "tutorialBody3": "タイルをタップするとフィルターがオンになります。長押しするとオフになります。サービスごとにトンネルを設定できます。\n\nたとえば Telegram・YouTube・Instagram だけをトンネルに通せます。",
+   "tutorialTitle4": "タイルの表示",
+   "tutorialBody4": "タイルをダブルタップすると見た目が切り替わります。",
+   "tutorialTitle5": "フィルターをまとめて設定",
+@@ -1092,7 +1092,7 @@
+   "autoPingExplainedBody": "よくお読みください。\n\n他のアプリと違い、当アプリはトンネルを通した実際の遅延を測ります。見栄えの良い数字を作るのではありません。\n\nPing はサーバーの応答速度にすぎず、スループットを示すものではありません。応答が速くても回線が極端に細いサーバーはあります。Ping は良くても速度が出ません。\n\n遅延の数字が良くないサーバーも、ぜひ試してみてください。",
+   "tutorialTitle8": "通知シェードのタイル",
+   "tutorialBody8": "タイルを使えばどの画面からでも起動できます。シェードを開き、鉛筆を押し、自分のアプリまでスクロールして「Portal」を追加します。",
+-  "tutorialChipOff": "フィルターはオフです。もう一度長押しするとオンになります。",
++  "tutorialChipOff": "フィルターはオフです。タイルをタップしてオンにしてください。",
+   "accessControlAllow": "Allow",
+   "accessControlDeny": "Deny",
+   "startVpnNetwork": "VPN は分割トンネルで起動します",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1042,8 +1042,8 @@
+   "tutorialBody1": "포털 네트워크는 트래픽을 나누어 앱마다 다른 국가를 거치게 합니다. 이를 동적 분할 터널링이라고 합니다.\n\n필요 없다면 '간단 모드'로 사용할 수 있으며, 거의 모든 트래픽이 한 국가를 거칩니다.\n\n여기에서 모드를 전환하세요.",
+   "tutorialTitle2": "필터 목록",
+   "tutorialBody2": "타일 줄 왼쪽의 버튼으로 필터 목록이 열립니다. 필요 없는 필터는 여기에서 목록에서 빼서 끌 수 있습니다.",
+-  "tutorialTitle3": "타일 길게 누르기",
+-  "tutorialBody3": "타일을 길게 누르면 해당 필터가 켜지고 꺼집니다. 이렇게 서비스별로 터널을 설정합니다.\n\n예를 들어 Telegram, YouTube, Instagram에만 터널을 켤 수 있습니다.",
++  "tutorialTitle3": "탭하여 필터 켜기",
++  "tutorialBody3": "타일을 탭하면 필터가 켜집니다. 길게 누르면 꺼집니다. 이렇게 서비스별로 터널을 설정합니다.\n\n예를 들어 Telegram, YouTube, Instagram에만 터널을 켤 수 있습니다.",
+   "tutorialTitle4": "타일 보기",
+   "tutorialBody4": "타일을 두 번 탭하면 타일 모양이 바뀝니다.",
+   "tutorialTitle5": "모든 필터 한 번에",
+@@ -1092,7 +1092,7 @@
+   "autoPingExplainedBody": "주의 깊게 읽어 주세요.\n\n다른 앱과 달리 저희 앱은 터널을 통한 실제 지연을 측정합니다. 보기 좋은 숫자를 만들어 내지 않습니다.\n\n핑은 서버의 응답 속도일 뿐이며 처리량을 의미하지 않습니다. 응답은 빠르지만 대역폭이 매우 좁은 서버도 있습니다. 핑은 좋아도 속도가 나지 않습니다.\n\n지연 숫자가 좋지 않은 서버도 포기하지 말고 시험해 보세요.",
+   "tutorialTitle8": "알림창 타일",
+   "tutorialBody8": "타일로 어느 화면에서든 포털을 시작할 수 있습니다. 알림창을 열고 연필을 누른 뒤 내 앱까지 스크롤하여 'Portal'을 추가하세요.",
+-  "tutorialChipOff": "필터가 꺼졌습니다. 다시 길게 누르면 켜집니다.",
++  "tutorialChipOff": "필터가 꺼졌습니다. 타일을 탭하여 켜세요.",
+   "accessControlAllow": "Allow",
+   "accessControlDeny": "Deny",
+   "startVpnNetwork": "VPN이 분할 터널로 시작됩니다",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1124,10 +1124,10 @@
+   "tutorialBody1": "Сеть порталов позволяет делить трафик, подключая разные приложения через разные страны. Это называется динамическое сплит-туннелирование.\n\nЕсли вам оно не нужно, приложением можно пользоваться в «простом режиме», когда почти весь трафик заворачивается через одну страну.\n\nПереключите режим здесь.",
+   "tutorialTitle2": "Список фильтров",
+   "tutorialBody2": "Кнопка слева открывает список фильтров. Здесь фильтр можно свернуть или развернуть, отправить в директ и сменить ему страну — приложение само раскроет список и вернётся назад.",
+-  "tutorialTitle3": "Фильтр на палец",
+-  "tutorialBody3": "Удержанием пальца на плитке фильтр включается и выключается — так туннелирование настраивается для отдельных сервисов.\n\nНапример, можно включить туннель ТОЛЬКО для Телеграма, Ютуба и Инстаграма.",
++  "tutorialTitle3": "Нажмите, чтобы включить фильтр",
++  "tutorialBody3": "Нажмите на плитку, чтобы включить фильтр. Удерживайте её, чтобы выключить — так туннелирование настраивается для отдельных сервисов.\n\nНапример, можно включить туннель ТОЛЬКО для Телеграма, Ютуба и Инстаграма.",
+   "tutorialTitle4": "Вид плиток",
+-  "tutorialBody4": "Двойным тапом на плитку переключается внешний вид плиток — так же можно выключить фильтр, который включили удержанием.",
++  "tutorialBody4": "Двойным тапом на плитку переключается внешний вид плиток.",
+   "tutorialTitle5": "Все фильтры сразу",
+   "tutorialBody5": "Все фильтры настраиваются сразу на одном экране. Закройте его, чтобы вернуться к порталу.",
+   "tutorialTitle6": "Запуск",
+@@ -1188,7 +1188,7 @@
+   "autoPingExplainedBody": "Прочтите это внимательно.\n\nВ отличие от других приложений, наше замеряет реальную задержку через тоннель, а не просто даёт вам красивые цифры.\n\nДело в том, что пинг (задержка) — это просто скорость отклика сервера, не отражающая ПРОПУСКНУЮ СПОСОБНОСТЬ. Сервер может откликаться быстро, но иметь неприлично узкий канал с низкой пропускной способностью: пинг красивый, а скорости нет.\n\nПоэтому не стоит брезговать серверами, у которых не самая красивая задержка, — пробуйте и их.",
+   "tutorialTitle8": "Задержка на строке",
+   "tutorialBody8": "Цифра у сервера — это реальная задержка через тоннель. Держите палец на строке, чтобы замерить только её.",
+-  "tutorialChipOff": "Фильтр выключен. Зажмите ещё раз, чтобы включить.",
++  "tutorialChipOff": "Фильтр выключен. Нажмите на плитку, чтобы включить.",
+   "site": "Сайт",
+   "tutorialTitle9": "Плитка в шторке",
+   "accessControlAllow": "Разрешить",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1096,8 +1096,8 @@
+   "tutorialBody1": "门户网络可以拆分流量，让不同应用走不同国家。这就是动态分流（split tunnelling）。\n\n如果不需要，可以使用「简单模式」：几乎所有流量都经由一个国家。\n\n在此切换模式。",
+   "tutorialTitle2": "筛选器列表",
+   "tutorialBody2": "磁贴行左侧的按钮打开筛选器列表。在这里可以关闭不需要的筛选器，把它们从列表中移除。",
+-  "tutorialTitle3": "长按磁贴",
+-  "tutorialBody3": "长按磁贴可以开启或关闭该筛选器——这样就能只为某些服务设置隧道。\n\n例如，只让 Telegram、YouTube 和 Instagram 走隧道。",
++  "tutorialTitle3": "点击开启筛选器",
++  "tutorialBody3": "点击磁贴可开启筛选器；长按可将其关闭。这样就能只为某些服务设置隧道。\n\n例如，只让 Telegram、YouTube 和 Instagram 走隧道。",
+   "tutorialTitle4": "磁贴样式",
+   "tutorialBody4": "双击磁贴可以切换磁贴的外观。",
+   "tutorialTitle5": "一次设置全部筛选器",
+@@ -1160,7 +1160,7 @@
+   "autoPingExplainedBody": "请仔细阅读。\n\n与其他应用不同，我们通过隧道测量真实延迟，而不是只给你好看的数字。\n\nPing 只是服务器的响应速度，并不代表吞吐量。服务器可能响应很快，但通道非常窄：延迟好看，速度却没有。\n\n所以不要因为某些服务器延迟不好看就放弃它们——也试试它们。",
+   "tutorialTitle8": "通知栏磁贴",
+   "tutorialBody8": "磁贴可以从任何界面启动门户：打开通知栏，点铅笔，滚动到自己的应用，添加「Portal」。",
+-  "tutorialChipOff": "筛选器已关闭。再次长按即可开启。",
++  "tutorialChipOff": "筛选器已关闭。点击磁贴即可开启。",
+   "accessControlAllow": "Allow",
+   "accessControlDeny": "Deny",
+   "startVpnNetwork": "VPN 正在以分离隧道模式启动",
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -2153,10 +2153,10 @@
+       "Turn off the filters you do not need.",
+     ),
+     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
+-      "Holding a finger on a tile switches that filter on and off — that is how tunnelling is set for individual services.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.",
++      "Tap a tile to switch its filter on. Hold the tile to switch it off — that is how tunnelling is set for individual services.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.",
+     ),
+     "tutorialBody4": MessageLookupByLibrary.simpleMessage(
+-      "A double tap on the tile changes how the tiles look — the same way you can switch off a filter you switched on by holding it.",
++      "Double-tap a tile to change how the tiles look.",
+     ),
+     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
+       "Every filter is set at once on a single screen. Close it to come back to the portal.",
+@@ -2174,7 +2174,7 @@
+       "The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.",
+     ),
+     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
+-      "The filter is off. Hold it again to switch it back on.",
++      "The filter is off. Tap the tile to switch it back on.",
+     ),
+     "tutorialChipOn": MessageLookupByLibrary.simpleMessage(
+       "The filter is on. Hold it to switch it off.",
+@@ -2190,7 +2190,7 @@
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Portal network"),
+     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("The filter list"),
+     "tutorialTitle3": MessageLookupByLibrary.simpleMessage(
+-      "A filter on the finger",
++      "Tap to enable a filter",
+     ),
+     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("Tile view"),
+     "tutorialTitle5": MessageLookupByLibrary.simpleMessage(
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -2162,7 +2162,7 @@
+       "Apaga los filtros que no necesitas.",
+     ),
+     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
+-      "Manteniendo el dedo sobre un mosaico se enciende y se apaga ese filtro: así se ajusta el túnel para servicios concretos.\n\nPor ejemplo, puedes dejar el túnel SOLO para Telegram, YouTube e Instagram.",
++      "Toca un mosaico para encender el filtro; mantén pulsado el mosaico para apagarlo. Así ajustas el túnel para servicios concretos.\n\nPor ejemplo, puedes dejar el túnel SOLO para Telegram, YouTube e Instagram.",
+     ),
+     "tutorialBody4": MessageLookupByLibrary.simpleMessage(
+       "Un doble toque en un mosaico cambia el aspecto de los mosaicos.",
+@@ -2180,7 +2180,7 @@
+       "El mosaico inicia el portal desde cualquier pantalla: abre la cortina, toca el lápiz, desplázate hasta tus aplicaciones y añade «Portal».",
+     ),
+     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
+-      "El filtro está apagado. Mantén pulsado otra vez para encenderlo.",
++      "El filtro está apagado. Toca el mosaico para encenderlo.",
+     ),
+     "tutorialChipOn": MessageLookupByLibrary.simpleMessage(
+       "The filter is on. Hold it to switch it off.",
+@@ -2198,7 +2198,7 @@
+       "La lista de filtros",
+     ),
+     "tutorialTitle3": MessageLookupByLibrary.simpleMessage(
+-      "Un filtro con el dedo",
++      "Toca para activar un filtro",
+     ),
+     "tutorialTitle4": MessageLookupByLibrary.simpleMessage(
+       "Aspecto de los mosaicos",
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -2164,7 +2164,7 @@
+       "Désactivez les filtres dont vous n\'avez pas besoin.",
+     ),
+     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
+-      "Un appui long sur une tuile active ou désactive ce filtre : c\'est ainsi que le tunnel se règle service par service.\n\nPar exemple, on peut garder le tunnel UNIQUEMENT pour Telegram, YouTube et Instagram.",
++      "Touchez une tuile pour activer le filtre ; maintenez-la pour le désactiver. Vous réglez ainsi le tunnel service par service.\n\nPar exemple, on peut garder le tunnel UNIQUEMENT pour Telegram, YouTube et Instagram."
+     ),
+     "tutorialBody4": MessageLookupByLibrary.simpleMessage(
+       "Un double appui sur une tuile change l\'aspect des tuiles.",
+@@ -2182,7 +2182,7 @@
+       "La tuile lance le portail depuis n\'importe quel écran : ouvrez le volet, touchez le crayon, faites défiler jusqu\'à vos applications et ajoutez « Portal ».",
+     ),
+     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
+-      "Le filtre est désactivé. Maintenez à nouveau pour le rallumer.",
++      "Le filtre est désactivé. Touchez la tuile pour le réactiver.",
+     ),
+     "tutorialChipOn": MessageLookupByLibrary.simpleMessage(
+       "The filter is on. Hold it to switch it off.",
+@@ -2202,7 +2202,7 @@
+       "La liste des filtres",
+     ),
+     "tutorialTitle3": MessageLookupByLibrary.simpleMessage(
+-      "Un filtre au doigt",
++      "Touchez pour activer un filtre",
+     ),
+     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("Aspect des tuiles"),
+     "tutorialTitle5": MessageLookupByLibrary.simpleMessage(
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -1735,7 +1735,7 @@
+       "不要なフィルターをオフにしましょう。",
+     ),
+     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
+-      "タイルを長押しするとそのフィルターのオン／オフが切り替わり、サービスごとにトンネルを設定できます。\n\nたとえば Telegram・YouTube・Instagram だけをトンネルに通せます。",
++      "タイルをタップするとフィルターがオンになります。長押しするとオフになります。サービスごとにトンネルを設定できます。\n\nたとえば Telegram・YouTube・Instagram だけをトンネルに通せます。",
+     ),
+     "tutorialBody4": MessageLookupByLibrary.simpleMessage(
+       "タイルをダブルタップすると見た目が切り替わります。",
+@@ -1751,7 +1751,7 @@
+       "タイルを使えばどの画面からでも起動できます。シェードを開き、鉛筆を押し、自分のアプリまでスクロールして「Portal」を追加します。",
+     ),
+     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
+-      "フィルターはオフです。もう一度長押しするとオンになります。",
++      "フィルターはオフです。タイルをタップしてオンにしてください。",
+     ),
+     "tutorialChipOn": MessageLookupByLibrary.simpleMessage(
+       "The filter is on. Hold it to switch it off.",
+@@ -1766,7 +1766,7 @@
+     "tutorialStepOf": m107,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("ポータルネットワーク"),
+     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("フィルター一覧"),
+-    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("タイルを長押し"),
++    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("タップしてフィルターをオンにする"),
+     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("タイルの表示"),
+     "tutorialTitle5": MessageLookupByLibrary.simpleMessage("フィルターをまとめて設定"),
+     "tutorialTitle6": MessageLookupByLibrary.simpleMessage("起動"),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -1702,7 +1702,7 @@
+     ),
+     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage("필요 없는 필터를 끄세요."),
+     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
+-      "타일을 길게 누르면 해당 필터가 켜지고 꺼집니다. 이렇게 서비스별로 터널을 설정합니다.\n\n예를 들어 Telegram, YouTube, Instagram에만 터널을 켤 수 있습니다.",
++      "타일을 탭하면 필터가 켜집니다. 길게 누르면 꺼집니다. 이렇게 서비스별로 터널을 설정합니다.\n\n예를 들어 Telegram, YouTube, Instagram에만 터널을 켤 수 있습니다.",
+     ),
+     "tutorialBody4": MessageLookupByLibrary.simpleMessage(
+       "타일을 두 번 탭하면 타일 모양이 바뀝니다.",
+@@ -1718,7 +1718,7 @@
+       "타일로 어느 화면에서든 포털을 시작할 수 있습니다. 알림창을 열고 연필을 누른 뒤 내 앱까지 스크롤하여 \'Portal\'을 추가하세요.",
+     ),
+     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
+-      "필터가 꺼졌습니다. 다시 길게 누르면 켜집니다.",
++      "필터가 꺼졌습니다. 타일을 탭하여 켜세요.",
+     ),
+     "tutorialChipOn": MessageLookupByLibrary.simpleMessage(
+       "The filter is on. Hold it to switch it off.",
+@@ -1733,7 +1733,7 @@
+     "tutorialStepOf": m107,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("포털 네트워크"),
+     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("필터 목록"),
+-    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("타일 길게 누르기"),
++    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("탭하여 필터 켜기"),
+     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("타일 보기"),
+     "tutorialTitle5": MessageLookupByLibrary.simpleMessage("모든 필터 한 번에"),
+     "tutorialTitle6": MessageLookupByLibrary.simpleMessage("시작"),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -2249,10 +2249,10 @@
+       "Отключите ненужные фильтры.",
+     ),
+     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
+-      "Удержанием пальца на плитке фильтр включается и выключается — так туннелирование настраивается для отдельных сервисов.\n\nНапример, можно включить туннель ТОЛЬКО для Телеграма, Ютуба и Инстаграма.",
++      "Нажмите на плитку, чтобы включить фильтр. Удерживайте её, чтобы выключить — так туннелирование настраивается для отдельных сервисов.\n\nНапример, можно включить туннель ТОЛЬКО для Телеграма, Ютуба и Инстаграма.",
+     ),
+     "tutorialBody4": MessageLookupByLibrary.simpleMessage(
+-      "Двойным тапом на плитку переключается внешний вид плиток — так же можно выключить фильтр, который включили удержанием.",
++      "Двойным тапом на плитку переключается внешний вид плиток.",
+     ),
+     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
+       "Все фильтры настраиваются сразу на одном экране. Закройте его, чтобы вернуться к порталу.",
+@@ -2270,7 +2270,7 @@
+       "Плитка запускает портал из любого экрана: откройте шторку, нажмите карандаш, пролистайте до пользовательских приложений и добавьте «Портал».",
+     ),
+     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
+-      "Фильтр выключен. Зажмите ещё раз, чтобы включить.",
++      "Фильтр выключен. Нажмите на плитку, чтобы включить.",
+     ),
+     "tutorialChipOn": MessageLookupByLibrary.simpleMessage(
+       "Фильтр включён. Удержите, чтобы выключить.",
+@@ -2285,7 +2285,7 @@
+     "tutorialStepOf": m107,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Сеть порталов"),
+     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("Список фильтров"),
+-    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("Фильтр на палец"),
++    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("Нажмите, чтобы включить фильтр"),
+     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("Вид плиток"),
+     "tutorialTitle5": MessageLookupByLibrary.simpleMessage("Все фильтры сразу"),
+     "tutorialTitle6": MessageLookupByLibrary.simpleMessage("Запуск"),
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -1681,7 +1681,7 @@
+     ),
+     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage("关闭不需要的筛选器。"),
+     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
+-      "长按磁贴可以开启或关闭该筛选器——这样就能只为某些服务设置隧道。\n\n例如，只让 Telegram、YouTube 和 Instagram 走隧道。",
++      "点击磁贴可开启筛选器；长按可将其关闭。这样就能只为某些服务设置隧道。\n\n例如，只让 Telegram、YouTube 和 Instagram 走隧道。",
+     ),
+     "tutorialBody4": MessageLookupByLibrary.simpleMessage("双击磁贴可以切换磁贴的外观。"),
+     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
+@@ -1694,7 +1694,7 @@
+     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
+       "磁贴可以从任何界面启动门户：打开通知栏，点铅笔，滚动到自己的应用，添加「Portal」。",
+     ),
+-    "tutorialChipOff": MessageLookupByLibrary.simpleMessage("筛选器已关闭。再次长按即可开启。"),
++    "tutorialChipOff": MessageLookupByLibrary.simpleMessage("筛选器已关闭。点击磁贴即可开启。"),
+     "tutorialChipOn": MessageLookupByLibrary.simpleMessage(
+       "The filter is on. Hold it to switch it off.",
+     ),
+@@ -1708,7 +1708,7 @@
+     "tutorialStepOf": m107,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("门户网络"),
+     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("筛选器列表"),
+-    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("长按磁贴"),
++    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("点击开启筛选器"),
+     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("磁贴样式"),
+     "tutorialTitle5": MessageLookupByLibrary.simpleMessage("一次设置全部筛选器"),
+     "tutorialTitle6": MessageLookupByLibrary.simpleMessage("启动"),

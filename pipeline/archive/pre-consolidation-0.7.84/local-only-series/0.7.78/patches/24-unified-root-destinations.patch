@@ -1,0 +1,121 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index aa3048c5..969de4ff 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -5,6 +5,7 @@ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/views/proxies/proxies.dart';
++import 'package:fl_clash/views/navigation.dart';
+ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+ import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+@@ -1104,9 +1105,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+             GestureDetector(
+               // The whole row still answers with the dashboard: the switch and the name each
+               // have their own tap, and the padding between them should not be dead.
+-              onTap: () => Navigator.of(
+-                context,
+-              ).push(MaterialPageRoute(builder: (_) => const ProxiesView())),
++              onTap: () => openRootDestination(context, ref, PageLabel.proxies, (_) => const ProxiesView()),
+ 
+               child: Row(
+                 mainAxisSize: MainAxisSize.min,
+@@ -1174,12 +1173,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+                       // way it does for the filter list.
+                       tutorialScreenPushed();
+                       unawaited(
+-                        Navigator.of(context)
+-                            .push(
+-                              MaterialPageRoute(
+-                                builder: (_) => const ProxiesView(),
+-                              ),
+-                            )
++                        openRootDestination(context, ref, PageLabel.proxies, (_) => const ProxiesView())
+                             .whenComplete(tutorialScreenPopped),
+                       );
+                     },
+@@ -2634,8 +2628,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+             HapticFeedback.mediumImpact();
+             tutorialScreenPushed();
+             unawaited(
+-              Navigator.of(context)
+-                  .push(MaterialPageRoute(builder: (_) => const ProxiesView()))
++              openRootDestination(context, ref, PageLabel.proxies, (_) => const ProxiesView())
+                   .whenComplete(tutorialScreenPopped),
+             );
+           },
+diff --git a/lib/views/navigation.dart b/lib/views/navigation.dart
+index 9d9597ab..412d2271 100644
+--- a/lib/views/navigation.dart
++++ b/lib/views/navigation.dart
+@@ -1,3 +1,4 @@
++import 'dart:async';
+ import 'package:fl_clash/common/app_ports.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+@@ -5,11 +6,10 @@ import 'package:fl_clash/ui/icons/app_glyphs.dart';
+ import 'package:fl_clash/views/views.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+-import 'package:fl_clash/common/system.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ 
+ /// Reuse an existing desktop destination; retain the phone's route/back stack.
+-void openRootDestination(
++Future<void> openRootDestination(
+   BuildContext context,
+   WidgetRef ref,
+   PageLabel label,
+@@ -19,11 +19,18 @@ void openRootDestination(
+       .read(navigationStateProvider)
+       .navigationItems
+       .any((item) => item.label == label);
+-  if (system.isDesktop && root) {
++  if (root) {
++    final done = Completer<void>();
++    late final ProviderSubscription<PageLabel> subscription;
++    subscription = ref.listenManual(currentPageLabelProvider, (_, next) {
++      if (next == label) return;
++      subscription.close();
++      if (!done.isCompleted) done.complete();
++    });
+     ref.read(currentPageLabelProvider.notifier).toPage(label);
+-  } else {
+-    Navigator.of(context).push(MaterialPageRoute(builder: builder));
++    return done.future;
+   }
++  return Navigator.of(context).push<void>(MaterialPageRoute(builder: builder));
+ }
+ 
+ class Navigation implements NavigationPort {
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 4af429a6..4b693963 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -209,6 +209,25 @@ void main() {
+     await tester.pump(const Duration(seconds: 1));
+   });
+ 
++  testWidgets('portal network label selects its existing sidebar destination', (tester) async {
++    setUp_(profiles: [_profile()], groups: [_group('Auto', ['Node 0'], now: 'Node 0')]);
++    container.read(appSettingProvider.notifier).update(
++      (s) => s.copyWith(portalPingRulesEnabled: false, portalPingXrayEnabled: false),
++    );
++    navigationPort = navigation;
++    addTearDown(() => navigationPort = null);
++    await pump(tester);
++    tester.view.physicalSize = const Size(1280, 800);
++    container.read(viewSizeProvider.notifier).value = const Size(1280, 800);
++    await tester.pump();
++    await tester.tap(find.text('Portal network'));
++    await tester.pump();
++    expect(container.read(currentPageLabelProvider), PageLabel.proxies);
++    expect(find.byType(ProxiesView), findsNothing);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(seconds: 1));
++  });
++
+   testWidgets('offers to add a profile when there is none', (tester) async {
+     setUp_();
+     await pump(tester);

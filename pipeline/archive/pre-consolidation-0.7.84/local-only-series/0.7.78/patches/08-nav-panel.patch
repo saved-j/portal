@@ -1,0 +1,81 @@
+diff --git a/lib/views/tools.dart b/lib/views/tools.dart
+index ac2921a9..ff1a5e90 100644
+--- a/lib/views/tools.dart
++++ b/lib/views/tools.dart
+@@ -31,12 +31,30 @@ class ToolsView extends ConsumerStatefulWidget {
+ }
+ 
+ class _ToolViewState extends ConsumerState<ToolsView> {
+-  Widget _buildNavigationMenuItem(NavigationItem navigationItem) {
+-    return ListItem.open(
++  Widget _buildNavigationMenuItem(
++    NavigationItem navigationItem,
++    WidgetRef ref,
++    {required bool isRootDestination}
++  ) {
++    // A destination which is currently a root tab must be selected through
++    // the shared navigation state.  Otherwise the page view and sidebar keep
++    // showing their previous tab.  Hidden destinations remain Tools children:
++    // Tools is their corresponding sidebar tab on this layout.
++    if (!isRootDestination) {
++      return ListItem.open(
++        leading: GlyphIcon(navigationItem.glyph),
++        title: Text(navigationItem.label.label),
++        widget: navigationItem.builder(context),
++        forceFull: navigationItem.modes.contains(NavigationItemMode.moreFull),
++      );
++    }
++    return ListItem(
+       leading: GlyphIcon(navigationItem.glyph),
+       title: Text(navigationItem.label.label),
+-      widget: navigationItem.builder(context),
+-      forceFull: navigationItem.modes.contains(NavigationItemMode.moreFull),
++      trailing: const GlyphIcon(AppGlyphs.chevronForward),
++      onTap: () => ref
++          .read(currentPageLabelProvider.notifier)
++          .toPage(navigationItem.label),
+     );
+   }
+ 
+@@ -83,6 +101,11 @@ class _ToolViewState extends ConsumerState<ToolsView> {
+       Consumer(
+         builder: (_, ref, _) {
+           final state = ref.watch(moreToolsSelectorStateProvider);
++          final rootDestinations = ref.watch(
++            currentNavigationItemsStateProvider.select(
++              (state) => state.value.map((item) => item.label).toSet(),
++            ),
++          );
+           final controller = ref.watch(
+             patchClashConfigProvider.select(
+               (state) => state.externalController,
+@@ -94,7 +117,11 @@ class _ToolViewState extends ConsumerState<ToolsView> {
+           return generateSection(
+             items: [
+               for (final item in state.navigationItems) ...[
+-                _buildNavigationMenuItem(item),
++                _buildNavigationMenuItem(
++                  item,
++                  ref,
++                  isRootDestination: rootDestinations.contains(item.label),
++                ),
+                 if (item.label == PageLabel.resources && controller.isNotEmpty)
+                   const _DashboardItem(),
+               ],
+@@ -328,8 +355,14 @@ class _TutorialItem extends ConsumerWidget {
+                   PageLabel.dashboard,
+                 );
+                 WidgetsBinding.instance.addPostFrameCallback((_) {
+-                  if (context.mounted) {
+-                    unawaited(showPortalTutorial(context));
++                  // The Tools page stays mounted after switching tabs.  Start
++                  // the overlay from Dashboard instead, so its targets and
++                  // the selected sidebar destination always describe the same
++                  // screen.
++                  final dashboardContext =
++                      GlobalObjectKey(PageLabel.dashboard).currentContext;
++                  if (dashboardContext != null && dashboardContext.mounted) {
++                    unawaited(showPortalTutorial(dashboardContext));
+                   }
+                 });
+               }

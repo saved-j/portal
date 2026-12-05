@@ -1,0 +1,696 @@
+diff --git a/lib/core/subscription_availability.dart b/lib/core/subscription_availability.dart
+index f0730be2..c9ef023b 100644
+--- a/lib/core/subscription_availability.dart
++++ b/lib/core/subscription_availability.dart
+@@ -29,8 +29,9 @@ class SubscriptionAvailability {
+   bool get hasXray => xray != null;
+ 
+   /// The node list decoded from the xray body, ready for the converter.
+-  List<Map<String, dynamic>> get xrayNodes =>
+-      xray == null ? const [] : parseShareLinks(utf8.decode(xray!, allowMalformed: true));
++  List<Map<String, dynamic>> get xrayNodes => xray == null
++      ? const []
++      : parseShareLinks(utf8.decode(xray!, allowMalformed: true));
+ 
+   SubscriptionAvailability withXray(Uint8List? body) =>
+       SubscriptionAvailability(mihomo: mihomo, xray: body, notes: notes);
+@@ -39,10 +40,10 @@ class SubscriptionAvailability {
+       SubscriptionAvailability(mihomo: body, xray: xray, notes: notes);
+ 
+   Map<String, dynamic> toJson() => {
+-        'hasMihomo': hasMihomo,
+-        'hasXray': hasXray,
+-        'notes': notes,
+-      };
++    'hasMihomo': hasMihomo,
++    'hasXray': hasXray,
++    'notes': notes,
++  };
+ }
+ 
+ /// Reads a list of share links into proxy definitions the engine can hold.
+@@ -50,7 +51,7 @@ class SubscriptionAvailability {
+ /// Only the fields the panel actually put in the link are filled; anything else is the
+ /// engine's default, which keeps this function honest about what it was told.
+ List<Map<String, dynamic>> parseShareLinks(String body) {
+-  final decoded = _unwrapBase64(body);
++  final decoded = decodeShareLinkBody(body);
+   final nodes = <Map<String, dynamic>>[];
+   for (final line in decoded.split(RegExp(r'\r?\n'))) {
+     final text = line.trim();
+@@ -68,11 +69,14 @@ List<Map<String, dynamic>> parseShareLinks(String body) {
+   return nodes;
+ }
+ 
+-String _unwrapBase64(String body) {
++/// The same plain/base64 decoding used by both the Mihomo and Xray paths.
++String decodeShareLinkBody(String body) {
+   final text = body.trim();
+   if (text.contains('://')) return text;
+   try {
+-    return utf8.decode(base64Decode(base64Url.normalize(text.replaceAll(RegExp(r'\s'), ''))));
++    return utf8.decode(
++      base64Decode(base64Url.normalize(text.replaceAll(RegExp(r'\s'), ''))),
++    );
+   } catch (_) {
+     return text;
+   }
+@@ -106,12 +110,15 @@ Map<String, dynamic>? _vlessFromUri(Uri uri, String raw) {
+   }
+   if (query['sni'] != null) node['servername'] = query['sni'];
+   if (query['fp'] != null) node['client-fingerprint'] = query['fp'];
+-  if (query['flow'] != null && query['flow']!.isNotEmpty) node['flow'] = query['flow'];
+-  if (query['path'] != null && query['path']!.isNotEmpty) node['ws-path'] = query['path'];
++  if (query['flow'] != null && query['flow']!.isNotEmpty)
++    node['flow'] = query['flow'];
++  if (query['path'] != null && query['path']!.isNotEmpty)
++    node['ws-path'] = query['path'];
+   if (query['host'] != null && query['host']!.isNotEmpty) {
+     node['ws-headers'] = {'Host': query['host']};
+   }
+-  if (query['serviceName'] != null) node['grpc-service-name'] = query['serviceName'];
++  if (query['serviceName'] != null)
++    node['grpc-service-name'] = query['serviceName'];
+   return node;
+ }
+ 
+@@ -138,7 +145,9 @@ Map<String, dynamic>? _trojanFromUri(Uri uri, String raw) {
+ Map<String, dynamic>? _vmessFromLink(String raw) {
+   final payload = raw.substring('vmess://'.length).trim();
+   try {
+-    final json = jsonDecode(utf8.decode(base64Decode(base64Url.normalize(payload))));
++    final json = jsonDecode(
++      utf8.decode(base64Decode(base64Url.normalize(payload))),
++    );
+     if (json is! Map) return null;
+     final server = '${json['add'] ?? ''}';
+     final uuid = '${json['id'] ?? ''}';
+@@ -156,7 +165,8 @@ Map<String, dynamic>? _vmessFromLink(String raw) {
+       'udp': true,
+     };
+     if (tls == 'tls') node['tls'] = true;
+-    if ('${json['sni'] ?? ''}'.isNotEmpty) node['servername'] = '${json['sni']}';
++    if ('${json['sni'] ?? ''}'.isNotEmpty)
++      node['servername'] = '${json['sni']}';
+     if ('${json['path'] ?? ''}'.isNotEmpty) node['ws-path'] = '${json['path']}';
+     if ('${json['host'] ?? ''}'.isNotEmpty) {
+       node['ws-headers'] = {'Host': '${json['host']}'};
+@@ -195,9 +205,9 @@ bool usableForXray(SubscriptionAvailability availability) =>
+ 
+ /// Kept for callers that only need the format names.
+ List<SubscriptionFormat> formatsOf(SubscriptionAvailability availability) => [
+-      if (availability.hasMihomo) SubscriptionFormat.mihomo,
+-      if (availability.hasXray) SubscriptionFormat.xray,
+-    ];
++  if (availability.hasMihomo) SubscriptionFormat.mihomo,
++  if (availability.hasXray) SubscriptionFormat.xray,
++];
+ 
+ /// The nodes a ready Xray config actually offers, as engine-shaped proxies.
+ ///
+@@ -216,28 +226,32 @@ List<Map<String, dynamic>> xrayConfigServers(Map<String, dynamic> config) {
+     final tag = '${item['tag'] ?? ''}';
+     final protocol = '${item['protocol'] ?? ''}';
+     if (tag.isEmpty) continue;
+-    if (routers.contains(tag.toLowerCase()) || routers.contains(protocol.toLowerCase())) {
++    if (routers.contains(tag.toLowerCase()) ||
++        routers.contains(protocol.toLowerCase())) {
+       continue;
+     }
+     // A selector is a chooser, not a server: it is shown as a group, never as an endpoint.
+-    if (protocol == 'selector' || protocol == 'urltest' || protocol == 'fallback') continue;
++    if (protocol == 'selector' ||
++        protocol == 'urltest' ||
++        protocol == 'fallback')
++      continue;
+     if (protocol == 'freedom' || protocol == 'blackhole') continue;
+     nodes[tag] = proxyShapeFor(item);
+   }
+   // The shape of the panel's config decides what the list can show, and it differs per
+   // panel; without this line a wrong list is indistinguishable from a wrong parse.
+   debugPrint(
+-    'xray outbounds: ${[
+-      for (final item in outbounds)
+-        if (item is Map) '${item['protocol']}:${item['tag']}',
+-    ].join(', ')}',
++    'xray outbounds: ${[for (final item in outbounds)
++      if (item is Map) '${item['protocol']}:${item['tag']}'].join(', ')}',
+   );
+   // A panel may tag its nodes 'auto-N' and put the only readable name inside the
+   // outbound; this line says where to look.
+   for (final item in outbounds) {
+     if (item is Map && '${item['protocol']}' == 'vless') {
+       final text = jsonEncode(item);
+-      debugPrint('xray first node: ${text.length > 400 ? text.substring(0, 400) : text}');
++      debugPrint(
++        'xray first node: ${text.length > 400 ? text.substring(0, 400) : text}',
++      );
+       break;
+     }
+   }
+@@ -260,7 +274,8 @@ List<Map<String, dynamic>> xrayConfigGroups(Map<String, dynamic> config) {
+       'name': tag,
+       'type': protocol == 'urltest' ? 'url-test' : 'select',
+       'proxies': [
+-        if (list is List) for (final member in list) '$member',
++        if (list is List)
++          for (final member in list) '$member',
+       ],
+     });
+   }
+@@ -294,13 +309,17 @@ Map<String, dynamic> proxyShapeFor(Map item) {
+     'type': '${item['protocol'] ?? 'proxy'}',
+     'server': server,
+     'port': port,
+-    'serverDescription': server.isEmpty ? transport : '$server:$port · $transport',
++    'serverDescription': server.isEmpty
++        ? transport
++        : '$server:$port · $transport',
+   };
+ }
+ 
+ /// True for the panel's placeholder tags: `auto`, `auto-2`, `auto_3`, `node-1`.
+-bool _looksAutomatic(String tag) =>
+-    RegExp(r'^(auto|node|proxy|server)([-_ ]?\d+)?$', caseSensitive: false).hasMatch(tag);
++bool _looksAutomatic(String tag) => RegExp(
++  r'^(auto|node|proxy|server)([-_ ]?\d+)?$',
++  caseSensitive: false,
++).hasMatch(tag);
+ 
+ /// A readable name out of a hostname: `de-3.bb800.info` becomes `DE-3`.
+ String _nameFromHost(String host, String fallback) {
+diff --git a/lib/core/subscription_health.dart b/lib/core/subscription_health.dart
+index fea83e52..213c778f 100644
+--- a/lib/core/subscription_health.dart
++++ b/lib/core/subscription_health.dart
+@@ -163,6 +163,19 @@ FormatHealth xrayHealth(String? content) {
+       }
+       return const FormatHealth(0, FormatProblem.noNodes);
+     }
++    if (configs.every((server) => server.config['inbounds'] == null)) {
++      final links = parseShareLinks(content);
++      if (links.isNotEmpty && links.every((node) => node['type'] == 'vless')) {
++        final ready = configs.every(
++          (server) =>
++              _realEndpoint(server.address, server.port, server.name) &&
++              _xrayConfigReady(server.config),
++        );
++        return ready && configs.length == links.length
++            ? FormatHealth(configs.length, null)
++            : const FormatHealth(0, FormatProblem.placeholder);
++      }
++    }
+     final decoded = jsonDecode(content);
+     final documents = decoded is List ? decoded : [decoded];
+     if (documents.length != configs.length ||
+diff --git a/lib/core/xray_subscription.dart b/lib/core/xray_subscription.dart
+index c10bf77d..325fe514 100644
+--- a/lib/core/xray_subscription.dart
++++ b/lib/core/xray_subscription.dart
+@@ -1,6 +1,8 @@
+ import 'dart:convert';
+ 
+ import '../common/print.dart';
++import 'subscription_availability.dart'
++    show decodeShareLinkBody, parseShareLinks;
+ 
+ /// A subscription body as the Xray clients understand it.
+ ///
+@@ -109,6 +111,10 @@ XraySubscriptionResult parseXraySubscriptionResult(String body) {
+   if (text.isEmpty) {
+     return const XraySubscriptionResult([], XraySubscriptionProblem.empty);
+   }
++  final links = _vlessLinkConfigs(text);
++  if (links.isNotEmpty) {
++    return XraySubscriptionResult(links);
++  }
+   Object? decoded;
+   try {
+     decoded = jsonDecode(text);
+@@ -138,7 +144,10 @@ XraySubscriptionResult parseXraySubscriptionResult(String body) {
+   // Through the app's own printer, which redacts: the remark is the panel's text, and the
+   // debug sink this used to write to printed it raw and below the level the log screen shows.
+   if (configs.isNotEmpty) {
+-    final remarks = configs.take(3).map((config) => config['remarks']).join(' | ');
++    final remarks = configs
++        .take(3)
++        .map((config) => config['remarks'])
++        .join(' | ');
+     commonPrint.log('xray remarks: $remarks');
+   }
+ 
+@@ -162,15 +171,25 @@ XraySubscriptionResult parseXraySubscriptionResult(String body) {
+     // source rather than the only one.
+     final metaNote = '${map['serverDescription'] ?? ''}'.trim();
+     final note = metaNote.isNotEmpty ? metaNote : remarkNote;
++    final network = ((config['outbounds'] as List?) ?? const [])
++        .whereType<Map>()
++        .map((outbound) => outbound['streamSettings'])
++        .whereType<Map>()
++        .map((stream) => '${stream['network'] ?? ''}'.toLowerCase())
++        .firstWhere((value) => value.isNotEmpty, orElse: () => '');
+     final endpoint = _endpointOf(config);
+     servers.add(
+       XrayServerConfig(
+         protocol: _protocolOf(config),
+-        name: remarkName.isNotEmpty ? remarkName : (_firstProxyTag(config) ?? '${index + 1}'),
++        name: remarkName.isNotEmpty
++            ? remarkName
++            : (_firstProxyTag(config) ?? '${index + 1}'),
+         // No invention: a server the panel did not describe has no note, and the row shows
+         // its protocol there instead. A transport label is a fact about the connection, not
+         // the panel's words about the server.
+-        description: note,
++        description: note.isNotEmpty
++            ? note
++            : (network == 'xhttp' ? 'XHTTP' : ''),
+         described: note.isNotEmpty,
+         flag: '${map['serverFlag'] ?? ''}'.trim(),
+         address: endpoint.$1,
+@@ -182,6 +201,121 @@ XraySubscriptionResult parseXraySubscriptionResult(String body) {
+   return XraySubscriptionResult(servers);
+ }
+ 
++List<XrayServerConfig> _vlessLinkConfigs(String body) {
++  final decoded = decodeShareLinkBody(body);
++  final result = <XrayServerConfig>[];
++  for (final line in decoded.split(RegExp(r'\r?\n'))) {
++    final raw = line.trim();
++    if (!raw.startsWith('vless://') || parseShareLinks(raw).isEmpty) continue;
++    final uri = Uri.tryParse(raw);
++    if (uri == null ||
++        uri.userInfo.isEmpty ||
++        uri.host.isEmpty ||
++        uri.port < 2 ||
++        uri.port > 65535)
++      continue;
++    final q = uri.queryParameters;
++    final network = q['type'] ?? 'tcp';
++    if (!const {
++      'tcp',
++      'ws',
++      'grpc',
++      'xhttp',
++      'httpupgrade',
++      'splithttp',
++    }.contains(network))
++      continue;
++    final security = q['security'] ?? 'none';
++    if (!const {'none', 'tls', 'reality'}.contains(security)) continue;
++    Map<String, dynamic>? jsonObject(String? value) {
++      if (value == null || value.isEmpty) return null;
++      try {
++        final decoded = jsonDecode(value);
++        return decoded is Map<String, dynamic> ? decoded : null;
++      } catch (_) {
++        return null;
++      }
++    }
++
++    final name = uri.fragment.isEmpty
++        ? '${uri.host}:${uri.port}'
++        : Uri.decodeComponent(uri.fragment);
++    final stream = <String, dynamic>{'network': network, 'security': security};
++    if (network == 'xhttp' || network == 'splithttp') {
++      final extra = jsonObject(q['extra']) ?? <String, dynamic>{};
++      if (jsonObject(q['xmux']) case final xmux?) extra['xmux'] = xmux;
++      stream['xhttpSettings'] = <String, dynamic>{
++        if (q['host']?.isNotEmpty == true) 'host': q['host'],
++        if (q['path']?.isNotEmpty == true) 'path': q['path'],
++        if (q['mode']?.isNotEmpty == true) 'mode': q['mode'],
++        if (extra.isNotEmpty) 'extra': extra,
++      };
++    } else if (network == 'ws') {
++      stream['wsSettings'] = {
++        'path': q['path'] ?? '/',
++        if (q['host']?.isNotEmpty == true) 'headers': {'Host': q['host']},
++      };
++    } else if (network == 'grpc') {
++      stream['grpcSettings'] = {'serviceName': q['serviceName'] ?? ''};
++    } else if (network == 'httpupgrade') {
++      stream['httpupgradeSettings'] = {
++        'path': q['path'] ?? '/',
++        if (q['host']?.isNotEmpty == true) 'host': q['host'],
++      };
++    }
++    if (security == 'tls') {
++      stream['tlsSettings'] = {
++        if (q['sni']?.isNotEmpty == true) 'serverName': q['sni'],
++        if (q['alpn']?.isNotEmpty == true) 'alpn': q['alpn']!.split(','),
++        if (q['fp']?.isNotEmpty == true) 'fingerprint': q['fp'],
++        if (q['allowInsecure'] == '1') 'allowInsecure': true,
++      };
++    } else if (security == 'reality') {
++      stream['realitySettings'] = {
++        if (q['sni']?.isNotEmpty == true) 'serverName': q['sni'],
++        if (q['pbk']?.isNotEmpty == true) 'publicKey': q['pbk'],
++        if (q['sid']?.isNotEmpty == true) 'shortId': q['sid'],
++        if (q['fp']?.isNotEmpty == true) 'fingerprint': q['fp'],
++      };
++    }
++    final config = <String, dynamic>{
++      'remarks': name,
++      'outbounds': [
++        {
++          'tag': name,
++          'protocol': 'vless',
++          'settings': {
++            'vnext': [
++              {
++                'address': uri.host,
++                'port': uri.port,
++                'users': [
++                  {
++                    'id': uri.userInfo,
++                    'encryption': q['encryption'] ?? 'none',
++                    if (q['flow']?.isNotEmpty == true) 'flow': q['flow'],
++                  },
++                ],
++              },
++            ],
++          },
++          'streamSettings': stream,
++        },
++      ],
++    };
++    result.add(
++      XrayServerConfig(
++        name: name,
++        config: config,
++        protocol: 'vless',
++        address: uri.host,
++        port: uri.port,
++      ),
++    );
++  }
++  return result;
++}
++
+ /// The address and port of the outbound that carries traffic.
+ ///
+ /// Xray states them per protocol: `settings.vnext[0]` for vless/vmess, `settings.servers[0]`
+@@ -190,7 +324,14 @@ XraySubscriptionResult parseXraySubscriptionResult(String body) {
+ (String, int) _endpointOf(Map<String, dynamic> config) {
+   final outbounds = config['outbounds'];
+   if (outbounds is! List) return ('', 0);
+-  const routers = {'freedom', 'blackhole', 'dns', 'selector', 'urltest', 'fallback'};
++  const routers = {
++    'freedom',
++    'blackhole',
++    'dns',
++    'selector',
++    'urltest',
++    'fallback',
++  };
+   for (final item in outbounds) {
+     if (item is! Map) continue;
+     final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
+@@ -229,7 +370,14 @@ bool _isFullConfig(Map item) =>
+ String? _firstProxyTag(Map<String, dynamic> config) {
+   final outbounds = config['outbounds'];
+   if (outbounds is! List) return null;
+-  const routers = {'freedom', 'blackhole', 'dns', 'selector', 'urltest', 'fallback'};
++  const routers = {
++    'freedom',
++    'blackhole',
++    'dns',
++    'selector',
++    'urltest',
++    'fallback',
++  };
+   for (final item in outbounds) {
+     if (item is! Map) continue;
+     final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
+@@ -248,9 +396,14 @@ String? xrayBalancerTag(Map<String, dynamic> config) {
+   final rules = routing['rules'];
+   final balancers = routing['balancers'];
+   if (rules is! List || balancers is! List) return null;
+-  final tags = {for (final b in balancers) if (b is Map) b['tag']};
++  final tags = {
++    for (final b in balancers)
++      if (b is Map) b['tag'],
++  };
+   for (final rule in rules) {
+-    if (rule is Map && rule['balancerTag'] is String && tags.contains(rule['balancerTag'])) {
++    if (rule is Map &&
++        rule['balancerTag'] is String &&
++        tags.contains(rule['balancerTag'])) {
+       return rule['balancerTag'] as String;
+     }
+   }
+@@ -261,7 +414,10 @@ String? xrayBalancerTag(Map<String, dynamic> config) {
+ ///
+ /// A selection made for the engine's list does not survive here (the two builds name their
+ /// servers differently), so an unknown name must not leave the portal without a node.
+-XrayServerConfig? xrayServerFor(List<XrayServerConfig> servers, String? preferred) {
++XrayServerConfig? xrayServerFor(
++  List<XrayServerConfig> servers,
++  String? preferred,
++) {
+   if (servers.isEmpty) return null;
+   if (preferred != null) {
+     for (final server in servers) {
+@@ -279,7 +435,14 @@ XrayServerConfig? xrayServerFor(List<XrayServerConfig> servers, String? preferre
+ String _protocolOf(Map<String, dynamic> config) {
+   final outbounds = config['outbounds'];
+   if (outbounds is! List) return 'xray';
+-  const routers = {'freedom', 'blackhole', 'dns', 'selector', 'urltest', 'fallback'};
++  const routers = {
++    'freedom',
++    'blackhole',
++    'dns',
++    'selector',
++    'urltest',
++    'fallback',
++  };
+   for (final item in outbounds) {
+     if (item is! Map) continue;
+     final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
+@@ -299,5 +462,3 @@ String _protocolOf(Map<String, dynamic> config) {
+   }
+   return 'xray';
+ }
+-
+-
+diff --git a/test/core/subscription_health_test.dart b/test/core/subscription_health_test.dart
+index c50c94c0..1fe3308b 100644
+--- a/test/core/subscription_health_test.dart
++++ b/test/core/subscription_health_test.dart
+@@ -74,19 +74,17 @@ rules:
+     expect(result.problem, FormatProblem.invalid);
+   });
+ 
+-  test(
+-    'a share-link list is not a runnable X-Ray document in the current client',
+-    () {
+-      final result = xrayHealth(
+-        base64Encode(
+-          utf8.encode(
+-            'vless://3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce@example.org:443#Node',
+-          ),
++  test('a valid VLESS share-link list is runnable by the Xray child', () {
++    final result = xrayHealth(
++      base64Encode(
++        utf8.encode(
++          'vless://3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce@example.org:443#Node',
+         ),
+-      );
+-      expect(result.usable, isFalse);
+-    },
+-  );
++      ),
++    );
++    expect(result.usable, isTrue);
++    expect(result.serverCount, 1);
++  });
+ 
+   test('real format status counts only usable nodes', () {
+     const yaml = '''
+diff --git a/test/xray_subscription_test.dart b/test/xray_subscription_test.dart
+index 622354a6..1dbe937c 100644
+--- a/test/xray_subscription_test.dart
++++ b/test/xray_subscription_test.dart
+@@ -1,24 +1,58 @@
+ import 'dart:convert';
+ 
+ import 'package:fl_clash/core/xray_subscription.dart';
++import 'package:fl_clash/core/portal_document.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
+ /// The rules here come from the Incy developer docs: an array of full xray configurations,
+ /// where each element is a separate server, named after its first proxy outbound.
+ void main() {
++  test('base64 VLESS XHTTP links become a Simple Portal document', () {
++    const link =
++        'vless://11111111-2222-3333-4444-555555555555@node.example:443?'
++        'encryption=none&type=xhttp&security=tls&sni=front.example&alpn=h2%2Chttp%2F1.1&'
++        'fp=chrome&path=%2Fapi%2Fv1&mode=packet-up&extra=%7B%22scMaxEachPostBytes%22%3A1234%7D&'
++        'xmux=%7B%22maxConcurrency%22%3A8%7D#Synthetic';
++    final servers = parseXraySubscription(base64Encode(utf8.encode(link)));
++    expect(servers, hasLength(1));
++    expect(servers.single.name, 'Synthetic');
++    final document =
++        jsonDecode(portalChildDocument(servers, selected: 'Synthetic')) as Map;
++    final outbound = (document['outbounds'] as List).first as Map;
++    final stream = outbound['streamSettings'] as Map;
++    expect(stream['network'], 'xhttp');
++    expect(stream['security'], 'tls');
++    expect(stream['tlsSettings'], {
++      'serverName': 'front.example',
++      'alpn': ['h2', 'http/1.1'],
++      'fingerprint': 'chrome',
++    });
++    expect(stream['xhttpSettings'], {
++      'path': '/api/v1',
++      'mode': 'packet-up',
++      'extra': {
++        'scMaxEachPostBytes': 1234,
++        'xmux': {'maxConcurrency': 8},
++      },
++    });
++  });
+   group('endpoint', _endpointCases);
+-  Map<String, dynamic> config(String tag, {String description = '', String remarks = ''}) => {
+-        if (remarks.isNotEmpty) 'remarks': remarks,
+-        'meta': {'serverDescription': description},
+-        'inbounds': [
+-          {'tag': 'socks-in', 'protocol': 'socks', 'port': 10808},
+-        ],
+-        'outbounds': [
+-          {'tag': 'direct', 'protocol': 'freedom'},
+-          {'tag': tag, 'protocol': 'vless', 'settings': {}},
+-          {'tag': 'block', 'protocol': 'blackhole'},
+-        ],
+-      };
++  Map<String, dynamic> config(
++    String tag, {
++    String description = '',
++    String remarks = '',
++  }) => {
++    if (remarks.isNotEmpty) 'remarks': remarks,
++    'meta': {'serverDescription': description},
++    'inbounds': [
++      {'tag': 'socks-in', 'protocol': 'socks', 'port': 10808},
++    ],
++    'outbounds': [
++      {'tag': 'direct', 'protocol': 'freedom'},
++      {'tag': tag, 'protocol': 'vless', 'settings': {}},
++      {'tag': 'block', 'protocol': 'blackhole'},
++    ],
++  };
+ 
+   test('each element of the array is a server', () {
+     final body = jsonEncode([config('Эстония'), config('Финляндия')]);
+@@ -57,7 +91,9 @@ void main() {
+ 
+   test('the panel name comes from remarks, split at the middle dot', () {
+     final server = parseXraySubscription(
+-      jsonEncode(config('proxy', remarks: '🇪🇪 Эстония · Максимальная скорость')),
++      jsonEncode(
++        config('proxy', remarks: '🇪🇪 Эстония · Максимальная скорость'),
++      ),
+     ).single;
+     expect(server.name, '🇪🇪 Эстония');
+     expect(server.description, 'Максимальная скорость');
+@@ -72,7 +108,10 @@ void main() {
+   });
+ 
+   test('without remarks the first proxy outbound still names the server', () {
+-    expect(parseXraySubscription(jsonEncode(config('KR-1'))).single.name, 'KR-1');
++    expect(
++      parseXraySubscription(jsonEncode(config('KR-1'))).single.name,
++      'KR-1',
++    );
+   });
+ 
+   test('the protocol comes from the config, not from the core', () {
+@@ -110,47 +149,53 @@ void main() {
+ 
+ void _endpointCases() {
+   test('endpoint comes from the transport outbound, not the routers', () {
+-    final servers = parseXraySubscription(jsonEncode([
+-      {
+-        'remarks': '🇪🇪 Эстония · Максимальная скорость',
+-        'outbounds': [
+-          {'tag': 'direct', 'protocol': 'freedom'},
+-          {
+-            'tag': 'proxy',
+-            'protocol': 'vless',
+-            'settings': {
+-              'vnext': [
+-                {'address': 'ee1.example.com', 'port': 443},
+-              ],
++    final servers = parseXraySubscription(
++      jsonEncode([
++        {
++          'remarks': '🇪🇪 Эстония · Максимальная скорость',
++          'outbounds': [
++            {'tag': 'direct', 'protocol': 'freedom'},
++            {
++              'tag': 'proxy',
++              'protocol': 'vless',
++              'settings': {
++                'vnext': [
++                  {'address': 'ee1.example.com', 'port': 443},
++                ],
++              },
+             },
+-          },
+-        ],
+-      },
+-      {
+-        'remarks': '🇫🇮 Финляндия',
+-        'outbounds': [
+-          {
+-            'tag': 'proxy',
+-            'protocol': 'trojan',
+-            'settings': {
+-              'servers': [
+-                {'address': 'fi.example.net', 'port': '8443'},
+-              ],
++          ],
++        },
++        {
++          'remarks': '🇫🇮 Финляндия',
++          'outbounds': [
++            {
++              'tag': 'proxy',
++              'protocol': 'trojan',
++              'settings': {
++                'servers': [
++                  {'address': 'fi.example.net', 'port': '8443'},
++                ],
++              },
+             },
+-          },
+-        ],
+-      },
+-      {
+-        'remarks': 'пустой',
+-        'outbounds': [
+-          {'tag': 'direct', 'protocol': 'freedom'},
+-        ],
+-      },
+-    ]));
++          ],
++        },
++        {
++          'remarks': 'пустой',
++          'outbounds': [
++            {'tag': 'direct', 'protocol': 'freedom'},
++          ],
++        },
++      ]),
++    );
+     expect(servers[0].address, 'ee1.example.com');
+     expect(servers[0].port, 443);
+     expect(servers[1].address, 'fi.example.net');
+-    expect(servers[1].port, 8443, reason: 'a port written as text still parses');
++    expect(
++      servers[1].port,
++      8443,
++      reason: 'a port written as text still parses',
++    );
+     expect(servers[2].address, isEmpty);
+     expect(servers[2].port, 0);
+   });

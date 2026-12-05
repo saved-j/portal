@@ -1,0 +1,15 @@
+{
+  "state": "preserved-not-active",
+  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
+  "source_worktree": "/Users/saved/portal-r4-stage-20261130T0744/portal",
+  "sha256": "a7c2a82fcf1156f968d07eae72f3caf10ecd04eea03c2787137c3b25999240d8",
+  "bytes": 3716,
+  "paths": [
+    "core/config.go",
+    "core/third_party/prizrak-core/component/dialer/bind_windows.go",
+    "core/third_party/prizrak-core/component/dialer/dialer.go"
+  ],
+  "forward_check": "pass",
+  "matches_current_stage_files": true,
+  "published_binary_provenance": "not established by this source comparison"
+}

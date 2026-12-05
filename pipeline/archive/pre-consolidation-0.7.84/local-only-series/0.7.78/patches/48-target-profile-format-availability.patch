@@ -1,0 +1,291 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index b9dad73..a17c4f4 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -21,8 +21,10 @@ import 'package:fl_clash/core/xray_measure.dart';
+ import 'package:fl_clash/core/xray_subscription.dart';
+ import 'package:fl_clash/core/portal_document.dart';
+ import 'package:fl_clash/core/portal_feed.dart';
++import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
+ import '../profiles/subscription_facts.dart';
++import '../profiles/subscription_lights.dart' show readSubscriptionHealth;
+ import 'package:fl_clash/plugins/portal_runtime.dart';
+ import 'package:fl_clash/plugins/portal_switch_timing.dart';
+ import 'package:fl_clash/plugins/xray.dart';
+@@ -680,6 +682,45 @@ typedef ModeAvailability = ({
+ /// the provider has no `context`, and a sentence would then be frozen in one language.
+ const _noRulesCode = 'portal-no-rules';
+ const _noNodesCode = 'portal-no-nodes';
++const _formatPendingCode = 'portal-format-pending';
++
++/// Read the saved document belonging to this mode's chosen subscription, not the active
++/// mode's profile. Until a slot is assigned, it cannot borrow the previous core's file.
++final selectedModeHealthProvider = FutureProvider.autoDispose.family<FormatHealth, Mode>((
++  ref,
++  mode,
++) async {
++  final slots = ref.watch(portalProfileSlotsProvider);
++  final profileId = mode == Mode.rule
++      ? slots.networkProfileId
++      : mode == Mode.global
++      ? slots.simpleProfileId
++      : null;
++  if (profileId == null) {
++    return const FormatHealth(0, FormatProblem.missing);
++  }
++  if (mode == Mode.global && slots.simpleProfileFormat != SimplePortalFormat.xray) {
++    return const FormatHealth(0, FormatProblem.unsupported);
++  }
++  final profile = ref.watch(
++    profilesProvider.select((profiles) => profiles.getProfile(profileId)),
++  );
++  if (profile == null) return const FormatHealth(0, FormatProblem.missing);
++  final health = await readSubscriptionHealth(profile);
++  return mode == Mode.rule ? health.mihomo : health.xray;
++});
++
++String _selectedFormatReason(FormatHealth? health, {required bool simple}) {
++  if (health == null) return _formatPendingCode;
++  if (health.usable) return '';
++  return switch (health.problem) {
++    FormatProblem.noRules => _noRulesCode,
++    FormatProblem.noNodes || FormatProblem.missing =>
++      simple ? _noNodesCode : _noRulesCode,
++    FormatProblem.unsupported => 'portal-format-unsupported',
++    _ => 'portal-format-invalid',
++  };
++}
+ 
+ /// Whether each mode can be entered, and why not.
+ ///
+@@ -711,6 +752,15 @@ final portalAvailabilityProvider = Provider<({ModeAvailability engine, ModeAvail
+   final hasEngineDoc =
+       engineFile != null && engineFile.status == EngineFormatStatus.ok;
+   final hasNodeList = servers != null && servers.isNotEmpty;
++  final slots = ref.watch(portalProfileSlotsProvider);
++  final selectedSlots =
++      slots.networkProfileId != null || slots.simpleProfileId != null;
++  final networkHealth = selectedSlots
++      ? ref.watch(selectedModeHealthProvider(Mode.rule)).value
++      : null;
++  final simpleHealth = selectedSlots
++      ? ref.watch(selectedModeHealthProvider(Mode.global)).value
++      : null;
+   // Neither document yet is the loading state: the switch must not flicker off before the
+   // profile has been read once.
+   final known = engineFile != null || servers != null;
+@@ -719,11 +769,13 @@ final portalAvailabilityProvider = Provider<({ModeAvailability engine, ModeAvail
+       // A subscription that failed to update is offline, not unusable: the last good document is
+       // still on disk. Blocking the switch on those strikes left the owner with a portal he could
+       // not move at all after one bad fetch.
+-      available:
+-          fileProblem.isEmpty &&
+-          (!known || hasEngineDoc || hasNodeList),
+-      strikes: engineStrikes,
+-      reason: engineStrikes.blocked
++      available: selectedSlots
++          ? networkHealth?.usable == true
++          : fileProblem.isEmpty && (!known || hasEngineDoc || hasNodeList),
++      strikes: selectedSlots ? const FeedStrikes() : engineStrikes,
++      reason: selectedSlots
++          ? _selectedFormatReason(networkHealth, simple: false)
++          : engineStrikes.blocked
+           ? engineStrikes.reason
+           : (fileProblem.isEmpty
+                 ? (known && !hasEngineDoc && hasNodeList
+@@ -732,16 +784,16 @@ final portalAvailabilityProvider = Provider<({ModeAvailability engine, ModeAvail
+                 : fileProblem),
+     ),
+     xray: (
+-      available:
+-          !noServers &&
+-          (!known || hasNodeList || hasEngineDoc),
+-      strikes: xrayStrikes,
+-      reason: xrayStrikes.blocked
++      available: selectedSlots
++          ? simpleHealth?.usable == true
++          : !noServers && (!known || hasNodeList || hasEngineDoc),
++      strikes: selectedSlots ? const FeedStrikes() : xrayStrikes,
++      reason: selectedSlots
++          ? _selectedFormatReason(simpleHealth, simple: true)
++          : xrayStrikes.blocked
+           ? xrayStrikes.reason
+           : (noServers
+-                ? (known && hasEngineDoc
+-                      ? _noNodesCode
+-                      : _noNodesCode)
++                ? _noNodesCode
+                 : ''),
+     ),
+   );
+@@ -755,6 +807,9 @@ final portalAvailabilityProvider = Provider<({ModeAvailability engine, ModeAvail
+ String _reasonText(AppLocalizations l10n, String reason) => switch (reason) {
+   _noRulesCode => l10n.portalNoRules,
+   _noNodesCode => l10n.portalNoNodes,
++  _formatPendingCode => l10n.loading,
++  'portal-format-unsupported' => l10n.subscriptionFormatUnsupported,
++  'portal-format-invalid' => l10n.subscriptionFormatInvalid,
+   _ => reason,
+ };
+ 
+diff --git a/test/views/dashboard/target_slot_availability_test.dart b/test/views/dashboard/target_slot_availability_test.dart
+new file mode 100644
+index 0000000..b9e6800
+--- /dev/null
++++ b/test/views/dashboard/target_slot_availability_test.dart
+@@ -0,0 +1,154 @@
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:fl_clash/common/path.dart';
++import 'package:fl_clash/core/subscription_health.dart';
++import 'package:fl_clash/core/xray_subscription.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../../helpers/app_paths.dart';
++import '../../helpers/test_profiles.dart';
++
++void main() {
++  test('Network A does not disable the separately selected X-Ray B', () async {
++    final container = ProviderContainer(
++      overrides: [
++        engineFormatStatusProvider.overrideWith(
++          (ref) async => (status: EngineFormatStatus.ok, reason: ''),
++        ),
++        xrayServersProvider.overrideWith(
++          (ref) async => const <XrayServerConfig>[],
++        ),
++        selectedModeHealthProvider(
++          Mode.rule,
++        ).overrideWith((ref) async => const FormatHealth(1, null)),
++        selectedModeHealthProvider(
++          Mode.global,
++        ).overrideWith((ref) async => const FormatHealth(2, null)),
++      ],
++    );
++    addTearDown(container.dispose);
++    container.read(currentProfileIdProvider.notifier).value = 1;
++    container.read(portalProfileSlotsProvider.notifier).restore((
++      networkProfileId: 1,
++      simpleProfileId: 2,
++      simpleProfileFormat: SimplePortalFormat.xray,
++    ));
++    await container.read(selectedModeHealthProvider(Mode.rule).future);
++    await container.read(selectedModeHealthProvider(Mode.global).future);
++    final availability = container.read(portalAvailabilityProvider);
++    expect(availability.engine.available, isTrue);
++    expect(availability.xray.available, isTrue);
++  });
++
++  test(
++    'a Simple-only subscription cannot borrow a previous Mihomo document',
++    () async {
++      final container = ProviderContainer(
++        overrides: [
++          engineFormatStatusProvider.overrideWith(
++            (ref) async => (status: EngineFormatStatus.ok, reason: ''),
++          ),
++          xrayServersProvider.overrideWith(
++            (ref) async => const <XrayServerConfig>[],
++          ),
++          selectedModeHealthProvider(Mode.rule).overrideWith(
++            (ref) async => const FormatHealth(0, FormatProblem.missing),
++          ),
++          selectedModeHealthProvider(
++            Mode.global,
++          ).overrideWith((ref) async => const FormatHealth(2, null)),
++        ],
++      );
++      addTearDown(container.dispose);
++      container.read(currentProfileIdProvider.notifier).value = 1;
++      container.read(portalProfileSlotsProvider.notifier).restore((
++        networkProfileId: null,
++        simpleProfileId: 2,
++        simpleProfileFormat: SimplePortalFormat.xray,
++      ));
++      await container.read(selectedModeHealthProvider(Mode.rule).future);
++      await container.read(selectedModeHealthProvider(Mode.global).future);
++      final availability = container.read(portalAvailabilityProvider);
++      expect(availability.engine.available, isFalse);
++      expect(availability.xray.available, isTrue);
++    },
++  );
++
++  test(
++    'saved X-Ray body from B enables Simple while current A has no X-Ray',
++    () async {
++      final scratch = Platform.environment['TMPDIR'];
++      if (scratch == null) throw StateError('TMPDIR is required for this test');
++      final root = await Directory(scratch).createTemp('portal-target-format-');
++      await useAppPaths(root);
++      final first = Profile.normal(
++        url: 'https://example.invalid/a',
++      ).copyWith(id: 1);
++      final second = Profile.normal(
++        url: 'https://example.invalid/b',
++      ).copyWith(id: 2);
++      final a = File(await appPath.getProfilePath('1'));
++      await a.parent.create(recursive: true);
++      await a.writeAsString('''
++proxies:
++  - name: Network A
++    type: vless
++    server: a.example.invalid
++    port: 443
++    uuid: 00000000-0000-0000-0000-000000000000
++rules:
++  - MATCH,Network A
++''');
++      final b = File('${await appPath.getProfilePath('2')}.xray.txt');
++      await b.writeAsString(
++        jsonEncode({
++          'outbounds': [
++            {
++              'tag': 'Simple B',
++              'protocol': 'vless',
++              'settings': {
++                'vnext': [
++                  {
++                    'address': 'b.example.invalid',
++                    'port': 443,
++                    'users': [
++                      {'id': '00000000-0000-0000-0000-000000000000'},
++                    ],
++                  },
++                ],
++              },
++            },
++          ],
++        }),
++      );
++      final container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(() => TestProfiles([first, second])),
++        ],
++      );
++      addTearDown(container.dispose);
++      container.listen(currentProfileIdProvider, (_, _) {});
++      container.read(currentProfileIdProvider.notifier).value = 1;
++      container.read(portalProfileSlotsProvider.notifier).restore((
++        networkProfileId: 1,
++        simpleProfileId: 2,
++        simpleProfileFormat: SimplePortalFormat.xray,
++      ));
++      final engine = await container.read(
++        selectedModeHealthProvider(Mode.rule).future,
++      );
++      final xray = await container.read(
++        selectedModeHealthProvider(Mode.global).future,
++      );
++      expect(engine.usable, isTrue);
++      expect(xray.usable, isTrue);
++      expect(container.read(currentProfileIdProvider), 1);
++    },
++  );
++}

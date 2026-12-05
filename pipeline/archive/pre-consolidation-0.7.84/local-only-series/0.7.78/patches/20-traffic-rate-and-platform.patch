@@ -1,0 +1,110 @@
+diff --git a/lib/core/desktop/xray_child.dart b/lib/core/desktop/xray_child.dart
+index 70833edb..1466c1a4 100644
+--- a/lib/core/desktop/xray_child.dart
++++ b/lib/core/desktop/xray_child.dart
+@@ -33,6 +33,7 @@ class DesktopXrayChild {
+   static num _lastUp = 0;
+   static num _lastDown = 0;
+   static bool _hasBaseline = false;
++  static final _sampleClock = Stopwatch();
+ 
+   /// The loopback port the child listens on, null while it is not running.
+   static int? get port => _port;
+@@ -187,18 +188,24 @@ class DesktopXrayChild {
+     if (binary == null) return null;
+     final uplink = await _queryStat(binary, apiPort, 'uplink');
+     final downlink = await _queryStat(binary, apiPort, 'downlink');
+-    if (uplink == null || downlink == null) return null;
++    if (apiPort != _apiPort || uplink == null || downlink == null) return null;
+     if (!_hasBaseline) {
+       _lastUp = uplink;
+       _lastDown = downlink;
+       _hasBaseline = true;
++      _sampleClock..reset()..start();
+       return const Traffic();
+     }
++    final seconds = _sampleClock.elapsedMicroseconds / 1000000.0;
++    _sampleClock..reset()..start();
+     final up = uplink - _lastUp;
+     final down = downlink - _lastDown;
+     _lastUp = uplink;
+     _lastDown = downlink;
+-    return Traffic(up: up > 0 ? up : 0, down: down > 0 ? down : 0);
++    return Traffic(
++      up: up > 0 && seconds > 0 ? (up / seconds).round() : 0,
++      down: down > 0 && seconds > 0 ? (down / seconds).round() : 0,
++    );
+   }
+ 
+   /// The child's total bytes since it started.
+diff --git a/lib/providers/actions/common.dart b/lib/providers/actions/common.dart
+index d1e90d76..340a2e01 100644
+--- a/lib/providers/actions/common.dart
++++ b/lib/providers/actions/common.dart
+@@ -57,7 +57,8 @@ class CommonAction extends _$CommonAction {
+     }
+     _isUpdatingTraffic = true;
+     try {
+-      if (ref.read(patchClashConfigProvider).mode == Mode.global) {
++      if (system.isDesktop &&
++          ref.read(patchClashConfigProvider).mode == Mode.global) {
+         final traffic = await DesktopXrayChild.readTraffic();
+         if (traffic != null) {
+           ref.read(trafficsProvider.notifier).addTraffic(traffic);
+diff --git a/test/core/desktop_xray_live_test.dart b/test/core/desktop_xray_live_test.dart
+index 0ae904f0..e02cc129 100644
+--- a/test/core/desktop_xray_live_test.dart
++++ b/test/core/desktop_xray_live_test.dart
+@@ -49,4 +49,52 @@ void main() {
+       await home.rename('${trash.path}/${home.uri.pathSegments.where((s) => s.isNotEmpty).last}');
+     }
+   }, skip: binary == null ? 'Set PORTAL_XRAY_BIN to exercise the real child.' : false);
++  test('real child traffic reaches the tray as bytes per second', () async {
++    final home = await Directory.systemTemp.createTemp('portal-xray-traffic-');
++    await useAppPaths(home);
++    await File(binary!).copy('${home.path}/xray');
++    await Process.run('chmod', ['+x', '${home.path}/xray']);
++    final container = ProviderContainer(overrides: [
++      profilesProvider.overrideWith(TestProfiles.new),
++    ]);
++    globalState.container = container;
++    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
++    server.listen((request) async {
++      request.response.add(List<int>.filled(65536, 65));
++      await request.response.close();
++    });
++
++    try {
++      container.read(patchClashConfigProvider.notifier).update((s) => s.copyWith(mode: Mode.global));
++      expect(await DesktopXrayChild.start(jsonEncode({
++        'outbounds': [{'protocol': 'freedom', 'tag': 'direct'}],
++      })), isTrue);
++      final action = container.read(commonActionProvider.notifier);
++      await action.updateTraffic();
++      final watch = Stopwatch()..start();
++      final previous = DesktopXrayChild.totalTraffic();
++      final response = await Process.run('curl', [
++        '--noproxy', '', '--proxy', 'http://127.0.0.1:${DesktopXrayChild.port}',
++        '--max-time', '5', '-sS', '-o', '/dev/null', '-w', '%{http_code}',
++        'http://127.0.0.1:${server.port}/payload',
++      ]);
++      expect(response.exitCode, 0);
++      expect(response.stdout, '200');
++      await Future<void>.delayed(const Duration(seconds: 2));
++      await action.updateTraffic();
++      final traffic = container.read(trayTitleStateProvider).traffic;
++      final bytes = DesktopXrayChild.totalTraffic().down - previous.down;
++      final expectedRate = bytes / (watch.elapsedMicroseconds / 1000000);
++      expect(bytes, greaterThanOrEqualTo(65536));
++      expect(traffic.down, closeTo(expectedRate, expectedRate * 0.15),
++          reason: 'Tray speed is bytes per second, not bytes per polling interval.');
++      expect(container.read(totalTrafficProvider).down, greaterThanOrEqualTo(65536));
++    } finally {
++      await server.close(force: true);
++      await DesktopXrayChild.stop();
++      container.dispose();
++      await home.rename('${Platform.environment['HOME']}/.Trash/${home.uri.pathSegments.where((s) => s.isNotEmpty).last}');
++    }
++  }, skip: binary == null ? 'Set PORTAL_XRAY_BIN to exercise the real child.' : false);
++
+ }

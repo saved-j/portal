@@ -1,0 +1,153 @@
+diff --git a/lib/core/desktop/xray_child.dart b/lib/core/desktop/xray_child.dart
+index d7f0edee..70833edb 100644
+--- a/lib/core/desktop/xray_child.dart
++++ b/lib/core/desktop/xray_child.dart
+@@ -2,6 +2,8 @@ import 'dart:async';
+ import 'dart:convert';
+ import 'dart:io';
+ 
++import 'package:flutter/foundation.dart';
++
+ import '../../common/path.dart';
+ import '../../common/print.dart';
+ import '../../models/common.dart';
+@@ -22,6 +24,10 @@ class DesktopXrayChild {
+ 
+   static Process? _process;
+   static int? _port;
++  static final _readyPort = ValueNotifier<int?>(null);
++
++  /// Changes only when the inlet is ready, replaced, stopped, or its process exits.
++  static ValueListenable<int?> get readyPort => _readyPort;
+   static int? _apiPort;
+   static String _document = '';
+   static num _lastUp = 0;
+@@ -138,6 +144,17 @@ class DesktopXrayChild {
+       await stop();
+       return false;
+     }
++    if (!identical(_process, process)) return false;
++    _readyPort.value = freePort;
++    unawaited(process.exitCode.then((code) {
++      if (!identical(_process, process)) return;
++      _process = null;
++      _port = null;
++      _apiPort = null;
++      _document = '';
++      _readyPort.value = null;
++      commonPrint.log('desktop child: exited with code $code');
++    }));
+     commonPrint.log('desktop child: listening on 127.0.0.1:$freePort');
+     return true;
+   }
+@@ -148,6 +165,7 @@ class DesktopXrayChild {
+     _port = null;
+     _apiPort = null;
+     _document = '';
++    _readyPort.value = null;
+     if (process == null) return;
+     process.kill();
+     try {
+diff --git a/lib/providers/state/proxies.dart b/lib/providers/state/proxies.dart
+index 08d7327d..dc9beca9 100644
+--- a/lib/providers/state/proxies.dart
++++ b/lib/providers/state/proxies.dart
+@@ -49,6 +49,15 @@ bool _selectableMember(Proxy proxy) => !isBuiltinOutboundName(proxy.name);
+ 
+ bool _hasSelection(Proxy proxy) => proxy.now?.isNotEmpty ?? false;
+ 
++/// Process readiness is observable: the runtime clock can start before Xray binds.
++final desktopXrayPortProvider = Provider<int?>((ref) {
++  final source = DesktopXrayChild.readyPort;
++  void changed() => ref.invalidateSelf();
++  source.addListener(changed);
++  ref.onDispose(() => source.removeListener(changed));
++  return source.value;
++});
++
+ @riverpod
+ ProxyState proxyState(Ref ref) {
+   final suspend = ref.watch(suspendProvider);
+@@ -78,20 +87,21 @@ ProxyState proxyState(Ref ref) {
+   // The simple portal's tunnel belongs to the Xray child, not the engine:
+   // the system proxy points at the child's loopback inlet, and the child's
+   // presence (not the engine's) is what keeps the proxy alive.
+-  final simplePortal = mode == Mode.global;
++  final simplePortal = system.isDesktop && mode == Mode.global;
++  final childPort = ref.watch(desktopXrayPortProvider);
+   return ProxyState(
+     // In the simple portal the child's port is the whole tunnel: while it is
+     // null (a restart between two ports) there is nothing to point the proxy
+     // at, and startProxy(0) would fail. Only a live port keeps the proxy on.
+     isStart: !suspend &&
+         isStart &&
+-        (simplePortal ? DesktopXrayChild.port != null : coreAlive),
++        (simplePortal ? childPort != null : coreAlive),
+     // The simple portal has no engine to answer for it: its only way to the
+     // tunnel is the system proxy pointing at the child's inlet, so the proxy
+     // must be on whenever the simple mode runs, whatever the network setting.
+     systemProxy: simplePortal || systemProxySelector.systemProxy,
+     bassDomain: systemProxySelector.bypassDomain,
+-    port: simplePortal ? (DesktopXrayChild.port ?? 0) : mixedPort,
++    port: simplePortal ? (childPort ?? 0) : mixedPort,
+   );
+ }
+ 
+diff --git a/test/core/desktop_xray_live_test.dart b/test/core/desktop_xray_live_test.dart
+new file mode 100644
+index 00000000..0ae904f0
+--- /dev/null
++++ b/test/core/desktop_xray_live_test.dart
+@@ -0,0 +1,52 @@
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:fl_clash/core/desktop/xray_child.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/state.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../helpers/app_paths.dart';
++import '../helpers/test_profiles.dart';
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  final binary = Platform.environment['PORTAL_XRAY_BIN'];
++
++  test('desktop proxy follows a real child becoming ready and stopping', () async {
++    final home = await Directory.systemTemp.createTemp('portal-xray-live-');
++    await useAppPaths(home);
++    await File(binary!).copy('${home.path}/xray');
++    await Process.run('chmod', ['+x', '${home.path}/xray']);
++    final container = ProviderContainer(overrides: [
++      profilesProvider.overrideWith(TestProfiles.new),
++    ]);
++    globalState.container = container;
++    final subscription = container.listen(proxyStateProvider, (_, _) {});
++    try {
++      container.read(patchClashConfigProvider.notifier).update(
++        (s) => s.copyWith(mode: Mode.global),
++      );
++      container.read(runTimeProvider.notifier).value = 1;
++      expect(subscription.read().isStart, isFalse);
++      expect(await DesktopXrayChild.start(jsonEncode({
++        'outbounds': [{'protocol': 'freedom', 'tag': 'direct'}],
++      })), isTrue);
++      await Future<void>.delayed(const Duration(milliseconds: 50));
++      expect(subscription.read().isStart, isTrue,
++          reason: 'A ready child must enable the proxy without another user action.');
++      expect(subscription.read().port, DesktopXrayChild.port);
++      await DesktopXrayChild.stop();
++      await Future<void>.delayed(const Duration(milliseconds: 50));
++      expect(subscription.read().isStart, isFalse);
++    } finally {
++      await DesktopXrayChild.stop();
++      subscription.close();
++      container.dispose();
++      final trash = Directory('${Platform.environment['HOME']}/.Trash');
++      await home.rename('${trash.path}/${home.uri.pathSegments.where((s) => s.isNotEmpty).last}');
++    }
++  }, skip: binary == null ? 'Set PORTAL_XRAY_BIN to exercise the real child.' : false);
++}

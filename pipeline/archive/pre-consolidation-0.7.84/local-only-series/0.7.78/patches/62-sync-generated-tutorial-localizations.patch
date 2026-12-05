@@ -1,0 +1,83 @@
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index fd2f22e..cc491f1 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -9246,20 +9246,20 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `A filter on the finger`
++  /// `Tap to enable a filter`
+   String get tutorialTitle3 {
+     return Intl.message(
+-      'A filter on the finger',
++      'Tap to enable a filter',
+       name: 'tutorialTitle3',
+       desc: '',
+       args: [],
+     );
+   }
+ 
+-  /// `Holding a finger on a tile switches that filter on and off — that is how tunnelling is set for individual services.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.`
++  /// `These tiles can be switched on with a tap and off with a hold. Tap a tile to enable its filter. Hold it to disable it. By the way, on TV they switch without a hold if you want to install this app on your television too.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.`
+   String get tutorialBody3 {
+     return Intl.message(
+-      'Holding a finger on a tile switches that filter on and off — that is how tunnelling is set for individual services.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.',
++      'These tiles can be switched on with a tap and off with a hold. Tap a tile to enable its filter. Hold it to disable it. By the way, on TV they switch without a hold if you want to install this app on your television too.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.',
+       name: 'tutorialBody3',
+       desc: '',
+       args: [],
+@@ -9276,10 +9276,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `A double tap on the tile changes how the tiles look — the same way you can switch off a filter you switched on by holding it.`
++  /// `Double-tap a tile to change how the tiles look.`
+   String get tutorialBody4 {
+     return Intl.message(
+-      'A double tap on the tile changes how the tiles look — the same way you can switch off a filter you switched on by holding it.',
++      'Double-tap a tile to change how the tiles look.',
+       name: 'tutorialBody4',
+       desc: '',
+       args: [],
+@@ -9611,10 +9611,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `The filter is off. Hold it again to switch it back on.`
++  /// `The filter is off. Tap the tile to switch it back on.`
+   String get tutorialChipOff {
+     return Intl.message(
+-      'The filter is off. Hold it again to switch it back on.',
++      'The filter is off. Tap the tile to switch it back on.',
+       name: 'tutorialChipOff',
+       desc: '',
+       args: [],
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index d048421..ca89d21 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -2164,7 +2164,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Désactivez les filtres dont vous n\'avez pas besoin.",
+     ),
+     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
+-      "Ces tuiles s’activent d’un toucher et se désactivent en maintenant le doigt. Touchez une tuile pour activer le filtre ; maintenez-la pour le désactiver. Au fait, sur TV, elles se commandent sans appui long si vous installez aussi l’application sur votre télé.\n\nPar exemple, on peut garder le tunnel UNIQUEMENT pour Telegram, YouTube et Instagram."
++      "Ces tuiles s’activent d’un toucher et se désactivent en maintenant le doigt. Touchez une tuile pour activer le filtre ; maintenez-la pour le désactiver. Au fait, sur TV, elles se commandent sans appui long si vous installez aussi l’application sur votre télé.\n\nPar exemple, on peut garder le tunnel UNIQUEMENT pour Telegram, YouTube et Instagram.",
+     ),
+     "tutorialBody4": MessageLookupByLibrary.simpleMessage(
+       "Un double appui sur une tuile change l\'aspect des tuiles.",
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 17d288d..2c91196 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -2288,7 +2288,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialStepOf": m107,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Сеть порталов"),
+     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("Список фильтров"),
+-    "tutorialTitle3": MessageLookupByLibrary.simpleMessage("Нажмите, чтобы включить фильтр"),
++    "tutorialTitle3": MessageLookupByLibrary.simpleMessage(
++      "Нажмите, чтобы включить фильтр",
++    ),
+     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("Вид плиток"),
+     "tutorialTitle5": MessageLookupByLibrary.simpleMessage("Все фильтры сразу"),
+     "tutorialTitle6": MessageLookupByLibrary.simpleMessage("Запуск"),

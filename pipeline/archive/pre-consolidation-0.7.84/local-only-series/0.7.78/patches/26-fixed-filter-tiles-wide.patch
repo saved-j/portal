@@ -1,0 +1,179 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index ff024835..5efd5e27 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -273,7 +273,11 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+               child: IconButton(
+                 tooltip: context.appLocalizations.profiles,
+                 onPressed: () => openRootDestination(
+-                  context, ref, PageLabel.profiles, (_) => const ProfilesView()),
++                  context,
++                  ref,
++                  PageLabel.profiles,
++                  (_) => const ProfilesView(),
++                ),
+                 icon: Badge(
+                   backgroundColor: const Color(0xFF00F5A0),
+                   textColor: const Color(0xFF07110C),
+@@ -297,9 +301,6 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+         const PortalModeSwitch(),
+       ],
+     );
+-    final servers = PortalServerList(
+-      key: tutorialKeys[TutorialTarget.autoPingColumn],
+-    );
+     final physics = tourScrollLocked.value
+         ? const NeverScrollableScrollPhysics()
+         : const AlwaysScrollableScrollPhysics();
+@@ -312,10 +313,13 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+               minItemWidth: 320,
+             ) >
+             1;
++        final servers = PortalServerList(
++          key: tutorialKeys[TutorialTarget.autoPingColumn],
++          showFilterStrip: !wide,
++        );
+         if (wide) {
+-          // One working screen, not a split: the connection controls stay fixed,
+-          // the server list (with its filter strip) scrolls below them and both
+-          // take the full width instead of spawning a second column.
++          // The connection, plan, mode and horizontal filter tiles remain fixed.
++          // Only server rows have a vertical scroll position.
+           return Padding(
+             padding: padding,
+             child: Column(
+@@ -325,6 +329,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+                 const SizedBox(height: 8),
+                 controls,
+                 const SizedBox(height: 4),
++                const PortalFilterStrip(),
+                 Expanded(
+                   child: SingleChildScrollView(
+                     controller: heroScroll,
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 969de4ff..b5b12f02 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1333,12 +1333,32 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+ /// The working screen's server list: a group strip with arrows (network mode only),
+ /// a tinted row for the chosen server, name left and delay right.
+ class PortalServerList extends ConsumerStatefulWidget {
+-  const PortalServerList({super.key});
++  const PortalServerList({super.key, this.showFilterStrip = true});
++
++  /// Wide dashboard pins this strip above the vertically scrolling rows.
++  final bool showFilterStrip;
+ 
+   @override
+   ConsumerState<PortalServerList> createState() => _PortalServerListState();
+ }
+ 
++class PortalFilterStrip extends ConsumerWidget {
++  const PortalFilterStrip({super.key});
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    if (ref.watch(patchClashConfigProvider.select((s) => s.mode)) == Mode.global) {
++      return const SizedBox.shrink();
++    }
++    final engine = ref.watch(groupsProvider);
++    final groups = engine.isNotEmpty
++        ? engine
++        : (ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]);
++    if (groups.isEmpty) return const SizedBox.shrink();
++    return _FilterStripEnter(child: const _GroupStrip());
++  }
++}
++
+ class _PortalServerListState extends ConsumerState<PortalServerList> {
+   /// The last group this list drew, per owner. A switch empties both sources for a moment and
+   /// an empty list there is the flicker the owner saw; the owner is part of the memory.
+@@ -1567,7 +1587,7 @@ class _PortalServerListState extends ConsumerState<PortalServerList> {
+         // The filter strip belongs to the engine's rules. In the simple portal the list is
+         // the second core's own servers, so there are no filters to show. The strip (and its
+         // editor button) stays for a single tile too: one tile still needs its editor reachable.
+-        if (!simple && xrayServers.isEmpty && groups.isNotEmpty)
++        if (widget.showFilterStrip && !simple && xrayServers.isEmpty && groups.isNotEmpty)
+           _FilterStripEnter(child: const _GroupStrip()),
+         for (final (index, proxy) in members.indexed)
+           _ServerEnter(
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index 077fd717..eb09c88d 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -16,6 +16,7 @@ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart';
+ import 'package:fl_clash/views/navigation.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+ import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
+ import 'package:fl_clash/widgets/widgets.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -171,9 +172,20 @@ void main() {
+     expect(list.width, greaterThan(1100));
+     expect(list.left, closeTo(mode.left, 1));
+     final before = tester.getTopLeft(control);
++    final chipStrip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
++    expect(chipStrip, findsOneWidget);
++    final chipsBefore = tester.getTopLeft(chipStrip);
+     final listBefore = tester.getTopLeft(find.byType(PortalServerList));
+-    await tester.dragFrom(Offset(list.center.dx, list.top + 80), const Offset(0, -420));
++    await tester.dragFrom(
++      Offset(list.center.dx, list.top + 120),
++      const Offset(0, -420),
++    );
+     await tester.pump(const Duration(milliseconds: 300));
++    expect(
++      tester.getTopLeft(chipStrip),
++      chipsBefore,
++      reason: 'Wide filter tiles must remain pinned above server scrolling.',
++    );
+     expect(
+       tester.getTopLeft(control),
+       before,
+@@ -192,9 +204,14 @@ void main() {
+     tester,
+   ) async {
+     setUp_(profiles: [_profile()]);
+-    container.read(appSettingProvider.notifier).update(
+-      (s) => s.copyWith(portalPingRulesEnabled: false, portalPingXrayEnabled: false),
+-    );
++    container
++        .read(appSettingProvider.notifier)
++        .update(
++          (s) => s.copyWith(
++            portalPingRulesEnabled: false,
++            portalPingXrayEnabled: false,
++          ),
++        );
+     navigationPort = navigation;
+     addTearDown(() => navigationPort = null);
+     await pump(tester);
+@@ -214,11 +231,23 @@ void main() {
+     await tester.pump(const Duration(seconds: 1));
+   });
+ 
+-  testWidgets('portal network label selects its existing sidebar destination', (tester) async {
+-    setUp_(profiles: [_profile()], groups: [_group('Auto', ['Node 0'], now: 'Node 0')]);
+-    container.read(appSettingProvider.notifier).update(
+-      (s) => s.copyWith(portalPingRulesEnabled: false, portalPingXrayEnabled: false),
++  testWidgets('portal network label selects its existing sidebar destination', (
++    tester,
++  ) async {
++    setUp_(
++      profiles: [_profile()],
++      groups: [
++        _group('Auto', ['Node 0'], now: 'Node 0'),
++      ],
+     );
++    container
++        .read(appSettingProvider.notifier)
++        .update(
++          (s) => s.copyWith(
++            portalPingRulesEnabled: false,
++            portalPingXrayEnabled: false,
++          ),
++        );
+     navigationPort = navigation;
+     addTearDown(() => navigationPort = null);
+     await pump(tester);

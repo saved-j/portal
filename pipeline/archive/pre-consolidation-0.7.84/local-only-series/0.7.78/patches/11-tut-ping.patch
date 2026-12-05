@@ -1,0 +1,58 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index a73560df..c203b4ec 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -2178,6 +2178,15 @@ Future<void> testDelayWithChild(
+               tags: [for (final entry in chunk) entry.tag],
+               url: url,
+               timeoutMs: _sweepTimeoutMs,
++            ).timeout(
++              answerBudget,
++              onTimeout: () {
++                commonPrint.log(
++                  'portal test: the core did not answer in 45s',
++                  logLevel: LogLevel.warning,
++                );
++                return (ok: false, message: 'ядро не ответило за 45 с', rows: '');
++              },
+             );
+       if (!delay.isCurrentSweep(sweep, Mode.global)) {
+         failure = 'cancelled';
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index 5aa7464b..158aebcb 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -552,6 +552,12 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+     // servers, not the bolt: the focus moves onto the list, the mask lifts, the scroll is freed
+     // so the owner can sweep up and down, and only then does the last page come up.
+     if (step.number == 7) {
++      // Desktop completes the requested test on the bolt press; the follow-up
++      // long-press lesson is for touch devices, not a prerequisite for finishing.
++      if (system.isDesktop) {
++        _next();
++        return;
++      }
+       if (!_showingPings) {
+         _showingPings = true;
+         _pingHolds = 0;
+@@ -694,6 +700,10 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+     if (_screens > 0) return const SizedBox.shrink();
+     if (_served && _steps[_index].opensScreen) return const SizedBox.shrink();
+     final step = _steps[_index];
++    // PortalModeSwitch hides the bolt along with the mode switch when there is
++    // only one mode. Keep a way forward without changing saved step indices.
++    final pingControlUnavailable = step.number == 7 &&
++        ref.watch(availableModesProvider).length < 2;
+     final size = MediaQuery.sizeOf(context);
+     final screen = size;
+     final rect = _targetRect(step.target);
+@@ -853,7 +863,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+               isLast: _index == _steps.length - 1,
+               holdsMore:
+                   (step.number == 1 && _showingChips) ||
+-                      (step.number == 7 && _showingPings),
++                      (step.number == 7 && _showingPings) ||
++                      pingControlUnavailable,
+               onNext: _next,
+             ),
+             ),

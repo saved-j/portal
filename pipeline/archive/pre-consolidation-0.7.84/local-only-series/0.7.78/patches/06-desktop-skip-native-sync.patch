@@ -1,0 +1,16 @@
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index 3dd20109..b1f49127 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -191,6 +191,11 @@ class SetupAction extends _$SetupAction {
+   /// Deliberately no `_start`/`_stop` calls: this is a read, and a read must never restart a
+   /// tunnel that is already up.
+   Future<void> syncFromNative() async {
++    // A desktop has no native coordinator to answer `refresh`: it returns the
++    // stale 'Off' record and this side would read it as "the tunnel died" and
++    // tear the running state down on every app resume. The desktop status is
++    // `_desktopStatus`, not the native one.
++    if (system.isDesktop) return;
+     if (isChangingRun) return;
+     final status = await portalRuntime.refresh();
+     // The service's own clock is what the timer counts from; asking it here keeps a portal

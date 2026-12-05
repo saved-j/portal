@@ -1,0 +1,76 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 5efd5e27..ce0552f6 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -341,25 +341,21 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+             ),
+           );
+         }
+-        // Keep the phone's single scrolling page unchanged.
+-        return Center(
+-          child: ConstrainedBox(
+-            constraints: const BoxConstraints(maxWidth: heroMaxWidth),
+-            child: SingleChildScrollView(
+-              controller: heroScroll,
+-              physics: physics,
+-              padding: padding.copyWith(bottom: _gap),
+-              child: Column(
+-                crossAxisAlignment: CrossAxisAlignment.stretch,
+-                children: [
+-                  header,
+-                  const SizedBox(height: 8),
+-                  controls,
+-                  const SizedBox(height: 4),
+-                  servers,
+-                ],
+-              ),
+-            ),
++        // The narrow layout still scrolls as one page, but it must fill the window
++        // instead of sticking to the phone-sized 520 px cap until the wide breakpoint.
++        return SingleChildScrollView(
++          controller: heroScroll,
++          physics: physics,
++          padding: padding.copyWith(bottom: _gap),
++          child: Column(
++            crossAxisAlignment: CrossAxisAlignment.stretch,
++            children: [
++              header,
++              const SizedBox(height: 8),
++              controls,
++              const SizedBox(height: 4),
++              servers,
++            ],
+           ),
+         );
+       },
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index eb09c88d..167c1c9e 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -200,6 +200,26 @@ void main() {
+     await tester.pump(const Duration(seconds: 10));
+   });
+ 
++  testWidgets('dashboard fills the available width across its layout breakpoint', (
++    tester,
++  ) async {
++    setUp_(profiles: [_profile()]);
++    container.read(appSettingProvider.notifier).update(
++      (s) => s.copyWith(portalPingRulesEnabled: false, portalPingXrayEnabled: false),
++    );
++    await pump(tester);
++    for (final width in <double>[450, 640, 687, 688, 1000]) {
++      tester.view.physicalSize = Size(width, 800);
++      container.read(viewSizeProvider.notifier).value = Size(width, 800);
++      await tester.pump();
++      final list = tester.getRect(find.byType(PortalServerList));
++      expect(list.width, closeTo(width - 32, 1), reason: 'window width $width');
++      expect(list.left, closeTo(16, 1), reason: 'window width $width');
++      expect(tester.takeException(), isNull);
++    }
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
+   testWidgets('desktop settings shortcut selects the existing tools tab', (
+     tester,
+   ) async {

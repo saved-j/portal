@@ -1,0 +1,272 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index e48d138..07d27ff 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -685,6 +685,7 @@ typedef ModeAvailability = ({
+ const _noRulesCode = 'portal-no-rules';
+ const _noNodesCode = 'portal-no-nodes';
+ const _formatPendingCode = 'portal-format-pending';
++const _networkSubscriptionNeededCode = 'portal-network-subscription-required';
+ 
+ /// Read the saved document belonging to this mode's chosen subscription, not the active
+ /// mode's profile. Until a slot is assigned, it cannot borrow the previous core's file.
+@@ -728,79 +729,33 @@ String _selectedFormatReason(FormatHealth? health, {required bool simple}) {
+   };
+ }
+ 
+-/// Whether each mode can be entered, and why not.
+-///
+-/// Two facts per mode, and the stricter one wins: the app's own count of failed attempts at
+-/// this subscription ([portalFeeds]), and the document already on disk, which is all a fresh
+-/// start has before any fetch. The count is what makes a panel answering `502` visible at
+-/// all: the file it left behind is still a working config, so the file alone would keep
+-/// offering a mode whose every new fetch fails. Unknown — still loading — counts as
+-/// available, so a control never flickers off while the answer is on its way.
++/// A mode is available only when its own selected subscription has a usable document.
++/// An old file or node cache cannot stand in for an empty independent slot.
+ final portalAvailabilityProvider = Provider<({ModeAvailability engine, ModeAvailability xray})>((
+   ref,
+ ) {
+-  final strikes = ref.watch(portalFeedsProvider);
+-  final engineFile = ref.watch(engineFormatStatusProvider).value;
+-  final servers = ref.watch(xrayServersProvider).value;
+-  final engineStrikes = strikes[PortalFeed.engine] ?? const FeedStrikes();
+-  final xrayStrikes = strikes[PortalFeed.xray] ?? const FeedStrikes();
+-  final fileProblem =
+-      engineFile == null || engineFile.status == EngineFormatStatus.ok
+-      ? ''
+-      : engineFile.reason;
+-  // No nodes is not a slow answer: the simple portal has nothing to start with, and the
+-  // switch has to say so rather than open a portal that carries no traffic.
+-  final noServers = servers != null && servers.isEmpty;
+-  // A subscription that carries only one of the two documents makes only one mode possible:
+-  // a profile with no engine document can never fill the network list, and one with no node
+-  // list can never start the simple portal. Offering the other mode there is offering a mode
+-  // that cannot run, so the switch stays on the side the subscription supports.
+-  final hasEngineDoc =
+-      engineFile != null && engineFile.status == EngineFormatStatus.ok;
+-  final hasNodeList = servers != null && servers.isNotEmpty;
+   final slots = ref.watch(portalProfileSlotsProvider);
+-  final selectedSlots =
+-      slots.networkProfileId != null || slots.simpleProfileId != null;
+-  final networkHealth = selectedSlots
+-      ? ref.watch(selectedModeHealthProvider(Mode.rule)).value
+-      : null;
+-  final simpleHealth = selectedSlots
+-      ? ref.watch(selectedModeHealthProvider(Mode.global)).value
+-      : null;
+-  // Neither document yet is the loading state: the switch must not flicker off before the
+-  // profile has been read once.
+-  final known = engineFile != null || servers != null;
++  final networkHealth = slots.networkProfileId == null
++      ? null
++      : ref.watch(selectedModeHealthProvider(Mode.rule)).value;
++  final simpleHealth = slots.simpleProfileId == null ||
++          slots.simpleProfileFormat == null
++      ? null
++      : ref.watch(selectedModeHealthProvider(Mode.global)).value;
+   return (
+     engine: (
+-      // A subscription that failed to update is offline, not unusable: the last good document is
+-      // still on disk. Blocking the switch on those strikes left the owner with a portal he could
+-      // not move at all after one bad fetch.
+-      available: selectedSlots
+-          ? networkHealth?.usable == true
+-          : fileProblem.isEmpty && (!known || hasEngineDoc || hasNodeList),
+-      strikes: selectedSlots ? const FeedStrikes() : engineStrikes,
+-      reason: selectedSlots
+-          ? _selectedFormatReason(networkHealth, simple: false)
+-          : engineStrikes.blocked
+-          ? engineStrikes.reason
+-          : (fileProblem.isEmpty
+-                ? (known && !hasEngineDoc && hasNodeList
+-                      ? _noRulesCode
+-                      : '')
+-                : fileProblem),
++      available: slots.networkProfileId != null && networkHealth?.usable == true,
++      strikes: const FeedStrikes(),
++      reason: slots.networkProfileId == null
++          ? _networkSubscriptionNeededCode
++          : _selectedFormatReason(networkHealth, simple: false),
+     ),
+     xray: (
+-      available: selectedSlots
+-          ? simpleHealth?.usable == true
+-          : !noServers && (!known || hasNodeList || hasEngineDoc),
+-      strikes: selectedSlots ? const FeedStrikes() : xrayStrikes,
+-      reason: selectedSlots
+-          ? _selectedFormatReason(simpleHealth, simple: true)
+-          : xrayStrikes.blocked
+-          ? xrayStrikes.reason
+-          : (noServers
+-                ? _noNodesCode
+-                : ''),
++      available: slots.simpleProfileId != null &&
++          slots.simpleProfileFormat != null &&
++          simpleHealth?.usable == true,
++      strikes: const FeedStrikes(),
++      reason: _selectedFormatReason(simpleHealth, simple: true),
+     ),
+   );
+ });
+@@ -812,6 +767,7 @@ final portalAvailabilityProvider = Provider<({ModeAvailability engine, ModeAvail
+ /// A refusal in the reader's language: the provider speaks in codes, the screen in words.
+ String _reasonText(AppLocalizations l10n, String reason) => switch (reason) {
+   _noRulesCode => l10n.portalNoRules,
++  _networkSubscriptionNeededCode => l10n.networkSubscriptionNeeded,
+   _noNodesCode => l10n.portalNoNodes,
+   _formatPendingCode => l10n.loading,
+   'portal-format-unsupported' => l10n.subscriptionFormatUnsupported,
+@@ -1135,9 +1091,11 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+     final xrayAvailable = availability.xray.available;
+     final engineReason = engineAvailable
+         ? ''
+-        : context.appLocalizations.engineFormatUnusable(
+-            _availabilityReason(context.appLocalizations, availability.engine),
+-          );
++        : availability.engine.reason == _networkSubscriptionNeededCode
++            ? context.appLocalizations.networkSubscriptionNeeded
++            : context.appLocalizations.engineFormatUnusable(
++                _availabilityReason(context.appLocalizations, availability.engine),
++              );
+     final xrayReason = xrayAvailable
+         ? ''
+         : context.appLocalizations.portalModeUnavailable(
+@@ -3758,7 +3716,9 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
+     dialogs.showNotifier(
+       toSimple
+           ? currentAppLocalizations.portalModeUnavailable(reason)
+-          : currentAppLocalizations.engineFormatUnusable(reason),
++          : target.reason == _networkSubscriptionNeededCode
++              ? reason
++              : currentAppLocalizations.engineFormatUnusable(reason),
+       level: MessageLevel.warning,
+     );
+     return;
+diff --git a/test/views/dashboard/target_slot_availability_test.dart b/test/views/dashboard/target_slot_availability_test.dart
+index b9e6800..6281a98 100644
+--- a/test/views/dashboard/target_slot_availability_test.dart
++++ b/test/views/dashboard/target_slot_availability_test.dart
+@@ -15,6 +15,22 @@ import '../../helpers/app_paths.dart';
+ import '../../helpers/test_profiles.dart';
+ 
+ void main() {
++  test('no mode is offered from stale documents when no subscription slot is selected', () async {
++    final container = ProviderContainer(overrides: [
++      engineFormatStatusProvider.overrideWith(
++        (ref) async => (status: EngineFormatStatus.ok, reason: ''),
++      ),
++      xrayServersProvider.overrideWith(
++        (ref) async => const <XrayServerConfig>[],
++      ),
++    ]);
++    addTearDown(container.dispose);
++    await container.read(engineFormatStatusProvider.future);
++    final availability = container.read(portalAvailabilityProvider);
++    expect(availability.engine.available, isFalse);
++    expect(availability.xray.available, isFalse);
++  });
++
+   test('Network A does not disable the separately selected X-Ray B', () async {
+     final container = ProviderContainer(
+       overrides: [
+@@ -76,6 +92,7 @@ void main() {
+       await container.read(selectedModeHealthProvider(Mode.global).future);
+       final availability = container.read(portalAvailabilityProvider);
+       expect(availability.engine.available, isFalse);
++      expect(availability.engine.reason, 'portal-network-subscription-required');
+       expect(availability.xray.available, isTrue);
+     },
+   );
+diff --git a/test/l10n/app_localizations_test.dart b/test/l10n/app_localizations_test.dart
+index 0b5a5a3..e2cfc71 100644
+--- a/test/l10n/app_localizations_test.dart
++++ b/test/l10n/app_localizations_test.dart
+@@ -16,6 +16,14 @@ void main() {
+     }
+   });
+ 
++  test('Network subscription hint is actionable in Russian and English', () async {
++    final ru = await AppLocalizations.load(const Locale('ru'));
++    expect(ru.networkSubscriptionNeeded, contains('сплит-туннелей'));
++    expect(ru.networkSubscriptionNeeded, contains('у нас'));
++    final en = await AppLocalizations.load(const Locale('en'));
++    expect(en.networkSubscriptionNeeded, contains('Split tunnelling'));
++  });
++
+   test('delegate recognizes only supported locales', () {
+     expect(AppLocalizations.delegate.isSupported(const Locale('en')), isTrue);
+     expect(AppLocalizations.delegate.isSupported(const Locale('de')), isFalse);
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 67d80eb..3703757 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1122,6 +1122,7 @@
+   },
+   "updateFailedOffline": "The update failed. The subscription keeps working offline; the next attempt is at {time}.",
+   "portalNoRules": "this subscription carries no rules for the portal network",
++  "networkSubscriptionNeeded": "Split tunnelling needs a subscription that supports Portal Network. You can get one from us.",
+   "portalNoNodes": "this subscription carries no nodes for the simple portal",
+   "subscriptionMihomoPresent": "Mihomo / ghost: the format is served",
+   "subscriptionMihomoAbsent": "Mihomo / ghost: the format is not served",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 2e57ba9..ac2b2e6 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1150,6 +1150,7 @@
+   },
+   "updateFailedOffline": "Обновление не удалось. Подписка продолжит работать в автономном режиме, следующая попытка в {time}.",
+   "portalNoRules": "эта подписка не содержит правил для сети порталов",
++  "networkSubscriptionNeeded": "Для сплит-туннелей нужна подписка с поддержкой «Сети порталов». Такую подписку можно оформить у нас.",
+   "portalNoNodes": "эта подписка не содержит серверов для простого портала",
+   "subscriptionMihomoPresent": "Mihomo / призрак: формат есть",
+   "subscriptionMihomoAbsent": "Mihomo / призрак: формат не отдаётся",
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 20cb1c0..cc491f1 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -9381,6 +9381,16 @@ class AppLocalizations {
+     );
+   }
+ 
++  /// `Split tunnelling needs a subscription that supports Portal Network. You can get one from us.`
++  String get networkSubscriptionNeeded {
++    return Intl.message(
++      'Split tunnelling needs a subscription that supports Portal Network. You can get one from us.',
++      name: 'networkSubscriptionNeeded',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `this subscription carries no nodes for the simple portal`
+   String get portalNoNodes {
+     return Intl.message(
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index ae9621d..d6f85b0 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -1321,6 +1321,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "networkSecret": MessageLookupByLibrary.simpleMessage("Network secret"),
+     "networkServerError": m59,
+     "networkSpeed": MessageLookupByLibrary.simpleMessage("Network speed"),
++    "networkSubscriptionNeeded": MessageLookupByLibrary.simpleMessage(
++      "Split tunnelling needs a subscription that supports Portal Network. You can get one from us.",
++    ),
+     "networkTakeover": MessageLookupByLibrary.simpleMessage("Traffic takeover"),
+     "networkTimeoutError": MessageLookupByLibrary.simpleMessage(
+       "The request timed out. Check your network or proxy, then try again",
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index eef7a55..2c91196 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -1381,6 +1381,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "networkSecret": MessageLookupByLibrary.simpleMessage("Секрет сети"),
+     "networkServerError": m59,
+     "networkSpeed": MessageLookupByLibrary.simpleMessage("Скорость сети"),
++    "networkSubscriptionNeeded": MessageLookupByLibrary.simpleMessage(
++      "Для сплит-туннелей нужна подписка с поддержкой «Сети порталов». Такую подписку можно оформить у нас.",
++    ),
+     "networkTakeover": MessageLookupByLibrary.simpleMessage("Перехват трафика"),
+     "networkTimeoutError": MessageLookupByLibrary.simpleMessage(
+       "Время ожидания запроса истекло. Проверьте сеть или прокси и повторите попытку",

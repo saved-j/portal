@@ -1,0 +1,35 @@
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index f4eca525..5850aca7 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -610,6 +610,21 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+     widget.onDone();
+   }
+ 
++  /// The close button belongs to the overlay, not to the navigator.  In
++  /// particular, on Windows the dashboard lives in the desktop shell's root
++  /// navigator, so popping that navigator before removing the overlay can
++  /// leave the tutorial on screen.  Mark the tour as seen and dismiss its
++  /// overlay directly instead.
++  void _close() {
++    _removeFilterHint();
++    ref.read(appSettingProvider.notifier).update((state) => state.copyWith(
++      tutorialSeen: true,
++      tutorialStep: 0,
++      tutorialVersion: tutorialVersion,
++    ));
++    widget.onDone();
++  }
++
+   /// The four bands that catch a tap outside the hole. Inside the hole nothing is caught, so
+   /// the button underneath answers the owner's own finger.
+   List<Widget> _frameAround(Rect? hole, Size screen) {
+@@ -860,7 +875,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+                     shape: const CircleBorder(),
+                     child: IconButton(
+                       icon: const Icon(Icons.close, color: Colors.white, size: 18),
+-                      onPressed: _finish,
++                      onPressed: _close,
+                     ),
+                   ),
+                 ),

@@ -1,0 +1,131 @@
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index d88be80..6b42f1e 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -143,6 +143,9 @@ class SetupAction extends _$SetupAction {
+           !ref.read(safeModeProvider) &&
+           ref.read(appSettingProvider).showTrayTitle);
+ 
++  @protected
++  bool get keepNotificationTimerWhileHidden => system.isAndroid;
++
+   SetupParams get _setupParams {
+     final selectedMap = ref.read(selectedMapProvider);
+     final appSetting = ref.read(appSettingProvider);
+@@ -244,7 +247,8 @@ class SetupAction extends _$SetupAction {
+   }
+ 
+   void _syncRuntimeTicker() {
+-    if (_startTime == null || !_isTrafficShown) {
++    if (_startTime == null ||
++        (!_isTrafficShown && !keepNotificationTimerWhileHidden)) {
+       _stopRuntimeTicker();
+       return;
+     }
+@@ -265,7 +269,9 @@ class SetupAction extends _$SetupAction {
+ 
+   void _refreshRunningState() {
+     _updateRunTime();
+-    unawaited(ref.read(commonActionProvider.notifier).updateTraffic());
++    if (_isTrafficShown) {
++      unawaited(ref.read(commonActionProvider.notifier).updateTraffic());
++    }
+   }
+ 
+   void _updateRunTime() {
+diff --git a/test/providers/setup_action_test.dart b/test/providers/setup_action_test.dart
+index e04d820..30a3661 100644
+--- a/test/providers/setup_action_test.dart
++++ b/test/providers/setup_action_test.dart
+@@ -192,6 +192,12 @@ class TestSetupAction extends SetupAction {
+   }
+ }
+ 
++class _AndroidNotificationSetupAction extends TestSetupAction {
++  // This policy is true on a device but false on the macOS test host.
++  @override
++  bool get keepNotificationTimerWhileHidden => true;
++}
++
+ /// TUN is on by default, and authorizing it has no place in a test.
+ const _tunOff = PatchClashConfig(tun: Tun(enable: false));
+ 
+@@ -477,13 +483,25 @@ void main() {
+   group('run time ticker', () {
+     late ProviderContainer scoped;
+ 
++    setUp(() async {
++      await AppLocalizations.load(const Locale('en'));
++    });
++
+     // Built inside each test, on its fake clock: futures made there never
+     // settle in the shared tearDown.
+-    SetupAction buildScoped() {
++    SetupAction buildScoped({bool androidNotification = false}) {
+       scoped = ProviderContainer(
+         overrides: [
+           profilesProvider.overrideWith(TestProfiles.new),
+-          setupActionProvider.overrideWith(TestSetupAction.new),
++          setupActionProvider.overrideWith(
++            androidNotification
++                ? _AndroidNotificationSetupAction.new
++                : TestSetupAction.new,
++          ),
++          // The ticker tests need a running core, not a subscription document.
++          patchClashConfigProvider.overrideWithBuild(
++            (_, _) => _tunOff.copyWith(mode: Mode.rule),
++          ),
+           commonActionProvider.overrideWith(TestCommonAction.new),
+           // Bypassing private addresses computes the routes in Isolate.run, which
+           // the fake clock never lets finish.
+@@ -528,6 +546,7 @@ void main() {
+       expect(trafficUpdates(), 5);
+ 
+       await setup.setRunning(false);
++      scoped.dispose();
+     });
+ 
+     testWidgets('a start while hidden waits for the app to be shown', (
+@@ -546,7 +565,33 @@ void main() {
+       expect(trafficUpdates(), 1);
+ 
+       await setup.setRunning(false);
+-    });
++      scoped.dispose();
++    });
++
++    testWidgets(
++      'Android notification uptime advances while hidden without polling traffic',
++      (tester) async {
++        final setup = buildScoped(androidNotification: true);
++        setVisible(false);
++        final subscription = scoped.listen(sharedStateProvider, (_, _) {});
++        await setup.setRunning(true);
++        final before = scoped.read(sharedStateProvider);
++        expect(before.latency, isEmpty);
++        expect(before.stats, contains('⏱'));
++        // The widget tester advances timers, not DateTime.now's wall clock.
++        await tester.runAsync(
++          () => Future<void>.delayed(const Duration(milliseconds: 1200)),
++        );
++        await tester.pump(const Duration(seconds: 2));
++        final after = scoped.read(sharedStateProvider);
++        expect(after.stats, isNot(before.stats));
++        expect(trafficUpdates(), 0);
++        await setup.setRunning(false);
++        subscription.close();
++        scoped.dispose();
++        await tester.pump();
++      },
++    );
+ 
+     testWidgets('the macOS menu bar title keeps traffic coming while hidden', (
+       tester,
+@@ -565,6 +610,7 @@ void main() {
+       expect(trafficUpdates(), system.isMacOS ? 3 : 0);
+ 
+       await setup.setRunning(false);
++      scoped.dispose();
+     });
+   });
+ 

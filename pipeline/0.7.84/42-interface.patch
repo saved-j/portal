@@ -1,0 +1,2733 @@
+diff --git a/lib/common/app_ports.dart b/lib/common/app_ports.dart
+index b7335af4eabf1cb2e695465b7bb2c133b1f1720b..ee90c9c6688b6f27365a61c6e05082e4daeab4a9 100644
+--- a/lib/common/app_ports.dart
++++ b/lib/common/app_ports.dart
+@@ -46,7 +46,11 @@ abstract interface class NotificationPort {
+ }
+ 
+ abstract interface class NavigationPort {
+-  List<NavigationItem> getItems({bool openLogs, bool hasProxies});
++  List<NavigationItem> getItems({
++    bool openLogs,
++    bool hasProxies,
++    bool portalNetwork,
++  });
+ }
+ 
+ WindowPort? windowPort;
+diff --git a/lib/common/common.dart b/lib/common/common.dart
+index 46e160337bfc88c47792f1323fbfab565600d3c8..5f16caadf72166867c3f1729f118c3919b915cc1 100644
+--- a/lib/common/common.dart
++++ b/lib/common/common.dart
+@@ -8,6 +8,7 @@ export 'cidr.dart';
+ export 'compute.dart';
+ export 'constant.dart';
+ export 'dashboard_url.dart';
++export 'redact.dart';
+ export 'file_logger.dart';
+ export 'context.dart';
+ export 'converter.dart';
+diff --git a/lib/common/constant.dart b/lib/common/constant.dart
+index 5ff6bba78236ba564c6d74465ec9df738e17b061..a88e43e1933527f4534abe90d2698c3caa619ca4 100644
+--- a/lib/common/constant.dart
++++ b/lib/common/constant.dart
+@@ -9,7 +9,7 @@ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+-const appName = 'FlClashX';
++const appName = 'Portal';
+ final appHelperService = helperServiceFor(pre: isPreDesktopApp);
+ final appSystemName = isPreDesktopApp ? '$appName Pre' : appName;
+ const coreManifestName = 'manifest.json';
+@@ -130,7 +130,7 @@ const systemProxyAppliedKey = 'system_proxy_applied';
+ const bootRecordKey = 'boot_record';
+ const appliedConfigMd5Key = 'applied_config_md5';
+ const defaultSystemDnsFallback = '1.1.1.1';
+-const repository = 'pluralplay/FlClashX';
++const repository = 'saved-j/portal';
+ const maxMobileWidth = 600;
+ const maxLaptopWidth = 840;
+ const defaultTestUrl = 'https://www.gstatic.com/generate_204';
+@@ -177,7 +177,8 @@ const proxiesListStoreKey = PageStorageKey<String>('proxies_list');
+ const toolsStoreKey = PageStorageKey<String>('tools');
+ const profilesStoreKey = PageStorageKey<String>('profiles');
+ 
+-const defaultPrimaryColor = 0xFF03A9F4;
++// Portal Connect accent: the cyan of the legacy PortalVPN gateway button.
++const defaultPrimaryColor = 0xFF00E5FF;
+ 
+ const maxLogsLength = 5000;
+ const maxRequestsLength = 2000;
+@@ -192,6 +193,7 @@ const trafficSampleLength = 30;
+ // macOS accent colors.
+ const defaultPrimaryColors = [
+   defaultPrimaryColor,
++  0xFFA855F7, // Portal purple, the second half of the legacy palette
+   0xFF007AFF,
+   0xFFCB30E0,
+   0xFFFF2D55,
+diff --git a/lib/common/context.dart b/lib/common/context.dart
+index 757e5166ea8358466cf77e5aa3ac286defb91520..e62a747320d35c519968cc0888bb60e188952f05 100644
+--- a/lib/common/context.dart
++++ b/lib/common/context.dart
+@@ -19,3 +19,27 @@ extension AppContextExtension on BuildContext {
+ 
+   AppLocalizations get appLocalizations => AppLocalizations.of(this);
+ }
++
++/// The name a filter is shown under.
++///
++/// A label is a filter's identity: the settings store keys on it and the panel's own
++/// filters are matched by it, so it is never translated in place. The eleven defaults the
++/// app ships are shown in the interface language instead, and a filter the owner renamed is
++/// shown exactly as typed.
++String localizedFilterLabel(BuildContext context, String label) {
++  final appLocalizations = AppLocalizations.of(context);
++  return switch (label) {
++    'Hong Kong' => appLocalizations.filterHongKong,
++    'Taiwan' => appLocalizations.filterTaiwan,
++    'Japan' => appLocalizations.filterJapan,
++    'Singapore' => appLocalizations.filterSingapore,
++    'United States' => appLocalizations.filterUnitedStates,
++    'South Korea' => appLocalizations.filterSouthKorea,
++    'United Kingdom' => appLocalizations.filterUnitedKingdom,
++    'Remaining Traffic' => appLocalizations.filterRemainingTraffic,
++    'Expiry Date' => appLocalizations.filterExpiryDate,
++    'Traffic Reset' => appLocalizations.filterTrafficReset,
++    'Website & Notices' => appLocalizations.filterWebsiteNotices,
++    _ => label,
++  };
++}
+diff --git a/lib/common/desktop_channel.dart b/lib/common/desktop_channel.dart
+index cb6911da47c6d8bd30923a538ba3df027b421b2b..ba40d45ac1a8a6adfdd6c834a46b30bb490a8eda 100644
+--- a/lib/common/desktop_channel.dart
++++ b/lib/common/desktop_channel.dart
+@@ -3,11 +3,12 @@ import 'dart:io';
+ import 'package:path/path.dart' as p;
+ 
+ /// The name setup.dart gives a Windows or Linux pre-release's executable.
+-const preExecutableName = 'FlClashXPre';
++const preExecutableName = 'PortalPre';
+ 
+ bool isPreExecutable(String executable) {
+   final context = executable.contains(r'\') ? p.windows : p.posix;
+-  return context.basenameWithoutExtension(executable) == preExecutableName;
++  final name = context.basenameWithoutExtension(executable);
++  return name == preExecutableName || name == 'FlClashXPre';
+ }
+ 
+ final bool isPreDesktopApp =
+diff --git a/lib/common/device_identity.dart b/lib/common/device_identity.dart
+index f0421a10483ad0dd54666dd41e98c2e66984a2b3..a66b972591c000df9976d6ef5bda80ca98c2cc96 100644
+--- a/lib/common/device_identity.dart
++++ b/lib/common/device_identity.dart
+@@ -3,7 +3,6 @@ import 'dart:io';
+ 
+ import 'package:crypto/crypto.dart';
+ import 'package:device_info_plus/device_info_plus.dart';
+-import 'package:fl_clash/plugins/app.dart';
+ import 'package:flutter/foundation.dart' show visibleForTesting;
+ import 'package:win32_registry/win32_registry.dart';
+ 
+@@ -19,12 +18,10 @@ const _compactHwidLength = 16;
+ 
+ /// Request headers that tell a panel which device, OS and model this is.
+ class DeviceIdentity {
+-  DeviceIdentity({DeviceInfoPlugin? plugin, Future<String?>? androidId})
+-    : _plugin = plugin ?? DeviceInfoPlugin(),
+-      _androidId = androidId;
++  DeviceIdentity({DeviceInfoPlugin? plugin})
++    : _plugin = plugin ?? DeviceInfoPlugin();
+ 
+   final DeviceInfoPlugin _plugin;
+-  final Future<String?>? _androidId;
+   Future<Map<String, String>>? _headers;
+ 
+   /// Resolved once per run; nothing is persisted, since the same inputs give
+@@ -55,11 +52,11 @@ class DeviceIdentity {
+   Future<(String?, String?, String?, String?)> _platformDetails() async {
+     if (Platform.isAndroid) {
+       final info = await _plugin.androidInfo;
+-      final id = await (_androidId ?? app?.getAndroidId() ?? _noId);
+       return (
+-        id != null && id.isNotEmpty
+-            ? id
+-            : '${info.brand}-${info.device}-${info.hardware}-${info.id}',
++        // A readable, stable device identity the owner recognises in the panel's device
++        // list: "PortalDuo @ vivo v2454da". The model is fixed per device, so one phone
++        // always occupies one slot.
++        'PortalDuo @ ${info.manufacturer.toLowerCase()} ${info.model.toLowerCase()}',
+         'Android',
+         info.version.release,
+         '${info.manufacturer} ${info.model}',
+@@ -137,6 +134,4 @@ String compactHwid(String id) => sha256
+ String windowsHwidSource(String machineGuid) =>
+     'StringValue(MachineGuid, $machineGuid)';
+ 
+-final Future<String?> _noId = Future.value();
+-
+ DeviceIdentity deviceIdentity = DeviceIdentity();
+diff --git a/lib/common/file_logger.dart b/lib/common/file_logger.dart
+index 71e63930b25c320383b789c53368a09b12fa7339..50535674d617e4e7ee25bfec5bb2ad5b44321a63 100644
+--- a/lib/common/file_logger.dart
++++ b/lib/common/file_logger.dart
+@@ -44,7 +44,7 @@ class FileLogger {
+   int _size = 0;
+ 
+   static final _dayPattern = RegExp(
+-    r'^FlClashX_(\d{4}-\d{2}-\d{2})(?:_\d+)?\.log$',
++    r'^(?:Portal|FlClashX)_(\d{4}-\d{2}-\d{2})(?:_\d+)?\.log$',
+   );
+ 
+   static Future<String> _defaultDirectory() async =>
+diff --git a/lib/common/l10n_labels.dart b/lib/common/l10n_labels.dart
+index bec3867eea51050bef99fd89ce5dd0fd614a4b04..9e3f29e6ee47aaa8622376cf9dccdfbe15612e41 100644
+--- a/lib/common/l10n_labels.dart
++++ b/lib/common/l10n_labels.dart
+@@ -15,6 +15,7 @@ extension PageLabelL10n on PageLabel {
+       PageLabel.logs => appLocalizations.logs,
+       PageLabel.requests => appLocalizations.recentRequests,
+       PageLabel.resources => appLocalizations.resources,
++      PageLabel.access => appLocalizations.accessControl,
+       PageLabel.connections => appLocalizations.connections,
+       PageLabel.dns => appLocalizations.dnsQueries,
+     };
+@@ -49,7 +50,7 @@ extension ModeL10n on Mode {
+   String get label {
+     final appLocalizations = currentAppLocalizations;
+     return switch (this) {
+-      Mode.rule => appLocalizations.rule,
++      Mode.rule => appLocalizations.rules,
+       Mode.global => appLocalizations.global,
+       Mode.direct => appLocalizations.direct,
+     };
+diff --git a/lib/common/navigation_back.dart b/lib/common/navigation_back.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..9783eeff6ba9444133437279b99d6bc3b33de405
+--- /dev/null
++++ b/lib/common/navigation_back.dart
+@@ -0,0 +1,31 @@
++import 'package:flutter/widgets.dart';
++import '../enum/enum.dart';
++import '../providers/providers.dart';
++import '../state.dart';
++import 'app_ports.dart';
++import 'provider_reader.dart';
++import 'system.dart';
++
++/// Kept-alive desktop destinations each own a nested Navigator.
++final portalPageNavigators = <PageLabel, GlobalKey<NavigatorState>>{};
++GlobalKey<NavigatorState> portalPageNavigator(PageLabel page) =>
++    portalPageNavigators.putIfAbsent(page, GlobalKey<NavigatorState>.new);
++
++/// Back never pops the desktop application's root route.
++Future<void> portalBack(ProviderReader read) async {
++  final root = globalState.navigatorKey.currentState;
++  if (root != null && root.canPop()) {
++    await root.maybePop(); // Includes dialogs and local history (search/menus).
++    return;
++  }
++  final page = read(currentPageLabelProvider);
++  final nested = portalPageNavigators[page]?.currentState;
++  if (nested != null && await nested.maybePop()) return;
++  if (page != PageLabel.dashboard) {
++    read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
++    return;
++  }
++  if (system.isDesktop) {
++    await windowPort?.hide(); // Do not close the core, child, tray or process.
++  }
++}
+diff --git a/lib/common/outbound.dart b/lib/common/outbound.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..bee0207743bf887fd68bfadc523265a34e89cf6c
+--- /dev/null
++++ b/lib/common/outbound.dart
+@@ -0,0 +1,10 @@
++/// The engine ships built-in outbounds whose names are decorated by the panel
++/// (`DIRECT 🇷🇺`, `DIRECT `, `Reject`). DIRECT and REJECT are routing targets, not
++/// portals: picking one by hand is how a user silently ends up without a tunnel.
++///
++/// One predicate for the whole app — state layer, chip filter and the portal's own
++/// fallback must agree, or a built-in reappears somewhere it was already banned.
++bool isBuiltinOutboundName(String name) {
++  final word = name.trim().split(RegExp(r'[\s_\-|·/]+')).first.toUpperCase();
++  return word == 'DIRECT' || word == 'REJECT';
++}
+diff --git a/lib/common/package.dart b/lib/common/package.dart
+index 2d92cec46bbba32eea04168d1953f8dac5b64a5c..d90cf96398315ffe47802db73fed4fab49af4353 100644
+--- a/lib/common/package.dart
++++ b/lib/common/package.dart
+@@ -1,5 +1,3 @@
+-import 'dart:io';
+-
+ import 'package:package_info_plus/package_info_plus.dart';
+ 
+ import 'common.dart';
+@@ -8,13 +6,12 @@ extension PackageInfoExtension on PackageInfo {
+   String get displayVersion =>
+       appVersionDefine.isNotEmpty ? appVersionDefine : version;
+ 
+-  /// `FlClashX/v<app> core/<mihomo> Platform/<os>`; the core token is left
+-  /// out until a version is known.
+-  String uaWith(String coreVersion) => [
+-    '$appName/v$displayVersion',
+-    if (coreVersion.isNotEmpty) 'core/$coreVersion',
+-    'Platform/${Platform.operatingSystem}',
+-  ].join(' ');
++  /// Presents the client as mihomo so panels serve the Mihomo YAML template:
++  /// `mihomo/v<core>`. Without a core version yet, the app version stands in.
++  String uaWith(String coreVersion) {
++    final version = coreVersion.replaceFirst(RegExp('^v'), '');
++    return 'mihomo/v${version.isNotEmpty ? version : displayVersion}';
++  }
+ }
+ 
+ int compareVersions(String version1, String version2) {
+diff --git a/lib/common/path.dart b/lib/common/path.dart
+index 2a48cab269a712ce3817d41399bdc140e3dce25d..fb4ee580e7a71fd3e6f7511a2a1fe72c4b1d4ef5 100644
+--- a/lib/common/path.dart
++++ b/lib/common/path.dart
+@@ -3,6 +3,7 @@ import 'dart:ffi';
+ import 'dart:io';
+ 
+ import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/core/refresh_generation.dart';
+ import 'package:flutter/foundation.dart';
+ import 'package:path/path.dart';
+ import 'package:path_provider/path_provider.dart';
+@@ -126,7 +127,9 @@ class AppPath {
+   }
+ 
+   Future<String> getProfilePath(String fileName) async {
+-    return join(await profilesPath, '$fileName.yaml');
++    final path = join(await profilesPath, '$fileName.yaml');
++    await RefreshGeneration.recover(path);
++    return path;
+   }
+ 
+   Future<String> get scriptsDirPath async {
+diff --git a/lib/common/print.dart b/lib/common/print.dart
+index c2586859d6bd02cdf3ccf156f743ce175a7869aa..c0225e9cf431e212da06c1e3914ee2dcfef09452 100644
+--- a/lib/common/print.dart
++++ b/lib/common/print.dart
+@@ -16,6 +16,48 @@ String compactError(Object error) {
+   return error.toString();
+ }
+ 
++/// The URL query is the account: panels put the token there and nothing else of interest,
++/// so the whole query goes rather than a best guess at which key is the secret one.
++final _urlQuery = RegExp(r'(\bhttps?://[^\s?#]+)\?[^\s#]*');
++
++final _uuid = RegExp(
++  r'\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b',
++  caseSensitive: false,
++);
++
++/// `token=…`, `uuid: "…"`, `password = …` and the names panels use for the same thing.
++///
++/// The name is kept so the line still says what was removed, which is what makes a redacted
++/// log readable in the first place.
++final _secretAssignment = RegExp(
++  r'(token|uuid|password|passwd|pwd|secret|apikey|authkey|authtoken|access[_-]token'
++  r'|api[_-]key|key|auth)'
++  r'("?\s*[=:]\s*"?)([^\s,;}"&]+)',
++  caseSensitive: false,
++);
++
++/// The single redaction boundary of the app: everything printed passes through here.
++///
++/// A log is something people read, paste into a chat and send to a support account, so it
++/// must not carry credentials. The wash happens at the printer instead of at every call
++/// site, because a call site added tomorrow will not remember. It never throws: a line is
++/// worth losing, the app is not, and a redaction that failed loudly would be worse than the
++/// leak it was guarding.
++String redactLogText(String text) {
++  if (text.isEmpty) return text;
++  try {
++    return text
++        .replaceAllMapped(_urlQuery, (match) => '${match.group(1)}?[redacted]')
++        .replaceAllMapped(_uuid, (_) => '[uuid]')
++        .replaceAllMapped(
++          _secretAssignment,
++          (match) => '${match.group(1)}${match.group(2)}[redacted]',
++        );
++  } catch (_) {
++    return '[line withheld: redaction failed]';
++  }
++}
++
+ class CommonPrint {
+   static CommonPrint? _instance;
+ 
+@@ -27,14 +69,21 @@ class CommonPrint {
+   }
+ 
+   void log(String? text, {LogLevel logLevel = LogLevel.info}) {
+-    final payload = '[APP] $text';
+-    debugPrint(payload);
+-    final log = Log.app(payload).copyWith(logLevel: logLevel);
+-    if (!globalState.isAttach) {
+-      fileLogger.write(log);
+-      return;
++    // Nothing here may be fatal: the printer is called from core callbacks and from timers,
++    // where a throw has no caller left to catch it.
++    try {
++      final payload = '[APP] ${redactLogText('$text')}';
++      debugPrint(payload);
++      final log = Log.app(payload).copyWith(logLevel: logLevel);
++      if (!globalState.isAttach) {
++        fileLogger.write(log);
++        return;
++      }
++      globalState.container.read(logsProvider.notifier).add(log);
++    } catch (error) {
++      // The sink is gone, not the app.
++      debugPrint('[APP] log dropped: ${error.runtimeType}');
+     }
+-    globalState.container.read(logsProvider.notifier).add(log);
+   }
+ }
+ 
+diff --git a/lib/common/redact.dart b/lib/common/redact.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..1eb806ed0ea62dc5c9e9739fc4ff88afdc397613
+--- /dev/null
++++ b/lib/common/redact.dart
+@@ -0,0 +1,26 @@
++/// Anything that goes into a log is a string somebody else can read.
++///
++/// The app's logs land in an external-files directory (adb-readable by design: that is how a
++/// refused start on a release build can be diagnosed at all), so a URL written whole is a
++/// subscription's token written whole. A URL is logged for one reason — which host failed —
++/// and that reason survives being cut down to its host and path.
++library;
++
++/// [url] with its credentials and query removed: `https://host/path`.
++///
++/// A subscription URL carries its key in the path or the query depending on the panel, so both
++/// go; the host is what a person reading the log needs, and what is left cannot be used to
++/// fetch anything.
++String redactUrl(Object? url) {
++  final text = '${url ?? ''}'.trim();
++  if (text.isEmpty) return '';
++  final uri = Uri.tryParse(text);
++  if (uri == null || !uri.hasScheme) {
++    // Not a URL at all. Nothing about it is known, so nothing of it is repeated.
++    return '<unparsed-url>';
++  }
++  final host = uri.host;
++  if (host.isEmpty) return '<unparsed-url>';
++  // No userinfo (it is `user:pass@`), no query, no fragment: a panel may put the key in any.
++  return '${uri.scheme}://$host';
++}
+diff --git a/lib/common/request.dart b/lib/common/request.dart
+index 89c3ecb5ee19c609641675948496b587f6d5feb7..202611b80b49fb69da13804fc308aa03a2279678 100644
+--- a/lib/common/request.dart
++++ b/lib/common/request.dart
+@@ -51,6 +51,7 @@ class Request {
+     ResponseType responseType, {
+     Duration timeout = downloadTimeoutDuration,
+     Map<String, String> headers = const {},
++    String? userAgent,
+   }) {
+     final target = downloadTarget(url);
+     final cancelToken = CancelToken();
+@@ -60,7 +61,7 @@ class Request {
+           target.uri,
+           options: Options(
+             responseType: responseType,
+-            headers: {...headers, ...target.headers},
++            headers: {...headers, ...target.headers, ...?userAgentHeader(userAgent)},
+             // Nothing asks for a range, so a 206 is a cut-off copy.
+             validateStatus: (status) =>
+                 status != null &&
+@@ -104,6 +105,10 @@ class Request {
+         ResponseType.bytes,
+         timeout: timeout,
+         headers: headers,
++        // The panel picks the template from this header, so it has to reach the wire as
++        // written. The adapter also sets a client-level agent; dio's per-request value
++        // replaces it rather than appending, which is what a mismatch here would need.
++        userAgent: headers['User-Agent'],
+       );
+     } catch (e) {
+       commonPrint.log(
+@@ -114,9 +119,17 @@ class Request {
+     }
+   }
+ 
+-  Future<Response<String>> getTextResponseForUrl(String url) async {
++  Future<Response<String>> getTextResponseForUrl(
++    String url, {
++    Map<String, String> headers = const {},
++  }) async {
+     try {
+-      return await _download<String>(url, ResponseType.plain);
++      return await _download<String>(
++        url,
++        ResponseType.plain,
++        headers: headers,
++        userAgent: headers['User-Agent'],
++      );
+     } catch (e) {
+       commonPrint.log(
+         'getTextResponseForUrl error ${compactError(e)}',
+@@ -128,17 +141,86 @@ class Request {
+ 
+   /// Null when this build is current; throws when GitHub cannot be asked.
+   Future<Map<String, dynamic>?> checkForUpdate() async {
+-    final release = globalState.isPre
+-        ? await latestPrerelease()
+-        : await latestRelease();
+-    if (release == null) {
+-      return null;
+-    }
+-    final remoteVersion = release['tag_name'] as String;
++    // "The latest release" answers for the repository, not for this app: a desktop-only
++    // release is the newest there, so a phone was offered an update whose release carries no
++    // APK at all. The newest release that carries this platform's build is the one that
++    // counts, and a release with nothing for us is not an update — it is a build for the
++    // other platforms.
++    final releases = await allReleases();
+     final version = globalState.packageInfo.displayVersion;
+-    final hasUpdate =
+-        compareVersions(remoteVersion.replaceAll('v', ''), version) > 0;
+-    return hasUpdate ? release : null;
++    for (final release in releases) {
++      final tag = release['tag_name'];
++      if (tag is! String) continue;
++      if (release['draft'] == true) continue;
++      final pre = release['prerelease'] == true;
++      if (pre != globalState.isPre) continue;
++      if (compareVersions(tag.replaceAll('v', ''), version) <= 0) continue;
++      if (!_servesThisPlatform(release)) continue;
++      return release;
++    }
++    return null;
++  }
++
++  /// Every published release, newest first, or an empty list when the API cannot be read.
++  Future<List<Map<String, dynamic>>> allReleases() async {
++    final releases = <Map<String, dynamic>>[];
++    try {
++      String? next =
++          'https://api.github.com/repos/$repository/releases?per_page=100';
++      for (var page = 0; next != null && page < _releasePages; page++) {
++        final response = await dio.get<List<dynamic>>(
++          next,
++          options: Options(responseType: ResponseType.json),
++        );
++        for (final item in response.data ?? const []) {
++          if (item is Map<String, dynamic>) releases.add(item);
++        }
++        next = nextPageOf(response.headers.value('link'));
++      }
++    } on DioException catch (error) {
++      commonPrint.log(
++        'releases API failed: ${compactError(error)}',
++        logLevel: LogLevel.warning,
++      );
++    }
++    return releases;
++  }
++
++  /// Whether [release] publishes a build this platform can install.
++  ///
++  /// The names are the downloader's own: a release that does not carry one of them would be
++  /// offered and then fail at the first byte, which is worse than no offer.
++  bool _servesThisPlatform(Map<String, dynamic> release) {
++    final assets = release['assets'];
++    if (assets is! List) return false;
++    final names = <String>{
++      for (final asset in assets)
++        if (asset is Map && asset['name'] is String) asset['name'] as String,
++    };
++    if (names.isEmpty) return false;
++    if (Platform.isAndroid) {
++      return const {
++        'Portal.apk',
++        'Portal_legacy.apk',
++        'Portal_universal.apk',
++        'Portal_x86-64.apk',
++      }.any(names.contains);
++    }
++    if (Platform.isMacOS) return names.contains('Portal.dmg');
++    if (Platform.isWindows) {
++      return names.contains('Portal.exe') ||
++          names.any((name) => name.endsWith('.zip') && name.contains('windows'));
++    }
++    if (Platform.isLinux) {
++      return names.any(
++        (name) =>
++            name.endsWith('.AppImage') ||
++            name.endsWith('.deb') ||
++            name.endsWith('.rpm') ||
++            name.endsWith('.tar.gz'),
++      );
++    }
++    return true;
+   }
+ 
+   /// A pre-release installs as its own app, which a stable release would not
+@@ -355,6 +437,10 @@ final class _CappedSink implements Sink<List<int>> {
+ 
+ /// dart:io turns [Uri.userInfo] into Basic credentials still percent-encoded.
+ @visibleForTesting
++/// The per-request user-agent as a one-entry map, or null when there is none to send.
++Map<String, String>? userAgentHeader(String? agent) =>
++    agent == null ? null : {'User-Agent': agent};
++
+ ({Uri uri, Map<String, Object> headers}) downloadTarget(String url) {
+   final uri = url.webUri ?? Uri.parse(url);
+   if (uri.userInfo.isEmpty) {
+diff --git a/lib/common/system.dart b/lib/common/system.dart
+index d7c77ed86bfd428a21503d83fb6e5a2239bd3d26..8512234dd42d1b404f7efa076f0527fd32b70422 100644
+--- a/lib/common/system.dart
++++ b/lib/common/system.dart
+@@ -37,10 +37,15 @@ class System {
+ 
+   bool get isAndroid => Platform.isAndroid;
+ 
++  bool get isMobile => isAndroid || Platform.isIOS;
++
+   bool get isLinux => Platform.isLinux;
+ 
+   bool get isTV => _isTV;
+ 
++  @visibleForTesting
++  void setTVForTesting(bool value) => _isTV = value;
++
+   Future<int> init() async {
+     final BaseDeviceInfo deviceInfo;
+     try {
+diff --git a/lib/common/task.dart b/lib/common/task.dart
+index 83389803d81562fd125318af5ca13f00f16317db..49880c76124a4ba6be2864f2ce59a22d78532a9b 100644
+--- a/lib/common/task.dart
++++ b/lib/common/task.dart
+@@ -394,6 +394,11 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
+         .toList();
+   }
+   applyProxyChains(rawConfig, data.proxyChains);
++  // The pushed document is the profile's own: its proxies, its groups, its rules. Nothing is
++  // injected here any more. This is where a `XRAY-SOCKS` proxy and a `PORTAL-XRAY` group used
++  // to be added for the local bridge — a design that was abandoned when the simple portal
++  // became its own core — and they were still being pushed, so the network mode's list showed
++  // a group and a SOCKS5 row that no panel ever sent and no server ever answered.
+   rawConfig['rules'] = rules;
+   final yaml = await _encodeYaml(Map<String, dynamic>.from(rawConfig));
+   return (yaml: yaml, md5: yaml.toMd5(), counts: configCountsOf(rawConfig));
+diff --git a/lib/common/trash.dart b/lib/common/trash.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..f9b4c960e41f45c697b98dbb6e07ed3e15e967d5
+--- /dev/null
++++ b/lib/common/trash.dart
+@@ -0,0 +1,63 @@
++import 'dart:io';
++
++import 'package:fl_clash/common/common.dart';
++
++/// The process runner behind the trash commands, overridable in tests to
++/// simulate a trash that refuses to move a path.
++Future<ProcessResult> Function(String executable, List<String> arguments)
++trashProcess = Process.run;
++
++/// Moves the file or directory to platform Trash when available. macOS and
++/// Linux retain the original path if their Trash refuses it; Windows and
++/// Android use a reversible sibling quarantine until native recycling exists.
++///
++/// Returns true when it was moved and [path] no longer exists; false when it
++/// could not be moved and was left in place. It never permanently deletes, and
++/// a failure always retains the path, so callers can treat false as "still
++/// there" rather than "gone".
++Future<bool> moveToTrash(String path) async {
++  if (FileSystemEntity.typeSync(path) == FileSystemEntityType.notFound) {
++    return true;
++  }
++  if (system.isMacOS) {
++    return _run('/usr/bin/trash', [path]);
++  }
++  if (system.isLinux) {
++    if (await _run('gio', ['trash', path])) return true;
++    return _run('trash-put', [path]);
++  }
++  return _quarantine(path);
++}
++
++Future<bool> _run(String executable, List<String> arguments) async {
++  try {
++    final result = await trashProcess(executable, arguments);
++    return result.exitCode == 0;
++  } catch (_) {
++    return false;
++  }
++}
++
++/// Renames the entity into a sibling `.trash` directory: atomic, reversible,
++/// and never a deletion.
++Future<bool> _quarantine(String path) async {
++  final type = FileSystemEntity.typeSync(path);
++  if (type == FileSystemEntityType.notFound) return true;
++  final entity = type == FileSystemEntityType.directory
++      ? Directory(path)
++      : File(path);
++  final quarantine = Directory(
++    '${entity.parent.path}${Platform.pathSeparator}.trash',
++  );
++  try {
++    await quarantine.create(recursive: true);
++    final name = entity.uri.pathSegments.last;
++    final destination =
++        '${quarantine.path}${Platform.pathSeparator}$name.'
++        '${DateTime.now().microsecondsSinceEpoch}';
++    await entity.rename(destination);
++    return true;
++  } catch (_) {
++    return false;
++  }
++}
+diff --git a/lib/common/tray.dart b/lib/common/tray.dart
+index 08ef8e815da34fbc884b6c9c66c81b0c5cb0da27..c5681ef70d5fdcac0b0d8d22164c2d5dc2932320 100644
+--- a/lib/common/tray.dart
++++ b/lib/common/tray.dart
+@@ -12,6 +12,9 @@ import 'app_ports.dart';
+ import 'constant.dart';
+ import 'keyboard.dart';
+ import 'provider_reader.dart';
++import 'package:fl_clash/plugins/portal_runtime.dart' show PortalOwner;
++import 'package:fl_clash/views/dashboard/portal_controls.dart'
++    show testDelayWithChild;
+ import 'system.dart';
+ import 'window.dart';
+ 
+@@ -61,16 +64,21 @@ class AppTray implements TrayPort {
+     required bool tunEnable,
+     required bool safeMode,
+     bool monochrome = true,
++    bool darkTheme = true,
+   }) {
+-    final status = switch ((
+-      safeMode,
+-      _isTemplate(monochrome) || !isStart,
+-      tunEnable,
+-    )) {
++    // macOS and Windows both show one letter with two states: off is the same letter at
++    // 45 % opacity, on is solid. The colour belongs to the system — a macOS template is
++    // tinted by the menu bar itself, a Windows icon is drawn in the shade the taskbar has.
++    if (_isTemplate(monochrome) || isWindows) {
++      final status = isStart && !safeMode ? 4 : 1;
++      final shade = isWindows && !darkTheme ? '_light' : '';
++      return '${_trayIconDir(monochrome)}/status_$status$shade.$_trayIconSuffix';
++    }
++    final status = switch ((safeMode, isStart, tunEnable)) {
+       (true, _, _) => 4,
+-      (false, true, _) => 1,
+-      (false, false, false) => 2,
+-      (false, false, true) => 3,
++      (false, true, false) => 2,
++      (false, true, true) => 3,
++      (false, false, _) => 1,
+     };
+     return '${_trayIconDir(monochrome)}/status_$status.$_trayIconSuffix';
+   }
+@@ -103,6 +111,7 @@ class AppTray implements TrayPort {
+             tunEnable: trayState.tunEnable,
+             safeMode: trayState.safeMode,
+             monochrome: trayState.monochromeTrayIcon,
++            darkTheme: trayState.darkTheme,
+           ),
+           isTemplate: _isTemplate(trayState.monochromeTrayIcon),
+           size: isMacOS ? 18 : 16,
+@@ -182,7 +191,7 @@ class AppTray implements TrayPort {
+         ),
+       if (trayState.globalModeAllowed) ...[
+         const TrayMenuSeparator(),
+-        for (final mode in Mode.values)
++        for (final mode in Mode.values.where((mode) => mode != Mode.direct))
+           TrayMenuCheckbox(
+             label: mode.label,
+             checked: mode == trayState.mode,
+@@ -269,6 +278,22 @@ class AppTray implements TrayPort {
+         label: HotAction.delayTest.label,
+         detail: _shortcut(trayState, HotAction.delayTest),
+         onSelected: () {
++          // Same sweep the working screen's bolt runs: the child's servers in the simple
++          // portal, the engine's groups in the network mode.
++          if (trayState.mode == Mode.global) {
++            final servers = read(xrayServersProvider).value;
++            if (servers == null) return;
++            final status = read(portalStatusProvider);
++            unawaited(
++              testDelayWithChild(
++                read,
++                servers,
++                wasRunning: status.active && status.owner == PortalOwner.xray,
++                force: true,
++              ),
++            );
++            return;
++          }
+           proxiesAction.delayTestGroups(trayState.groups);
+         },
+       ),
+diff --git a/lib/features/update/asset.dart b/lib/features/update/asset.dart
+index 963dbd1e2a741bcf6f465b42838df8e290ccbb53..2f3fc644d2e5726772aa208d3c94462a0354f2d9 100644
+--- a/lib/features/update/asset.dart
++++ b/lib/features/update/asset.dart
+@@ -50,6 +50,44 @@ final class UpdateException implements Exception {
+   String toString() => detail == null ? kind.name : '${kind.name}: $detail';
+ }
+ 
++/// The names this project's releases carry, per platform.
++///
++/// The updater used to ask for FlClashX's assets (`FlClashX-android-arm64-v8a.apk` and
++/// friends) in `pluralplay/FlClashX` — a repository this app does not ship from, and names no
++/// release of its own publishes. A name nobody publishes is not a fallback: it is a download
++/// that cannot exist, offered to the owner as an update. Android's name states the ABI, so the
++/// arch list still decides which one is tried first; the desktop packages carry one name each.
++const portalAndroidAssets = <String, String>{
++  'arm64-v8a': 'Portal.apk',
++  'armeabi-v7a': 'Portal_legacy.apk',
++  'x86_64': 'Portal_x86-64.apk',
++  'universal': 'Portal_universal.apk',
++};
++
++/// The same four builds under the names `build.sh apk` writes into `dist/` today.
++///
++/// The release is the contract and `portalAndroidAssets` is what it must publish; this list is
++/// only so a build assembled by this repository's own script can be found by its own updater
++/// before the release is renamed. It names this project's files and nothing else.
++const portalAndroidDistNames = <String, String>{
++  'arm64-v8a': 'Portal-android-arm64-v8a.apk',
++  'armeabi-v7a': 'Portal-android-armeabi-v7a.apk',
++  'x86_64': 'Portal-android-x86_64.apk',
++  'universal': 'Portal-android-universal.apk',
++};
++
++/// `Portal-<version>-<arch>.deb` and its siblings: the version is inside the name, so the
++/// release's own listing says which one it published.
++bool matchesAssetGlob(String pattern, String name) {
++  final star = pattern.indexOf('*');
++  if (star < 0) return pattern == name;
++  final prefix = pattern.substring(0, star);
++  final suffix = pattern.substring(star + 1);
++  return name.length > prefix.length + suffix.length &&
++      name.startsWith(prefix) &&
++      name.endsWith(suffix);
++}
++
+ @immutable
+ class UpdateTarget {
+   final UpdateInstallKind kind;
+@@ -59,19 +97,95 @@ class UpdateTarget {
+ 
+   const UpdateTarget(this.kind, this.archs);
+ 
+-  bool get downloads => archs.isNotEmpty && assetName(archs.first) != null;
+-
++  /// This app's asset for [arch], when the name states the arch.
+   String? assetName(String arch) => switch (kind) {
+-    UpdateInstallKind.android => 'FlClashX-android-$arch.apk',
+-    UpdateInstallKind.windows => 'FlClashX-windows-$arch-setup.exe',
+-    UpdateInstallKind.macos => 'FlClashX-macos-$arch.dmg',
+-    UpdateInstallKind.appImage => 'FlClashX-linux-$arch.AppImage',
+-    UpdateInstallKind.deb => 'FlClashX-linux-$arch.deb',
+-    UpdateInstallKind.rpm => 'FlClashX-linux-$arch.rpm',
++    UpdateInstallKind.android => portalAndroidAssets[arch],
++    UpdateInstallKind.windows => 'Portal.exe',
++    UpdateInstallKind.macos => 'Portal.dmg',
++    // Linux packaging names carry a version, so they are matched, not built.
++    UpdateInstallKind.appImage ||
++    UpdateInstallKind.deb ||
++    UpdateInstallKind.rpm => null,
+     UpdateInstallKind.packageManager || UpdateInstallKind.unsupported => null,
+   };
++
++  /// The glob this target's release assets answer to, for the packages whose name carries a
++  /// version. Null for every other kind.
++  String? get assetGlob => switch (kind) {
++    UpdateInstallKind.appImage => 'Portal-*.AppImage',
++    UpdateInstallKind.deb => 'Portal-*.deb',
++    UpdateInstallKind.rpm => 'Portal-*.rpm',
++    _ => null,
++  };
++
++  bool get downloads =>
++      archs.isNotEmpty && (assetName(archs.first) != null || assetGlob != null);
++
++  /// Every name this target would accept, for the sentence a missing asset gets.
++  String get expected {
++    final names = <String>[];
++    for (final arch in archs) {
++      final name = assetName(arch);
++      if (name != null && !names.contains(name)) names.add(name);
++    }
++    final glob = assetGlob;
++    if (glob != null) names.add(glob);
++    return names.isEmpty ? 'no ${kind.name} asset' : names.join(' | ');
++  }
++
++  /// The release asset this target takes, in the order [archs] are tried.
++  ///
++  /// Only a name from this list is a candidate: the release's own `assets` are searched, never
++  /// another platform's file and never a name the release does not carry.
++  String? pick(Iterable<String> names) {
++    final listed = names.toSet();
++    for (final arch in archs) {
++      final exact = assetName(arch);
++      if (exact != null) {
++        if (listed.contains(exact)) return exact;
++        final dist = kind == UpdateInstallKind.android
++            ? portalAndroidDistNames[arch]
++            : null;
++        if (dist != null && listed.contains(dist)) return dist;
++        continue;
++      }
++      final glob = assetGlob;
++      if (glob == null) continue;
++      final matches = [
++        for (final name in names)
++          if (matchesAssetGlob(glob, name)) name,
++      ];
++      if (matches.isEmpty) continue;
++      // The version is in the name and so is the arch: a package built for another one is not
++      // this device's update. A name that states no arch at all is the published one.
++      final tokens = _archTokens[arch] ?? [arch];
++      final preferred = matches
++          .where((name) => tokens.any(name.contains))
++          .firstOrNull;
++      if (preferred != null) return preferred;
++      final untagged = matches
++          .where((name) => !_knownArchTokens.any(name.contains))
++          .firstOrNull;
++      if (untagged != null) return untagged;
++    }
++    return null;
++  }
+ }
+ 
++/// The way an arch appears inside a package name, most specific first.
++const _archTokens = <String, List<String>>{
++  'arm64': ['arm64', 'aarch64'],
++  'aarch64': ['aarch64', 'arm64'],
++  'amd64': ['amd64', 'x86_64', 'x64'],
++  'x86_64': ['x86_64', 'amd64', 'x64'],
++  'arm64-v8a': ['arm64', 'aarch64'],
++  'armeabi-v7a': ['armeabi', 'armv7', 'arm'],
++};
++
++final _knownArchTokens = <String>{
++  for (final tokens in _archTokens.values) ...tokens,
++};
++
+ @immutable
+ class UpdateAsset {
+   final String name;
+@@ -116,32 +230,29 @@ UpdateAsset manifestUpdateAsset(
+         if (asset is Map && asset['name'] is String)
+           asset['name'] as String: asset,
+   };
+-  for (final arch in target.archs) {
+-    final name = target.assetName(arch);
+-    final asset = name == null ? null : assets[name];
+-    if (name == null || asset == null) {
+-      continue;
+-    }
+-    final rawUrl = asset['url'];
+-    final uri = rawUrl is String ? Uri.tryParse(rawUrl) : null;
+-    if (uri == null ||
+-        uri.scheme != 'https' ||
+-        uri.userInfo.isNotEmpty ||
+-        (uri.hasPort && uri.port != 443)) {
+-      throw UpdateException(UpdateErrorKind.untrustedHost, '$rawUrl');
+-    }
+-    final sha = asset['sha256'];
+-    if (sha is! String || !_sha256Pattern.hasMatch(sha)) {
+-      throw UpdateException(UpdateErrorKind.noChecksum, name);
+-    }
+-    return UpdateAsset(
+-      name: name,
+-      url: uri,
+-      checksum: sha.toLowerCase(),
+-      allowedHosts: {...updateHosts, uri.host.toLowerCase()},
+-    );
++  final name = target.pick(assets.keys);
++  if (name == null) {
++    throw UpdateException(UpdateErrorKind.noAsset, target.expected);
++  }
++  final asset = assets[name]!;
++  final rawUrl = asset['url'];
++  final uri = rawUrl is String ? Uri.tryParse(rawUrl) : null;
++  if (uri == null ||
++      uri.scheme != 'https' ||
++      uri.userInfo.isNotEmpty ||
++      (uri.hasPort && uri.port != 443)) {
++    throw UpdateException(UpdateErrorKind.untrustedHost, '$rawUrl');
++  }
++  final sha = asset['sha256'];
++  if (sha is! String || !_sha256Pattern.hasMatch(sha)) {
++    throw UpdateException(UpdateErrorKind.noChecksum, name);
+   }
+-  throw const UpdateException(UpdateErrorKind.noAsset);
++  return UpdateAsset(
++    name: name,
++    url: uri,
++    checksum: sha.toLowerCase(),
++    allowedHosts: {...updateHosts, uri.host.toLowerCase()},
++  );
+ }
+ 
+ /// Android ABIs as `Build.SUPPORTED_ABIS` lists them, mapped onto the split
+@@ -198,28 +309,25 @@ UpdateAsset selectUpdateAsset(
+       if (asset is Map && asset['name'] is String)
+         asset['name'] as String: asset,
+   };
+-  for (final arch in target.archs) {
+-    final name = target.assetName(arch);
+-    final asset = assets[name];
+-    if (name == null || asset == null) {
+-      continue;
+-    }
+-    final checksum = assets['$name.sha256'];
+-    if (checksum == null) {
+-      throw UpdateException(UpdateErrorKind.noChecksum, name);
+-    }
+-    final size = asset['size'];
+-    if (size is int && size > updateSizeCeiling) {
+-      throw UpdateException(UpdateErrorKind.tooLarge, name);
+-    }
+-    return UpdateAsset(
+-      name: name,
+-      url: _assetUri(asset, name),
+-      checksumUrl: _assetUri(checksum, '$name.sha256'),
+-      size: size is int && size > 0 ? size : null,
+-    );
++  final name = target.pick(assets.keys);
++  if (name == null) {
++    throw UpdateException(UpdateErrorKind.noAsset, target.expected);
+   }
+-  throw const UpdateException(UpdateErrorKind.noAsset);
++  final asset = assets[name]!;
++  final checksum = assets['$name.sha256'];
++  if (checksum == null) {
++    throw UpdateException(UpdateErrorKind.noChecksum, name);
++  }
++  final size = asset['size'];
++  if (size is int && size > updateSizeCeiling) {
++    throw UpdateException(UpdateErrorKind.tooLarge, name);
++  }
++  return UpdateAsset(
++    name: name,
++    url: _assetUri(asset, name),
++    checksumUrl: _assetUri(checksum, '$name.sha256'),
++    size: size is int && size > 0 ? size : null,
++  );
+ }
+ 
+ UpdateAsset _assetFromTag(
+@@ -229,7 +337,9 @@ UpdateAsset _assetFromTag(
+ }) {
+   final name = target.assetName(target.archs.firstOrNull ?? '');
+   if (name == null) {
+-    throw const UpdateException(UpdateErrorKind.noAsset);
++    // A name this build cannot write down is a name it must not guess: the answer is that the
++    // release carries nothing for this platform, not a URL nobody published.
++    throw UpdateException(UpdateErrorKind.noAsset, target.expected);
+   }
+   final base = 'https://github.com/$repository/releases/download/$tag';
+   return UpdateAsset(
+diff --git a/lib/features/update/controller.dart b/lib/features/update/controller.dart
+index b83eb0e55b44e8ef10031dfe3a635874073d89d7..e2c5c43cff00b8d36feec2da498d9640a116b561 100644
+--- a/lib/features/update/controller.dart
++++ b/lib/features/update/controller.dart
+@@ -2,6 +2,7 @@ import 'dart:async';
+ import 'dart:io';
+ 
+ import 'package:dio/dio.dart';
++import 'package:fl_clash/common/print.dart';
+ import 'package:fl_clash/features/update/asset.dart';
+ import 'package:fl_clash/features/update/download.dart';
+ import 'package:fl_clash/features/update/platform.dart';
+@@ -113,6 +114,11 @@ class UpdateController extends ValueNotifier<UpdateState> {
+               repository: repository,
+               pre: pre,
+             );
++      // The repository and the asset in one line: an update that downloads something else is
++      // then visible in the log, not only in the dialog.
++      commonPrint.log(
++        'update: repository=$repository asset=${asset.name} url=${asset.url}',
++      );
+       await downloader.purge();
+       final expected = await downloader.fetchChecksum(
+         asset,
+diff --git a/lib/features/update/dialog.dart b/lib/features/update/dialog.dart
+index bee7c7549b31b19505bdc83b0465ef1854f1cbc1..dd19d145fe7048bafef843ec15c66e88fb72c3b0 100644
+--- a/lib/features/update/dialog.dart
++++ b/lib/features/update/dialog.dart
+@@ -232,7 +232,11 @@ class _UpdateStatus extends StatelessWidget {
+   }
+ 
+   bool _showsDetail(UpdateErrorKind kind) =>
+-      kind == UpdateErrorKind.network || kind == UpdateErrorKind.installFailed;
++      kind == UpdateErrorKind.network ||
++      kind == UpdateErrorKind.installFailed ||
++      // A missing asset says which name it looked for: "no build for this device" is true
++      // and useless when what the release carries is another platform's file.
++      kind == UpdateErrorKind.noAsset;
+ }
+ 
+ /// The primary action while a download runs: its fill sweeps across the
+diff --git a/lib/pages/home.dart b/lib/pages/home.dart
+index d4e913ba19d5b510a0572008208c85fe895a7bd1..67e6295f2ed776dc4c2c431b8c05f2e0823e279b 100644
+--- a/lib/pages/home.dart
++++ b/lib/pages/home.dart
+@@ -1,4 +1,5 @@
+ import 'dart:async';
++import 'package:fl_clash/common/navigation_back.dart';
+ 
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/enum/enum.dart';
+@@ -55,6 +56,10 @@ class HomePage extends ConsumerWidget {
+ class _HomeShell extends ConsumerWidget {
+   const _HomeShell({required this.child});
+ 
++  /// Portal Connect ships without the bottom dock; `--dart-define=PORTAL_SHOW_DOCK=true`
++  /// brings it back for debugging the old navigation.
++  static final bool _showDock = bool.fromEnvironment('PORTAL_SHOW_DOCK');
++
+   final Widget child;
+ 
+   void _handleToPage(PageLabel pageLabel, WidgetRef ref) {
+@@ -69,6 +74,7 @@ class _HomeShell extends ConsumerWidget {
+     final floating = ref.watch(
+       appSettingProvider.select((state) => state.floatingNavigationBar),
+     );
++    // The outer HomeBackScopeContainer owns one Back action for the whole root route.
+     return Material(
+       color: SurfaceLevel.page.colorOf(context.colorScheme),
+       child: Column(
+@@ -92,7 +98,10 @@ class _HomeShell extends ConsumerWidget {
+                   end: 0,
+                   bottom: 0,
+                   child: AnimatedVisibility.bottomNavigation(
+-                    visible: isMobile && floating,
++                    // Portal Connect is one surface: the dock is retired, the corners
++                    // of the page carry settings and subscriptions instead. The
++                    // environment flag keeps the old dock reachable for debugging.
++                    visible: _showDock && isMobile && floating,
+                     child: _NavigationPadding(
+                       child: NavigationDock(
+                         destinations: [
+@@ -114,7 +123,7 @@ class _HomeShell extends ConsumerWidget {
+             ),
+           ),
+           AnimatedVisibility.bottomNavigation(
+-            visible: isMobile && !floating,
++            visible: _showDock && isMobile && !floating,
+             child: _NavigationPadding(
+               child: NavigationBar(
+                 destinations: [
+@@ -214,12 +223,18 @@ class _NavigationPageState extends State<_NavigationPage> {
+   @override
+   Widget build(BuildContext context) {
+     final item = widget.item;
+-    final scopedView = PageFocusScope(child: widget.view);
++    final scopedView = Consumer(builder: (context, ref, _) {
++      final view = PageFocusScope(child: widget.view);
++      return item.label == PageLabel.dashboard ? view : RootPageBackScope(
++        onBack: () => unawaited(portalBack(ref.read)),
++        child: view,
++      );
++    });
+     final keptView = KeepScope(
+       key: ValueKey(item.label),
+       child: _nested
+           ? Navigator(
+-              key: ValueKey('${item.label.name}_navigator'),
++              key: portalPageNavigator(item.label),
+               observers: [_routes],
+               pages: [MaterialPage(child: scopedView)],
+               onDidRemovePage: (_) {},
+@@ -499,9 +514,11 @@ class HomeBackScopeContainer extends ConsumerWidget {
+           ref
+               .read(currentPageLabelProvider.notifier)
+               .toPage(PageLabel.dashboard);
++        } else if (!isTV) {
++          await portalBack(ref.read);
+         } else {
+-          // Back on a TV leaves the VPN running; explicit Exit still shuts it down.
+-          await ref.read(systemActionProvider.notifier).handleClose(!isTV);
++          // TV Back minimizes without shutting down the tunnel.
++          await ref.read(systemActionProvider.notifier).handleClose(false);
+         }
+         return false;
+       },
+diff --git a/lib/ui/chip.dart b/lib/ui/chip.dart
+index 98b2a59ca2643da41246d6ac5ee79ab1d151f709..6154d9f9e196fc2e8744482a8aaa859e8f544370 100644
+--- a/lib/ui/chip.dart
++++ b/lib/ui/chip.dart
+@@ -1,5 +1,6 @@
+ import 'package:fl_clash/ui/color.dart';
+ import 'package:fl_clash/ui/context.dart';
++import 'package:fl_clash/ui/haptics.dart';
+ import 'package:fl_clash/ui/cursor.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/ui/measure.dart';
+@@ -108,7 +109,12 @@ class TonalChip extends StatelessWidget {
+           ? content
+           : InkWell(
+               mouseCursor: clickableCursor,
+-              onTap: onPressed,
++              // Every press answers: a list where some controls vibrate and others do not
++              // reads as a broken app, not as a restrained one.
++              onTap: () {
++                AppHaptics.tap();
++                onPressed!();
++              },
+               child: content,
+             ),
+     );
+diff --git a/lib/ui/foot_bar.dart b/lib/ui/foot_bar.dart
+index bd1148152d181396d8ab0ecd6f34cdbf4447e108..938a6283bdc4bb1dcb4f85a534de640b42ec2a75 100644
+--- a/lib/ui/foot_bar.dart
++++ b/lib/ui/foot_bar.dart
+@@ -51,17 +51,18 @@ class FloatingFootBar extends StatelessWidget {
+             child: LiquidGlassScope.dockOf(context)
+                 ? LiquidGlass(
+                     style: LiquidGlassStyle.pill(colorScheme),
++                    borderRadius: AppRadius.xl,
+                     child: content,
+                   )
+                 : CustomPaint(
+                     painter: SurfaceShadowPainter(
+-                      corners: AppRadius.full,
++                      corners: AppRadius.xl,
+                       shadows: dockShadows(colorScheme),
+                     ),
+                     child: DecoratedBox(
+                       decoration: ShapeDecoration(
+                         color: level.colorOf(colorScheme),
+-                        shape: AppShape.full,
++                        shape: AppShape.xl,
+                       ),
+                       child: content,
+                     ),
+diff --git a/lib/ui/haptics.dart b/lib/ui/haptics.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..bf9b280e101e0153007999b2cd73837d6719b4c0
+--- /dev/null
++++ b/lib/ui/haptics.dart
+@@ -0,0 +1,44 @@
++import 'package:flutter/services.dart';
++
++/// The one place a tap's feedback is decided.
++///
++/// The portal asks for a response on every press, not only on the few controls that remembered
++/// to call the platform themselves: a list where three rows vibrate and the fourth does not
++/// reads as a bug. Widgets call this instead of importing the service each time, so the choice
++/// of intensity is one decision rather than a habit per file.
++class AppHaptics {
++  const AppHaptics._();
++
++  /// A press: a switch, a chip, a button, a row that does something.
++  static Future<void> tap() async {
++    await HapticFeedback.selectionClick();
++  }
++
++  /// A deliberate change with a visible consequence — connecting the portal, starting a node.
++  static Future<void> commit() async {
++    await HapticFeedback.mediumImpact();
++  }
++
++  /// Long enough to mean something: holding a row to measure it, holding the bolt to set the
++  /// period.
++  static Future<void> hold() async {
++    await HapticFeedback.heavyImpact();
++  }
++
++  /// The portal opening: a long swell, the way a heavy door gives way.
++  static Future<void> opened() async {
++    await HapticFeedback.heavyImpact();
++    await Future<void>.delayed(const Duration(milliseconds: 90));
++    await HapticFeedback.heavyImpact();
++  }
++
++  /// The portal closing: three short knocks, cut off — «ту-ту-тук».
++  static Future<void> closed() async {
++    for (var i = 0; i < 3; i++) {
++      await HapticFeedback.mediumImpact();
++      await Future<void>.delayed(
++        Duration(milliseconds: i == 2 ? 0 : 80),
++      );
++    }
++  }
++}
+diff --git a/lib/ui/icons/app_glyphs.dart b/lib/ui/icons/app_glyphs.dart
+index 27731e2271992dcd06e927943334142dfae62d1f..601b7c82ccc337228493f8d69ccb152955f960b3 100644
+--- a/lib/ui/icons/app_glyphs.dart
++++ b/lib/ui/icons/app_glyphs.dart
+@@ -1209,6 +1209,36 @@ abstract final class AppGlyphs {
+     ], closed: true),
+   ]);
+ 
++  /// A power symbol: the ring with a gap at the top and the line through it — the mark every
++  /// client uses for "this one is out of the tunnel for now".
++  static const power = Glyph([
++    GlyphPolyline([
++      GlyphVertex(16.6, 5.4),
++      GlyphVertex(18.2, 7.0),
++      GlyphVertex(19.4, 8.9),
++      GlyphVertex(19.9, 11.1),
++      GlyphVertex(19.9, 13.3),
++      GlyphVertex(19.2, 15.5),
++      GlyphVertex(18.0, 17.3),
++      GlyphVertex(16.3, 18.8),
++      GlyphVertex(14.2, 19.7),
++      GlyphVertex(12.0, 20.0),
++      GlyphVertex(9.8, 19.7),
++      GlyphVertex(7.7, 18.8),
++      GlyphVertex(6.0, 17.3),
++      GlyphVertex(4.8, 15.5),
++      GlyphVertex(4.1, 13.3),
++      GlyphVertex(4.1, 11.1),
++      GlyphVertex(4.6, 8.9),
++      GlyphVertex(5.8, 7.0),
++      GlyphVertex(7.4, 5.4),
++    ]),
++    GlyphPolyline([
++      GlyphVertex(12, 3.2),
++      GlyphVertex(12, 10.8),
++    ]),
++  ]);
++
+   static const bolt = Glyph([
+     GlyphPolyline([
+       GlyphVertex(14.5, 2.8, 1),
+diff --git a/lib/ui/null_status.dart b/lib/ui/null_status.dart
+index f4b6ae27c623e01d6451bb2d95a5e1e8198a47ed..a7e5cabc4c1eae33bcd806453de88e0e8dafa128 100644
+--- a/lib/ui/null_status.dart
++++ b/lib/ui/null_status.dart
+@@ -11,7 +11,8 @@ import 'package:fl_clash/ui/metrics.dart';
+ import 'package:fl_clash/ui/navigator.dart';
+ import 'package:fl_clash/ui/typography.dart';
+ import 'package:material_new_shapes/material_new_shapes.dart';
+-import 'package:material_ui/material_ui.dart';
++// MaterialShapes is exported by both packages; take it from material_new_shapes.
++import 'package:material_ui/material_ui.dart' hide MaterialShapes, RoundedPolygon;
+ 
+ enum NullStatusIllustration {
+   data,
+diff --git a/lib/ui/pop_scope.dart b/lib/ui/pop_scope.dart
+index a1e2f218a9222f61ffe9478d72957e990d10dd65..425175c3a181e245e145a8fa8ba26b5c4c3cbf4c 100644
+--- a/lib/ui/pop_scope.dart
++++ b/lib/ui/pop_scope.dart
+@@ -4,6 +4,30 @@ import 'package:flutter/widgets.dart';
+ 
+ import 'inherited.dart';
+ 
++/// Supplies a back action only to the root view of a navigation destination.
++/// Pushed pages and sheets retain their own route's native back behavior.
++class RootPageBackScope extends StatelessWidget {
++  const RootPageBackScope({super.key, required this.onBack, required this.child});
++  final VoidCallback onBack;
++  final Widget child;
++  static VoidCallback? of(BuildContext context) {
++    final scope = context.dependOnInheritedWidgetOfExactType<_RootPageBack>();
++    return scope != null && identical(scope.route, ModalRoute.of(context))
++        ? scope.onBack : null;
++  }
++  @override
++  Widget build(BuildContext context) => _RootPageBack(
++    route: ModalRoute.of(context), onBack: onBack, child: child,
++  );
++}
++class _RootPageBack extends InheritedWidget {
++  const _RootPageBack({required this.route, required this.onBack, required super.child});
++  final ModalRoute<dynamic>? route;
++  final VoidCallback onBack;
++  @override
++  bool updateShouldNotify(_RootPageBack old) => route != old.route || onBack != old.onBack;
++}
++
+ class CommonPopScope extends StatelessWidget {
+   final Widget child;
+ 
+diff --git a/lib/ui/scaffold.dart b/lib/ui/scaffold.dart
+index 9d607396db0df037a4162936738077b7ca1a7fd2..39f430660eef374f13bd19665c03799004f56dd3 100644
+--- a/lib/ui/scaffold.dart
++++ b/lib/ui/scaffold.dart
+@@ -888,7 +888,7 @@ class CommonScaffoldState extends State<CommonScaffold>
+   @override
+   Widget build(BuildContext context) {
+     assert(widget.title != null || widget.titleWidget != null);
+-    final backAction = widget.backAction;
++    final backAction = widget.backAction ?? RootPageBackScope.of(context);
+     final form = _SheetForm.of(
+       context,
+       searchState: widget.searchState,
+diff --git a/lib/ui/segmented_control.dart b/lib/ui/segmented_control.dart
+index ed6009cdf3d405aa9debf6f2c1860194f84ef21a..f05b585ab174776b20960afe927a15dd6b163957 100644
+--- a/lib/ui/segmented_control.dart
++++ b/lib/ui/segmented_control.dart
+@@ -10,44 +10,57 @@ class SegmentedControl<T> extends StatelessWidget {
+     required this.segments,
+     required this.value,
+     required this.onChanged,
++    this.labelFontSize,
+   });
+ 
+-  static const double _height = 44;
++  static const double _minHeight = 44;
+   static const double _inset = 4;
+ 
+   final List<(T, String)> segments;
+   final T value;
+   final ValueChanged<T> onChanged;
++  final double? labelFontSize;
+ 
+   @override
+   Widget build(BuildContext context) {
+     final colorScheme = context.colorScheme;
+     final count = segments.length;
+     final index = segments.indexWhere((segment) => segment.$1 == value);
++    final base = Theme.of(context).textTheme.bodyMedium!;
+     return Container(
+-      height: _height,
++      // The control hugs its labels: a minimum height for one line of text, and
++      // it grows when a larger text scale wraps a label onto two lines. A fixed
++      // height would crop the second line the owner asked for.
++      constraints: const BoxConstraints(minHeight: _minHeight),
+       padding: const EdgeInsets.all(_inset),
+       decoration: ShapeDecoration(
+         color: context.raisedSurfaceLevel.colorOf(colorScheme),
+         shape: AppShape.full,
+       ),
+       child: Stack(
++        // The row of segments sizes to its two-line labels, and a loose Stack
++        // parks that shorter row at the top of the pill. Center the row inside
++        // the pill so the labels' ink is centered vertically, not just inside
++        // their own (shorter) cell.
++        alignment: Alignment.center,
+         children: [
+           if (index >= 0)
+-            AnimatedAlign(
+-              duration: const Duration(milliseconds: 250),
+-              curve: Curves.easeOutCubic,
+-              alignment: AlignmentDirectional(
+-                count == 1 ? 0 : index * 2 / (count - 1) - 1,
+-                0,
+-              ),
+-              child: FractionallySizedBox(
+-                widthFactor: 1 / count,
+-                heightFactor: 1,
+-                child: DecoratedBox(
+-                  decoration: ShapeDecoration(
+-                    color: colorScheme.primary,
+-                    shape: AppShape.full,
++            Positioned.fill(
++              child: AnimatedAlign(
++                duration: const Duration(milliseconds: 250),
++                curve: Curves.easeOutCubic,
++                alignment: AlignmentDirectional(
++                  count == 1 ? 0 : index * 2 / (count - 1) - 1,
++                  0,
++                ),
++                child: FractionallySizedBox(
++                  widthFactor: 1 / count,
++                  heightFactor: 1,
++                  child: DecoratedBox(
++                    decoration: ShapeDecoration(
++                      color: colorScheme.primary,
++                      shape: AppShape.full,
++                    ),
+                   ),
+                 ),
+               ),
+@@ -79,19 +92,37 @@ class SegmentedControl<T> extends StatelessWidget {
+                               ? () {}
+                               : () => onChanged(option),
+                           child: Center(
++                            heightFactor: 1,
+                             child: AnimatedDefaultTextStyle(
+                               duration: const Duration(milliseconds: 200),
+-                              style: AppTextStyle.subheadline
+-                                  .of(context, emphasized: option == value)
+-                                  .copyWith(
+-                                    color: option == value
+-                                        ? colorScheme.onPrimary
+-                                        : colorScheme.onSurfaceVariant,
+-                                  ),
++                              // The label keeps the subheadline face but not its
++                              // forced line height: a two-line label drawn with
++                              // `height` leading puts its glyph ink toward the
++                              // top of the pill on Android, so the lines use the
++                              // font's natural height and the Center above
++                              // centers the ink itself on every platform.
++                              style: TextStyle(
++                                fontFamily: base.fontFamily,
++                                fontFamilyFallback: base.fontFamilyFallback,
++                                decoration: base.decoration,
++                                fontSize: labelFontSize ?? AppTextStyle.subheadline.size,
++                                fontWeight: option == value
++                                    ? FontWeight.w600
++                                    : FontWeight.w400,
++                                letterSpacing: 0,
++                                color: option == value
++                                    ? colorScheme.onPrimary
++                                    : colorScheme.onSurfaceVariant,
++                              ),
++                              // Two lines, not one: a large text scale wraps the
++                              // label instead of widening the control or clipping
++                              // the owner's words behind an ellipsis.
+                               child: Text(
+                                 label,
+-                                maxLines: 1,
++                                maxLines: 2,
++                                softWrap: true,
+                                 overflow: TextOverflow.ellipsis,
++                                textAlign: TextAlign.center,
+                               ),
+                             ),
+                           ),
+diff --git a/lib/views/about.dart b/lib/views/about.dart
+index 5a1371293164e79f14848fc46cacd42f88f6736b..48d0d65341c2a0704eacd8c567b976a92142ab8e 100644
+--- a/lib/views/about.dart
++++ b/lib/views/about.dart
+@@ -26,9 +26,24 @@ const _forkAuthors = [
+   ),
+ ];
+ 
++/// The people whose work this build carries; the fork author above is credited by the
++/// licence, this list is ours.
++const _contributors = [
++  Person(
++    avatar: 'assets/images/avatar/saved-j.png',
++    name: 'saved-j',
++    link: 'https://github.com/saved-j',
++  ),
++];
++
+ const _upstreamRepository = 'chen08209/FlClash';
+ const _coreRepository = 'MetaCubeX/mihomo';
+-const _telegram = 'https://t.me/flclashx';
++const _xrayRepository = 'XTLS/Xray-core';
++const _portalSite = 'https://web.portal-connect.io';
++const _portalChat = 'https://t.me/portalconnect';
++const _portalBot = 'https://t.me/portalconnect_bot';
++const _portalSupport = 'https://t.me/portalconnect_support';
++const _portalVk = 'https://vk.com/markvictorson';
+ 
+ /// The running core's version when it answers, else the one this build was
+ /// made with, else nothing.
+@@ -108,31 +123,75 @@ class AboutView extends ConsumerWidget {
+           ),
+           const SizedBox(height: 8),
+           generateSection(
+-            title: appLocalizations.more,
++            title: context.appLocalizations.aboutPortal,
+             items: [
+               _buildLinkItem(
+-                glyph: AppGlyphs.code,
+-                title: appLocalizations.project,
+-                url: 'https://github.com/$repository',
+-                label: 'github.com/$repository',
++                glyph: AppGlyphs.link,
++                title: context.appLocalizations.aboutSite,
++                url: _portalSite,
++                label: 'web.portal-connect.io',
++              ),
++              _buildLinkItem(
++                glyph: AppGlyphs.send,
++                title: context.appLocalizations.aboutChat,
++                url: _portalChat,
++                label: 't.me/portalconnect',
++              ),
++              _buildLinkItem(
++                glyph: AppGlyphs.send,
++                title: context.appLocalizations.aboutSubscribe,
++                url: _portalBot,
++                label: 't.me/portalconnect_bot',
++              ),
++              _buildLinkItem(
++                glyph: AppGlyphs.send,
++                title: context.appLocalizations.aboutTelegramSupport,
++                url: _portalSupport,
++                label: 't.me/portalconnect_support',
+               ),
+               _buildLinkItem(
+                 glyph: AppGlyphs.link,
+-                title: appLocalizations.originalRepository,
+-                url: 'https://github.com/$_upstreamRepository',
+-                label: 'github.com/$_upstreamRepository',
++                title: context.appLocalizations.aboutVkSupport,
++                url: _portalVk,
++                label: 'vk.com/markvictorson',
+               ),
++            ],
++          ),
++          generateSection(
++            title: context.appLocalizations.aboutCores,
++            items: [
+               _buildLinkItem(
+                 glyph: AppGlyphs.cpu,
+-                title: appLocalizations.core,
++                title: 'Prizrak-Core',
+                 url: 'https://github.com/$_coreRepository',
+-                label: 'github.com/$_coreRepository',
++                label: context.appLocalizations.aboutPortalNetworkCore,
+               ),
+               _buildLinkItem(
+-                glyph: AppGlyphs.send,
+-                title: 'Telegram',
+-                url: _telegram,
+-                label: 't.me/flclashx',
++                glyph: AppGlyphs.cpu,
++                title: 'Xray',
++                url: 'https://github.com/$_xrayRepository',
++                label: 'github.com/$_xrayRepository',
++              ),
++            ],
++          ),
++          generateSection(
++            title: context.appLocalizations.aboutContributors,
++            items: const [_PeopleRow(people: _contributors)],
++          ),
++          generateSection(
++            title: context.appLocalizations.aboutBuiltOn,
++            items: [
++              _buildLinkItem(
++                glyph: AppGlyphs.code,
++                title: 'FlClashX',
++                url: 'https://github.com/$repository',
++                label: 'github.com/$repository',
++              ),
++              _buildLinkItem(
++                glyph: AppGlyphs.code,
++                title: 'FlClash',
++                url: 'https://github.com/$_upstreamRepository',
++                label: 'github.com/$_upstreamRepository',
+               ),
+             ],
+           ),
+@@ -175,8 +234,7 @@ class _AboutHero extends ConsumerWidget {
+     required this.onEasterEgg,
+   });
+ 
+-  static const _logoSize = 96.0;
+-  static const _logoInset = 14.0;
++  static const _logoSize = 148.0;
+ 
+   @override
+   Widget build(BuildContext context, WidgetRef ref) {
+@@ -191,18 +249,16 @@ class _AboutHero extends ConsumerWidget {
+           _TapCounter(
+             onEnterDeveloperMode: onEnterDeveloperMode,
+             onEasterEgg: onEasterEgg,
+-            child: DecoratedBox(
+-              decoration: ShapeDecoration(
+-                color: raised,
+-                shape: AppShape.all(AppCorner.fit(_logoSize)),
+-              ),
+-              child: Padding(
+-                padding: const EdgeInsets.all(_logoInset),
+-                child: Image.asset(
+-                  'assets/images/icon.png',
+-                  width: _logoSize - _logoInset * 2,
+-                  height: _logoSize - _logoInset * 2,
+-                ),
++            // The mark fills the plate and is cropped by its rounding: no inset, no
++            // frame of background colour around it.
++            child: ClipRRect(
++              borderRadius: BorderRadius.circular(_logoSize * 0.24),
++              child: Image.asset(
++                'assets/images/icon.png',
++                width: _logoSize,
++                height: _logoSize,
++                fit: BoxFit.cover,
++                filterQuality: FilterQuality.medium,
+               ),
+             ),
+           ),
+diff --git a/lib/views/access.dart b/lib/views/access.dart
+index e8c017fd1666b943123d78a9bddb53f4903a4237..36727fa23b727ce7fedb90fd0132c2c9c6ac221b 100644
+--- a/lib/views/access.dart
++++ b/lib/views/access.dart
+@@ -162,6 +162,12 @@ class _AccessViewState extends ConsumerState<AccessView>
+     });
+   }
+ 
++  void _handleModeChanged(AccessControlMode mode) {
++    ref.read(accessControlStateProvider.notifier).update((state) {
++      return state.copyWith(mode: mode);
++    });
++  }
++
+   Future<void> _handleBack() async {
+     final res = await dialogs.showSaveChanges();
+     if (res == null) {
+@@ -301,6 +307,8 @@ class _AccessViewState extends ConsumerState<AccessView>
+     required List<Package> packages,
+     required Set<String> selected,
+     required bool isSearching,
++    required bool enabled,
++    required AccessControlMode mode,
+   }) {
+     return FutureBuilder(
+       future: _completer.future,
+@@ -329,10 +337,19 @@ class _AccessViewState extends ConsumerState<AccessView>
+               itemExtent: 72,
+               itemBuilder: (_, index) {
+                 final package = packages[index];
++                final isSelected = selected.contains(package.packageName);
++                // In whitelist the selected apps are the live ones; in blacklist the
++                // unselected ones are. With access control off there is no filtering, so
++                // nothing is dimmed.
++                final active = !enabled ||
++                    (mode == AccessControlMode.acceptSelected
++                        ? isSelected
++                        : !isSelected);
+                 return PackageListItem(
+                   key: Key(package.packageName),
+                   package: package,
+-                  value: selected.contains(package.packageName),
++                  value: isSelected,
++                  dimmed: !active,
+                   onChanged: (value) {
+                     _handleSelected(package.packageName);
+                   },
+@@ -429,8 +446,8 @@ class _AccessViewState extends ConsumerState<AccessView>
+               : FloatingFootBar(
+                   bar: _AccessStatus(
+                     accessControl: accessControl,
+-                    selectedCount: valueList.length,
+                     onEnable: () => _handleEnable(true),
++                    onModeChanged: _handleModeChanged,
+                   ),
+                   body: DisabledMask(
+                     status: !accessControl.enable,
+@@ -438,6 +455,8 @@ class _AccessViewState extends ConsumerState<AccessView>
+                       packages: viewPackages,
+                       selected: valueList.toSet(),
+                       isSearching: query.isNotEmpty,
++                      enabled: accessControl.enable,
++                      mode: accessControl.mode,
+                     ),
+                   ),
+                 ),
+@@ -450,60 +469,64 @@ class _AccessViewState extends ConsumerState<AccessView>
+ class _AccessStatus extends StatelessWidget {
+   const _AccessStatus({
+     required this.accessControl,
+-    required this.selectedCount,
+     required this.onEnable,
++    required this.onModeChanged,
+   });
+ 
+   final AccessControlProps accessControl;
+-  final int selectedCount;
+   final VoidCallback onEnable;
++  final ValueChanged<AccessControlMode> onModeChanged;
+ 
+   @override
+   Widget build(BuildContext context) {
+     final appLocalizations = context.appLocalizations;
+     final colorScheme = context.colorScheme;
+     final enabled = accessControl.enable;
+-    final description = enabled
+-        ? switch (accessControl.mode) {
+-            AccessControlMode.acceptSelected =>
+-              appLocalizations.accessControlAllowDesc,
+-            AccessControlMode.rejectSelected =>
+-              appLocalizations.accessControlNotAllowDesc,
+-          }
+-        : appLocalizations.accessControlDisabledDesc;
+-    return Padding(
+-      padding: EdgeInsetsDirectional.fromSTEB(16, 6, enabled ? 16 : 8, 6),
+-      child: Row(
+-        spacing: 12,
+-        children: [
+-          GlyphIcon(
+-            enabled ? AppGlyphs.appsList : AppGlyphs.info,
+-            size: 20,
+-            color: colorScheme.onSurfaceVariant,
+-          ),
+-          Expanded(
+-            child: Text(
+-              description,
+-              maxLines: 2,
+-              overflow: TextOverflow.ellipsis,
+-              style: AppTextStyle.footnote
+-                  .of(context)
+-                  .copyWith(color: colorScheme.onSurface),
++    if (!enabled) {
++      return Padding(
++        padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 8, 6),
++        child: Row(
++          spacing: 12,
++          children: [
++            GlyphIcon(
++              AppGlyphs.info,
++              size: 20,
++              color: colorScheme.onSurfaceVariant,
++            ),
++            Expanded(
++              child: Text(
++                appLocalizations.accessControlDisabledDesc,
++                maxLines: 2,
++                overflow: TextOverflow.ellipsis,
++                style: AppTextStyle.footnote
++                    .of(context)
++                    .copyWith(color: colorScheme.onSurface),
++              ),
+             ),
+-          ),
+-          if (enabled)
+-            TonalChip(
+-              label: appLocalizations.accessControlSelectedCount(selectedCount),
+-              color: colorScheme.primary.opacity15,
+-              foregroundColor: colorScheme.primary,
+-            )
+-          else
+             TonalButton(
+               size: TonalButtonSize.compact,
+               label: appLocalizations.turnOn,
+               onPressed: onEnable,
+             ),
++          ],
++        ),
++      );
++    }
++    return Padding(
++      padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 16, 6),
++      child: SegmentedControl<AccessControlMode>(
++        segments: [
++          (
++            AccessControlMode.rejectSelected,
++            '${appLocalizations.accessControlDeny} ${accessControl.rejectList.length}',
++          ),
++          (
++            AccessControlMode.acceptSelected,
++            '${appLocalizations.accessControlAllow} ${accessControl.acceptList.length}',
++          ),
+         ],
++        value: accessControl.mode,
++        onChanged: onModeChanged,
+       ),
+     );
+   }
+@@ -512,27 +535,37 @@ class _AccessStatus extends StatelessWidget {
+ class PackageListItem extends StatelessWidget {
+   final Package package;
+   final bool value;
++  final bool dimmed;
+   final void Function(bool?) onChanged;
+ 
+   const PackageListItem({
+     super.key,
+     required this.package,
+     required this.value,
++    required this.dimmed,
+     required this.onChanged,
+   });
+ 
+   @override
+   Widget build(BuildContext context) {
++    final colorScheme = context.colorScheme;
++    final icon = PackageIcon(packageName: package.packageName, size: 48);
++    final textColor = dimmed ? colorScheme.onSurfaceVariant : null;
+     return ListItem.checkbox(
+-      leading: PackageIcon(packageName: package.packageName, size: 48),
++      leading: dimmed
++          ? ColorFiltered(
++              colorFilter: const ColorFilter.matrix(_dimmedIconMatrix),
++              child: icon,
++            )
++          : icon,
+       title: Text(
+         package.label,
+-        style: const TextStyle(overflow: TextOverflow.ellipsis),
++        style: TextStyle(overflow: TextOverflow.ellipsis, color: textColor),
+         maxLines: 1,
+       ),
+       subtitle: Text(
+         package.packageName,
+-        style: const TextStyle(overflow: TextOverflow.ellipsis),
++        style: TextStyle(overflow: TextOverflow.ellipsis, color: textColor),
+         maxLines: 1,
+       ),
+       value: value,
+@@ -541,6 +574,15 @@ class PackageListItem extends StatelessWidget {
+   }
+ }
+ 
++/// Turns an app icon to greyscale for a filter that is not routed: the coloured icon is
++/// the "live" signal, and the grey one is "not going through the portal".
++const _dimmedIconMatrix = <double>[
++  0.2126, 0.7152, 0.0722, 0, 0, //
++  0.2126, 0.7152, 0.0722, 0, 0, //
++  0.2126, 0.7152, 0.0722, 0, 0, //
++  0, 0, 0, 1, 0, //
++];
++
+ class AccessControlPanel extends StatelessWidget {
+   const AccessControlPanel({super.key});
+ 
+@@ -565,22 +607,6 @@ class AccessControlPanel extends StatelessWidget {
+         children: [
+           generateSection(
+             items: [
+-              ConfigOptionsItem<AccessControlMode>(
+-                title: (l) => l.mode,
+-                options: AccessControlMode.values,
+-                textBuilder: (mode) => switch (mode) {
+-                  AccessControlMode.acceptSelected =>
+-                    appLocalizations.whitelistMode,
+-                  AccessControlMode.rejectSelected =>
+-                    appLocalizations.blacklistMode,
+-                },
+-                selector: accessControlStateProvider.select(
+-                  (state) => state.mode,
+-                ),
+-                onChanged: _writer(
+-                  (state, value) => state.copyWith(mode: value),
+-                ),
+-              ),
+               ConfigOptionsItem<AccessSortType>(
+                 title: (l) => l.sort,
+                 options: AccessSortType.values,
+diff --git a/lib/views/config/filters.dart b/lib/views/config/filters.dart
+index 48b958176841c326b686770795fdcc24f34dd6b3..dee4b83e29e9dfe55ea9854b50285378f3cb91f4 100644
+--- a/lib/views/config/filters.dart
++++ b/lib/views/config/filters.dart
+@@ -93,7 +93,14 @@ class _FiltersViewState extends ConsumerState<FiltersView> {
+       onReorder: _handleReorder,
+       onAdd: _handleAddOrUpdate,
+       onDelete: _handleDelete,
+-      searchFieldsOf: (filter) => [filter.label, filter.regex],
++      // The stored label is the persistence key, and on a migrated install it can be a name
++      // the list no longer shows: the row draws the localized label, so search has to match
++      // what is on screen as well as what is saved.
++      searchFieldsOf: (filter) => [
++        filter.label,
++        localizedFilterLabel(context, filter.label),
++        filter.regex,
++      ],
+       emptyLabel: appLocalizations.nullTip(appLocalizations.filters),
+     );
+   }
+@@ -121,7 +128,11 @@ class _FilterItem extends StatelessWidget {
+       onPressed: isEditing ? onSelected : onPressed,
+       contentPadding: const EdgeInsets.only(left: 16),
+       title: TooltipText(
+-        text: Text(filter.label, maxLines: 1, overflow: TextOverflow.ellipsis),
++        text: Text(
++          localizedFilterLabel(context, filter.label),
++          maxLines: 1,
++          overflow: TextOverflow.ellipsis,
++        ),
+       ),
+       subtitle: FilterRegexText(filter.regex),
+       trailing: CommonCheckBox(
+diff --git a/lib/views/config/network.dart b/lib/views/config/network.dart
+index a57426e1ea31ccbfed0b08839dc2226dadf4ef2c..283bf6c6a4eb1cf602615cf481baac85690dbb2e 100644
+--- a/lib/views/config/network.dart
++++ b/lib/views/config/network.dart
+@@ -67,7 +67,7 @@ class VPNItem extends ConsumerWidget {
+   @override
+   Widget build(BuildContext context, ref) {
+     return _vpnToggle(
+-      title: (l) => 'VPN',
++      title: (l) => appName,
+       select: (state) => state.enable,
+       update: (state, value) => state.copyWith(enable: value),
+     );
+@@ -535,7 +535,7 @@ class VpnSections extends ConsumerWidget {
+           footer: appLocalizations.vpnEnableDesc,
+         ),
+         generateSection(
+-          title: 'VPN',
++          title: appLocalizations.tilePortal,
+           items: const [
+             VpnSystemProxyItem(),
+             BypassDomainItem(),
+diff --git a/lib/views/hotkey.dart b/lib/views/hotkey.dart
+index 460627c385f58e7354bdd2e6ff60a1a16475370e..d8e346e61b6a41dd59a4df52c34a745425f09ac8 100644
+--- a/lib/views/hotkey.dart
++++ b/lib/views/hotkey.dart
+@@ -38,7 +38,6 @@ List<(String, List<HotAction>)> _sections(AppLocalizations appLocalizations) {
+         HotAction.mode,
+         HotAction.ruleMode,
+         HotAction.globalMode,
+-        HotAction.directMode,
+       ],
+     ),
+     (
+diff --git a/lib/views/navigation.dart b/lib/views/navigation.dart
+index 309f78f04afc0c84d22032ebb1101348b79ba236..4fad2c23721969438381f8fc006f01b9354f0219 100644
+--- a/lib/views/navigation.dart
++++ b/lib/views/navigation.dart
+@@ -1,9 +1,55 @@
++import 'dart:async';
+ import 'package:fl_clash/common/app_ports.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/ui/icons/app_glyphs.dart';
+ import 'package:fl_clash/views/views.dart';
+ import 'package:material_ui/material_ui.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:fl_clash/providers/providers.dart';
++
++/// Whether `label` is one of the window's own destinations: switching to it replaces the page
++/// instead of pushing a route, so there is nothing above the page to pop afterwards.
++bool isRootDestination(WidgetRef ref, PageLabel label) => ref
++    .read(navigationStateProvider)
++    .navigationItems
++    .any((item) => item.label == label);
++
++/// How a caller leaves the screen `openRootDestination` opened for it.
++///
++/// A pushed destination is popped where it was pushed — the caller's own navigator, which on a
++/// desktop is the page's, not the window's. A root destination replaced the page, so the way back
++/// is the dashboard the caller came from.
++VoidCallback closeRootDestination(
++  BuildContext context,
++  WidgetRef ref,
++  PageLabel label,
++) {
++  if (!isRootDestination(ref, label)) return Navigator.of(context).pop;
++  return () => ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
++}
++
++/// Reuse an existing desktop destination; retain the phone's route/back stack.
++Future<void> openRootDestination(
++  BuildContext context,
++  WidgetRef ref,
++  PageLabel label,
++  WidgetBuilder builder,
++) {
++  final root = isRootDestination(ref, label);
++  if (root) {
++    final done = Completer<void>();
++    late final ProviderSubscription<PageLabel> subscription;
++    subscription = ref.listenManual(currentPageLabelProvider, (_, next) {
++      if (next == label) return;
++      subscription.close();
++      if (!done.isCompleted) done.complete();
++    });
++    ref.read(currentPageLabelProvider.notifier).toPage(label);
++    return done.future;
++  }
++  return Navigator.of(context).push<void>(MaterialPageRoute(builder: builder));
++}
+ 
+ class Navigation implements NavigationPort {
+   static Navigation? _instance;
+@@ -12,6 +58,7 @@ class Navigation implements NavigationPort {
+   List<NavigationItem> getItems({
+     bool openLogs = false,
+     bool hasProxies = false,
++    bool portalNetwork = true,
+   }) {
+     return [
+       NavigationItem(
+@@ -20,12 +67,14 @@ class Navigation implements NavigationPort {
+         builder: (_) =>
+             const DashboardView(key: GlobalObjectKey(PageLabel.dashboard)),
+       ),
++      // Portals are the network mode's server list; the simple portal has no
++      // groups to choose between, so the destination does not exist there.
+       NavigationItem(
+         glyph: AppGlyphs.proxies,
+         label: PageLabel.proxies,
+         builder: (_) =>
+             const ProxiesView(key: GlobalObjectKey(PageLabel.proxies)),
+-        modes: hasProxies
++        modes: hasProxies && portalNetwork
+             ? [NavigationItemMode.mobile, NavigationItemMode.desktop]
+             : [],
+       ),
+@@ -57,6 +106,12 @@ class Navigation implements NavigationPort {
+             const ResourcesView(key: GlobalObjectKey(PageLabel.resources)),
+         modes: [NavigationItemMode.more],
+       ),
++      NavigationItem(
++        glyph: AppGlyphs.appsList,
++        label: PageLabel.access,
++        builder: (_) =>
++            const AccessView(key: GlobalObjectKey(PageLabel.access)),
++      ),
+       NavigationItem(
+         glyph: AppGlyphs.logs,
+         label: PageLabel.logs,
+diff --git a/lib/views/proxies/card.dart b/lib/views/proxies/card.dart
+index 63b9963e59d91620f32bea90059572ccd01e35c1..fe635d73b4e7d4f745399f01adfc44428c70301a 100644
+--- a/lib/views/proxies/card.dart
++++ b/lib/views/proxies/card.dart
+@@ -4,10 +4,13 @@ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
++import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+ import 'package:fl_clash/widgets/widgets.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
++import '../dashboard/portal_controls.dart';
++
+ void selectGroupProxy(
+   WidgetRef ref, {
+   required String groupName,
+@@ -21,6 +24,16 @@ void selectGroupProxy(
+       true => currentProxyName == proxyName ? '' : proxyName,
+       false => proxyName,
+     };
++    // The tour counts a real server pick as one of its routing-rule interactions.
++    TutorialBus.fire(TutorialEvent.serverSelected);
++    // Picking a server by hand is the way out of DIRECT, exactly as on the dashboard: the
++    // filter stops being grey because it is no longer routed around the portal.
++    ref.read(portalBypassProvider.notifier).forget(groupName);
++    // A real card pick is the owner's explicit choice: record it as the last pick, so the
++    // tile restores this server (not the fallback) when it is re-enabled later.
++    if (nextProxyName.isNotEmpty) {
++      ref.read(portalSelectionProvider.notifier).pickRule(groupName, nextProxyName);
++    }
+     ref
+         .read(proxiesActionProvider.notifier)
+         .changeProxyDebounce(groupName, nextProxyName);
+diff --git a/lib/views/proxies/list.dart b/lib/views/proxies/list.dart
+index 808a3244cd17f0d9609470ea05742711cbd9b00f..55e68caef6b1590c4a087f5a3b1d20835337e621 100644
+--- a/lib/views/proxies/list.dart
++++ b/lib/views/proxies/list.dart
+@@ -1,6 +1,7 @@
+ import 'dart:math';
+ 
+ import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/common/outbound.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+@@ -9,6 +10,10 @@ import 'package:fl_clash/widgets/widgets.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
++import 'package:flutter/services.dart';
++
++import '../dashboard/portal_controls.dart';
++import '../tutorial/tutorial_bus.dart';
+ import 'card.dart';
+ import 'common.dart';
+ 
+@@ -634,6 +639,16 @@ class ListHeader extends ConsumerWidget {
+     final isDelayTesting = ref.watch(
+       delayTestingGroupsProvider.select((state) => state.contains(groupName)),
+     );
++    final inMemoryBypassed = ref.watch(
++      portalBypassProvider.select((state) => state.containsKey(groupName)),
++    );
++    final pendingByGroup = ref.watch(portalPendingProvider);
++    final picked = pendingByGroup[groupName] != null;
++    // The resolved pick the subtitle shows, so the 'DIRECT' line and the grey/red state agree.
++    final selectedName =
++        ref.watch(selectedProxyNameProvider(groupName)) ?? group.now ?? '';
++    final bypassed =
++        inMemoryBypassed || (isBuiltinOutboundName(selectedName) && !picked);
+     final colorScheme = context.colorScheme;
+     final level = floating > 0
+         ? SurfaceLevel.floatingOf(colorScheme)
+@@ -650,27 +665,45 @@ class ListHeader extends ConsumerWidget {
+           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+           children: [
+             Flexible(
+-              child: Row(
+-                children: [
+-                  _GroupIcon(src: group.icon, name: groupName),
+-                  Flexible(
+-                    child: _GroupSummary(
+-                      groupName: groupName,
+-                      description: group.serverDescription,
+-                    ),
++              // A long press on the filter's own name is the same gesture the portal theme
++              // has: it takes this filter out of the portal (the engine is given DIRECT) and
++              // the second press brings the previous server back.
++              child: GestureDetector(
++                behavior: HitTestBehavior.opaque,
++                onLongPress: () {
++                  HapticFeedback.mediumImpact();
++                  ref.read(portalBypassProvider.notifier).toggle(ref, group);
++                },
++                child: Opacity(
++                  // A filter in DIRECT is not live: its icon and name go grey, exactly as the
++                  // chip does on the portal screen, so the list and the dashboard agree.
++                  opacity: bypassed ? 0.45 : 1,
++                  child: Row(
++                    children: [
++                      _GroupIcon(src: group.icon, name: groupName),
++                      Flexible(
++                        child: _GroupSummary(
++                          groupName: groupName,
++                          description: group.serverDescription,
++                        ),
++                      ),
++                    ],
+                   ),
+-                ],
++                ),
+               ),
+             ),
+             _GroupActions(
++              group: group,
+               isExpand: isExpand,
+               isDelayTesting: isDelayTesting,
+               onDelayTest: () {
++                TutorialBus.fire(TutorialEvent.groupPinged);
+                 ref
+                     .read(proxiesActionProvider.notifier)
+                     .delayTestPageGroup(groupName);
+               },
+               onToggle: () {
++                TutorialBus.fire(TutorialEvent.filterExpanded);
+                 onChange(groupName);
+               },
+             ),
+@@ -678,6 +711,9 @@ class ListHeader extends ConsumerWidget {
+         ),
+       ),
+       onPressed: () {
++        // Tapping the header body expands/collapses the group exactly as the chevron does,
++        // so the tour counts it as the same expand/collapse interaction, not only the chevron.
++        TutorialBus.fire(TutorialEvent.filterExpanded);
+         onChange(groupName);
+       },
+     );
+@@ -835,25 +871,62 @@ class _GroupSubtitle extends ConsumerWidget {
+   }
+ }
+ 
+-class _GroupActions extends StatelessWidget {
++class _GroupActions extends ConsumerWidget {
+   const _GroupActions({
++    required this.group,
+     required this.isExpand,
+     required this.isDelayTesting,
+     required this.onDelayTest,
+     required this.onToggle,
+   });
+ 
++  final Group group;
+   final bool isExpand;
+   final bool isDelayTesting;
+   final VoidCallback onDelayTest;
+   final VoidCallback onToggle;
+ 
+   @override
+-  Widget build(BuildContext context) {
++  Widget build(BuildContext context, WidgetRef ref) {
++    final inMemoryBypassed = ref.watch(
++      portalBypassProvider.select((state) => state.containsKey(group.name)),
++    );
++    final pendingByGroup = ref.watch(portalPendingProvider);
++    final picked = pendingByGroup[group.name] != null;
++    // A filter already routed to DIRECT is a bypass by definition: the power icon shows it red
++    // and grey before anyone touches it. The truth is the resolved pick the subtitle shows,
++    // not the raw group.now, so the icon and the 'DIRECT' line can never disagree.
++    final selectedName =
++        ref.watch(selectedProxyNameProvider(group.name)) ?? group.now ?? '';
++    final bypassed =
++        inMemoryBypassed || (isBuiltinOutboundName(selectedName) && !picked);
+     return TonalButtonTheme(
+       size: TonalButtonSize.compact,
+       child: Row(
+         children: [
++          // Power: this filter out of the portal for a while, and back. The same switch the
++          // portal theme has on its chips, in the place the list already keeps its controls.
++          IconButton(
++            tooltip: bypassed
++                ? context.appLocalizations.portalRestoreFilter
++                : context.appLocalizations.portalBypassFilter,
++            onPressed: () {
++              HapticFeedback.selectionClick();
++              TutorialBus.fire(TutorialEvent.filterToggled);
++              ref.read(portalBypassProvider.notifier).toggle(ref, group);
++            },
++            icon: Icon(
++              Icons.power_settings_new,
++              size: TonalButtonSize.compact.icon,
++              // Green while the filter runs, red when it is out of the portal (DIRECT): the
++              // power icon tells the owner whether this filter is live, the opposite of a
++              // plain on/off. Matches the portal chip: a bypassed filter is dimmed.
++              color: bypassed
++                  ? context.colorScheme.error
++                  : const Color(0xFF00F5A0),
++            ),
++          ),
++          const SizedBox(width: 6),
+           IconButton(
+             tooltip: context.appLocalizations.delayTest,
+             onPressed: isDelayTesting ? null : onDelayTest,
+diff --git a/lib/views/theme.dart b/lib/views/theme.dart
+index 77fd2531662cfcdf4773678e408d5add6076d555..4ff0e95159ce0416ab605220a2b1441be1393e06 100644
+--- a/lib/views/theme.dart
++++ b/lib/views/theme.dart
+@@ -49,16 +49,9 @@ class ThemeView extends StatelessWidget {
+             settingKey: 'view.app.color',
+             child: _PrimaryColorItem(),
+           ),
+-          const SizedBox(height: 16),
+-          const ManagedSetting(
+-            settingKey: 'view.app.navbar',
+-            child: _NavigationBarItem(),
+-          ),
+-          const SizedBox(height: 16),
+-          const ManagedSetting(
+-            settingKey: 'view.app.tabs',
+-            child: _TabAnimationItem(),
+-          ),
++          // The bottom bar and its page animation were removed from this build: the
++          // navigation is the portal's own. A setting that points at an element nobody can
++          // see is a button that does nothing, so both rows are gone with the bar.
+           const SizedBox(height: 16),
+           const ManagedSetting(
+             settingKey: 'view.app.glass',
+@@ -771,97 +764,6 @@ class _PureBlackItem extends ConsumerWidget {
+   }
+ }
+ 
+-class _NavigationBarItem extends ConsumerWidget {
+-  const _NavigationBarItem();
+-
+-  @override
+-  Widget build(BuildContext context, WidgetRef ref) {
+-    final appLocalizations = context.appLocalizations;
+-    final floatingBar = ref.watch(_floatingBarProvider);
+-    final liquidGlass = ref.watch(_liquidGlassProvider);
+-    final colorScheme = context.colorScheme;
+-    return PreviewChoiceGroup<bool>(
+-      info: Info(
+-        label: appLocalizations.navigationBarStyle,
+-        glyph: AppGlyphs.layers,
+-      ),
+-      value: floatingBar,
+-      choices: [
+-        PreviewChoice(
+-          value: true,
+-          label: appLocalizations.floating,
+-          pictogram: MiniScreenThumb(
+-            screen: MiniScreen(
+-              colorScheme: colorScheme,
+-              floatingBar: true,
+-              liquidGlass: liquidGlass,
+-            ),
+-          ),
+-        ),
+-        PreviewChoice(
+-          value: false,
+-          label: appLocalizations.docked,
+-          pictogram: MiniScreenThumb(
+-            screen: MiniScreen(colorScheme: colorScheme, floatingBar: false),
+-          ),
+-        ),
+-      ],
+-      onChanged: (value) {
+-        ref
+-            .read(appSettingProvider.notifier)
+-            .update((state) => state.copyWith(floatingNavigationBar: value));
+-      },
+-    );
+-  }
+-}
+-
+-class _TabAnimationItem extends ConsumerWidget {
+-  const _TabAnimationItem();
+-
+-  @override
+-  Widget build(BuildContext context, WidgetRef ref) {
+-    final appLocalizations = context.appLocalizations;
+-    final tabAnimation = ref.watch(
+-      appSettingProvider.select((state) => state.tabAnimation),
+-    );
+-    final floatingBar = ref.watch(_floatingBarProvider);
+-    final liquidGlass = ref.watch(_liquidGlassProvider);
+-    final colorScheme = context.colorScheme;
+-    Widget switching(TabAnimation tabAnimation) => MiniScreenThumb(
+-      screen: MiniScreen(
+-        colorScheme: colorScheme,
+-        floatingBar: floatingBar,
+-        liquidGlass: liquidGlass,
+-        selected: 1,
+-        previous: 0,
+-        progress: 0.55,
+-        tabAnimation: tabAnimation,
+-      ),
+-    );
+-    return PreviewChoiceGroup<TabAnimation>(
+-      info: Info(label: appLocalizations.tabAnimation, glyph: AppGlyphs.motion),
+-      value: tabAnimation,
+-      choices: [
+-        PreviewChoice(
+-          value: TabAnimation.slide,
+-          label: appLocalizations.slide,
+-          pictogram: switching(TabAnimation.slide),
+-        ),
+-        PreviewChoice(
+-          value: TabAnimation.fade,
+-          label: appLocalizations.fade,
+-          pictogram: switching(TabAnimation.fade),
+-        ),
+-      ],
+-      onChanged: (value) {
+-        ref
+-            .read(appSettingProvider.notifier)
+-            .update((state) => state.copyWith(tabAnimation: value));
+-      },
+-    );
+-  }
+-}
+-
+ class _LiquidGlassItem extends ConsumerWidget {
+   const _LiquidGlassItem();
+ 
+diff --git a/lib/views/tools.dart b/lib/views/tools.dart
+index 84ea9e766700428b3fbee245fcff0ed8a11766ec..0c9040cde3d57a5f5607f14c4b550820b431f14b 100644
+--- a/lib/views/tools.dart
++++ b/lib/views/tools.dart
+@@ -21,6 +21,7 @@ import 'config/custom_resources.dart';
+ import 'developer.dart';
+ import 'disclaimer.dart';
+ import 'theme.dart';
++import 'tutorial/portal_tutorial.dart';
+ 
+ class ToolsView extends ConsumerStatefulWidget {
+   const ToolsView({super.key});
+@@ -30,12 +31,30 @@ class ToolsView extends ConsumerStatefulWidget {
+ }
+ 
+ class _ToolViewState extends ConsumerState<ToolsView> {
+-  Widget _buildNavigationMenuItem(NavigationItem navigationItem) {
+-    return ListItem.open(
++  Widget _buildNavigationMenuItem(
++    NavigationItem navigationItem,
++    WidgetRef ref,
++    {required bool isRootDestination}
++  ) {
++    // A destination which is currently a root tab must be selected through
++    // the shared navigation state.  Otherwise the page view and sidebar keep
++    // showing their previous tab.  Hidden destinations remain Tools children:
++    // Tools is their corresponding sidebar tab on this layout.
++    if (!isRootDestination) {
++      return ListItem.open(
++        leading: GlyphIcon(navigationItem.glyph),
++        title: Text(navigationItem.label.label),
++        widget: navigationItem.builder(context),
++        forceFull: navigationItem.modes.contains(NavigationItemMode.moreFull),
++      );
++    }
++    return ListItem(
+       leading: GlyphIcon(navigationItem.glyph),
+       title: Text(navigationItem.label.label),
+-      widget: navigationItem.builder(context),
+-      forceFull: navigationItem.modes.contains(NavigationItemMode.moreFull),
++      trailing: const GlyphIcon(AppGlyphs.chevronForward),
++      onTap: () => ref
++          .read(currentPageLabelProvider.notifier)
++          .toPage(navigationItem.label),
+     );
+   }
+ 
+@@ -43,6 +62,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
+     return generateSection(
+       title: context.appLocalizations.other,
+       items: [
++        if (!system.isTV) const _TutorialItem(),
+         const _DisclaimerItem(),
+         if (enableDeveloperMode) const _DeveloperItem(),
+         const _InfoItem(),
+@@ -81,6 +101,11 @@ class _ToolViewState extends ConsumerState<ToolsView> {
+       Consumer(
+         builder: (_, ref, _) {
+           final state = ref.watch(moreToolsSelectorStateProvider);
++          final rootDestinations = ref.watch(
++            currentNavigationItemsStateProvider.select(
++              (state) => state.value.map((item) => item.label).toSet(),
++            ),
++          );
+           final controller = ref.watch(
+             patchClashConfigProvider.select(
+               (state) => state.externalController,
+@@ -92,7 +117,11 @@ class _ToolViewState extends ConsumerState<ToolsView> {
+           return generateSection(
+             items: [
+               for (final item in state.navigationItems) ...[
+-                _buildNavigationMenuItem(item),
++                _buildNavigationMenuItem(
++                  item,
++                  ref,
++                  isRootDestination: rootDestinations.contains(item.label),
++                ),
+                 if (item.label == PageLabel.resources && controller.isNotEmpty)
+                   const _DashboardItem(),
+               ],
+@@ -301,3 +330,49 @@ class _DeveloperItem extends StatelessWidget {
+     );
+   }
+ }
++
++class _TutorialItem extends ConsumerWidget {
++  const _TutorialItem();
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    // The tour teaches split-tunnelling, which only a mihomo subscription has. Without one the
++    // item is greyed and explains itself instead of launching a tour with nothing to point at.
++    final hasMihomo = ref.watch(
++      availableModesProvider.select((modes) => modes.contains(Mode.rule)),
++    );
++    final item = Opacity(
++      opacity: hasMihomo ? 1.0 : 0.5,
++      child: ListItem(
++        leading: const GlyphIcon(AppGlyphs.sparkle),
++        title: Text(context.appLocalizations.tutorialStart),
++        onTap: hasMihomo
++            ? () {
++                // The tour runs over the working screen, framing its switch and tiles — not over
++                // this settings page. Leave it first so the controls the tour points at are the
++                // visible ones.
++                ref.read(currentPageLabelProvider.notifier).toPage(
++                  PageLabel.dashboard,
++                );
++                WidgetsBinding.instance.addPostFrameCallback((_) {
++                  // The Tools page stays mounted after switching tabs.  Start
++                  // the overlay from Dashboard instead, so its targets and
++                  // the selected sidebar destination always describe the same
++                  // screen.
++                  final dashboardContext =
++                      GlobalObjectKey(PageLabel.dashboard).currentContext;
++                  if (dashboardContext != null && dashboardContext.mounted) {
++                    unawaited(showPortalTutorial(dashboardContext));
++                  }
++                });
++              }
++            : null,
++      ),
++    );
++    if (hasMihomo) return item;
++    return Tooltip(
++      message: context.appLocalizations.tutorialUnavailableSplitTunnel,
++      child: item,
++    );
++  }
++}
+diff --git a/lib/widgets/icon.dart b/lib/widgets/icon.dart
+index 2dcaccda7501612ccda2a08d90d329088e19197b..b2f9ec3805130c8b23e00b37e8c1a5abef145da6 100644
+--- a/lib/widgets/icon.dart
++++ b/lib/widgets/icon.dart
+@@ -1,4 +1,7 @@
+ import 'dart:async';
++import 'dart:convert';
++import 'dart:math' as math;
++import 'dart:ui' as ui;
+ 
+ import 'package:fl_clash/common/cache.dart';
+ import 'package:fl_clash/common/common.dart';
+@@ -269,7 +272,7 @@ Future<void> precacheTargetIcons(Iterable<String> srcs) async {
+             }
+           }
+         } catch (error) {
+-          commonPrint.log('Failed to precache icon $src: $error');
++          commonPrint.log('Failed to precache icon ${redactUrl(src)}');
+         }
+       });
+   await Future.wait(pending);
+@@ -427,3 +430,192 @@ class _PackageIconState extends State<PackageIcon> {
+     );
+   }
+ }
++
++// ---- The selected filter's icon, resolved for the native shade (R-075) ----
++
++/// The filter icon slot in the expanded shade is 16dp; 64px covers it at 4x
++/// and keeps the PNG data URI far under the RemoteViews binder budget.
++const _filterIconMaxPixel = 64;
++
++/// Resolves a filter icon source — a raster/SVG data URI or a remote raster/SVG
++/// URL — into a bounded PNG data URI the native notification layer decodes
++/// directly, or '' when the source is empty or cannot be resolved. The source
++/// is never logged or returned: it may embed a subscription key.
++///
++/// The remote read and the rasterizer are injectable so the decision path is
++/// unit-testable without the engine or the network; the defaults share the
++/// dashboard's caches.
++class FilterIconResolver {
++  FilterIconResolver({
++    Future<Uint8List?> Function(String src)? readRemote,
++    Future<Uint8List?> Function(Uint8List bytes, bool isSvg)? rasterize,
++  })  : _readRemote = readRemote ?? _readRemoteIconFirst,
++        _rasterize = rasterize ?? _rasterizePng;
++
++  final Future<Uint8List?> Function(String src) _readRemote;
++  final Future<Uint8List?> Function(Uint8List bytes, bool isSvg) _rasterize;
++
++  // source -> resolved PNG data URI. '' records a source that resolved to
++  // nothing, so a failed or empty source is not re-resolved on the next tick.
++  final _resolved = <String, String>{};
++
++  /// The bounded PNG data URI for [src], or '' when [src] is empty or cannot
++  /// be resolved. Memoized by source: a repeat resolve returns the cached
++  /// result without re-fetching or re-rasterizing (R-075's 1-second tick).
++  Future<String> resolve(String src) async {
++    if (src.isEmpty) return '';
++    final cached = _resolved[src];
++    if (cached != null) return cached;
++    final result = await _resolveUncached(src);
++    _resolved[src] = result;
++    return result;
++  }
++
++  Future<String> _resolveUncached(String src) async {
++    try {
++      final bytes = await _iconBytes(src);
++      if (bytes == null) return '';
++      final png = await _rasterize(bytes, src.isSvg);
++      if (png == null || png.isEmpty) return '';
++      return 'data:image/png;base64,${base64Encode(png)}';
++    } catch (_) {
++      // A transport or decoder exception can itself contain the original URL.
++      // Avoid logging it: subscription icon URLs may embed credentials.
++      return '';
++    }
++  }
++
++  Future<Uint8List?> _iconBytes(String src) async {
++    if (src.contains('base64,')) {
++      // A data URI (raster or SVG) is decoded here, never fetched.
++      return src.getBase64;
++    }
++    if (src.isUrl) {
++      return _readRemote(src);
++    }
++    // A local asset path or anything else the shade cannot fetch is no source.
++    return null;
++  }
++}
++
++/// The resolver the shade uses; its remote reads and rasterization share the
++/// dashboard's caches. Tests build their own resolver with injected fakes.
++final filterIconResolver = FilterIconResolver();
++
++/// The first bytes of a remote icon, through the same CacheManager and
++/// in-memory cache the dashboard reads. An empty or failed stream yields null.
++Future<Uint8List?> _readRemoteIconFirst(String src) async {
++  try {
++    await for (final bytes in _loadRemoteIcon(src)) {
++      return bytes;
++    }
++  } catch (_) {}
++  return null;
++}
++
++/// Rasterizes [bytes] to a PNG no larger than [_filterIconMaxPixel] on a side,
++/// or null when it cannot. [isSvg] selects the SVG path.
++Future<Uint8List?> _rasterizePng(Uint8List bytes, bool isSvg) async {
++  try {
++    return isSvg
++        ? await _rasterizeSvgPng(bytes)
++        : await _rasterizeRasterPng(bytes);
++  } catch (_) {
++    return null;
++  }
++}
++
++Future<Uint8List?> _rasterizeRasterPng(Uint8List bytes) async {
++  final codec = await ui.instantiateImageCodec(bytes);
++  try {
++    final frame = await codec.getNextFrame();
++    final image = frame.image;
++    try {
++      final (width, height) = _fitFilterIcon(
++        image.width.toDouble(),
++        image.height.toDouble(),
++      );
++      if (width == image.width && height == image.height) {
++        return await _pngBytes(image);
++      }
++      final recorder = ui.PictureRecorder();
++      final canvas = ui.Canvas(recorder);
++      canvas.drawImageRect(
++        image,
++        ui.Rect.fromLTWH(
++          0,
++          0,
++          image.width.toDouble(),
++          image.height.toDouble(),
++        ),
++        ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
++        ui.Paint()..filterQuality = ui.FilterQuality.high,
++      );
++      final scaled = await recorder.endRecording().toImage(width, height);
++      try {
++        return await _pngBytes(scaled);
++      } finally {
++        scaled.dispose();
++      }
++    } finally {
++      image.dispose();
++    }
++  } finally {
++    codec.dispose();
++  }
++}
++
++Future<Uint8List?> _rasterizeSvgPng(Uint8List bytes) async {
++  // SvgBytesLoader compiles raw XML to vector_graphics bytes; BytesLoader
++  // alone assumes the bytes were already compiled and rejects subscription SVGs.
++  final info = await vg.loadPicture(SvgBytesLoader(bytes), null);
++  final picture = info.picture;
++  final size = info.size;
++  final (width, height) = _fitFilterIcon(size.width, size.height);
++  final recorder = ui.PictureRecorder();
++  final canvas = ui.Canvas(recorder);
++  if (size.width.isFinite &&
++      size.height.isFinite &&
++      size.width > 0 &&
++      size.height > 0) {
++    // The picture's coordinate space is the SVG's intrinsic size, so one
++    // uniform scale maps it onto the bounded target (as vector_graphics
++    // rasterizes its own widgets).
++    final scale = math.min(width / size.width, height / size.height);
++    canvas.scale(scale);
++  }
++  canvas.drawPicture(picture);
++  picture.dispose();
++  final image = await recorder.endRecording().toImage(width, height);
++  try {
++    return await _pngBytes(image);
++  } finally {
++    image.dispose();
++  }
++}
++
++Future<Uint8List?> _pngBytes(ui.Image image) async {
++  final data = await image.toByteData(format: ui.ImageByteFormat.png);
++  return data?.buffer.asUint8List();
++}
++
++/// The largest whole size no bigger than [_filterIconMaxPixel] on a side that
++/// keeps the same aspect ratio; a missing or non-positive size defaults to a
++/// square.
++(int, int) _fitFilterIcon(double width, double height) {
++  if (!width.isFinite || !height.isFinite || width <= 0 || height <= 0) {
++    return (_filterIconMaxPixel, _filterIconMaxPixel);
++  }
++  final scale = math.min(
++    _filterIconMaxPixel / width,
++    _filterIconMaxPixel / height,
++  );
++  int fit(double dimension) {
++    final value = (dimension * scale).round();
++    if (value < 1) return 1;
++    if (value > _filterIconMaxPixel) return _filterIconMaxPixel;
++    return value;
++  }
++
++  return (fit(width), fit(height));
++}

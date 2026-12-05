@@ -1,0 +1,64 @@
+diff --git a/lib/views/profiles/subscription_lights.dart b/lib/views/profiles/subscription_lights.dart
+--- a/lib/views/profiles/subscription_lights.dart
++++ b/lib/views/profiles/subscription_lights.dart
+@@ -197,7 +197,12 @@
+         IconButton(
+           key: Key(key),
+           tooltip: context.appLocalizations.details(label),
+-          constraints: const BoxConstraints.tightFor(width: 30, height: 30),
++          // ListTile caps a trailing widget at 56 dp. Keep both rows inside it;
++          // the default 48 dp touch target would clip the second format.
++          constraints: const BoxConstraints.tightFor(width: 30, height: 24),
++          style: IconButton.styleFrom(
++            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
++          ),
+           padding: EdgeInsets.zero,
+           icon: const GlyphIcon(AppGlyphs.info, size: 16),
+           onPressed: _loaded
+diff --git a/test/views/subscription_lights_test.dart b/test/views/subscription_lights_test.dart
+--- a/test/views/subscription_lights_test.dart
++++ b/test/views/subscription_lights_test.dart
+@@ -94,6 +94,43 @@
+   );
+ 
+   testWidgets(
++    'both format rows fit the phone ListTile trailing slot',
++    (tester) async {
++      final profile = Profile.normal(url: 'https://example.invalid/secret');
++      addTearDown(() => tester.binding.setSurfaceSize(null));
++      for (final width in [411.0, 458.0]) {
++        await tester.binding.setSurfaceSize(Size(width, 900));
++        await tester.pumpWidget(
++          TestApp(
++            child: Scaffold(
++              body: ListTile(
++                title: const Text('Subscription'),
++                trailing: SubscriptionFormatsLights(
++                  profile: profile,
++                  readHealth: (_) async => (
++                    mihomo: const FormatHealth(16, null),
++                    xray: const FormatHealth(17, null),
++                  ),
++                ),
++              ),
++            ),
++          ),
++        );
++        await tester.pump();
++        expect(tester.takeException(), isNull, reason: 'width=$width');
++        final mihomo = tester.getRect(find.text('Mihomo'));
++        final xray = tester.getRect(find.text('X-Ray'));
++        final tile = tester.getRect(find.byType(ListTile));
++        expect(xray.top, greaterThanOrEqualTo(mihomo.bottom), reason: 'width=$width');
++        expect(xray.bottom, lessThanOrEqualTo(tile.bottom), reason: 'width=$width');
++        expect(find.byKey(const Key('format-info-mihomo')), findsOneWidget);
++        expect(find.byKey(const Key('format-info-xray')), findsOneWidget);
++      }
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  testWidgets(
+     'placeholder formats are two labelled rows with actionable details',
+     (tester) async {
+       final profile = Profile.normal(url: 'https://example.invalid/secret');

@@ -1,0 +1,256 @@
+diff --git a/lib/providers/config.dart b/lib/providers/config.dart
+index 6c2ec46..78c4289 100644
+--- a/lib/providers/config.dart
++++ b/lib/providers/config.dart
+@@ -72,6 +72,40 @@ class PortalProfileSlotsNotifier extends Notifier<PortalProfileSlots> {
+       (networkProfileId: null, simpleProfileId: null, simpleProfileFormat: null);
+ 
+   void restore(PortalProfileSlots slots) => state = slots;
++
++  void selectSimple(int profileId, SimplePortalFormat format) {
++    state = (
++      networkProfileId: state.networkProfileId,
++      simpleProfileId: profileId,
++      simpleProfileFormat: format,
++    );
++  }
++
++  void selectNetwork(int profileId) {
++    state = (
++      networkProfileId: profileId,
++      simpleProfileId: state.simpleProfileId,
++      simpleProfileFormat: state.simpleProfileFormat,
++    );
++  }
++
++  void forgetProfile(int profileId) {
++    if (state.networkProfileId != profileId &&
++        state.simpleProfileId != profileId) {
++      return;
++    }
++    state = (
++      networkProfileId: state.networkProfileId == profileId
++          ? null
++          : state.networkProfileId,
++      simpleProfileId: state.simpleProfileId == profileId
++          ? null
++          : state.simpleProfileId,
++      simpleProfileFormat: state.simpleProfileId == profileId
++          ? null
++          : state.simpleProfileFormat,
++    );
++  }
+ }
+ 
+ final portalProfileSlotsProvider =
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index 9dbd25e..c81b972 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -20,19 +20,18 @@ class ProfilesAction extends _$ProfilesAction {
+   }
+ 
+   Future<void> deleteProfile(int id) async {
++    final selected = ref.read(currentProfileIdProvider) == id;
++    if (selected && ref.read(isStartProvider)) {
++      final stopped = await ref.read(setupActionProvider.notifier).setRunning(false);
++      if (!stopped) return; // Never delete the document still serving a tunnel.
++    }
+     await ref.read(profilesProvider.notifier).del(id);
++    ref.read(portalProfileSlotsProvider.notifier).forgetProfile(id);
+     await clearEffect(id);
+     await forgetProxyChains(ref, id);
+-    final currentProfileId = ref.read(currentProfileIdProvider);
+-    if (currentProfileId == id) {
+-      final profiles = ref.read(profilesProvider);
+-      if (profiles.isNotEmpty) {
+-        final updateId = profiles.first.id;
+-        ref.read(currentProfileIdProvider.notifier).value = updateId;
+-      } else {
+-        ref.read(currentProfileIdProvider.notifier).value = null;
+-        unawaited(ref.read(setupActionProvider.notifier).setRunning(false));
+-      }
++    if (selected) {
++      // An unrelated profile is not a replacement for either chosen format.
++      ref.read(currentProfileIdProvider.notifier).value = null;
+     }
+   }
+ 
+diff --git a/test/providers/config_test.dart b/test/providers/config_test.dart
+index c45e7d0..ca381f5 100644
+--- a/test/providers/config_test.dart
++++ b/test/providers/config_test.dart
+@@ -213,6 +213,87 @@ void main() {
+   });
+ 
+   group('writeConfig', () {
++    test('choosing another Simple subscription never switches the active core', () {
++      final ref = container.read(Provider<Ref>((ref) => ref));
++      writeConfig(
++        ref,
++        const Config(
++          themeProps: ThemeProps(),
++          currentProfileId: 11,
++          networkProfileId: 11,
++          simpleProfileId: 11,
++          simpleProfileFormat: SimplePortalFormat.xray,
++        ),
++      );
++      container.read(portalProfileSlotsProvider.notifier).selectSimple(
++        22,
++        SimplePortalFormat.xray,
++      );
++      final saved = container.read(configProvider);
++      expect(saved.networkProfileId, 11);
++      expect(saved.simpleProfileId, 22);
++      expect(saved.simpleProfileFormat, SimplePortalFormat.xray);
++      expect(saved.currentProfileId, 11);
++    });
++
++    test('choosing Network subscription leaves the Simple slot and core intact', () {
++      final ref = container.read(Provider<Ref>((ref) => ref));
++      writeConfig(
++        ref,
++        const Config(
++          themeProps: ThemeProps(),
++          currentProfileId: 22,
++          networkProfileId: 11,
++          simpleProfileId: 22,
++          simpleProfileFormat: SimplePortalFormat.xray,
++        ),
++      );
++      container.read(portalProfileSlotsProvider.notifier).selectNetwork(33);
++      final saved = container.read(configProvider);
++      expect(saved.networkProfileId, 33);
++      expect(saved.simpleProfileId, 22);
++      expect(saved.simpleProfileFormat, SimplePortalFormat.xray);
++      expect(saved.currentProfileId, 22);
++    });
++
++    test('deleting a dual-format subscription clears both slots', () {
++      final ref = container.read(Provider<Ref>((ref) => ref));
++      writeConfig(
++        ref,
++        const Config(
++          themeProps: ThemeProps(),
++          currentProfileId: 11,
++          networkProfileId: 11,
++          simpleProfileId: 11,
++          simpleProfileFormat: SimplePortalFormat.xray,
++        ),
++      );
++      container.read(portalProfileSlotsProvider.notifier).forgetProfile(11);
++      final saved = container.read(configProvider);
++      expect(saved.networkProfileId, isNull);
++      expect(saved.simpleProfileId, isNull);
++      expect(saved.simpleProfileFormat, isNull);
++    });
++
++    test('deleting the Network subscription preserves the separate Simple slot', () {
++      final ref = container.read(Provider<Ref>((ref) => ref));
++      writeConfig(
++        ref,
++        const Config(
++          themeProps: ThemeProps(),
++          currentProfileId: 11,
++          networkProfileId: 11,
++          simpleProfileId: 22,
++          simpleProfileFormat: SimplePortalFormat.xray,
++        ),
++      );
++      container.read(portalProfileSlotsProvider.notifier).forgetProfile(11);
++      final saved = container.read(configProvider);
++      expect(saved.networkProfileId, isNull);
++      expect(saved.simpleProfileId, 22);
++      expect(saved.simpleProfileFormat, SimplePortalFormat.xray);
++    });
++
+     test('restores distinct portal slots without replacing the active profile', () {
+       final ref = container.read(Provider<Ref>((ref) => ref));
+       writeConfig(
+diff --git a/test/providers/portal_slots_deletion_test.dart b/test/providers/portal_slots_deletion_test.dart
+new file mode 100644
+index 0000000..021d8dd
+--- /dev/null
++++ b/test/providers/portal_slots_deletion_test.dart
+@@ -0,0 +1,80 @@
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/state.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:shared_preferences/shared_preferences.dart';
++
++import '../helpers/test_profiles.dart';
++
++class _NoFileDeletionProfilesAction extends ProfilesAction {
++  @override
++  Future<void> clearEffect(int profileId) async {}
++}
++
++class _StopSpy extends SetupAction {
++  int stops = 0;
++
++  @override
++  void build() {}
++
++  @override
++  Future<bool> setRunning(bool running, {bool initialize = false}) async {
++    if (!running) stops++;
++    return true;
++  }
++}
++
++Profile _profile(int id) => Profile(
++  id: id,
++  type: ProfileType.url,
++  url: 'https://example.invalid/subscription/$id',
++  label: 'Subscription $id',
++  autoUpdateDuration: Duration.zero,
++);
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++
++  test(
++    'deleting the active Network subscription does not select an Xray-only one',
++    () async {
++      SharedPreferences.setMockInitialValues({});
++      final setup = _StopSpy();
++      final container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(
++            () => TestProfiles([_profile(11), _profile(22)]),
++          ),
++          profilesActionProvider.overrideWith(
++            _NoFileDeletionProfilesAction.new,
++          ),
++          setupActionProvider.overrideWith(() => setup),
++        ],
++      );
++      addTearDown(container.dispose);
++      globalState.container = container;
++      container.read(currentProfileIdProvider.notifier).value = 11;
++      container.read(portalProfileSlotsProvider.notifier).restore((
++        networkProfileId: 11,
++        simpleProfileId: 22,
++        simpleProfileFormat: SimplePortalFormat.xray,
++      ));
++      container.read(runTimeProvider.notifier).value = 1;
++
++      await container.read(profilesActionProvider.notifier).deleteProfile(11);
++
++      expect(container.read(profilesProvider).map((profile) => profile.id), [
++        22,
++      ]);
++      expect(container.read(portalProfileSlotsProvider), (
++        networkProfileId: null,
++        simpleProfileId: 22,
++        simpleProfileFormat: SimplePortalFormat.xray,
++      ));
++      expect(container.read(currentProfileIdProvider), isNull);
++      expect(setup.stops, 1);
++    },
++  );
++}

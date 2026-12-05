@@ -1,0 +1,1210 @@
+[
+  {
+    "source": "/Users/saved/.work/portal-maintenance/pipeline/0.7.67/10-core-network.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/published-series/0.7.67/10-core-network.patch",
+    "bytes": 194158,
+    "sha256": "4306aa00fab5b39b7e96dec5bf55393844e3d7e50e1618849234effff5b77aa7",
+    "source_retained": false,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/pipeline/0.7.67/20-brand-assets.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/published-series/0.7.67/20-brand-assets.patch",
+    "bytes": 14265096,
+    "sha256": "3ab2139665f92674944ea01e01e809167e05d85d7e662dfb64eb12f89133fb87",
+    "source_retained": false,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/pipeline/0.7.67/30-i18n.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/published-series/0.7.67/30-i18n.patch",
+    "bytes": 498127,
+    "sha256": "c4853f06abe0dc486b8af31fc90255430ccec5d62c71b9123cb4c3a51b0ef508",
+    "source_retained": false,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/pipeline/0.7.67/40-interface.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/published-series/0.7.67/40-interface.patch",
+    "bytes": 770957,
+    "sha256": "1283c7af912f4050a14b1f77e220f5b88380464eb508bd979c5a2b6c835f6ebf",
+    "source_retained": false,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/pipeline/0.7.67/50-build-pipeline.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/published-series/0.7.67/50-build-pipeline.patch",
+    "bytes": 3728019,
+    "sha256": "aa39a68417e802b91a3cbd28ce3214bf42c0787907d11a2665d4ea6f87cee6e5",
+    "source_retained": false,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/pipeline/0.7.67/REGISTRY.json",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/published-series/0.7.67/REGISTRY.json",
+    "bytes": 1028,
+    "sha256": "a05c76d9022719d1f92840e008b537c0393af1d4c68782bf532270b8b935d378",
+    "source_retained": false,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/portal078-android-build-number.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/loose-patches/portal078-android-build-number.patch",
+    "bytes": 371,
+    "sha256": "9b7a5f2abec513add8ec6edc276bf421309826b8743f7fbd18932dec671ed5be",
+    "source_retained": false,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/portal078-external-signing-build-only.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/loose-patches/portal078-external-signing-build-only.patch",
+    "bytes": 1264,
+    "sha256": "d3f0de1897c9f3c76ea34e04ac5dcf380a955ce9487a25cfbb49b55944fdae0d",
+    "source_retained": false,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/portal078-formats-wg-url-v2.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/loose-patches/portal078-formats-wg-url-v2.patch",
+    "bytes": 14959,
+    "sha256": "8a5bafacfb2928167ad29fde661d14605176677b1a0a8aa39f9438da5cd92026",
+    "source_retained": false,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/portal078-formats-wg-url.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/loose-patches/portal078-formats-wg-url.patch",
+    "bytes": 11784,
+    "sha256": "06537ba0afe266426e88a507d81b180027e64f9dd54d0160c2fc99865c3bc310",
+    "source_retained": false,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/portal078-refresh-testbuild.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/loose-patches/portal078-refresh-testbuild.patch",
+    "bytes": 23383,
+    "sha256": "a656e14f49ab8eb320a8e5e5c69715e9f050af9fddd7b3efe6ca2663849b4252",
+    "source_retained": false,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/portal080-multi-ua-variants.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/loose-patches/portal080-multi-ua-variants.patch",
+    "bytes": 88708,
+    "sha256": "6ab4cb0da053d5bb08b16467c83def2af246dcbcb4eb4320d047c694e1571b7d",
+    "source_retained": false,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/portal080-private-variant-files.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/loose-patches/portal080-private-variant-files.patch",
+    "bytes": 8087,
+    "sha256": "ae253cc30ba718741f13e670892a838f92606b3e174094e92150f1e63a147896",
+    "source_retained": false,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/portal080-simple-variant-selection.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/loose-patches/portal080-simple-variant-selection.patch",
+    "bytes": 90228,
+    "sha256": "3376871cee8a5e2ae0b1ecf855915a1b23eaacc24e79f1990041097bd3b80aaf",
+    "source_retained": false,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/portal081-variant-aware-rollback.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/loose-patches/portal081-variant-aware-rollback.patch",
+    "bytes": 26595,
+    "sha256": "e25a9bd8ef58c677f16dac90481f4c523b8b6bf7c4fe61f701f42b4d847d9fa6",
+    "source_retained": false,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/README.md",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/documents/README.md",
+    "bytes": 8523,
+    "sha256": "2476a01a8606564c74e3d1b95ac9519c7565a7e49510ab614f74bb900e2d8ec0",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/BUILD.md",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/documents/BUILD.md",
+    "bytes": 18364,
+    "sha256": "226177a53ce2908ecd9e1704f600febd0d3e4f0ec51bc12513be0e1b1b795932",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/apply.sh",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/documents/apply.sh",
+    "bytes": 7935,
+    "sha256": "47b6015c46b42f6f63c3e67dcc555151215c2370af6d4a154b8c0a8168424e41",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/docs/PIPELINE.md",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/documents/docs/PIPELINE.md",
+    "bytes": 3831,
+    "sha256": "59c06e5d6beb7162059e996e7af0992ba47a3918d9dbb442b721895844276efb",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/docs/BACKLOG.md",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/documents/docs/BACKLOG.md",
+    "bytes": 4136,
+    "sha256": "96119130daea67362ab9e18daabe4d56bac7fa745de59ad401a320bca569637e",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal-maintenance/docs/DPI.md",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/documents/docs/DPI.md",
+    "bytes": 5426,
+    "sha256": "b848560a10fc5e01cbd595d936ea371d41f96edebf0c2c044c4f389167412c26",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/.DS_Store",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/.DS_Store",
+    "bytes": 6148,
+    "sha256": "7b961b39a05a48da2ec6b7467f9219ffb3812fbfa9121121cb525fbc94eb3501",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/patches/01-tutorial-start-dashboard.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/patches/01-tutorial-start-dashboard.patch",
+    "bytes": 816,
+    "sha256": "d1df20fd2d48f6db63f1a565c008484b1a722f8c55d06cfb7253a610a8932ca7",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/patches/02-desktop-node-switch.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/patches/02-desktop-node-switch.patch",
+    "bytes": 1397,
+    "sha256": "71ff4ed9e6061e46bbd9425270691f061ac7de3f89efee5f1ca6327aeafe2101",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/patches/03-desktop-direct-simple-portal.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/patches/03-desktop-direct-simple-portal.patch",
+    "bytes": 1100,
+    "sha256": "533b5330af252a93f0465f52235ef487c0d180ab244baabf1699c1b898ad91ec",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/patches/04-simple-mode-proxy-state.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/patches/04-simple-mode-proxy-state.patch",
+    "bytes": 2224,
+    "sha256": "8f23f004ad33d072fb8bfb63665c48c5f72746590c4b7e31d7de13f5d4ab2b95",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/patches/05-simple-mode-traffic-counter.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/patches/05-simple-mode-traffic-counter.patch",
+    "bytes": 7079,
+    "sha256": "d2af76b7d6952ed1e0f43135683569408be70da6f6c6683f0ad2b930373cc0e4",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/patches/06-desktop-skip-native-sync.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/patches/06-desktop-skip-native-sync.patch",
+    "bytes": 920,
+    "sha256": "0069227edcde20fd62f623adf0b1eb138ccec70d6e19009cfe6ce94b89675e71",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/patches/07-installer-app-version.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/patches/07-installer-app-version.patch",
+    "bytes": 436,
+    "sha256": "23d51098852d078d2e5eec456caaa122c38fd6d67dcd95d9195325c50b89b7c0",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/patches/08-nav-panel.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/patches/08-nav-panel.patch",
+    "bytes": 3560,
+    "sha256": "f06a5515ad38d086f051a6c659e841eb7e85668e46c7ac11739144335ea271fe",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/patches/09-win-tut-x.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/patches/09-win-tut-x.patch",
+    "bytes": 1550,
+    "sha256": "42c05b488c04c4bce86deeb9c246da2f8253a4ceaf41b9c6b71f0a9856600792",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/patches/10-tut-45.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/patches/10-tut-45.patch",
+    "bytes": 23336,
+    "sha256": "e8802460313980cca890eb5038054bdc5183d30b0a1705a3371236735867cc96",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/patches/11-tut-ping.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/patches/11-tut-ping.patch",
+    "bytes": 2824,
+    "sha256": "438b263e53609dfdcd37349b66ff0444a6b848e6a14bf82ea3da175d756d9295",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/patches/12-hide-tut.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/patches/12-hide-tut.patch",
+    "bytes": 2305,
+    "sha256": "f9a8e31cdc8fcf66705eef3671cb20582fecf3228f22a131a6ca25c4f653e502",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/patches/13-dash2.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/patches/13-dash2.patch",
+    "bytes": 2175,
+    "sha256": "01f28581982c5b3b9d39a84dce88a5dac0166418f8bafa96cb83e8d7e284abbe",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/patches/14-aac.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/patches/14-aac.patch",
+    "bytes": 1454,
+    "sha256": "8e74bc050cc8f7b06a4398bc1d15af406e2e986c8a292fa7ac49dc269e9b4cff",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/reports/APK-REPORT.md",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/reports/APK-REPORT.md",
+    "bytes": 7561,
+    "sha256": "1b7966d245f4765fdc8eb3978d1762c883a969a1ad40bcfa01fa6b5729b534b3",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.77/reports/ENGINE-START-REPORT.md",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.77/reports/ENGINE-START-REPORT.md",
+    "bytes": 7230,
+    "sha256": "613fcef83a82115a35e83e4aa92b7d6035f2b49aad048c86de5528fce70187d2",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/.DS_Store",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/.DS_Store",
+    "bytes": 6148,
+    "sha256": "dc2a41eddb6298898f37802d4c80a63c2425721b6ff57da4c29a82ea96570679",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/PATCHES.md",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/PATCHES.md",
+    "bytes": 18888,
+    "sha256": "d6535a35ffaa1959c865d586fefb0978bdfcc5286210989540c300ea76cb7238",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/README.md",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/README.md",
+    "bytes": 25224,
+    "sha256": "3148fafed423beb102a3d485ed5d78a864bab3cfcecbb31c96934a5274d5dc19",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/REGISTRY.json",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/REGISTRY.json",
+    "bytes": 9991,
+    "sha256": "a4fe47fac6c4ea1bfeee8e62521947f3b90a3b409e76251ea905c64477114058",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/REQUIREMENTS.md",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/REQUIREMENTS.md",
+    "bytes": 35736,
+    "sha256": "0eacb3fec7640862685bc87c5ed94f2c1ffcec2c8d4f471f7435ec2e90e31e83",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/SHA256SUMS",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/SHA256SUMS",
+    "bytes": 7129,
+    "sha256": "a249e9f549e51d4d627a2af859e79f642d4490c21ac5d1003d59390556188e83",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/16-reactive-port-green.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/16-reactive-port-green.log",
+    "bytes": 633,
+    "sha256": "fefe855cb9308d08c9240a7c445af0694421efcf624bdf16de3728956d421a5a",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/16-reactive-port-red.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/16-reactive-port-red.log",
+    "bytes": 1173,
+    "sha256": "cad4594dd5e5ad596e4e31d563acba7520635998dc41af3b074b768c0d53d5bc",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/17-scroll-green.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/17-scroll-green.log",
+    "bytes": 381,
+    "sha256": "28c8bafcbb7148dd8f8eb906f494c90da765ec88f1fbbe5aa4054a2a92d69a91",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/17-scroll-red.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/17-scroll-red.log",
+    "bytes": 2198,
+    "sha256": "10642ce39071efcbdd083016291f33eff66221036a8e441f08ab0ee93a87eb02",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/19-navigation-green.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/19-navigation-green.log",
+    "bytes": 288,
+    "sha256": "c876bd6fd16b48225ea61c730bdcef654dcd96ffb55a553f5efed6be3a06960e",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/19-navigation-red.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/19-navigation-red.log",
+    "bytes": 2029,
+    "sha256": "4eb320a989cdcfaacac2803397d8418dd31c69d4f1b0b0d750cce47214a222bb",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/20-traffic-green.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/20-traffic-green.log",
+    "bytes": 1152,
+    "sha256": "c137c54ff0509aab9e3dc3b8b4cc28c149e5b7a50cb2983e81a821aed54a73d1",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/20-traffic-red.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/20-traffic-red.log",
+    "bytes": 1767,
+    "sha256": "c87659bb32efe740482e59ef03d15e01108c4dea2718a05e1c29ecb02e6bd596",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/21-balancer-green.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/21-balancer-green.log",
+    "bytes": 266,
+    "sha256": "ea2e9d95b303686aab21cf3e313d3a6178bc34b009915d6e75ab2d8c69413fdc",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/21-balancer-red.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/21-balancer-red.log",
+    "bytes": 1329,
+    "sha256": "479128d24bf05ad9c3c6910323efc46801e32c7aa53513621ee24e8beb677f4c",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/22-lifecycle-red.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/22-lifecycle-red.log",
+    "bytes": 633,
+    "sha256": "f8ccfaf1501cd86b8c2c7786a9e808a84d979e23c5a591b69c23e5229038723f",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/22-live-green.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/22-live-green.log",
+    "bytes": 3276,
+    "sha256": "64a32842083d4e5e76793f2e762675be1100e4c5186d4be114234f7fa864fd3e",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/23-back-green.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/23-back-green.log",
+    "bytes": 2394,
+    "sha256": "de7e4fcd266c4b6f78ac43198b330eeb0408d75b45a3f39bf9f01ae4012b52b2",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/23-back-red.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/23-back-red.log",
+    "bytes": 5543,
+    "sha256": "587ca0096dcc8eb29b4219abeb52bfa23fa6078ff28dd2ee630e33d26a23fdb8",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/24-navigation-green.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/24-navigation-green.log",
+    "bytes": 293,
+    "sha256": "bc1c89de8935ca7a29bb05f140e4eec771d335810537912c8b307c72e40edfc4",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/24-navigation-red.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/24-navigation-red.log",
+    "bytes": 2056,
+    "sha256": "4c398c08fdee45864479da22360dd9bd15ad15373aad99c8cd619c2593c01eba",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/25-combined.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/25-combined.log",
+    "bytes": 39204,
+    "sha256": "40ef4a1ce431de1ee992cb9ddbad8b0996645f395fe7efa18bdd4868ddedb3fc",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/25-layout-green.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/25-layout-green.log",
+    "bytes": 381,
+    "sha256": "28c8bafcbb7148dd8f8eb906f494c90da765ec88f1fbbe5aa4054a2a92d69a91",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/25-layout-red.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/25-layout-red.log",
+    "bytes": 2188,
+    "sha256": "7718b650a6507d024528f839443b68569233ab1f0573f0343a4d12532b624ded",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/analyze-current.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/analyze-current.log",
+    "bytes": 798,
+    "sha256": "88b20b37699a5619591c487e16a4285f9a09c1c72625248a588d3b859f464171",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/analyze-full-25.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/analyze-full-25.log",
+    "bytes": 6799,
+    "sha256": "900ccf1fdb81374ef322546d04a0ea5187f0ce77526bc2eb8c76ca8704638a03",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/analyze-full.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/analyze-full.log",
+    "bytes": 6799,
+    "sha256": "732d3d42d83a1960c2f32c1e0e05fce681b5b21b28ad6fc29490a1b480a4d48b",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/android-build-078.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/android-build-078.log",
+    "bytes": 2047,
+    "sha256": "093f4d7bef9bf764a2b92594233e1454a258ba9b705b91b2f7e47c7b0bfb2d0b",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/baseline-tests.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/baseline-tests.log",
+    "bytes": 58646,
+    "sha256": "24bba5511ddfd8370885e9bdd8c3c412e7af367ad9ad875fe4b06b1361a6c7c5",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/combined-first.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/combined-first.log",
+    "bytes": 52417,
+    "sha256": "0466cedf9a7ebcdf78552fcd496f3cffc685d882dfa151c94f60290d60e80fec",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/core-regression.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/core-regression.log",
+    "bytes": 122390,
+    "sha256": "82280848d7073148e7771cf969cd1991dbd32af795805a86084c74ec401c7afd",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/install.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/install.log",
+    "bytes": 445,
+    "sha256": "14d70e7e81fd4cb7cf94d0cbed018c447ba956d0ad956e5f240fec2fa13848ac",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/installed-before-scroll.ocr.txt",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/installed-before-scroll.ocr.txt",
+    "bytes": 2272,
+    "sha256": "2a6190f9409c9180b84eb385ff1262cfab9517f2082afd98c6e7afba06066ff3",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/installed-before-scroll.png",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/installed-before-scroll.png",
+    "bytes": 1482877,
+    "sha256": "14a315c266855990a8ae8317384a6a4ee29014a8a387458ed41c8c459ca1431c",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/m1-dashboard-25.png",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/m1-dashboard-25.png",
+    "bytes": 2762564,
+    "sha256": "01bcbeb7cb618473215381c17e69e8bc7b82204a339618cfadb99423fffa8fc9",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/m1-restored.png",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/m1-restored.png",
+    "bytes": 3200395,
+    "sha256": "de68379899b35f584a813a5d3ff5ba15b9ae60934b09be3159f5a5687291f7e1",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/macos-build-078.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/macos-build-078.log",
+    "bytes": 8805,
+    "sha256": "af5f3e851f2ce7edb7403139d67cd4d5c63c431aa1831f1f10a43cdf81bdea1e",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/macos-build-25.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/macos-build-25.log",
+    "bytes": 9293,
+    "sha256": "cb62e82c06a9e5026ba1a9151eb70503dce58fce4cb28896aff2f524bbd2d61b",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/macos-build-28-absence.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/macos-build-28-absence.log",
+    "bytes": 8805,
+    "sha256": "65b550c53879427cbe8fdfdbb96c0df4add666d7a66b6784e3ce61325810ca90",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/macos-build-28-final.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/macos-build-28-final.log",
+    "bytes": 8805,
+    "sha256": "98e6e0a20243c0181a9360382294c1e295a0c163b7947d3e0fe5a3c1376df522",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/macos-build-28.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/macos-build-28.log",
+    "bytes": 8805,
+    "sha256": "f31ebc20968a5c1579f7eede53c593d354b3ddfa29665c2f7c58fd1b098855b6",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/macos-build.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/macos-build.log",
+    "bytes": 8805,
+    "sha256": "252f5db81e38b38ebb898cf940e84ca34ffe116fa9052e334e01cdf2a653cbe5",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/series-verify-25.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/series-verify-25.log",
+    "bytes": 942,
+    "sha256": "00294a924f6ff46576d363974188a3d3d52f6a23a064cdf0764bfb399fc6ae14",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/evidence/series-verify.log",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/evidence/series-verify.log",
+    "bytes": 830,
+    "sha256": "5c941808886e280a0185c46286e51845614715f55a54533e498cf39dceb80536",
+    "source_retained": true,
+    "publication": "local-only"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/01-tutorial-start-dashboard.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/01-tutorial-start-dashboard.patch",
+    "bytes": 816,
+    "sha256": "d1df20fd2d48f6db63f1a565c008484b1a722f8c55d06cfb7253a610a8932ca7",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/02-desktop-node-switch.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/02-desktop-node-switch.patch",
+    "bytes": 1397,
+    "sha256": "71ff4ed9e6061e46bbd9425270691f061ac7de3f89efee5f1ca6327aeafe2101",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/03-desktop-direct-simple-portal.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/03-desktop-direct-simple-portal.patch",
+    "bytes": 1100,
+    "sha256": "533b5330af252a93f0465f52235ef487c0d180ab244baabf1699c1b898ad91ec",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/04-simple-mode-proxy-state.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/04-simple-mode-proxy-state.patch",
+    "bytes": 2224,
+    "sha256": "8f23f004ad33d072fb8bfb63665c48c5f72746590c4b7e31d7de13f5d4ab2b95",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/05-simple-mode-traffic-counter.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/05-simple-mode-traffic-counter.patch",
+    "bytes": 7079,
+    "sha256": "d2af76b7d6952ed1e0f43135683569408be70da6f6c6683f0ad2b930373cc0e4",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/06-desktop-skip-native-sync.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/06-desktop-skip-native-sync.patch",
+    "bytes": 920,
+    "sha256": "0069227edcde20fd62f623adf0b1eb138ccec70d6e19009cfe6ce94b89675e71",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/07-installer-app-version.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/07-installer-app-version.patch",
+    "bytes": 436,
+    "sha256": "23d51098852d078d2e5eec456caaa122c38fd6d67dcd95d9195325c50b89b7c0",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/08-nav-panel.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/08-nav-panel.patch",
+    "bytes": 3560,
+    "sha256": "f06a5515ad38d086f051a6c659e841eb7e85668e46c7ac11739144335ea271fe",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/09-win-tut-x.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/09-win-tut-x.patch",
+    "bytes": 1550,
+    "sha256": "42c05b488c04c4bce86deeb9c246da2f8253a4ceaf41b9c6b71f0a9856600792",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/10-tut-45.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/10-tut-45.patch",
+    "bytes": 23336,
+    "sha256": "e8802460313980cca890eb5038054bdc5183d30b0a1705a3371236735867cc96",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/11-tut-ping.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/11-tut-ping.patch",
+    "bytes": 2824,
+    "sha256": "438b263e53609dfdcd37349b66ff0444a6b848e6a14bf82ea3da175d756d9295",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/12-hide-tut.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/12-hide-tut.patch",
+    "bytes": 2305,
+    "sha256": "f9a8e31cdc8fcf66705eef3671cb20582fecf3228f22a131a6ca25c4f653e502",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/13-dash2.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/13-dash2.patch",
+    "bytes": 2175,
+    "sha256": "01f28581982c5b3b9d39a84dce88a5dac0166418f8bafa96cb83e8d7e284abbe",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/14-aac.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/14-aac.patch",
+    "bytes": 1454,
+    "sha256": "8e74bc050cc8f7b06a4398bc1d15af406e2e986c8a292fa7ac49dc269e9b4cff",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/15-revert-wrong-dashboard.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/15-revert-wrong-dashboard.patch",
+    "bytes": 2175,
+    "sha256": "ff8628229c7d6d781515cc0b61f71bd91e4ade302d262cb6cc727fefae897aaa",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/16-desktop-reactive-proxy-port.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/16-desktop-reactive-proxy-port.patch",
+    "bytes": 6255,
+    "sha256": "7318eb2a26e40d91f0ae6a7b31f3e37553b7b226d2cd94ef9e3436f140c2c874",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/17-hero-independent-scroll.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/17-hero-independent-scroll.patch",
+    "bytes": 28287,
+    "sha256": "942b6499cc36be271d6605854078b7d26b596c24ffcd10016911a28a168f2c90",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/18-server-row-material.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/18-server-row-material.patch",
+    "bytes": 578,
+    "sha256": "dbc59f88077181041cb10f5b3b3df51d6fcf89c1ff4ac686b7eaf006216486cc",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/19-dashboard-root-navigation.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/19-dashboard-root-navigation.patch",
+    "bytes": 10378,
+    "sha256": "4ea0120be5070bfbad22c7a121b7320ff51fe377aa5c3fe767c7545542d46fc0",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/20-traffic-rate-and-platform.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/20-traffic-rate-and-platform.patch",
+    "bytes": 5082,
+    "sha256": "1502c5418fa4e2f76e84f7ccd462d4271e289b1d1c46ef9fa3a5ee6528dba03f",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/21-balancer-route-and-assets.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/21-balancer-route-and-assets.patch",
+    "bytes": 8319,
+    "sha256": "5c6cfd92a07cd3116843b3f5566cab066e73c0482c34bfb2cfa709d98d46b9ba",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/22-bundled-geodata-live-proof.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/22-bundled-geodata-live-proof.patch",
+    "bytes": 3424,
+    "sha256": "448bd83c85314331abc645e63d076167755965f4d48098d7a6a9d77682e6c3a0",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/23-root-back-and-hide.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/23-root-back-and-hide.patch",
+    "bytes": 8165,
+    "sha256": "3b11e6fc756e9eb237e227fff46c77f6ba24c12c8b48273a0b5ebb147ca38891",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/24-unified-root-destinations.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/24-unified-root-destinations.patch",
+    "bytes": 5525,
+    "sha256": "ef66dcd8026098f7f7762a477623d72d58cde6a143099f45a4634babacad949e",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/25-unified-dashboard-column.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/25-unified-dashboard-column.patch",
+    "bytes": 3358,
+    "sha256": "6abd5854e5b82ad14400574e7799faac29d03742a67348c8bdf29cb00a626e4d",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/26-fixed-filter-tiles-wide.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/26-fixed-filter-tiles-wide.patch",
+    "bytes": 7867,
+    "sha256": "1c199fceacaf508da04a100a0222911d9c37850efe7874dc9ffde172602576f2",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/27-hwid-all-fetch-paths.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/27-hwid-all-fetch-paths.patch",
+    "bytes": 24434,
+    "sha256": "6be510314e97e849fa719a17da7974edda1a9f22ca274a3774dd7e9f268f75d4",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/28-subscription-format-health.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/28-subscription-format-health.patch",
+    "bytes": 230418,
+    "sha256": "ce75fb78aa33056cdd3cc9ae4856d009b3e8be21330c2ba64c6c9e533c19b222",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/29-responsive-dashboard-width.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/29-responsive-dashboard-width.patch",
+    "bytes": 2959,
+    "sha256": "01334493f9c49a9cfadbf17f3e21737556298c6a776123058152a179de1e89bb",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/30-truthful-format-status.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/30-truthful-format-status.patch",
+    "bytes": 56859,
+    "sha256": "5f55bbacf1fb506d30d7f61687f4fe9f1a30a6b0198a8cd44d9eed0567d47f22",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/31-trash-safe-packaging.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/31-trash-safe-packaging.patch",
+    "bytes": 4437,
+    "sha256": "104649961ca305a22abb4206c7e4ce4af58c0ad98353520ccf9b4d6175e97fe7",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/32-version-078.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/32-version-078.patch",
+    "bytes": 161,
+    "sha256": "5cfe87ece8e6e0a4f2c05dd7cdb8b525acbebc13a3bd36cd01a176b922327d87",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/33-future-backlog.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/33-future-backlog.patch",
+    "bytes": 4334,
+    "sha256": "00e2a2c3321b877a9018201be4dd4c8da84171f7ea76021cef8acb624c0355b2",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/34-windows-exe-version.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/34-windows-exe-version.patch",
+    "bytes": 1366,
+    "sha256": "daa1176ca0e2326b2b9e1f6359036b3c9e9f1922b617ebe03cbe3eb3d65af601",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/35-tutorial-tap-to-enable.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/35-tutorial-tap-to-enable.patch",
+    "bytes": 36352,
+    "sha256": "d95d02a0a33e50ab5c171d7cf0374c05129d15f2143c5cd4abf6264b5789832b",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/36-phone-format-rows-fit.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/36-phone-format-rows-fit.patch",
+    "bytes": 2861,
+    "sha256": "cef6b1a6fc97b1cf43d16a062c1f3d3d657824df7e63cdcf8890b6d25c82df38",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/37-tutorial-tv-gesture-intro.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/37-tutorial-tv-gesture-intro.patch",
+    "bytes": 18019,
+    "sha256": "98c7b758922bfac9045e5bdd2d248943cd41d3820809a6c3ee52b33b4d005791",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/38-android-notification-uptime.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/38-android-notification-uptime.patch",
+    "bytes": 4702,
+    "sha256": "8727ad94ef5f913be5a91eb68ccb84c84d39b4fac1e0d6e222ceb012b9553409",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/39-desktop-manual-tutorial.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/39-desktop-manual-tutorial.patch",
+    "bytes": 13438,
+    "sha256": "0adbc26039ca9ae0f8399d1a3c153b958f122173172540e0d955cbfbb656980a",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/40-desktop-tile-click-toggle.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/40-desktop-tile-click-toggle.patch",
+    "bytes": 8262,
+    "sha256": "45d2156585b2f6adabbe307b22482f9aea98d3ad520b4e70815f884647461e17",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/41-tv-remote-dashboard-focus.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/41-tv-remote-dashboard-focus.patch",
+    "bytes": 17042,
+    "sha256": "6622435d203c77a203d2f1061fd3561f71c5f9523e8c6a1cd8326563e55912d3",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/42-profile-scoped-held-rows.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/42-profile-scoped-held-rows.patch",
+    "bytes": 7934,
+    "sha256": "638d20c3c859af40ab0fbd4d5a0d3b0d94e82912099092d63e6b67e55ddadeb9",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/43-android-back-single-owner.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/43-android-back-single-owner.patch",
+    "bytes": 4821,
+    "sha256": "81a5849c125fb5b76fb091f6b967503ab0b288d10beca2782a56fb6fa9177563",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/44-persist-independent-subscription-slots.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/44-persist-independent-subscription-slots.patch",
+    "bytes": 37738,
+    "sha256": "e035f05399a450e22a067f2efd31acc08f20943b6c375781cb47ba0b77f2136a",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/45-select-and-clear-profile-slots.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/45-select-and-clear-profile-slots.patch",
+    "bytes": 8992,
+    "sha256": "41160b47d3d833fd7ce686839bda066ab39c5c871d29202b3170c487d439e72d",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/46-mode-uses-selected-subscription.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/46-mode-uses-selected-subscription.patch",
+    "bytes": 9224,
+    "sha256": "737723dfd8d4758f0dcadbac7c3b5e0a0adef1184a66fcad9933bb31c727d7f6",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/47-select-present-subscription-formats.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/47-select-present-subscription-formats.patch",
+    "bytes": 25687,
+    "sha256": "dfc08ffdca55b442421f12d714d59f51a765768a71d84dd516e111fd91e1cc39",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/48-target-profile-format-availability.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/48-target-profile-format-availability.patch",
+    "bytes": 11822,
+    "sha256": "4fa2fbc4f9c0043ad38df34604972e5a874d7d9c413cae0079b9c85056421389",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/49-subscription-card-indicator-gate.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/49-subscription-card-indicator-gate.patch",
+    "bytes": 4077,
+    "sha256": "5e412c6cb5073d383737505528bf865c8f570c35c7d4fec0f498583713a6603a",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/50-link-only-xray-subscriptions.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/50-link-only-xray-subscriptions.patch",
+    "bytes": 26513,
+    "sha256": "f00e1f6d3cc9c32c9912c3b696abcc828ed7b9b90eb9f0cf4cd77e25dc80f3bf",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/51-wireguard-amneziawg-import.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/51-wireguard-amneziawg-import.patch",
+    "bytes": 33216,
+    "sha256": "3bac6dc4d1e9a1763cee77f5195b8a5ed87ccb9aade5d128fe9410a8eb75d50c",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/52-stale-default-test-expectations.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/52-stale-default-test-expectations.patch",
+    "bytes": 1716,
+    "sha256": "f4560535e6c66b2a039f2ae7a9d2ed2b412c3a301a56baa7aa90d0beb615252d",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/53-display-remaining-subscription-without-core-fallback.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/53-display-remaining-subscription-without-core-fallback.patch",
+    "bytes": 2606,
+    "sha256": "5edfbacc0493a4a6cfd53f50a30ce6f51e7d350035b6bad417f8580ea2c78137",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/54-reject-duplicate-subscription-url.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/54-reject-duplicate-subscription-url.patch",
+    "bytes": 4950,
+    "sha256": "569bca6a7d192a1b0ef55620f751e202373ddf407e6dc9a33813e59e177fc925",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/55-tutorial-practice-stage-gates.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/55-tutorial-practice-stage-gates.patch",
+    "bytes": 8425,
+    "sha256": "99b47e7b403b6c54f805f9c1b4f02eb348a7135c8ce63f6a08e42554cabdd70c",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/56-fallback-after-selected-profile-deletion.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/56-fallback-after-selected-profile-deletion.patch",
+    "bytes": 3385,
+    "sha256": "70f8d80a1dd10fbd73b5c86d3d47ec144241040c3dc7cd07b5dc7a085520adcb",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/57-reconcile-saved-mode-after-profile-load.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/57-reconcile-saved-mode-after-profile-load.patch",
+    "bytes": 3445,
+    "sha256": "279890fc60e4c57cd1bf4e1ec79bdd9983efdee423c0c3d69bdf65b83ef1df91",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/58-remove-legacy-profile-checkmark.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/58-remove-legacy-profile-checkmark.patch",
+    "bytes": 3186,
+    "sha256": "bd4e415870c31a9ad423b245deaf5775afe4f1f84ec141b494786b544f8e7284",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/59-restore-desktop-tile-double-tap-appearance.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/59-restore-desktop-tile-double-tap-appearance.patch",
+    "bytes": 3649,
+    "sha256": "01d5a84a0d9e6c868ddb0deb523b121bc0b0d2f550fd7cad2802cb15ffbe9ca0",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/60-require-selected-format-and-explain-network-subscription.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/60-require-selected-format-and-explain-network-subscription.patch",
+    "bytes": 14203,
+    "sha256": "423c5fd79f87ed0a2c41d4173418e6371a68cf3fab46190fc862575fc4d60156",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/61-migrate-legacy-profile-to-real-format-slots.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/61-migrate-legacy-profile-to-real-format-slots.patch",
+    "bytes": 5452,
+    "sha256": "9ec3998dec05f310a97a29b4780116f965e1730ebe600b825fc0a5971aa3d637",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/62-sync-generated-tutorial-localizations.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/62-sync-generated-tutorial-localizations.patch",
+    "bytes": 4890,
+    "sha256": "9e73584b271bd8ad4e70dbb160bde1d4d27ad2bebbeee4190ea9178a11c05c3e",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/63-restore-direct-filter-from-portals-power.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/63-restore-direct-filter-from-portals-power.patch",
+    "bytes": 3621,
+    "sha256": "4200402d395908e3d628a4fe1fcf0dfd162211df6b3b43699ff82a7eb7b5ff18",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/64-tv-wrap-and-existing-actions-dpad.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/64-tv-wrap-and-existing-actions-dpad.patch",
+    "bytes": 18642,
+    "sha256": "21c2573ec25ca17ef24b63da81b6d8dcef0162f18c04f15370bc6841879af119",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/patches/65-unlock-tutorial-only-after-measurement.patch",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/patches/65-unlock-tutorial-only-after-measurement.patch",
+    "bytes": 3400,
+    "sha256": "41520c704913dcfe07b4bc5951157320d3eca63dc9a36085d4e20d5a2ecbd45e",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/0.7.78/verify_series.py",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/0.7.78/verify_series.py",
+    "bytes": 1369,
+    "sha256": "1741a3d93ad89991182a73db1bcc46db148fff814a602d2aebac7054ae78d91a",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/overnight-20261130/FINAL-REPORT.md",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/overnight-20261130/FINAL-REPORT.md",
+    "bytes": 9316,
+    "sha256": "3278a9390904480f04568e2d676bdee605c0b5272aa6cde4845700de512c2932",
+    "source_retained": true,
+    "publication": "included"
+  },
+  {
+    "source": "/Users/saved/.work/portal/pipeline/overnight-20261130/STATUS.md",
+    "archive": "pipeline/archive/pre-consolidation-0.7.84/local-only-series/overnight-20261130/STATUS.md",
+    "bytes": 2245,
+    "sha256": "bf538e7e6b1caea9afe941e59f44b8ddbe08fca167b9dbcb5c181341b6ecf15e",
+    "source_retained": true,
+    "publication": "included"
+  }
+]

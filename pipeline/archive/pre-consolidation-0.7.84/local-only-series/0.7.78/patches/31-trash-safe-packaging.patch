@@ -1,0 +1,110 @@
+diff --git a/setup.dart b/setup.dart
+index 8baf2818..17410386 100755
+--- a/setup.dart
++++ b/setup.dart
+@@ -187,6 +187,21 @@ String? macosChannelConfig(String env) => env == 'pre'
+           'APP_DISPLAY_NAME = $_appName Pre\n'
+     : null;
+ 
++/// Move stale build outputs to Finder's Trash instead of permanently deleting them.
++void trashMacosPath(String path) {
++  if (!Platform.isMacOS) {
++    throw UnsupportedError('Trash-safe macOS packaging requires macOS');
++  }
++  if (FileSystemEntity.typeSync(path, followLinks: false) ==
++      FileSystemEntityType.notFound) {
++    return;
++  }
++  final result = Process.runSync('/usr/bin/trash', [path]);
++  if (result.exitCode != 0) {
++    throw ProcessException('/usr/bin/trash', [path], '${result.stderr}', result.exitCode);
++  }
++}
++
+ /// The `.app` name a DMG of [env] installs, kept apart from the stable one in
+ /// `/Applications`.
+ String macosBundleName(String env) =>
+@@ -514,8 +529,9 @@ Future<void> _packageMacos(_Build build, {required String env}) async {
+   final channelConfig = macosChannelConfig(env);
+   try {
+     if (channelConfig == null) {
+-      if (channel.existsSync()) channel.deleteSync();
++      trashMacosPath(channel.path);
+     } else {
++      trashMacosPath(channel.path);
+       channel.writeAsStringSync(channelConfig);
+     }
+     await build.mustRun('flutter', [
+@@ -525,13 +541,13 @@ Future<void> _packageMacos(_Build build, {required String env}) async {
+       ...build.flutterBuildArgs(),
+     ]);
+   } finally {
+-    if (channel.existsSync()) channel.deleteSync();
++    trashMacosPath(channel.path);
+   }
+   final products = p.join(build.rootDir, 'build/macos/Build/Products/Release');
+   final built = p.join(products, '$_appName.app');
+   final app = p.join(products, macosBundleName(env));
+   if (app != built) {
+-    if (Directory(app).existsSync()) Directory(app).deleteSync(recursive: true);
++    trashMacosPath(app);
+     Directory(built).renameSync(app);
+   }
+   // The bundle's own version is the version it reports: a DMG whose Info.plist says 0.5.6 while
+@@ -553,7 +569,7 @@ Future<void> _packageMacos(_Build build, {required String env}) async {
+     await _adhocSignMacosApp(build, app);
+   }
+   final staging = Directory(p.join(build.rootDir, 'build', 'dmg'));
+-  if (staging.existsSync()) staging.deleteSync(recursive: true);
++  trashMacosPath(staging.path);
+   staging.createSync(recursive: true);
+   // Without a signing identity create-dmg still writes the image, then exits
+   // non-zero over the signature it could not add.
+@@ -578,11 +594,10 @@ Future<void> _packageMacos(_Build build, {required String env}) async {
+   } else if (code != 0) {
+     stderr.writeln('create-dmg exited with $code; the DMG is unsigned.');
+   }
+-  build.copy(
+-    created.first.path,
+-    build.dist(artifactName('macos', build.arch, '.dmg')),
+-  );
+-  staging.deleteSync(recursive: true);
++  final output = build.dist(artifactName('macos', build.arch, '.dmg'));
++  trashMacosPath(output);
++  build.copy(created.first.path, output);
++  trashMacosPath(staging.path);
+ }
+ 
+ List<String> macosSigningOrder(String app) {
+diff --git a/test/setup_test.dart b/test/setup_test.dart
+index 6bd69f9b..ea90f3a9 100644
+--- a/test/setup_test.dart
++++ b/test/setup_test.dart
+@@ -25,6 +25,27 @@ void main() {
+       }
+     });
+ 
++    test('macOS packaging sends old staging files to Trash', () {
++      if (!Platform.isMacOS) return;
++      final dir = Directory.systemTemp.createTempSync('portal-packaging-trash-');
++      final old = File(p.join(dir.path, 'old.dmg'))..writeAsStringSync('previous');
++      setup.trashMacosPath(old.path);
++      expect(old.existsSync(), isFalse);
++      setup.trashMacosPath(dir.path);
++      expect(dir.existsSync(), isFalse);
++    });
++
++    test('macOS packaging never calls permanent delete', () {
++      final source = File('setup.dart').readAsStringSync();
++      final start = source.indexOf('Future<void> _packageMacos(');
++      final end = source.indexOf('List<String> macosSigningOrder(', start);
++      expect(start, isNonNegative);
++      expect(end, greaterThan(start));
++      final macos = source.substring(start, end);
++      expect(macos, isNot(contains('.deleteSync(')));
++      expect(macos, contains('trashMacosPath('));
++    });
++
+     test('the xcconfig the pre build writes is optional and ignored', () {
+       final appInfo = File(
+         p.join('macos', 'Runner', 'Configs', 'AppInfo.xcconfig'),

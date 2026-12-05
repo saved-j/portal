@@ -1,0 +1,12 @@
+{
+  "base": "5b4d0669cd0105a7eb41078b17c36944bde7f044",
+  "target_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
+  "expected_tree": "a7f5e38279556b7f0ead4ef286a79c452ce05d39",
+  "replayed_tree": "a7f5e38279556b7f0ead4ef286a79c452ce05d39",
+  "differing_paths": 0,
+  "product_paths": 3509,
+  "patch_count": 15,
+  "reverse": "pass",
+  "build": "not run; source organization only",
+  "device_tests": "not run; installed apps unchanged"
+}

@@ -1,0 +1,186 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index b5b12f0..b0f288f 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -2540,6 +2540,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+   final _controller = ScrollController();
+   var _canBack = false;
+   var _canForward = false;
++  String? _desktopFocusedTile;
+ 
+   @override
+   void initState() {
+@@ -2666,7 +2667,7 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+         ),
+         Expanded(
+           child: GestureDetector(
+-            onDoubleTap: _cycleDisplay,
++            onDoubleTap: system.isDesktop ? null : _cycleDisplay,
+             child: NotificationListener<ScrollNotification>(
+               onNotification: (notification) {
+                 if (notification is ScrollStartNotification) {
+@@ -2703,6 +2704,26 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+                             ref.read(portalBypassProvider.notifier).activate(ref, item);
+                           }
+ 
++                          void onTileTap() {
++                            if (!system.isDesktop) {
++                              activate();
++                              return;
++                            }
++                            if (_desktopFocusedTile != item.name || active != item.name) {
++                              _desktopFocusedTile = item.name;
++                              HapticFeedback.selectionClick();
++                              ref.read(portalGroupProvider.notifier).pick(item.name);
++                              return;
++                            }
++                            if (bypassed) {
++                              activate();
++                            } else {
++                              HapticFeedback.mediumImpact();
++                              TutorialBus.fire(TutorialEvent.chipHeld);
++                              ref.read(portalBypassProvider.notifier).deactivate(ref, item);
++                            }
++                          }
++
+                           return KeyedSubtree(
+                             // The tour points at the first tile it can find.
+                             key: index == 0
+@@ -2713,15 +2734,15 @@ class _GroupStripState extends ConsumerState<_GroupStrip> {
+                                 horizontal: 3,
+                               ),
+                               child: GestureDetector(
+-                                // One recognizer owner resolves tap, double tap and hold.
++                                // Desktop clicks focus once, then toggle; touch keeps its
++                                // separate tap/double-tap/hold gestures.
+                                 // The visual chip must not consume the tile's taps itself.
+                                 behavior: HitTestBehavior.opaque,
+-                                onTap: activate,
+-                                onDoubleTap: _cycleDisplay,
+-                                // A tap brings the filter into the portal; a long press takes it
+-                                // out — the engine gets DIRECT, the chip goes grey, nobody has to
+-                                // hunt for DIRECT in the server list.
+-                                onLongPress: () {
++                                onTap: onTileTap,
++                                onDoubleTap: system.isDesktop ? null : _cycleDisplay,
++                                // On touch, tapping enables and holding disables. Desktop
++                                // disables through the click toggle, not a long press.
++                                onLongPress: system.isDesktop ? null : () {
+                                   HapticFeedback.mediumImpact();
+                                   TutorialBus.fire(TutorialEvent.chipHeld);
+                                   ref
+diff --git a/dev/null b/test/views/dashboard/desktop_tile_toggle_test.dart
+new file mode 100644
+index 0000000..e885290
+--- /dev/null
++++ b/test/views/dashboard/desktop_tile_toggle_test.dart
+@@ -0,0 +1,109 @@
++import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/state.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../../helpers/test_app.dart';
++import '../../helpers/test_profiles.dart';
++
++Group _group(String name, String server) => Group(
++  type: GroupType.Selector,
++  name: name,
++  hidden: false,
++  now: server,
++  all: [
++    Proxy(name: server, type: 'ss'),
++    const Proxy(name: 'DIRECT', type: 'Direct'),
++  ],
++);
++
++void main() {
++  testWidgets('desktop tiles focus first, then toggle on repeated clicks', (
++    tester,
++  ) async {
++    tester.view.physicalSize = const Size(1200, 820);
++    tester.view.devicePixelRatio = 1;
++    addTearDown(tester.view.reset);
++
++    final profile = Profile.normal(url: 'https://example.invalid/tiles');
++    final container = ProviderContainer(
++      overrides: [
++        profilesProvider.overrideWith(() => TestProfiles([profile])),
++        currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++        groupsProvider.overrideWithValue([
++          _group('Alpha', 'Server A'),
++          _group('Beta', 'Server B'),
++        ]),
++        portalAvailabilityProvider.overrideWith((ref) => (
++          engine: (
++            available: true,
++            strikes: const FeedStrikes(),
++            reason: '',
++          ),
++          xray: (
++            available: true,
++            strikes: const FeedStrikes(),
++            reason: '',
++          ),
++        )),
++      ],
++    );
++    addTearDown(container.dispose);
++    globalState.container = container;
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.rule));
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(
++          locale: Locale('en'),
++          child: Scaffold(body: PortalFilterStrip()),
++        ),
++      ),
++    );
++    await tester.pumpAndSettle();
++
++    final alpha = find.text('Alpha');
++    expect(alpha, findsOneWidget);
++    await tester.tapAt(tester.getCenter(alpha));
++    await tester.pump(const Duration(milliseconds: 400));
++    expect(container.read(portalGroupProvider), 'Alpha');
++    expect(container.read(portalBypassProvider), isEmpty);
++    expect(container.read(currentProfileProvider)?.selectedMap['Alpha'], isNull);
++
++    await tester.tapAt(tester.getCenter(alpha));
++    await tester.pump(const Duration(milliseconds: 400));
++    expect(container.read(portalBypassProvider)['Alpha'], 'Server A');
++    expect(container.read(currentProfileProvider)?.selectedMap['Alpha'], 'DIRECT');
++
++    await tester.tapAt(tester.getCenter(alpha));
++    await tester.pump(const Duration(milliseconds: 16));
++    expect(container.read(portalBypassProvider).containsKey('Alpha'), isFalse);
++    expect(container.read(currentProfileProvider)?.selectedMap['Alpha'], 'Server A');
++
++    await tester.tapAt(tester.getCenter(alpha));
++    await tester.pump(const Duration(milliseconds: 16));
++    expect(container.read(portalBypassProvider)['Alpha'], 'Server A');
++
++    final beta = find.text('Beta');
++    await tester.tapAt(tester.getCenter(beta));
++    await tester.pump(const Duration(milliseconds: 16));
++    expect(container.read(portalGroupProvider), 'Beta');
++    expect(container.read(portalBypassProvider).containsKey('Beta'), isFalse);
++
++    await tester.tapAt(tester.getCenter(beta));
++    await tester.pump(const Duration(milliseconds: 16));
++    expect(container.read(portalBypassProvider)['Beta'], 'Server B');
++    expect(container.read(currentProfileProvider)?.selectedMap['Beta'], 'DIRECT');
++
++    await tester.pumpWidget(const SizedBox.shrink());
++    container.dispose();
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++}

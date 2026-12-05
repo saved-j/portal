@@ -1,0 +1,51 @@
+diff --git a/lib/common/system.dart b/lib/common/system.dart
+index d7c77ed8..c08107f9 100644
+--- a/lib/common/system.dart
++++ b/lib/common/system.dart
+@@ -37,6 +37,8 @@ class System {
+ 
+   bool get isAndroid => Platform.isAndroid;
+ 
++  bool get isMobile => isAndroid || Platform.isIOS;
++
+   bool get isLinux => Platform.isLinux;
+ 
+   bool get isTV => _isTV;
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 64a9da74..c4710814 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -80,7 +80,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+   /// (the normal first run: install, then import) still starts the tour instead of being
+   /// missed by a one-shot check that ran before the list was populated.
+   void _maybeShowTutorial() {
+-    if (!mounted || _tourRequested) return;
++    if (!mounted || _tourRequested || !system.isMobile) return;
+     final setting = ref.read(appSettingProvider);
+     if (setting.tutorialSeen && setting.tutorialVersion >= tutorialVersion) {
+       return;
+diff --git a/lib/views/tools.dart b/lib/views/tools.dart
+index ac2921a9..2fa0321a 100644
+--- a/lib/views/tools.dart
++++ b/lib/views/tools.dart
+@@ -44,7 +44,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
+     return generateSection(
+       title: context.appLocalizations.other,
+       items: [
+-        const _TutorialItem(),
++        if (system.isMobile) const _TutorialItem(),
+         const _DisclaimerItem(),
+         if (enableDeveloperMode) const _DeveloperItem(),
+         const _InfoItem(),
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index f4eca525..69db3d42 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -1227,6 +1227,7 @@ OverlayEntry? _tourEntry;
+ /// because of a sidebar or a title bar, and the mask covers everything the owner can see.
+ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async {
+   if (tourIsShowing) return;
++  if (!system.isMobile) return;
+   // The tour is taught with a finger: the switch sits in the mask's hole and is pressed by
+   // touch. A TV's remote walks focus under the mask instead, so the tour is not shown there.
+   if (system.isTV) return;

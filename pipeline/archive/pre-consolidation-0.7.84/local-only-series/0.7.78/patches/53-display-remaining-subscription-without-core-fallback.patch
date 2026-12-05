@@ -1,0 +1,61 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 5efd5e27..2399c2a7 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -160,7 +160,17 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+   }
+ 
+   Widget _buildBody(BuildContext context) {
+-    final profile = ref.watch(currentProfileProvider);
++    // The header can show a remaining subscription without choosing it for the core.
++    // Mode entry still requires the matching slot and a usable document.
++    final profiles = ref.watch(profilesProvider);
++    final slots = ref.watch(portalProfileSlotsProvider);
++    final mode = ref.watch(
++      patchClashConfigProvider.select((config) => config.mode),
++    );
++    final selectedId = mode == Mode.global
++        ? slots.simpleProfileId
++        : slots.networkProfileId;
++    final profile = profiles.getProfile(selectedId) ?? profiles.firstOrNull;
+     final padding = EdgeInsets.fromLTRB(
+       16,
+       MediaQuery.paddingOf(context).top + 8,
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index eb09c88d..fc6d67c3 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -14,6 +14,7 @@ import 'package:fl_clash/providers/routed_probe.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart';
++import 'package:fl_clash/views/profiles/add.dart';
+ import 'package:fl_clash/views/navigation.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart';
+ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+@@ -145,6 +146,25 @@ void main() {
+     await tester.pump();
+   }
+ 
++  testWidgets(
++    'remaining Simple subscription keeps the work screen after legacy selection is cleared',
++    (tester) async {
++      setUp_(profiles: [_profile()]);
++      container.read(currentProfileIdProvider.notifier).value = null;
++      container
++          .read(portalProfileSlotsProvider.notifier)
++          .selectSimple(1, SimplePortalFormat.xray);
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((state) => state.copyWith(mode: Mode.global));
++      await pump(tester);
++      expect(find.byType(AddProfileForm), findsNothing);
++      await tester.pumpWidget(const SizedBox.shrink());
++      container.dispose();
++      await tester.pump(const Duration(milliseconds: 1));
++    },
++  );
++
+   testWidgets('desktop server scrolling keeps connection controls stationary', (
+     tester,
+   ) async {

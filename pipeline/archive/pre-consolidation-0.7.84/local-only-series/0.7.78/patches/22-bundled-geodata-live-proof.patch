@@ -1,0 +1,69 @@
+diff --git a/lib/core/desktop/xray_child.dart b/lib/core/desktop/xray_child.dart
+index 6945ba3f..74d22b07 100644
+--- a/lib/core/desktop/xray_child.dart
++++ b/lib/core/desktop/xray_child.dart
+@@ -121,7 +121,7 @@ class DesktopXrayChild {
+     final process = await Process.start(binary.path, [
+       '-c',
+       file.path,
+-    ], workingDirectory: binary.parent.path);
++    ], workingDirectory: binary.parent.path, environment: _assetEnvironment(binary));
+     _process = process;
+     _port = freePort;
+     _apiPort = apiPort;
+diff --git a/test/core/desktop_balancer_live_test.dart b/test/core/desktop_balancer_live_test.dart
+new file mode 100644
+index 00000000..d5c36cd2
+--- /dev/null
++++ b/test/core/desktop_balancer_live_test.dart
+@@ -0,0 +1,50 @@
++import 'dart:convert';
++import 'dart:io';
++import 'package:fl_clash/core/desktop/xray_child.dart';
++import 'package:fl_clash/core/portal_document.dart';
++import 'package:fl_clash/core/xray_measure.dart';
++import 'package:fl_clash/core/xray_subscription.dart';
++import 'package:flutter_test/flutter_test.dart';
++import '../helpers/app_paths.dart';
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  final binary = Platform.environment['PORTAL_XRAY_BIN'];
++  final subscription = Platform.environment['PORTAL_REAL_SUBSCRIPTION'];
++  test('real subscription auto route loads bundled geodata and produces a delay', () async {
++    final home = await Directory.systemTemp.createTemp('portal-auto-live-');
++    await useAppPaths(home);
++    await File(binary!).copy('${home.path}/xray');
++    await Process.run('chmod', ['+x', '${home.path}/xray']);
++    try {
++      final servers = parseXraySubscription(await File(subscription!).readAsString());
++      final auto = servers.firstWhere((s) => xrayBalancerTag(s.config) != null);
++      final probe = measureConfig([auto]);
++      final answer = await DesktopXrayChild.measure(
++        config: probe.config, tags: [probe.entries.single.tag],
++        url: 'https://www.gstatic.com/generate_204', timeoutMs: 8000,
++      );
++      expect(answer.ok, isTrue, reason: answer.message);
++      expect(measuredError(answer.rows), isEmpty);
++      final row = parseMeasured(answer.rows).single;
++      expect(row.delay, greaterThan(0), reason: row.error);
++      print('BALANCER_PROBE delay_ms=${row.delay}');
++      final document = portalChildDocument(servers, selected: auto.name);
++      expect(jsonDecode(document)['routing']['balancers'], isNotEmpty);
++      expect(await DesktopXrayChild.start(document), isTrue);
++      final response = await Process.run('curl', [
++        '--noproxy', '', '--proxy', 'http://127.0.0.1:${DesktopXrayChild.port}',
++        '--max-time', '12', '-sS', '-o', '/dev/null', '-w', '%{http_code}',
++        'https://www.gstatic.com/generate_204',
++      ]);
++      expect(response.exitCode, 0, reason: '${response.stderr}');
++      expect(response.stdout, '204');
++      await DesktopXrayChild.readTraffic();
++      expect(DesktopXrayChild.totalTraffic().down, greaterThan(0));
++      print('BALANCER_ROUTE http=${response.stdout} down=${DesktopXrayChild.totalTraffic().down}');
++    } finally {
++      await DesktopXrayChild.stop();
++      await home.rename('${Platform.environment['HOME']}/.Trash/${home.uri.pathSegments.where((s) => s.isNotEmpty).last}');
++    }
++  }, skip: binary == null || subscription == null ? 'Set the real binary and subscription paths.' : false);
++}
