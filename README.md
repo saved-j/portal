@@ -1,75 +1,141 @@
-# Portal Duo
+<p align="center">
+  <img src="docs/assets/portal-logo.png" alt="Portal Duo logo" width="220" />
+</p>
 
-Portal combines two independent operating modes in one Flutter application:
-**Portal Network**, powered by Prizrak-Core (mihomo-derived), and **Simple Portal**,
-powered by X-ray. It is based on [FlClashX](https://github.com/pluralplay/FlClashX).
+<h1 align="center">Portal Duo</h1>
 
-## Download the stable beta
+<p align="center">
+  <a href="https://github.com/saved-j/portal/releases">Download</a> ·
+  <a href="https://github.com/saved-j/portal/discussions">Discussions</a> ·
+  <a href="https://github.com/saved-j/portal/issues">Report a bug</a> ·
+  <a href="https://4pda.to/forum/index.php?showtopic=1130403">4PDA</a>
+</p>
 
-[Portal Duo v0.7.84](https://github.com/saved-j/portal/releases/tag/v0.7.84)
-is the published stable-beta baseline designated by the owner. GitHub currently
-marks this release as non-prerelease. The owner-approved Intel packaging correction
-adds the previously omitted Xray executable; its original package is archived in
-the same release. See the release provenance for the current hashes.
+Portal Duo is an open-source, cross-platform VPN client based on FlClashX, powered by Prizrak (Mihomo) and Xray. It combines rule-based routing for individual services with a connection through one selected server.
 
-- Android ARM64: `Portal.apk`
-- Android ARM32: `Portal_legacy.apk`
-- Android x86_64: `Portal_x86-64.apk`
-- Android universal: `Portal_universal.apk`
-- macOS Apple Silicon: `Portal_Mac_ARM.dmg`
-- macOS Intel: `Portal_Mac_X86.dmg`
-- Windows x64 installer / portable: `Portal_Win_x64.exe` / `Portal_Win_x64.zip`
+**Status:** stable beta. **License:** [GPL-3.0](LICENSE).
 
-Each published package has a `.sha256` sidecar. Linux source/build support exists,
-but there is no Linux asset in this release. iOS is not a published target.
-macOS packages use ad-hoc signing, not Developer ID notarization; Windows signing
-must not be assumed. See [release provenance](docs/RELEASE.md) for verified hashes,
-source identity, platform caveats and the distinction between publication and testing.
+## How it works
 
-## Maintainer entry points
+Portal Duo combines two operating modes in one application: rule-based routing for individual services and a connection through one selected server. Each mode has its own settings, server lists and latency measurements. You can switch between modes without restarting the application.
 
-- **[Build release packages from main](docs/REPRODUCIBLE_BUILD.md)** — the supported entry point is `python3 pipeline/release/build_release.py`.
-- [Verified main build status](docs/MAIN_BUILD_STATUS.md) — actual package checks and limits.
-- [Main build corrections and cumulative replay](pipeline/main/README.md)
+### Portal Network — Prizrak (Mihomo)
 
-- [Architecture and module ownership](docs/ARCHITECTURE.md)
-- [Build prerequisites and platform commands](docs/BUILDING.md)
-- [Executed rebuild and released-payload comparison](docs/REBUILD_VERIFICATION.md)
-- [Recovered native-source recipes](pipeline/0.7.84/native/README.md)
-- [Patch workflow and exact replay](docs/PIPELINE.md)
-- [Baseline scope and capability index](pipeline/0.7.84/REQUIREMENTS.md)
-- [Grouped patch register](pipeline/0.7.84/PATCHES.md)
-- [Known limitations and deferred work](docs/BACKLOG.md)
-- [Historical archive](pipeline/archive/README.md)
+Traffic follows the rules in your subscription: different websites and services can use different servers or a direct connection. You can change routes without restarting the application.
 
-## Reproduce the published source
+### Simple Portal — Xray
 
-The active series is `pipeline/0.7.84/`, pinned to pristine FlClashX commit
-`5b4d0669cd0105a7eb41078b17c36944bde7f044` and Portal release commit
-`daca3a1e3600ff8bdebcef1550a2d7bbd076ffba`.
+A conventional connection through a selected server. The routing settings in the configuration determine which traffic bypasses the tunnel.
+
+Both modes share the same subscription list. Portal Duo supports Clash/Mihomo YAML configurations, server-link lists, including Base64-encoded lists, and Xray JSON. The available modes depend on the format and contents of the configuration: if a subscription is compatible with only one core, the other mode is unavailable for it. The project's own subscription is designed for both modes.
+
+Portal Duo is based on FlClashX, with an interface written in Flutter. Its source code is available under the GPL-3.0 license.
+
+## Features
+
+- Switch modes and servers without restarting the application.
+- Rule-based routing and split tunneling.
+- Latency measurements performed by the core used for the selected mode.
+- Measure an individual server with a long press; Android retains the three most recent results.
+- Android application allowlists and blocklists.
+- Background subscription updates and use of a previously downloaded configuration when its source is unavailable.
+- Android Quick Settings tile control and a notification showing traffic, connection time and server information.
+- Dark theme, multilingual interface and a first-launch tutorial.
+
+## Subscriptions and configurations
+
+- Clash/Mihomo YAML.
+- Server-link lists, including Base64-encoded lists.
+- Xray JSON, including formats used by Happ, Incy and v2rayN.
+
+Compatibility depends on the actual configuration, not just its filename or the application that exported it. A subscription does not automatically provide both modes. You need a compatible subscription or configuration to connect.
+
+## Download and install
+
+The current stable-beta release is **[0.7.84](https://github.com/saved-j/portal/releases/tag/v0.7.84)**.
+Choose the package for your operating system and CPU architecture:
+
+- **Android ARM64:** [Portal.apk](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal.apk) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal.apk.sha256).
+- **Android ARM32:** [Portal_legacy.apk](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_legacy.apk) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_legacy.apk.sha256).
+- **Android x86-64:** [Portal_x86-64.apk](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_x86-64.apk) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_x86-64.apk.sha256).
+- **Android universal:** [Portal_universal.apk](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_universal.apk) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_universal.apk.sha256).
+- **macOS Apple Silicon:** [Portal_Mac_ARM.dmg](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Mac_ARM.dmg) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Mac_ARM.dmg.sha256).
+- **macOS Intel:** [Portal_Mac_X86.dmg](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Mac_X86.dmg) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Mac_X86.dmg.sha256).
+- **Windows x64 installer:** [Portal_Win_x64.exe](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Win_x64.exe) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Win_x64.exe.sha256).
+- **Windows x64 portable:** [Portal_Win_x64.zip](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Win_x64.zip) · [SHA-256](https://github.com/saved-j/portal/releases/download/v0.7.84/Portal_Win_x64.zip.sha256).
+
+On Android, install the APK for your architecture, or use the universal APK if you
+are unsure. On macOS, open the DMG and copy Portal to Applications. On Windows,
+use the installer or extract the complete portable ZIP before launching Portal.
+Add a compatible subscription or configuration and choose an available mode.
+
+The macOS packages are ad-hoc signed, not Developer ID notarized. Do not assume
+Windows packages have a verified publisher signature. Read system security
+prompts before proceeding and check the download's SHA-256 against its sidecar.
+
+Linux source/build support exists, but **0.7.84 has no published Linux package**.
+iOS is planned; no iOS release is available. Archived packages are not the current
+recommended downloads. See [all releases](https://github.com/saved-j/portal/releases)
+for earlier builds and release notes.
+
+This is beta software. See [known limitations](docs/BACKLOG.md) and
+[platform verification notes](docs/RELEASE.md), including the limitations of Intel
+Mac testing. A successful build is not a guarantee of compatibility with every device.
+
+## Privacy
+
+The project maintainer states that the client has no advertising, registration or telemetry. This statement is not an independent security audit or a guarantee of anonymity.
+
+## Feedback and contributions
+
+- Use [Discussions](https://github.com/saved-j/portal/discussions) for questions,
+  ideas and general discussion.
+- Use [Issues](https://github.com/saved-j/portal/issues) for reproducible bugs and
+  concrete feature requests.
+- To contribute code, fork the repository, work from `main` and open a pull request.
+  Describe the change, affected platforms and checks you actually ran.
+
+For bug reports, include the Portal version, device, OS version, operating mode,
+subscription format and steps to reproduce the problem. Remove passwords, keys
+and personal subscription URLs from logs and screenshots before posting.
+
+## Build and development
+
+Start with [the release build guide](docs/REPRODUCIBLE_BUILD.md). The supported
+package builder is `pipeline/release/build_release.py`; toolchains, native inputs
+and private signing material are explicit prerequisites.
 
 ```bash
-./apply.sh list
-./apply.sh check
-./apply.sh verify
-# Optional: materialize into a NEW directory; never overwrites an existing one.
-./apply.sh apply /absolute/path/to/new-replay-directory
+git clone https://github.com/saved-j/portal.git
+cd portal
+python3 pipeline/release/build_release.py plan
+./apply.sh main verify
 ```
 
-Verification checks patch digests, complete disjoint path coverage, exact product
-blob IDs and file modes, and reverse replay back to pristine upstream. It does not
-build installers or claim that every later-uploaded platform binary came from the
-tag without additional build inputs. For the current main product, run
-`./apply.sh main verify`; for actual packages, use the unified release driver
-linked above. Retired developer trees are preserved in the private local archive.
+`plan` lists the build stages; it does not compile packages. `main verify` checks
+that vanilla FlClashX plus the registered Portal patches reproduces the current
+product source. Follow the build guide for the actual platform build commands.
+
+- [Architecture and module ownership](docs/ARCHITECTURE.md).
+- [Verified main build status](docs/MAIN_BUILD_STATUS.md).
+- [Patch workflow](docs/PIPELINE.md) and [main build corrections](pipeline/main/README.md).
+- [Frozen 0.7.84 patch register](pipeline/0.7.84/PATCHES.md).
+- [Native-source build recipes](pipeline/0.7.84/native/README.md).
+- [Rebuild comparisons and provenance](docs/REBUILD_VERIFICATION.md).
+- [Historical archive](pipeline/archive/README.md).
+
+The [canonical project description](docs/PROJECT_DESCRIPTION.md) is the reference
+for README, repository About, translations and descriptions on other platforms.
 
 ## License and upstream projects
 
-GPL-3.0; see [LICENSE](LICENSE). Portal retains upstream notices from
-[FlClashX](https://github.com/pluralplay/FlClashX),
-[FlClash](https://github.com/chen08209/FlClash),
-[Prizrak-Core](https://github.com/legiz-ru/Prizrak-Core),
-[mihomo](https://github.com/MetaCubeX/mihomo) and
-[Xray-core](https://github.com/XTLS/Xray-core).
-Vendored dependencies retain their own licenses. The design was also inspired by
-[MULTICORE](https://github.com/fatyzzz/multicore).
+Portal Duo is a fork of [FlClashX](https://github.com/pluralplay/FlClashX), with a
+Flutter interface and the Prizrak (Mihomo) and Xray network cores. It is distributed
+under [GPL-3.0](LICENSE). Upstream projects and vendored dependencies retain their
+respective licenses and notices.
+
+- [FlClashX](https://github.com/pluralplay/FlClashX) and [FlClash](https://github.com/chen08209/FlClash).
+- [Prizrak-Core](https://github.com/legiz-ru/Prizrak-Core) and [mihomo](https://github.com/MetaCubeX/mihomo).
+- [Xray-core](https://github.com/XTLS/Xray-core).
+
+The design was also inspired by [MULTICORE](https://github.com/fatyzzz/multicore).
