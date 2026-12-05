@@ -1,0 +1,71 @@
+[
+  {
+    "released": {
+      "package": "Portal_Mac_ARM.dmg",
+      "sha256": "2356c01632dbe3c787edefdb2094aa53c72f3f75f46e0a737ff12ca686ca2046",
+      "bytes": 73748330,
+      "version": "0.7.84",
+      "arch": "arm64",
+      "has_xray": true,
+      "manifest_contains_DS_Store": false
+    },
+    "rebuilt": {
+      "package": "Portal-macos-arm64.dmg",
+      "sha256": "0a5e10a549bb2e43c8e073e754ad4fb33196c1df64668ca8db8f267b5f985c75",
+      "bytes": 73745390,
+      "version": "0.7.84",
+      "arch": "arm64",
+      "has_xray": true,
+      "manifest_contains_DS_Store": false
+    },
+    "published_paths": 394,
+    "rebuilt_paths": 394,
+    "identical": 387,
+    "different": [
+      "Contents/Frameworks/App.framework/Versions/A/App",
+      "Contents/Frameworks/objective_c.framework/Versions/A/objective_c",
+      "Contents/Frameworks/rust_api.framework/Versions/A/rust_api",
+      "Contents/MacOS/FlClashCore",
+      "Contents/MacOS/Portal",
+      "Contents/MacOS/xray",
+      "Contents/_CodeSignature/CodeResources"
+    ],
+    "missing": [],
+    "extra": []
+  },
+  {
+    "released": {
+      "package": "Portal_Mac_X86.dmg",
+      "sha256": "f40e0c28091a6cc94172a631be102251ca4976e44b9fadb515d6ec671c61ba4d",
+      "bytes": 67032480,
+      "version": "0.7.84",
+      "arch": "x86_64",
+      "has_xray": false,
+      "manifest_contains_DS_Store": true
+    },
+    "rebuilt": {
+      "package": "Portal-macos-amd64.dmg",
+      "sha256": "4c05a6d769dc03e4ef874f7d4746a4cc2322d7b1639d628bca0f385d0d9d5094",
+      "bytes": 67031989,
+      "version": "0.7.84",
+      "arch": "x86_64",
+      "has_xray": false,
+      "manifest_contains_DS_Store": false
+    },
+    "published_paths": 393,
+    "rebuilt_paths": 393,
+    "identical": 385,
+    "different": [
+      "Contents/Frameworks/App.framework/Versions/A/App",
+      "Contents/Frameworks/App.framework/Versions/A/Resources/flutter_assets/AssetManifest.bin",
+      "Contents/Frameworks/App.framework/Versions/A/_CodeSignature/CodeResources",
+      "Contents/Frameworks/objective_c.framework/Versions/A/objective_c",
+      "Contents/Frameworks/rust_api.framework/Versions/A/rust_api",
+      "Contents/MacOS/FlClashCore",
+      "Contents/MacOS/Portal",
+      "Contents/_CodeSignature/CodeResources"
+    ],
+    "missing": [],
+    "extra": []
+  }
+]

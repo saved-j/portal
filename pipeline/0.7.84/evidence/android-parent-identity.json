@@ -1,0 +1,42 @@
+[
+  {
+    "package": "Portal-android-arm64-v8a.apk",
+    "metadata": [
+      "package: name='io.portal.xfc' versionCode='2026118286' versionName='0.7.84' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'",
+      "native-code: 'arm64-v8a'"
+    ],
+    "signature": [
+      "V2 Signer: certificate SHA-256 digest: 1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb"
+    ]
+  },
+  {
+    "package": "Portal-android-armeabi-v7a.apk",
+    "metadata": [
+      "package: name='io.portal.xfc' versionCode='2026118286' versionName='0.7.84' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'",
+      "native-code: 'armeabi-v7a'"
+    ],
+    "signature": [
+      "V2 Signer: certificate SHA-256 digest: 1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb"
+    ]
+  },
+  {
+    "package": "Portal-android-universal.apk",
+    "metadata": [
+      "package: name='io.portal.xfc' versionCode='2026118286' versionName='0.7.84' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'",
+      "native-code: 'arm64-v8a' 'armeabi-v7a' 'x86_64'"
+    ],
+    "signature": [
+      "V2 Signer: certificate SHA-256 digest: 1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb"
+    ]
+  },
+  {
+    "package": "Portal-android-x86_64.apk",
+    "metadata": [
+      "package: name='io.portal.xfc' versionCode='2026118286' versionName='0.7.84' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'",
+      "native-code: 'x86_64'"
+    ],
+    "signature": [
+      "V2 Signer: certificate SHA-256 digest: 1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb"
+    ]
+  }
+]

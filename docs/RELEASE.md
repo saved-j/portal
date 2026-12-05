@@ -32,6 +32,13 @@ Linux has source/build support but no package in this release's asset list. iOS 
 not published. GitHub's `prerelease` flag is false; the owner's stable-beta label
 is a product designation, not a request to change that flag.
 
+## Follow-up rebuild audit
+
+See [REBUILD_VERIFICATION.md](REBUILD_VERIFICATION.md) for the subsequent real builds
+and independently checked payload differences. In particular, the published Intel
+DMG lacks desktop Xray; full package equality is not claimed. The historical
+source-provenance questions below describe the initial cleanup boundary.
+
 ## Source and binary evidence are separate
 
 The new series exactly reconstructs the product portion of the **published tag**.

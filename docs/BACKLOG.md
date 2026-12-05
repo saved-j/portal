@@ -14,8 +14,11 @@ maintenance pass reorganizes sources and documentation; it implements no fixes.
   an Impeller deadlock or establishes a blanket unsupported year range for Intel Macs.
 - GUI import of the supplied subscription was reported incorrect; deep-link import
   succeeded. Successful decoding does not prove the entire GUI import path works.
-- Later Windows/Intel release assets need explicit build-source overlay receipts;
-  matching the release version does not establish byte-for-byte source provenance.
+- Follow-up rebuilds are documented in `REBUILD_VERIFICATION.md`. Windows needs
+  the declared three-file Go overlay; desktop Xray source has been recovered and
+  reproduced exactly for Windows. Full package byte equality remains false.
+- The published Intel DMG is missing desktop Xray and has a dangling `.DS_Store`
+  asset-manifest entry. Neither issue was silently fixed in the stable release.
 
 ## Previously recorded proposals — not implemented by this cleanup
 

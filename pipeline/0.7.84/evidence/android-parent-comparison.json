@@ -1,0 +1,88 @@
+[
+  {
+    "released": "Portal.apk",
+    "rebuilt": "Portal-android-arm64-v8a.apk",
+    "published_sha256": "f37bd280669709f0c3d0c44a0e9810a97a0327a128b7b4bc5e75223a2f007562",
+    "rebuilt_sha256": "3e777cde46ba6d124ccb6e984b2437a06bfaf81987fd83f621403e31c1e21527",
+    "rebuilt_bytes": 78123219,
+    "published_entries": 720,
+    "rebuilt_entries": 720,
+    "identical": 715,
+    "different": [
+      "lib/arm64-v8a/libapp.so",
+      "lib/arm64-v8a/libclash.so",
+      "lib/arm64-v8a/libdartjni.so",
+      "lib/arm64-v8a/librust_api.so",
+      "lib/arm64-v8a/libxray.so"
+    ],
+    "missing": [],
+    "extra": []
+  },
+  {
+    "released": "Portal_legacy.apk",
+    "rebuilt": "Portal-android-armeabi-v7a.apk",
+    "published_sha256": "04d4c6bb4de691711aa58d0b32730408fc5810b68d32dbe38942f0d115764923",
+    "rebuilt_sha256": "5e63c64628080f34290a3d3da181551197731a0d6159c5f881352cff9a8d728b",
+    "rebuilt_bytes": 78886193,
+    "published_entries": 720,
+    "rebuilt_entries": 720,
+    "identical": 715,
+    "different": [
+      "lib/armeabi-v7a/libapp.so",
+      "lib/armeabi-v7a/libclash.so",
+      "lib/armeabi-v7a/libdartjni.so",
+      "lib/armeabi-v7a/librust_api.so",
+      "lib/armeabi-v7a/libxray.so"
+    ],
+    "missing": [],
+    "extra": []
+  },
+  {
+    "released": "Portal_x86-64.apk",
+    "rebuilt": "Portal-android-x86_64.apk",
+    "published_sha256": "d6f9b68a784150f40edce0a275d844e3fb77c2d5c56fd16813c5cb728d42eaa6",
+    "rebuilt_sha256": "47012ffff778303c377d07968d3ae95a5e6edf8037fc9acf2a3a09d2f2492d21",
+    "rebuilt_bytes": 81802022,
+    "published_entries": 720,
+    "rebuilt_entries": 720,
+    "identical": 715,
+    "different": [
+      "lib/x86_64/libapp.so",
+      "lib/x86_64/libclash.so",
+      "lib/x86_64/libdartjni.so",
+      "lib/x86_64/librust_api.so",
+      "lib/x86_64/libxray.so"
+    ],
+    "missing": [],
+    "extra": []
+  },
+  {
+    "released": "Portal_universal.apk",
+    "rebuilt": "Portal-android-universal.apk",
+    "published_sha256": "a44ad1239ede95078d5f163912309bf7d8df1cbe6effcd3894fe181d608ceeca",
+    "rebuilt_sha256": "c3135a5ca61f0551adcbf814b5db667157a65dc88bc69a70103223c18eb8aa9c",
+    "rebuilt_bytes": 190937920,
+    "published_entries": 742,
+    "rebuilt_entries": 742,
+    "identical": 727,
+    "different": [
+      "lib/arm64-v8a/libapp.so",
+      "lib/arm64-v8a/libclash.so",
+      "lib/arm64-v8a/libdartjni.so",
+      "lib/arm64-v8a/librust_api.so",
+      "lib/arm64-v8a/libxray.so",
+      "lib/armeabi-v7a/libapp.so",
+      "lib/armeabi-v7a/libclash.so",
+      "lib/armeabi-v7a/libdartjni.so",
+      "lib/armeabi-v7a/librust_api.so",
+      "lib/armeabi-v7a/libxray.so",
+      "lib/x86_64/libapp.so",
+      "lib/x86_64/libclash.so",
+      "lib/x86_64/libdartjni.so",
+      "lib/x86_64/librust_api.so",
+      "lib/x86_64/libxray.so"
+    ],
+    "missing": [],
+    "extra": []
+  }
+]

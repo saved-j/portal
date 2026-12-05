@@ -1,0 +1,20 @@
+{
+  "abi": "x86_64",
+  "go": "go version go1.27.4 darwin/arm64",
+  "ndk": "28.2.13676358",
+  "command": [
+    "/opt/homebrew/Cellar/go/1.27.4/bin/go",
+    "build",
+    "-mod=readonly",
+    "-buildmode=c-shared",
+    "-trimpath",
+    "-ldflags=-checklinkname=0 -s -w",
+    "-o",
+    "/Users/saved/.hermes/cache/scratch/portal-native-android-recipe-20261205-x86_64/libxray.so",
+    "./cmd/libxray"
+  ],
+  "output": "/Users/saved/.hermes/cache/scratch/portal-native-android-recipe-20261205-x86_64/libxray.so",
+  "bytes": 36088280,
+  "sha256": "2f8dd9f6a4c5d368adee196e58ab6e6f55db227a53d0bfdb513b79f6eb170c0b",
+  "binary_equivalence": "not asserted; compare package contents separately"
+}

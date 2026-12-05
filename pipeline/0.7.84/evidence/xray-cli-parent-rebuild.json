@@ -1,0 +1,20 @@
+{
+  "upstream_commit": "676eaf66f8f05d4d558ee7a74b4736623d3feeb9",
+  "patch_sha256": "ec1f17bc47372e8261d8a23d80fcb7999a6869a335a64009030de84197a75d61",
+  "toolchain": "go version go1.27.4 darwin/arm64",
+  "goos": "windows",
+  "goarch": "amd64",
+  "command": [
+    "/opt/homebrew/Cellar/go/1.27.4/bin/go",
+    "build",
+    "-trimpath",
+    "-ldflags=-s -w",
+    "-o",
+    "/Users/saved/.hermes/cache/scratch/portal-xray-published-recipe-final-20261205/xray.exe",
+    "./main"
+  ],
+  "output": "/Users/saved/.hermes/cache/scratch/portal-xray-published-recipe-final-20261205/xray.exe",
+  "bytes": 31788544,
+  "sha256": "7d453decf5066e8d959c949c39b29e513c65013010df4613f81c274242d0be92",
+  "published_windows_byte_identical": true
+}

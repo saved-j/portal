@@ -1,0 +1,15 @@
+{
+  "upstream_commit": "676eaf66f8f05d4d558ee7a74b4736623d3feeb9",
+  "go": "go1.27.4",
+  "ndk": "28.2.13676358",
+  "api": 26,
+  "inputs": {
+    "lib/main.go": "9bd8608f9b9936cb1e8f911e25d0d4edc92983536077adba7f1613b6cc2b5021",
+    "lib/measure.go": "310b86d6a76cf3433f95000f670b8a70055eea417038436c684fabba8f6e9ea2",
+    "lib/observatory.go": "e2c7b6b0fa944da28e3d0a741cbda3a021dd06507a490352725d0589bbce0a2b",
+    "lib/jni_bridge.c": "6f6478f5e4d983473931c0c7f436809fff2b55b98241f4124f954c0f667cc5e0",
+    "go.mod": "e3ce9d2e0a9ba1dcf6ea70d841878f6e154d614b584235c1b9e8a8f77dfb2657",
+    "go.sum": "c98ca4c2d2ee0ff3202d3012845d31a5ecd3ed810cb8284c980ade89994db834"
+  },
+  "status": "source recovered; full released binary equality not claimed"
+}

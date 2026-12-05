@@ -29,6 +29,8 @@ source identity, platform caveats and the distinction between publication and te
 
 - [Architecture and module ownership](docs/ARCHITECTURE.md)
 - [Build prerequisites and platform commands](docs/BUILDING.md)
+- [Executed rebuild and released-payload comparison](docs/REBUILD_VERIFICATION.md)
+- [Recovered native-source recipes](pipeline/0.7.84/native/README.md)
 - [Patch workflow and exact replay](docs/PIPELINE.md)
 - [Baseline scope and capability index](pipeline/0.7.84/REQUIREMENTS.md)
 - [Grouped patch register](pipeline/0.7.84/PATCHES.md)

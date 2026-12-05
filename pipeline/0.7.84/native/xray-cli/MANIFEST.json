@@ -1,0 +1,27 @@
+{
+  "upstream": "https://github.com/XTLS/Xray-core.git",
+  "commit": "676eaf66f8f05d4d558ee7a74b4736623d3feeb9",
+  "go": "go1.27.4",
+  "patch_sha256": "ec1f17bc47372e8261d8a23d80fcb7999a6869a335a64009030de84197a75d61",
+  "patched_files_sha256": {
+    "main/main.go": "70dc1190d28b92fdf8a6409eae55467f19b0172a9ff8767d0aa77dd6366f1e98",
+    "main/measure_cmd.go": "2e0f419ba8673cb0e89c6f1b7dc85de2f4155d26f905aab5f67a86cc70b711a1",
+    "main/pmeasure.go": "d11422b7193a2f2a763787cdeba461ba498bb86e5e07cd803445ec287fb0d3d1"
+  },
+  "windows_amd64_sha256": "7d453decf5066e8d959c949c39b29e513c65013010df4613f81c274242d0be92",
+  "windows_amd64_bytes": 31788544,
+  "flags": [
+    "-trimpath",
+    "-ldflags=-s -w"
+  ],
+  "CGO_ENABLED": "0",
+  "provenance": {
+    "session": "20261111_194415_0b9d721b",
+    "messages": [
+      200418,
+      200420,
+      200422
+    ]
+  },
+  "status": "windows-xray-byte-identical; not a full-package equality claim"
+}

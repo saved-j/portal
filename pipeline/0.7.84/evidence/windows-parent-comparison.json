@@ -1,0 +1,30 @@
+{
+  "released_sha256": "e83162f4a55aabc714a8b191470545b2993bae2391fbf147ecc510e3fc265a10",
+  "rebuilt_sha256": "4108e9ee99e88530d30693f82a937163bb6e5882a3007935993a0295c21913d8",
+  "files": 337,
+  "identical": 320,
+  "different": [
+    "data/app.so",
+    "app_links_plugin.dll",
+    "connectivity_plus_plugin.dll",
+    "dynamic_color_plugin.dll",
+    "file_selector_windows_plugin.dll",
+    "FlClashCore.exe",
+    "FlClashXHelperService.exe",
+    "flutter_local_notifications_windows.dll",
+    "manifest.json",
+    "Portal.exe",
+    "proxy_plugin.dll",
+    "rust_api.dll",
+    "screen_retriever_windows_plugin.dll",
+    "tray_plugin.dll",
+    "url_launcher_windows_plugin.dll",
+    "wifi_ssid_plugin.dll",
+    "window_plugin.dll"
+  ],
+  "missing": [],
+  "extra": [],
+  "xray_published_sha256": "7d453decf5066e8d959c949c39b29e513c65013010df4613f81c274242d0be92",
+  "xray_rebuilt_sha256": "7d453decf5066e8d959c949c39b29e513c65013010df4613f81c274242d0be92",
+  "package_byte_identical": false
+}
