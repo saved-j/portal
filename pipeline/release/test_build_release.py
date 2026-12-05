@@ -1,0 +1,480 @@
+#!/usr/bin/env python3
+"""RED/GREEN checks for the portable release driver.
+
+Run: python3 pipeline/release/test_build_release.py
+No network, no Flutter/Go invocation: git and zip are used against temp fixtures.
+"""
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import plistlib
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location('build_release', HERE / 'build_release.py')
+assert spec is not None and spec.loader is not None
+build_release = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(build_release)
+
+
+# ---- minimal binary AndroidManifest fixture (no SDK tools required) ----
+
+def _string_pool(strings):
+    offsets, data = [], b''
+    for s in strings:
+        raw = s.encode('utf-8')
+        offsets.append(len(data))
+        data += bytes([len(raw), len(s)]) + raw + b'\0'
+    while len(data) % 4:
+        data += b'\0'
+    count = len(strings)
+    size = 28 + 4 * count + len(data)
+    header = struct.pack('<HHI', 0x0001, 28, size)
+    header += struct.pack('<IIIII', count, 0, 0x00000100, 28 + 4 * count, 0)
+    body = b''.join(struct.pack('<I', off) for off in offsets) + data
+    return header + body
+
+
+def _chunk(kind, header, body):
+    return struct.pack('<HHI', kind, header, 8 + len(body)) + body
+
+
+def encode_manifest(version_name='0.7.84', version_code=2026118286, package='io.portal.xfc'):
+    """Encode the subset of binary AXML that the release guard reads."""
+    strings = ['android', 'http://schemas.android.com/apk/res/android', 'manifest',
+               'versionCode', 'versionName', 'package', package, version_name]
+    idx = {s: i for i, s in enumerate(strings)}
+
+    def attr(ns, name, dtype, data, raw=0xFFFFFFFF):
+        ns = 0xFFFFFFFF if ns < 0 else ns
+        return struct.pack('<IIIHBB', ns, idx[name], raw, 8, 0, dtype) + struct.pack('<I', data)
+
+    attrs = b''.join([
+        attr(-1, 'package', 0x03, idx[package]),
+        attr(idx['android'], 'versionCode', 0x10, version_code),
+        attr(idx['android'], 'versionName', 0x03, idx[version_name]),
+    ])
+    ext = struct.pack('<ii', 1, -1)
+    ext += struct.pack('<i', -1) + struct.pack('<I', idx['manifest'])
+    ext += struct.pack('<HHHHHH', 20, 20, 3, 0, 0, 0) + attrs
+    start = _chunk(0x0102, 16, ext)
+    end = _chunk(0x0103, 16, struct.pack('<iiII', 1, -1, 0xFFFFFFFF, idx['manifest']))
+    ns_start = _chunk(0x0100, 16, struct.pack('<iiII', 1, -1, idx['android'], idx['http://schemas.android.com/apk/res/android']))
+    # Resource map indexes attribute-name strings; empty map is legal for this reader.
+    resmap = _chunk(0x0180, 8, b'')
+    pool = _string_pool(strings)
+    body = pool + resmap + ns_start + start + end
+    return struct.pack('<HHI', 0x0003, 8, 8 + len(body)) + body
+
+
+def sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def make_apk(path, abi, xray_bytes, version_name='0.7.84', version_code=2026118286,
+             universal=False, package='io.portal.xfc'):
+    abis = ['arm64-v8a', 'armeabi-v7a', 'x86_64'] if universal else [abi]
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('AndroidManifest.xml', encode_manifest(version_name, version_code, package))
+        z.writestr('classes.dex', b'dex\n035\0')
+        for a in abis:
+            z.writestr(f'lib/{a}/libxray.so', xray_bytes)
+            z.writestr(f'lib/{a}/libclash.so', b'core-' + a.encode())
+            z.writestr(f'lib/{a}/libapp.so', b'app-' + a.encode())
+    return hashlib.sha256(xray_bytes).hexdigest()
+
+
+class TempRepo:
+    def __init__(self, root: Path):
+        self.root = root
+        self.repo = root / 'repo'
+        self.repo.mkdir()
+        self.git('init', '-q', '-b', 'main')
+        self.git('config', 'user.email', 't@example.invalid')
+        self.git('config', 'user.name', 'Test')
+        (self.repo / 'core').mkdir()
+        (self.repo / 'core' / 'config.go').write_text('package core\n\nconst Mode = "base"\n')
+        (self.repo / 'README.md').write_text('fixture\n')
+        self.git('add', '.')
+        self.git('commit', '-q', '-m', 'base')
+
+    def git(self, *args):
+        subprocess.run(['git', '-C', str(self.repo), *args], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def overlay(self, rel, old, new):
+        target = self.repo / rel
+        target.write_text(new)
+        diff = subprocess.check_output(['git', '-C', str(self.repo), 'diff', '--', rel])
+        target.write_text(old)
+        patch = self.root / 'overlay.patch'
+        patch.write_bytes(diff)
+        return patch
+
+
+class OutputChecks(unittest.TestCase):
+    def test_refuses_existing_output(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t) / 'out'
+            out.mkdir()
+            with self.assertRaisesRegex(build_release.DriverError, 'already exists'):
+                build_release.ensure_new_output(out)
+            (out / 'keep.txt').write_text('x')
+            with self.assertRaisesRegex(build_release.DriverError, 'already exists'):
+                build_release.ensure_new_output(out)
+
+    def test_accepts_missing_output(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t) / 'out'
+            build_release.ensure_new_output(out)
+            self.assertTrue(out.is_dir())
+
+    def test_alias_map_is_published_matrix(self):
+        m = build_release.published_aliases()
+        self.assertEqual(m['Portal.apk'], 'Portal-android-arm64-v8a.apk')
+        self.assertEqual(m['Portal_legacy.apk'], 'Portal-android-armeabi-v7a.apk')
+        self.assertEqual(m['Portal_x86-64.apk'], 'Portal-android-x86_64.apk')
+        self.assertEqual(m['Portal_universal.apk'], 'Portal-android-universal.apk')
+        self.assertEqual(m['Portal_Mac_ARM.dmg'], 'Portal-macos-arm64.dmg')
+        self.assertEqual(m['Portal_Mac_X86.dmg'], 'Portal-macos-amd64.dmg')
+        self.assertEqual(m['Portal_Win_x64.zip'], 'Portal-windows-amd64.zip')
+        self.assertEqual(m['Portal_Win_x64.exe'], 'Portal-windows-amd64-setup.exe')
+
+    def test_receipt_hashes_and_checksums_are_real(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t) / 'out'
+            out.mkdir()
+            a = out / 'Portal-android-arm64-v8a.apk'
+            a.write_bytes(b'apk-bytes')
+            (out / 'Portal.apk').write_bytes(a.read_bytes())
+            receipt = {'schema': 1, 'artifacts': [
+                {'name': a.name, 'aliases': ['Portal.apk'], 'sha256': sha(a),
+                 'bytes': a.stat().st_size, 'verification': {'status': 'verified'}},
+            ], 'aliases': {'Portal.apk': a.name}}
+            build_release.write_receipt(out, receipt)
+            loaded = json.loads((out / 'RECEIPTS.json').read_text())
+            self.assertEqual(loaded['artifacts'][0]['sha256'], hashlib.sha256(b'apk-bytes').hexdigest())
+            sums = (out / 'SHA256SUMS').read_text().strip().splitlines()
+            self.assertTrue(any('Portal-android-arm64-v8a.apk' in line for line in sums))
+            self.assertTrue(any('Portal.apk' in line for line in sums))
+            build_release.verify_receipt(out)
+            (out / 'Portal.apk').write_bytes(b'tampered')
+            with self.assertRaisesRegex(build_release.DriverError, 'hash mismatch'):
+                build_release.verify_receipt(out)
+
+
+class SourceChecks(unittest.TestCase):
+    def test_prepare_source_applies_overlay_only_to_copy(self):
+        with tempfile.TemporaryDirectory() as t:
+            tmp = Path(t)
+            tr = TempRepo(tmp)
+            patch = tr.overlay('core/config.go', 'package core\n\nconst Mode = "base"\n',
+                               'package core\n\nconst Mode = "windows"\n')
+            dest = tmp / 'work' / 'src'
+            info = build_release.prepare_source(tr.repo, dest, overlay=patch)
+            self.assertIn('windows', (dest / 'core' / 'config.go').read_text())
+            self.assertIn('base', (tr.repo / 'core' / 'config.go').read_text())
+            self.assertFalse((dest / '.git').exists())
+            self.assertEqual(info['base_commit'], subprocess.check_output(
+                ['git', '-C', str(tr.repo), 'rev-parse', 'HEAD'], text=True).strip())
+            self.assertEqual(len(info['overlay']['files']), 1)
+            self.assertEqual(info['overlay']['files'][0]['path'], 'core/config.go')
+            self.assertEqual(info['overlay']['files'][0]['sha256'],
+                             sha(dest / 'core' / 'config.go'))
+
+    def test_prepare_source_without_overlay_keeps_base(self):
+        with tempfile.TemporaryDirectory() as t:
+            tr = TempRepo(Path(t))
+            dest = Path(t) / 'src'
+            info = build_release.prepare_source(tr.repo, dest)
+            self.assertIsNone(info['overlay'])
+            self.assertIn('base', (dest / 'core' / 'config.go').read_text())
+
+    def test_prepare_source_overlay_inside_parent_repo(self):
+        with tempfile.TemporaryDirectory() as t:
+            tr = TempRepo(Path(t))
+            patch = tr.overlay('core/config.go', 'package core\n\nconst Mode = "base"\n',
+                               'package core\n\nconst Mode = "windows"\n')
+            dest = tr.repo / '.work' / 'src'
+            build_release.prepare_source(tr.repo, dest, overlay=patch)
+            self.assertIn('windows', (dest / 'core' / 'config.go').read_text())
+            self.assertIn('base', (tr.repo / 'core' / 'config.go').read_text())
+            status = subprocess.check_output(
+                ['git', '-C', str(tr.repo), 'status', '--porcelain'], text=True)
+            self.assertNotIn('core/config.go', status)
+
+    def test_prepare_source_refuses_existing_dest(self):
+        with tempfile.TemporaryDirectory() as t:
+            tr = TempRepo(Path(t))
+            dest = Path(t) / 'src'
+            dest.mkdir()
+            with self.assertRaisesRegex(build_release.DriverError, 'already exists'):
+                build_release.prepare_source(tr.repo, dest)
+
+    def test_overlay_digest_mismatch_is_rejected(self):
+        with tempfile.TemporaryDirectory() as t:
+            tmp = Path(t)
+            tr = TempRepo(tmp)
+            patch = tr.overlay('core/config.go', 'package core\n\nconst Mode = "base"\n',
+                               'package core\n\nconst Mode = "windows"\n')
+            patch.write_bytes(patch.read_bytes() + b'\n')
+            with self.assertRaisesRegex(build_release.DriverError, 'digest'):
+                build_release.prepare_source(tr.repo, tmp / 'src', overlay=patch,
+                                             overlay_sha256='0' * 64)
+
+
+class ApkChecks(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def test_accepts_matching_split(self):
+        apk = self.root / 'split.apk'
+        digest = make_apk(apk, 'arm64-v8a', b'xray-arm64')
+        info = build_release.verify_apk(apk, abi='arm64-v8a', libxray_sha256=digest,
+                                        version='0.7.84', patch=286)
+        self.assertEqual(info['version_name'], '0.7.84')
+        self.assertEqual(info['version_code'], 2026118286)
+        self.assertEqual(info['abis'], ['arm64-v8a'])
+
+    def test_accepts_matching_universal(self):
+        apk = self.root / 'universal.apk'
+        digest = make_apk(apk, 'arm64-v8a', b'xray-all', universal=True)
+        info = build_release.verify_apk(apk, abi='universal', libxray_sha256=digest,
+                                        version='0.7.84', patch=286)
+        self.assertEqual(info['abis'], ['arm64-v8a', 'armeabi-v7a', 'x86_64'])
+
+    def test_rejects_wrong_xray_hash(self):
+        apk = self.root / 'split.apk'
+        make_apk(apk, 'arm64-v8a', b'xray-arm64')
+        with self.assertRaisesRegex(build_release.DriverError, 'libxray.*hash'):
+            build_release.verify_apk(apk, abi='arm64-v8a', libxray_sha256='0' * 64,
+                                     version='0.7.84', patch=286)
+
+    def test_rejects_wrong_version_name(self):
+        apk = self.root / 'split.apk'
+        digest = make_apk(apk, 'arm64-v8a', b'xray-arm64', version_name='0.7.83')
+        with self.assertRaisesRegex(build_release.DriverError, 'versionName'):
+            build_release.verify_apk(apk, abi='arm64-v8a', libxray_sha256=digest,
+                                     version='0.7.84', patch=286)
+
+    def test_rejects_wrong_package_id(self):
+        apk = self.root / 'split.apk'
+        digest = make_apk(apk, 'arm64-v8a', b'xray-arm64', package='io.portal.other')
+        with self.assertRaisesRegex(build_release.DriverError, 'package'):
+            build_release.verify_apk(apk, abi='arm64-v8a', libxray_sha256=digest,
+                                     version='0.7.84', patch=286)
+
+    def test_rejects_wrong_patch_suffix(self):
+        apk = self.root / 'split.apk'
+        digest = make_apk(apk, 'arm64-v8a', b'xray-arm64', version_code=2026118285)
+        with self.assertRaisesRegex(build_release.DriverError, 'patch'):
+            build_release.verify_apk(apk, abi='arm64-v8a', libxray_sha256=digest,
+                                     version='0.7.84', patch=286)
+
+    def test_rejects_missing_split_abi(self):
+        apk = self.root / 'split.apk'
+        digest = make_apk(apk, 'arm64-v8a', b'xray-arm64')
+        with self.assertRaisesRegex(build_release.DriverError, 'abi set'):
+            build_release.verify_apk(apk, abi='x86_64', libxray_sha256=digest,
+                                     version='0.7.84', patch=286)
+
+    def test_verify_windows_zip_checks_native_hashes(self):
+        path = self.root / 'bundle.zip'
+        with zipfile.ZipFile(path, 'w') as z:
+            z.writestr('xray.exe', b'xray')
+            z.writestr('FlClashCore.exe', b'core')
+        hashes = {'xray.exe': hashlib.sha256(b'xray').hexdigest(),
+                  'FlClashCore.exe': hashlib.sha256(b'core').hexdigest()}
+        self.assertEqual(build_release.verify_windows_zip(path, hashes)['status'], 'verified')
+        hashes['xray.exe'] = '0' * 64
+        with self.assertRaisesRegex(build_release.DriverError, 'hash'):
+            build_release.verify_windows_zip(path, hashes)
+
+    def test_parse_manifest_rejects_garbage(self):
+        with self.assertRaisesRegex(build_release.DriverError, 'binary XML'):
+            build_release.parse_axml_manifest(b'not-a-manifest')
+
+    def test_verify_artifacts_repeats_apk_guard(self):
+        apk = self.root / 'out' / 'Portal-android-arm64-v8a.apk'
+        apk.parent.mkdir()
+        digest = make_apk(apk, 'arm64-v8a', b'xray-arm64')
+        out = apk.parent
+        receipt = {'schema': 1, 'version': '0.7.84', 'patch': 286,
+                   'artifacts': [{'name': apk.name, 'aliases': [], 'sha256': sha(apk),
+                                  'bytes': apk.stat().st_size,
+                                  'verification': {'kind': 'apk', 'abi': 'arm64-v8a',
+                                                   'libxray_sha256': {'arm64-v8a': digest},
+                                                   'signing_cert_sha256': 'aa' * 32}}]}
+        signer = self.root / 'apksigner'
+        signer.write_text('#!/bin/sh\necho "Signer #1 certificate SHA-256 digest: ' + ':'.join(['AA'] * 32) + '"\n')
+        signer.chmod(0o755)
+        build_release.write_receipt(out, receipt)
+        build_release.verify_receipt(out)
+        self.assertEqual(build_release.verify_artifacts(out, apksigner=signer)['status'], 'verified')
+        receipt['artifacts'][0]['verification']['libxray_sha256']['arm64-v8a'] = '0' * 64
+        build_release.write_receipt(out, receipt)
+        with self.assertRaisesRegex(build_release.DriverError, 'libxray.*hash'):
+            build_release.verify_artifacts(out, apksigner=signer)
+
+
+class BinaryAndSigningChecks(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def test_macho_unknown_cpu_is_rejected(self):
+        # Thin Mach-O header with an unknown CPU family must not become x64.
+        data = struct.pack('<II', 0xfeedfacf, 0x12345678) + b'\0' * 32
+        self.assertEqual(build_release.macho_or_pe_archs(data), set())
+
+    def test_pe_machine_reads_bootstrap(self):
+        data = bytearray(0x100)
+        data[:2] = b'MZ'
+        struct.pack_into('<I', data, 0x3c, 0x40)
+        struct.pack_into('<I', data, 0x40, 0x00004550)
+        struct.pack_into('<H', data, 0x44, 0x014c)  # Inno Setup bootstrap, i386
+        self.assertEqual(build_release.pe_machine(bytes(data)), 0x014c)
+
+    def test_installer_accepts_i386_bootstrap(self):
+        path = self.root / 'setup.exe'
+        data = bytearray(0x100)
+        data[:2] = b'MZ'
+        struct.pack_into('<I', data, 0x3c, 0x40)
+        struct.pack_into('<I', data, 0x40, 0x00004550)
+        struct.pack_into('<H', data, 0x44, 0x014c)
+        struct.pack_into('<H', data, 0x58, 0x010b)  # PE32 optional header
+        path.write_bytes(data)
+        info = build_release.verify_windows_installer(path)
+        self.assertEqual(info['bootstrap_machine'], 'i386')
+        info = build_release.verify_windows_installer(path, allow_bootstrap=('i386',))
+        self.assertEqual(info['status'], 'verified')
+
+    def test_batch_wrapper_for_windows_dart(self):
+        self.assertEqual(build_release.wrap_batch('C:\\flutter\\bin\\dart.bat',
+                                                  ['setup.dart'], True),
+                         ['cmd', '/c', 'C:\\flutter\\bin\\dart.bat', 'setup.dart'])
+        self.assertEqual(build_release.wrap_batch('dart', ['setup.dart'], False),
+                         ['dart', 'setup.dart'])
+
+    def test_apksigner_cert_parser(self):
+        text = ('Verifies\nSigner #1 certificate DN: CN=Portal\n'
+                'Signer #1 certificate SHA-256 digest: '
+                '1B:83:E5:30:75:65:BC:A0:63:D5:F4:72:BC:03:45:F1:'
+                '68:60:6D:8F:49:BA:D4:51:3E:12:73:C4:4A:F1:34:CB\n')
+        self.assertEqual(build_release.parse_apksigner_certs(text),
+                         '1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb')
+
+    def test_external_desktop_xray_receipt_is_validated(self):
+        binary = self.root / 'xray.exe'
+        binary.write_bytes(b'MZ' + b'\0' * 64)
+        manifest = json.loads((build_release.NATIVE_XRAY_CLI / 'MANIFEST.json').read_text())
+        receipt = {
+            'upstream_commit': manifest['commit'],
+            'patch_sha256': manifest['patch_sha256'],
+            'goos': 'windows', 'goarch': 'amd64',
+            'bytes': binary.stat().st_size,
+            'sha256': hashlib.sha256(binary.read_bytes()).hexdigest(),
+        }
+        rpath = self.root / 'receipt.json'
+        rpath.write_text(json.dumps(receipt))
+        info = build_release.validate_desktop_xray_receipt(binary, rpath)
+        self.assertEqual(info['sha256'], receipt['sha256'])
+        receipt['upstream_commit'] = '0' * 40
+        rpath.write_text(json.dumps(receipt))
+        with self.assertRaisesRegex(build_release.DriverError, 'commit'):
+            build_release.validate_desktop_xray_receipt(binary, rpath)
+
+    def test_empty_receipt_is_rejected(self):
+        out = self.root / 'out'
+        out.mkdir()
+        build_release.write_receipt(out, {'schema': 1, 'artifacts': []})
+        with self.assertRaisesRegex(build_release.DriverError, 'no artifacts'):
+            build_release.verify_receipt(out)
+
+    def test_codesign_info_parser(self):
+        info = build_release.parse_codesign_info(
+            'Authority=Developer ID Application: Example\nSignature=adhoc\n'
+            'TeamIdentifier=not set\n')
+        self.assertEqual(info['signature'], 'adhoc')
+        self.assertEqual(info['authorities'], ['Developer ID Application: Example'])
+
+    @unittest.skipUnless(sys.platform == 'darwin' and shutil.which('hdiutil')
+                         and shutil.which('codesign'), 'requires macOS hdiutil/codesign')
+    def test_macos_dmg_is_mounted_readonly_and_checked(self):
+        app = self.root / 'Portal.app' / 'Contents'
+        macos = app / 'MacOS'
+        macos.mkdir(parents=True)
+        source = Path('/usr/bin/true')
+        for name in ('Portal', 'FlClashCore', 'xray'):
+            shutil.copyfile(source, macos / name)
+            (macos / name).chmod(0o755)
+        with open(app / 'Info.plist', 'wb') as f:
+            plistlib.dump({'CFBundleShortVersionString': '0.7.84',
+                           'CFBundleVersion': '0.7.84'}, f)
+        subprocess.run(['codesign', '--force', '--deep', '--sign', '-', str(app.parent)],
+                       check=True, capture_output=True)
+        archs = build_release.macho_or_pe_archs(source.read_bytes())
+        arch = 'arm64' if 'arm64' in archs else 'amd64'
+        dmg = self.root / f'Portal-macos-{arch}.dmg'
+        subprocess.run(['hdiutil', 'create', '-volname', 'Portal', '-srcfolder',
+                        str(app.parent), '-format', 'UDZO', '-ov', str(dmg)],
+                       check=True, capture_output=True)
+        info = build_release.verify_macos_dmg(
+            dmg, arch, '0.7.84', signature_mode='adhoc')
+        self.assertEqual(info['status'], 'verified')
+        self.assertEqual(info['signature'], 'adhoc')
+        with self.assertRaisesRegex(build_release.DriverError, 'version'):
+            build_release.verify_macos_dmg(
+                dmg, arch, '0.7.83', signature_mode='adhoc')
+
+
+class RecipeChecks(unittest.TestCase):
+    def test_android_setup_two_passes_and_all_abis(self):
+        plans = build_release.android_setup_invocations(Path('/repo/src'), Path('/dart'))
+        self.assertEqual(len(plans), 2)
+        self.assertEqual(plans[0]['arch'], None)
+        self.assertEqual(plans[1]['arch'], 'arm64')
+        self.assertEqual(build_release.ANDROID_ABIS,
+                         ('arm64-v8a', 'armeabi-v7a', 'x86_64'))
+        for abi in build_release.ANDROID_ABIS:
+            cmd = build_release.libxray_invocation(abi, Path('/native'), Path('/ndk'),
+                                                   Path('/xray'), Path('/out'), Path('/go'))
+            self.assertIn('--abi', cmd)
+            self.assertIn(abi, cmd)
+            self.assertIn('--ndk', cmd)
+            self.assertIn('--source', cmd)
+
+    def test_plan_contains_no_host_scratch_paths(self):
+        steps = build_release.plan_steps(platform='android', repo=Path('/checkout/portal'),
+                                         work=Path('/checkout/portal/.release-work'),
+                                         xray_source=Path('/inputs/xray-core'),
+                                         ndk=Path('/inputs/ndk'), dart=Path('/tools/dart'))
+        text = json.dumps(steps)
+        self.assertNotIn('/Users/', text)
+        self.assertNotIn('scratch', text)
+        labels = [s['label'] for s in steps]
+        self.assertIn('android.setup.multi-abi', labels)
+        self.assertIn('android.setup.arm64-per-arch', labels)
+        self.assertIn('android.verify', labels)
+
+    def test_cli_verify_accepts_output(self):
+        args = build_release.build_parser().parse_args(['verify', '--output', '/tmp/out'])
+        self.assertEqual(args.command, 'verify')
+        self.assertEqual(str(args.output), '/tmp/out')
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
