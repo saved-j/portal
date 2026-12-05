@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:args/args.dart';
 import 'package:path/path.dart' as p;
@@ -588,6 +589,9 @@ Future<int> _package(
       case 'linux':
         await _packageLinux(build, wanted, env: env);
     }
+  } on XrayPackagingException catch (error) {
+    stderr.writeln(error.message);
+    return 1;
   } on ProcessException catch (error) {
     stderr.writeln('${error.executable} failed: ${error.message}');
     return error.errorCode == 0 ? 1 : error.errorCode;
@@ -672,8 +676,8 @@ Future<void> _packageMacos(_Build build, {required String env}) async {
   _applyMacosVersion(app);
   // The desktop simple portal needs the Xray core beside the engine: on a desktop the child
   // is a process, not a library, so the binary ships inside the bundle and is started from
-  // there. PORTAL_XRAY_BIN points at a build of it; without one the app still starts, and the
-  // simple portal says the core is missing instead of pretending it is there.
+  // there. PORTAL_XRAY_BIN points at a build of it. Packaging stops when the core is missing
+  // or built for another architecture; at runtime a missing core is still reported, not fatal.
   _stageDesktopXray(build, app);
   if (identity.isNotEmpty) {
     await _signMacosApp(build, app, identity);
@@ -752,58 +756,271 @@ void _applyMacosVersion(String app) {
   stdout.writeln('macos: bundle version set to $name');
 }
 
-/// Puts the Xray binary into a bundle directory under the name that platform uses.
-void _stageDesktopXrayBinary(String directory, String name) {
-  final env = Platform.environment['PORTAL_XRAY_BIN'] ?? '';
-  final candidates = <String>[
-    if (env.isNotEmpty) env,
-    p.join(
-      Directory.current.path,
-      'tool',
-      'cores',
-      Platform.isWindows ? 'xray-windows-amd64.exe' : 'xray-$name',
-    ),
-    p.join(Directory.current.path, 'tool', 'cores', name),
-  ];
-  final source = candidates.firstWhere(
-    (path) => File(path).existsSync(),
-    orElse: () => '',
-  );
-  if (source.isEmpty) {
-    stderr.writeln(
-      'xray: no desktop binary staged (set PORTAL_XRAY_BIN); '
-      'the simple portal will report it missing',
-    );
-    return;
+/// A packaging stop, not a runtime one: the artifact would ship without a
+/// working core, or with one built for another machine.
+class XrayPackagingException implements Exception {
+  XrayPackagingException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// The architecture the packaging validates against: every accepted spelling
+/// collapses to the CPU family the executable headers carry.
+String xrayTargetArch(String arch) {
+  switch (arch.toLowerCase()) {
+    case 'arm64':
+    case 'aarch64':
+      return 'arm64';
+    case 'amd64':
+    case 'x64':
+    case 'x86_64':
+      return 'x64';
+    case 'arm':
+    case 'armv7':
+      return 'arm';
   }
-  final target = p.join(directory, name);
-  File(source).copySync(target);
-  stdout.writeln('xray: staged ${p.basename(source)} as $name');
+  throw XrayPackagingException(
+    'xray: unknown target architecture "$arch" '
+    '(expected arm64, amd64 or arm)',
+  );
+}
+
+int _u32(List<int> bytes, int offset, Endian endian) {
+  if (offset + 4 > bytes.length) return -1;
+  return endian == Endian.little
+      ? bytes[offset] |
+            bytes[offset + 1] << 8 |
+            bytes[offset + 2] << 16 |
+            bytes[offset + 3] << 24
+      : bytes[offset] << 24 |
+            bytes[offset + 1] << 16 |
+            bytes[offset + 2] << 8 |
+            bytes[offset + 3];
+}
+
+int _u16(List<int> bytes, int offset, Endian endian) {
+  if (offset + 2 > bytes.length) return -1;
+  return endian == Endian.little
+      ? bytes[offset] | bytes[offset + 1] << 8
+      : bytes[offset] << 8 | bytes[offset + 1];
+}
+
+String? _machoCpu(int cputype) {
+  switch (cputype) {
+    case 0x0100000c: // CPU_TYPE_ARM64
+      return 'arm64';
+    case 0x01000007: // CPU_TYPE_X86_64
+      return 'x64';
+    case 0x0000000c: // CPU_TYPE_ARM
+      return 'arm';
+  }
+  return null;
+}
+
+/// The architectures actually present in a Mach-O, ELF or PE file.
+///
+/// Packaging trusts headers, not file names: a `xray-darwin-amd64` that is an
+/// ARM build is exactly the Intel DMG defect this check exists for. An empty
+/// set means the format was not recognised.
+Set<String> executableArchitecturesOf(List<int> bytes) {
+  final archs = <String>{};
+  if (bytes.length >= 8 && _u32(bytes, 0, Endian.little) == 0xfeedfacf) {
+    // Mach-O 64-bit, little endian.
+    final arch = _machoCpu(_u32(bytes, 4, Endian.little));
+    if (arch != null) archs.add(arch);
+    return archs;
+  }
+  if (bytes.length >= 8 && _u32(bytes, 0, Endian.big) == 0xcafebabe) {
+    // Mach-O universal (fat) header; 20-byte fat_arch entries.
+    final count = _u32(bytes, 4, Endian.big);
+    for (var i = 0; i < count && 8 + i * 20 + 4 <= bytes.length; i++) {
+      final arch = _machoCpu(_u32(bytes, 8 + i * 20, Endian.big));
+      if (arch != null) archs.add(arch);
+    }
+    return archs;
+  }
+  if (bytes.length >= 20 &&
+      bytes[0] == 0x7f &&
+      bytes[1] == 0x45 &&
+      bytes[2] == 0x4c &&
+      bytes[3] == 0x46) {
+    // ELF: e_machine lives at offset 18; both targets are little endian here.
+    switch (_u16(bytes, 18, Endian.little)) {
+      case 183: // EM_AARCH64
+        archs.add('arm64');
+      case 62: // EM_X86_64
+        archs.add('x64');
+      case 40: // EM_ARM
+        archs.add('arm');
+    }
+    return archs;
+  }
+  if (bytes.length >= 0x40 && bytes[0] == 0x4d && bytes[1] == 0x5a) {
+    // PE: e_lfanew at 0x3c, "PE\0\0", then the machine word.
+    final pe = _u32(bytes, 0x3c, Endian.little);
+    if (pe >= 0 &&
+        pe + 6 <= bytes.length &&
+        _u32(bytes, pe, Endian.little) == 0x00004550) {
+      switch (_u16(bytes, pe + 4, Endian.little)) {
+        case 0xaa64: // IMAGE_FILE_MACHINE_ARM64
+          archs.add('arm64');
+        case 0x8664: // IMAGE_FILE_MACHINE_AMD64
+          archs.add('x64');
+        case 0x01c4: // IMAGE_FILE_MACHINE_ARMNT
+          archs.add('arm');
+      }
+    }
+    return archs;
+  }
+  return archs;
+}
+
+/// The default core names packaging looks for, most specific first.
+List<String> xrayCoreNames(String platform, String target) {
+  final suffix = target == 'arm64'
+      ? const ['arm64']
+      : target == 'x64'
+      ? const ['amd64', 'x86_64']
+      : const ['arm'];
+  return [
+    for (final name in suffix)
+      switch (platform) {
+        'macos' => 'xray-darwin-$name',
+        'windows' => 'xray-windows-$name.exe',
+        'linux' => 'xray-linux-$name',
+        _ => 'xray-$platform-$name',
+      },
+    platform == 'windows' ? 'xray.exe' : 'xray',
+  ];
+}
+
+/// Picks the core the artifact will carry, and refuses to guess.
+///
+/// `PORTAL_XRAY_BIN` is explicit: a path that does not exist is an error, not
+/// a reason to look elsewhere. `PORTAL_XRAY_TARGET` declares the architecture
+/// the named core was built for and must agree with both the packaging target
+/// and the executable header.
+String resolveXrayCoreSource({
+  required String platform,
+  required String arch,
+  required String rootDir,
+  Map<String, String>? environment,
+}) {
+  final env = environment ?? Platform.environment;
+  final target = xrayTargetArch(arch);
+  final declared = (env['PORTAL_XRAY_TARGET'] ?? '').trim();
+  if (declared.isNotEmpty && xrayTargetArch(declared) != target) {
+    throw XrayPackagingException(
+      'xray: PORTAL_XRAY_TARGET=$declared but this build targets $target',
+    );
+  }
+  final explicit = (env['PORTAL_XRAY_BIN'] ?? '').trim();
+  if (explicit.isNotEmpty) {
+    if (!File(explicit).existsSync()) {
+      throw XrayPackagingException(
+        'xray: PORTAL_XRAY_BIN points at "$explicit", which does not exist; '
+        'refusing to fall back to another core',
+      );
+    }
+    return explicit;
+  }
+  final candidates = [
+    for (final name in xrayCoreNames(platform, target))
+      p.join(rootDir, 'tool', 'cores', name),
+  ];
+  for (final candidate in candidates) {
+    if (File(candidate).existsSync()) return candidate;
+  }
+  throw XrayPackagingException(
+    'xray: no $platform/$target desktop core found (looked for '
+    '${candidates.join(', ')}); build one and set PORTAL_XRAY_BIN',
+  );
+}
+
+/// Copies the validated core into [directory] under [name].
+void stageXrayCore({
+  required String platform,
+  required String arch,
+  required String directory,
+  required String name,
+  required String rootDir,
+  Map<String, String>? environment,
+  bool executable = false,
+}) {
+  final target = xrayTargetArch(arch);
+  final source = resolveXrayCoreSource(
+    platform: platform,
+    arch: arch,
+    rootDir: rootDir,
+    environment: environment,
+  );
+  final bytes = File(source).readAsBytesSync();
+  final magic = _u32(bytes, 0, Endian.little);
+  final correctFormat = switch (platform) {
+    'macos' => magic == 0xfeedfacf ||
+        _u32(bytes, 0, Endian.big) == 0xcafebabe,
+    'windows' => bytes.length >= 2 && bytes[0] == 0x4d && bytes[1] == 0x5a,
+    'linux' => magic == 0x464c457f,
+    _ => false,
+  };
+  if (!correctFormat) {
+    throw XrayPackagingException(
+      'xray: "$source" has the wrong executable format for $platform',
+    );
+  }
+  final detected = executableArchitecturesOf(bytes);
+  if (detected.isEmpty) {
+    throw XrayPackagingException(
+      'xray: "$source" is not a recognised Mach-O, ELF or PE executable; '
+      'the $target build cannot verify it',
+    );
+  }
+  if (!detected.contains(target)) {
+    throw XrayPackagingException(
+      'xray: "$source" is ${detected.join('/')} but the $target build needs '
+      '$target; stage a core built for $target or set PORTAL_XRAY_TARGET',
+    );
+  }
+  final destination = p.join(directory, name);
+  File(destination).parent.createSync(recursive: true);
+  File(source).copySync(destination);
+  if (executable) {
+    final chmod = Process.runSync('chmod', ['755', destination]);
+    if (chmod.exitCode != 0) {
+      throw XrayPackagingException(
+        'xray: chmod 755 failed on $destination (${chmod.stderr})',
+      );
+    }
+  }
+  stdout.writeln('xray: staged ${p.basename(source)} as $name ($target)');
+}
+
+/// Puts the Xray binary into a bundle directory under the name that platform
+/// uses.
+void _stageDesktopXrayBinary(_Build build, String directory, String name) {
+  stageXrayCore(
+    platform: build.platform,
+    arch: build.arch,
+    directory: directory,
+    name: name,
+    rootDir: build.rootDir,
+    executable: build.platform != 'windows',
+  );
 }
 
 /// Puts the Xray binary where the app looks for it: next to the main executable.
-void _stageDesktopXray(Object build, String app) {
-  final env = Platform.environment['PORTAL_XRAY_BIN'] ?? '';
-  final candidates = <String>[
-    if (env.isNotEmpty) env,
-    p.join(Directory.current.path, 'tool', 'cores', 'xray-darwin-arm64'),
-    p.join(Directory.current.path, 'tool', 'cores', 'xray'),
-  ];
-  final source = candidates.firstWhere(
-    (path) => File(path).existsSync(),
-    orElse: () => '',
+void _stageDesktopXray(_Build build, String app) {
+  stageXrayCore(
+    platform: 'macos',
+    arch: build.arch,
+    directory: p.join(app, 'Contents', 'MacOS'),
+    name: 'xray',
+    rootDir: build.rootDir,
+    executable: true,
   );
-  if (source.isEmpty) {
-    stderr.writeln(
-      'xray: no desktop binary staged (set PORTAL_XRAY_BIN); '
-      'the simple portal will report it missing',
-    );
-    return;
-  }
-  final target = p.join(app, 'Contents', 'MacOS', 'xray');
-  File(source).copySync(target);
-  Process.runSync('chmod', ['755', target]);
-  stdout.writeln('xray: staged ${p.basename(source)} into the bundle');
 }
 
 Future<void> _signMacosApp(_Build build, String app, String identity) async {
@@ -897,7 +1114,7 @@ Future<void> _packageWindows(
     'runner',
     'Release',
   );
-  _stageDesktopXrayBinary(built, 'xray.exe');
+  _stageDesktopXrayBinary(build, built, 'xray.exe');
   var bundle = built;
   if (identity.pre) {
     requireChannelMarker(p.join(built, '$_appName.exe'), utf16le('clashx.pre'));
@@ -1080,7 +1297,7 @@ Future<void> _packageLinux(
       utf8.encode(identity.bundleId),
     );
   }
-  _stageDesktopXrayBinary(bundle, 'xray');
+  _stageDesktopXrayBinary(build, bundle, 'xray');
   if (targets.contains('deb')) await _packageDeb(build, bundle, identity);
   if (targets.contains('rpm')) await _packageRpm(build, bundle, identity);
   if (targets.contains('appimage')) {

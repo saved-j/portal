@@ -3,6 +3,10 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CURRENT="$(<"$ROOT/pipeline/CURRENT")"
+if [[ "${1:-}" == "main" ]]; then
+  shift
+  exec python3 "$ROOT/pipeline/main/replay.py" "$@"
+fi
 [[ "$CURRENT" == "0.7.84" ]] || { printf 'Unsupported current series: %s\n' "$CURRENT" >&2; exit 1; }
 if [[ "${1:-}" == "0.7.84" ]]; then shift; fi
 case "${1:-list}" in

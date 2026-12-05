@@ -1,0 +1,20 @@
+{
+  "dmg": "/Users/saved/.hermes/cache/scratch/portal-rebuild-local-20261205/dist/Portal-macos-amd64.dmg",
+  "bytes": 79281228,
+  "sha256": "c1c3d6a6b8ba928315cf001ad64dec71f2a02837a0a772c3a17c71979abad17d",
+  "architecture": "x86_64",
+  "codesign_verified": true,
+  "xray_version": "Xray 26.11.9 (Xray, Penetrates Everything.) 676eaf6-dirty (go1.27.4 darwin/amd64)\nA unified platform for anti-censorship.",
+  "measure": {
+    "rows": [
+      {
+        "tag": "local-test",
+        "delay": 14
+      }
+    ]
+  },
+  "loopback_http_requests": 1,
+  "runtime": "Rosetta on Apple Silicon; Xray only",
+  "tunnel_started": false,
+  "full_portal_gui_tested": false
+}

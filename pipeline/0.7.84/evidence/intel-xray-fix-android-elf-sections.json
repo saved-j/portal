@@ -1,0 +1,622 @@
+[
+  {
+    "abi": "arm64-v8a",
+    "library": "libapp.so",
+    "text_identical": true,
+    "changed_sections": [
+      {
+        "section": ".dynsym",
+        "old_bytes": 96,
+        "new_bytes": 96
+      },
+      {
+        "section": ".eh_frame",
+        "old_bytes": 45,
+        "new_bytes": 45
+      },
+      {
+        "section": ".note.gnu.build-id",
+        "old_bytes": 32,
+        "new_bytes": 32
+      },
+      {
+        "section": ".rodata",
+        "old_bytes": 6999328,
+        "new_bytes": 6999392
+      }
+    ]
+  },
+  {
+    "abi": "arm64-v8a",
+    "library": "libclash.so",
+    "text_identical": false,
+    "changed_sections": [
+      {
+        "section": ".data",
+        "old_bytes": 335752,
+        "new_bytes": 335752
+      },
+      {
+        "section": ".dynamic",
+        "old_bytes": 432,
+        "new_bytes": 432
+      },
+      {
+        "section": ".dynsym",
+        "old_bytes": 5208,
+        "new_bytes": 5208
+      },
+      {
+        "section": ".go.buildinfo",
+        "old_bytes": 12976,
+        "new_bytes": 13008
+      },
+      {
+        "section": ".go.module",
+        "old_bytes": 568,
+        "new_bytes": 568
+      },
+      {
+        "section": ".gopclntab",
+        "old_bytes": 25927335,
+        "new_bytes": 25941047
+      },
+      {
+        "section": ".got.plt",
+        "old_bytes": 496,
+        "new_bytes": 496
+      },
+      {
+        "section": ".note.go.buildid",
+        "old_bytes": 100,
+        "new_bytes": 100
+      },
+      {
+        "section": ".plt",
+        "old_bytes": 976,
+        "new_bytes": 976
+      },
+      {
+        "section": ".rela.dyn",
+        "old_bytes": 8310912,
+        "new_bytes": 8310912
+      },
+      {
+        "section": ".rela.plt",
+        "old_bytes": 1416,
+        "new_bytes": 1416
+      },
+      {
+        "section": ".rodata",
+        "old_bytes": 1232448,
+        "new_bytes": 1232480
+      },
+      {
+        "section": ".text",
+        "old_bytes": 26378012,
+        "new_bytes": 26378012
+      }
+    ]
+  },
+  {
+    "abi": "arm64-v8a",
+    "library": "libdartjni.so",
+    "text_identical": true,
+    "changed_sections": [
+      {
+        "section": ".note.gnu.build-id",
+        "old_bytes": 36,
+        "new_bytes": 36
+      }
+    ]
+  },
+  {
+    "abi": "arm64-v8a",
+    "library": "librust_api.so",
+    "text_identical": false,
+    "changed_sections": [
+      {
+        "section": ".dynamic",
+        "old_bytes": 432,
+        "new_bytes": 432
+      },
+      {
+        "section": ".dynsym",
+        "old_bytes": 3552,
+        "new_bytes": 3552
+      },
+      {
+        "section": ".eh_frame",
+        "old_bytes": 124164,
+        "new_bytes": 124164
+      },
+      {
+        "section": ".eh_frame_hdr",
+        "old_bytes": 20124,
+        "new_bytes": 20124
+      },
+      {
+        "section": ".got.plt",
+        "old_bytes": 936,
+        "new_bytes": 936
+      },
+      {
+        "section": ".plt",
+        "old_bytes": 1856,
+        "new_bytes": 1856
+      },
+      {
+        "section": ".rela.dyn",
+        "old_bytes": 74664,
+        "new_bytes": 74664
+      },
+      {
+        "section": ".rela.plt",
+        "old_bytes": 2736,
+        "new_bytes": 2736
+      },
+      {
+        "section": ".rodata",
+        "old_bytes": 130508,
+        "new_bytes": 130564
+      },
+      {
+        "section": ".text",
+        "old_bytes": 1008776,
+        "new_bytes": 1008776
+      }
+    ]
+  },
+  {
+    "abi": "arm64-v8a",
+    "library": "libxray.so",
+    "text_identical": false,
+    "changed_sections": [
+      {
+        "section": ".data",
+        "old_bytes": 231784,
+        "new_bytes": 231784
+      },
+      {
+        "section": ".dynsym",
+        "old_bytes": 3288,
+        "new_bytes": 3288
+      },
+      {
+        "section": ".go.buildinfo",
+        "old_bytes": 4496,
+        "new_bytes": 4512
+      },
+      {
+        "section": ".note.gnu.build-id",
+        "old_bytes": 36,
+        "new_bytes": 36
+      },
+      {
+        "section": ".note.go.buildid",
+        "old_bytes": 100,
+        "new_bytes": 100
+      },
+      {
+        "section": ".rela.dyn",
+        "old_bytes": 3707064,
+        "new_bytes": 3707064
+      },
+      {
+        "section": ".rodata",
+        "old_bytes": 825144,
+        "new_bytes": 825144
+      },
+      {
+        "section": ".text",
+        "old_bytes": 12931704,
+        "new_bytes": 12931704
+      }
+    ]
+  },
+  {
+    "abi": "armeabi-v7a",
+    "library": "libapp.so",
+    "text_identical": false,
+    "changed_sections": [
+      {
+        "section": ".dynsym",
+        "old_bytes": 64,
+        "new_bytes": 64
+      },
+      {
+        "section": ".eh_frame",
+        "old_bytes": 45,
+        "new_bytes": 45
+      },
+      {
+        "section": ".note.gnu.build-id",
+        "old_bytes": 32,
+        "new_bytes": 32
+      },
+      {
+        "section": ".rodata",
+        "old_bytes": 8239240,
+        "new_bytes": 8239232
+      },
+      {
+        "section": ".text",
+        "old_bytes": 12423232,
+        "new_bytes": 12423232
+      }
+    ]
+  },
+  {
+    "abi": "armeabi-v7a",
+    "library": "libclash.so",
+    "text_identical": false,
+    "changed_sections": [
+      {
+        "section": ".ARM.exidx",
+        "old_bytes": 56,
+        "new_bytes": 56
+      },
+      {
+        "section": ".data",
+        "old_bytes": 166260,
+        "new_bytes": 166260
+      },
+      {
+        "section": ".data.rel.ro",
+        "old_bytes": 6141240,
+        "new_bytes": 6141240
+      },
+      {
+        "section": ".dynamic",
+        "old_bytes": 216,
+        "new_bytes": 216
+      },
+      {
+        "section": ".dynsym",
+        "old_bytes": 3328,
+        "new_bytes": 3328
+      },
+      {
+        "section": ".fini_array",
+        "old_bytes": 8,
+        "new_bytes": 8
+      },
+      {
+        "section": ".go.buildinfo",
+        "old_bytes": 13024,
+        "new_bytes": 13008
+      },
+      {
+        "section": ".go.fipsinfo",
+        "old_bytes": 84,
+        "new_bytes": 84
+      },
+      {
+        "section": ".go.module",
+        "old_bytes": 284,
+        "new_bytes": 284
+      },
+      {
+        "section": ".gopclntab",
+        "old_bytes": 23800084,
+        "new_bytes": 23796428
+      },
+      {
+        "section": ".got",
+        "old_bytes": 120,
+        "new_bytes": 120
+      },
+      {
+        "section": ".got.plt",
+        "old_bytes": 224,
+        "new_bytes": 224
+      },
+      {
+        "section": ".init_array",
+        "old_bytes": 4,
+        "new_bytes": 4
+      },
+      {
+        "section": ".noptrdata",
+        "old_bytes": 6995665,
+        "new_bytes": 6995665
+      },
+      {
+        "section": ".note.go.buildid",
+        "old_bytes": 100,
+        "new_bytes": 100
+      },
+      {
+        "section": ".rel.dyn",
+        "old_bytes": 2616248,
+        "new_bytes": 2616248
+      },
+      {
+        "section": ".rel.plt",
+        "old_bytes": 424,
+        "new_bytes": 424
+      },
+      {
+        "section": ".rodata",
+        "old_bytes": 1208880,
+        "new_bytes": 1208868
+      },
+      {
+        "section": ".text",
+        "old_bytes": 32078832,
+        "new_bytes": 32078832
+      }
+    ]
+  },
+  {
+    "abi": "armeabi-v7a",
+    "library": "libdartjni.so",
+    "text_identical": true,
+    "changed_sections": [
+      {
+        "section": ".note.gnu.build-id",
+        "old_bytes": 36,
+        "new_bytes": 36
+      }
+    ]
+  },
+  {
+    "abi": "armeabi-v7a",
+    "library": "librust_api.so",
+    "text_identical": false,
+    "changed_sections": [
+      {
+        "section": ".ARM.exidx",
+        "old_bytes": 8688,
+        "new_bytes": 8688
+      },
+      {
+        "section": ".ARM.extab",
+        "old_bytes": 9964,
+        "new_bytes": 9964
+      },
+      {
+        "section": ".data",
+        "old_bytes": 2020,
+        "new_bytes": 2020
+      },
+      {
+        "section": ".data.rel.ro",
+        "old_bytes": 29916,
+        "new_bytes": 29916
+      },
+      {
+        "section": ".dynamic",
+        "old_bytes": 200,
+        "new_bytes": 200
+      },
+      {
+        "section": ".dynsym",
+        "old_bytes": 2272,
+        "new_bytes": 2272
+      },
+      {
+        "section": ".fini_array",
+        "old_bytes": 8,
+        "new_bytes": 8
+      },
+      {
+        "section": ".got",
+        "old_bytes": 220,
+        "new_bytes": 220
+      },
+      {
+        "section": ".got.plt",
+        "old_bytes": 444,
+        "new_bytes": 444
+      },
+      {
+        "section": ".rel.dyn",
+        "old_bytes": 27896,
+        "new_bytes": 27896
+      },
+      {
+        "section": ".rel.plt",
+        "old_bytes": 864,
+        "new_bytes": 864
+      },
+      {
+        "section": ".rodata",
+        "old_bytes": 122888,
+        "new_bytes": 122872
+      },
+      {
+        "section": ".text",
+        "old_bytes": 1009404,
+        "new_bytes": 1009404
+      }
+    ]
+  },
+  {
+    "abi": "armeabi-v7a",
+    "library": "libxray.so",
+    "text_identical": true,
+    "changed_sections": [
+      {
+        "section": ".note.gnu.build-id",
+        "old_bytes": 36,
+        "new_bytes": 36
+      },
+      {
+        "section": ".note.go.buildid",
+        "old_bytes": 100,
+        "new_bytes": 100
+      }
+    ]
+  },
+  {
+    "abi": "x86_64",
+    "library": "libapp.so",
+    "text_identical": false,
+    "changed_sections": [
+      {
+        "section": ".note.gnu.build-id",
+        "old_bytes": 32,
+        "new_bytes": 32
+      },
+      {
+        "section": ".rodata",
+        "old_bytes": 6990528,
+        "new_bytes": 6990528
+      },
+      {
+        "section": ".text",
+        "old_bytes": 12124032,
+        "new_bytes": 12124032
+      }
+    ]
+  },
+  {
+    "abi": "x86_64",
+    "library": "libclash.so",
+    "text_identical": false,
+    "changed_sections": [
+      {
+        "section": ".data",
+        "old_bytes": 335208,
+        "new_bytes": 335208
+      },
+      {
+        "section": ".dynamic",
+        "old_bytes": 432,
+        "new_bytes": 432
+      },
+      {
+        "section": ".dynsym",
+        "old_bytes": 5208,
+        "new_bytes": 5208
+      },
+      {
+        "section": ".eh_frame",
+        "old_bytes": 4460,
+        "new_bytes": 4460
+      },
+      {
+        "section": ".eh_frame_hdr",
+        "old_bytes": 1068,
+        "new_bytes": 1068
+      },
+      {
+        "section": ".go.buildinfo",
+        "old_bytes": 13024,
+        "new_bytes": 13008
+      },
+      {
+        "section": ".go.module",
+        "old_bytes": 568,
+        "new_bytes": 568
+      },
+      {
+        "section": ".gopclntab",
+        "old_bytes": 26784016,
+        "new_bytes": 26780360
+      },
+      {
+        "section": ".got.plt",
+        "old_bytes": 496,
+        "new_bytes": 496
+      },
+      {
+        "section": ".note.go.buildid",
+        "old_bytes": 100,
+        "new_bytes": 100
+      },
+      {
+        "section": ".rela.dyn",
+        "old_bytes": 8297712,
+        "new_bytes": 8297712
+      },
+      {
+        "section": ".rela.plt",
+        "old_bytes": 1416,
+        "new_bytes": 1416
+      },
+      {
+        "section": ".rodata",
+        "old_bytes": 1251224,
+        "new_bytes": 1251224
+      },
+      {
+        "section": ".text",
+        "old_bytes": 31166936,
+        "new_bytes": 31166936
+      }
+    ]
+  },
+  {
+    "abi": "x86_64",
+    "library": "libdartjni.so",
+    "text_identical": true,
+    "changed_sections": [
+      {
+        "section": ".note.gnu.build-id",
+        "old_bytes": 36,
+        "new_bytes": 36
+      }
+    ]
+  },
+  {
+    "abi": "x86_64",
+    "library": "librust_api.so",
+    "text_identical": false,
+    "changed_sections": [
+      {
+        "section": ".dynamic",
+        "old_bytes": 400,
+        "new_bytes": 400
+      },
+      {
+        "section": ".dynsym",
+        "old_bytes": 3504,
+        "new_bytes": 3504
+      },
+      {
+        "section": ".got.plt",
+        "old_bytes": 616,
+        "new_bytes": 616
+      },
+      {
+        "section": ".rela.dyn",
+        "old_bytes": 76560,
+        "new_bytes": 76560
+      },
+      {
+        "section": ".rela.plt",
+        "old_bytes": 1776,
+        "new_bytes": 1776
+      },
+      {
+        "section": ".rodata",
+        "old_bytes": 144696,
+        "new_bytes": 144680
+      },
+      {
+        "section": ".text",
+        "old_bytes": 1097562,
+        "new_bytes": 1097562
+      }
+    ]
+  },
+  {
+    "abi": "x86_64",
+    "library": "libxray.so",
+    "text_identical": true,
+    "changed_sections": [
+      {
+        "section": ".note.gnu.build-id",
+        "old_bytes": 36,
+        "new_bytes": 36
+      },
+      {
+        "section": ".note.go.buildid",
+        "old_bytes": 100,
+        "new_bytes": 100
+      }
+    ]
+  }
+]

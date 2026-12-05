@@ -22,7 +22,7 @@ All packages and their checksum sidecars have state `uploaded` in the snapshot.
 | `Portal.apk` | 78122039 | `sha256:f37bd280669709f0c3d0c44a0e9810a97a0327a128b7b4bc5e75223a2f007562` |
 | `Portal_legacy.apk` | 78888229 | `sha256:04d4c6bb4de691711aa58d0b32730408fc5810b68d32dbe38942f0d115764923` |
 | `Portal_Mac_ARM.dmg` | 73748330 | `sha256:2356c01632dbe3c787edefdb2094aa53c72f3f75f46e0a737ff12ca686ca2046` |
-| `Portal_Mac_X86.dmg` | 67032480 | `sha256:f40e0c28091a6cc94172a631be102251ca4976e44b9fadb515d6ec671c61ba4d` |
+| `Portal_Mac_X86.dmg` | 79281228 | `sha256:c1c3d6a6b8ba928315cf001ad64dec71f2a02837a0a772c3a17c71979abad17d` |
 | `Portal_universal.apk` | 190938644 | `sha256:a44ad1239ede95078d5f163912309bf7d8df1cbe6effcd3894fe181d608ceeca` |
 | `Portal_Win_x64.exe` | 55630818 | `sha256:f6bc3cedb899147c046faaa82e502e21a23551efbb0efca0e4cc960c1179fb6d` |
 | `Portal_Win_x64.zip` | 80125242 | `sha256:e83162f4a55aabc714a8b191470545b2993bae2391fbf147ecc510e3fc265a10` |
@@ -35,8 +35,13 @@ is a product designation, not a request to change that flag.
 ## Follow-up rebuild audit
 
 See [REBUILD_VERIFICATION.md](REBUILD_VERIFICATION.md) for the subsequent real builds
-and independently checked payload differences. In particular, the published Intel
-DMG lacks desktop Xray; full package equality is not claimed. The historical
+and independently checked payload differences. The original Intel DMG omitted
+desktop Xray. The owner-approved correction is now published under the canonical
+name, with a new checksum; the original remains as `Portal_Mac_X86_without-xray_archived.dmg`.
+See [the updated asset inventory](../pipeline/0.7.84/evidence/release-after-intel-xray-fix.json)
+and [mounted-package verification](../pipeline/0.7.84/evidence/intel-xray-fix-verification.json).
+Xray executed successfully under Rosetta, including a real loopback HTTP measurement;
+this is not a full GUI acceptance test on physical Intel hardware. The historical
 source-provenance questions below describe the initial cleanup boundary.
 
 ## Source and binary evidence are separate

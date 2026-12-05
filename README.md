@@ -8,8 +8,9 @@ powered by X-ray. It is based on [FlClashX](https://github.com/pluralplay/FlClas
 
 [Portal Duo v0.7.84](https://github.com/saved-j/portal/releases/tag/v0.7.84)
 is the published stable-beta baseline designated by the owner. GitHub currently
-marks this release as non-prerelease; no release flags or binaries were changed
-by the source-maintenance work.
+marks this release as non-prerelease. The owner-approved Intel packaging correction
+adds the previously omitted Xray executable; its original package is archived in
+the same release. See the release provenance for the current hashes.
 
 - Android ARM64: `Portal.apk`
 - Android ARM32: `Portal_legacy.apk`

@@ -33,7 +33,24 @@ all packages being binary-identical or fully runtime-equivalent.
 Machine-readable inventories are in [pipeline/0.7.84/evidence](../pipeline/0.7.84/evidence/).
 Checks compare actual package bytes, not filenames or prior completion messages.
 
-## Findings requiring explicit decisions, not silent fixes
+## Approved Intel correction after the audit
+
+The original comparison below remains historical evidence. The owner subsequently
+approved rebuilding and publishing the Intel DMG with freshly compiled x86_64 Xray.
+The corrected package SHA-256 is
+`c1c3d6a6b8ba928315cf001ad64dec71f2a02837a0a772c3a17c71979abad17d`.
+The mounted DMG passed architecture and ad-hoc signature verification. Its own Xray
+executed a real loopback HTTP measurement under Rosetta; no tunnel or GUI was started.
+See [release provenance](RELEASE.md) for the current asset and archived original.
+
+A fresh ELF-section comparison also narrows the native-equivalence claim:
+`libdartjni.so` differs only in build ID on all three Android ABIs; `libxray.so`
+differs only in build IDs on ARM32/x86_64. Other libraries include instruction-byte
+differences as well as paths, metadata and layout differences. No performance
+benchmark or universal semantic-equivalence proof was performed.
+See [section evidence](../pipeline/0.7.84/evidence/intel-xray-fix-android-elf-sections.json).
+
+## Original audit findings (historical)
 
 ### Intel release lacks desktop Xray
 

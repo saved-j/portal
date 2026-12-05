@@ -1,0 +1,12 @@
+{
+  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
+  "product_tree": "b14d23c25679140d6a5ab36e3b0f1f52565ec15f",
+  "patches": [
+    {
+      "file": "01-xray-packaging.patch",
+      "sha256": "dfd895c13f2efde0f6a2ec9dbe90ee8de9beb6ca3d5db163546b2e6e7c2c887b",
+      "requirement": "Reject missing, wrong-OS or wrong-architecture desktop Xray at packaging; preserve runtime code."
+    }
+  ],
+  "scope": "Build-system correction atop immutable0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
+}
