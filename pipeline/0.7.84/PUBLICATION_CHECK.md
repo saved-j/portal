@@ -3,7 +3,11 @@
 - Branch: `maintenance/consolidate-0.7.84`; baseline release/tag remains unchanged.
 - Group replay: 15 patches, 1,900 changed paths, 3,509 product paths, zero differences.
 - Reverse replay restored the exact pristine upstream tree.
-- Validator regression suite: eight passing tests; shell syntax and diff whitespace passed.
+- Validator regression suite: eight passing tests; shell syntax passed.
+- Maintained scripts/docs pass the whitespace gate excluding exact `*.patch` payloads
+  and historical archive copies. A blanket staged whitespace check reports the
+  diff-context markers and preserved upstream whitespace inside patch files;
+  those bytes must not be reformatted because replay and archive hashes pin them.
 - New publication candidates were scanned for private-key headers, GitHub/Telegram
   tokens, subscription URLs and literal password assignments. Matches were reviewed:
   vendored upstream configuration/test fixtures and existing URL-redaction tests.
