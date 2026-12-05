@@ -6,6 +6,8 @@ This directory registers the subsequent owner-approved packaging correction:
 1. `01-xray-packaging.patch` — require desktop Xray, validate its OS format and
    architecture, and select ARM/Intel defaults correctly. Explicit invalid input
    cannot silently fall back. Runtime/UI/engine code is unchanged.
+2. `02-private-build-workspaces.patch` — ignore private local inputs, archives and
+   generated release workspaces in every clone, not just this workstation.
 
 The patch includes behavioral packaging tests. Parent verification: 58 tests
 passed across `test/setup_xray_packaging_test.dart` and `test/setup_test.dart`;

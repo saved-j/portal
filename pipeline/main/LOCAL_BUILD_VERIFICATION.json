@@ -1,0 +1,172 @@
+{
+  "tested_commit": "6d0d496d",
+  "version": "0.7.84",
+  "patch": 286,
+  "platform": "Android + macOS ARM/Intel",
+  "artifacts": [
+    {
+      "aliases": [
+        "Portal.apk"
+      ],
+      "bytes": 78124399,
+      "name": "Portal-android-arm64-v8a.apk",
+      "sha256": "3443aafeb55a19c55b352c460eecf71ca8e82322ef26c3891cc85be4f2916f5e",
+      "verification": {
+        "abi": "arm64-v8a",
+        "abis": [
+          "arm64-v8a"
+        ],
+        "allow_dev_package": false,
+        "kind": "apk",
+        "libxray_sha256": {
+          "arm64-v8a": "a53ad8081c8929ca9fd8a26c75856ef6f782ccb3948693c30ad9948f436496a7"
+        },
+        "package": "io.portal.xfc",
+        "signing_cert_sha256": "1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb",
+        "status": "verified",
+        "version_code": 2026118286,
+        "version_name": "0.7.84"
+      }
+    },
+    {
+      "aliases": [
+        "Portal_legacy.apk"
+      ],
+      "bytes": 78888257,
+      "name": "Portal-android-armeabi-v7a.apk",
+      "sha256": "44ac1a6329b00220a5a7de777eb89ae84911f6ccbf34a5891e6eaa34e3be538f",
+      "verification": {
+        "abi": "armeabi-v7a",
+        "abis": [
+          "armeabi-v7a"
+        ],
+        "allow_dev_package": false,
+        "kind": "apk",
+        "libxray_sha256": {
+          "armeabi-v7a": "a8d9f7e57c35b730ba428bd0664431fa62e5f1d92ce7618f17350561e6e2065e"
+        },
+        "package": "io.portal.xfc",
+        "signing_cert_sha256": "1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb",
+        "status": "verified",
+        "version_code": 2026118286,
+        "version_name": "0.7.84"
+      }
+    },
+    {
+      "aliases": [
+        "Portal_x86-64.apk"
+      ],
+      "bytes": 81800842,
+      "name": "Portal-android-x86_64.apk",
+      "sha256": "6cf5046b0952e3d1e19df1dd34b63f873e3efba535a1fbf6e9cf813467caf4e5",
+      "verification": {
+        "abi": "x86_64",
+        "abis": [
+          "x86_64"
+        ],
+        "allow_dev_package": false,
+        "kind": "apk",
+        "libxray_sha256": {
+          "x86_64": "4077d634d95d51cfdce7dc79ab34f116559e4bf6c0ca08944444a90b61d26561"
+        },
+        "package": "io.portal.xfc",
+        "signing_cert_sha256": "1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb",
+        "status": "verified",
+        "version_code": 2026118286,
+        "version_name": "0.7.84"
+      }
+    },
+    {
+      "aliases": [
+        "Portal_universal.apk"
+      ],
+      "bytes": 190940008,
+      "name": "Portal-android-universal.apk",
+      "sha256": "6ef76e5167782cc26f0b6e8d0d7795610c91cc9116214d5bdb3a86241c412e66",
+      "verification": {
+        "abi": "universal",
+        "abis": [
+          "arm64-v8a",
+          "armeabi-v7a",
+          "x86_64"
+        ],
+        "allow_dev_package": false,
+        "kind": "apk",
+        "libxray_sha256": {
+          "arm64-v8a": "a53ad8081c8929ca9fd8a26c75856ef6f782ccb3948693c30ad9948f436496a7",
+          "armeabi-v7a": "a8d9f7e57c35b730ba428bd0664431fa62e5f1d92ce7618f17350561e6e2065e",
+          "x86_64": "4077d634d95d51cfdce7dc79ab34f116559e4bf6c0ca08944444a90b61d26561"
+        },
+        "package": "io.portal.xfc",
+        "signing_cert_sha256": "1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb",
+        "status": "verified",
+        "version_code": 2026118286,
+        "version_name": "0.7.84"
+      }
+    },
+    {
+      "aliases": [
+        "Portal_Mac_ARM.dmg"
+      ],
+      "bytes": 73750187,
+      "name": "Portal-macos-arm64.dmg",
+      "sha256": "c720bc2a47e05808f66f993a454ad4746239e638e742f1e733e97e8e0a7f1680",
+      "verification": {
+        "arch": "arm64",
+        "authorities": [],
+        "core_prebuilt": null,
+        "developer_id": null,
+        "kind": "macos-dmg",
+        "signature": "adhoc",
+        "signature_mode": "adhoc",
+        "status": "verified",
+        "team": "not set",
+        "version": "0.7.84",
+        "xray_sha256_at_build": "9ab75c8e9661b32b885e4df94158fee852b02ea7ec83c9872c1d08ec2d80ca00",
+        "xray_sha256_in_dmg": "578d0c43ace3f60703079189634904a9f024880b634653773bc95b6e0239fda9"
+      }
+    },
+    {
+      "aliases": [
+        "Portal_Mac_X86.dmg"
+      ],
+      "bytes": 79263445,
+      "name": "Portal-macos-amd64.dmg",
+      "sha256": "7c5699d9773dd7f599bd98c71f552fd33bb47363a4f0324aa68af65c9c6c970b",
+      "verification": {
+        "arch": "amd64",
+        "authorities": [],
+        "core_prebuilt": {
+          "archs": [
+            "x64"
+          ],
+          "path": "/Users/saved/.work/portal-maintenance/.local/builds/main-local-1/source-amd64/libclash/macos/FlClashCore",
+          "sha256": "d20e65624bf54d650499cf5c622e3c472b3b416775879cd7e38145e1b85dd38b"
+        },
+        "developer_id": null,
+        "kind": "macos-dmg",
+        "signature": "adhoc",
+        "signature_mode": "adhoc",
+        "status": "verified",
+        "team": "not set",
+        "version": "0.7.84",
+        "xray_sha256_at_build": "32f2393401da81a9af196c0a2a8ce94efb1b2fd756651eeee721c3afe561d17e",
+        "xray_sha256_in_dmg": "e73b0302400a3832d45cb055068d6308f9dbab54710f3d5318772ec463e845af"
+      }
+    }
+  ],
+  "toolchain": {
+    "flutter": "3.47.9",
+    "go": "go version go1.27.4 darwin/arm64",
+    "java": "openjdk version \"17.0.21.1\" 2026-11-17",
+    "ndk": "28.2.13676358"
+  },
+  "verification_command_exit": 0,
+  "device_installation": false,
+  "tunnel_started": false,
+  "notes": [
+    "Built by the checked-in unified release driver from clean cloned HEAD.",
+    "APK signers checked; final DMGs mounted and checked.",
+    "No claim of whole-package byte equality or device acceptance."
+  ]
+}

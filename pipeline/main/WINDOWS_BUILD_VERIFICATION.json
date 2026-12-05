@@ -1,0 +1,113 @@
+{
+  "product": "Portal",
+  "version": "0.7.84",
+  "patch": 286,
+  "platform": "windows",
+  "toolchain": {
+    "flutter": "3.47.9",
+    "go": "go version go1.27.0 windows/amd64",
+    "rust": "rustc 1.99.0 (b940084d7 2026-09-28)"
+  },
+  "artifacts": [
+    {
+      "aliases": [
+        "Portal_Win_x64.zip"
+      ],
+      "bytes": 80108276,
+      "name": "Portal-windows-amd64.zip",
+      "sha256": "9194e66742e54f907b5464f9a8a982613636c20cae1fa39a3c3e3184c71f5f85",
+      "verification": {
+        "entries": [
+          "FlClashCore.exe",
+          "FlClashXHelperService.exe",
+          "xray.exe"
+        ],
+        "hashes": {
+          "FlClashCore.exe": "a376cd740e19f72f90981f50de5e11b4c88fb90c24b845a19ba1a1e265b6d571",
+          "FlClashXHelperService.exe": "2bcd13939f104715f7c7b49ab75f80e642182a7fc3a5f6a973322a7047003928",
+          "xray.exe": "7d453decf5066e8d959c949c39b29e513c65013010df4613f81c274242d0be92"
+        },
+        "kind": "windows-zip",
+        "status": "verified"
+      }
+    },
+    {
+      "aliases": [
+        "Portal_Win_x64.exe"
+      ],
+      "bytes": 55640736,
+      "name": "Portal-windows-amd64-setup.exe",
+      "sha256": "5625d2393707e99439daa70c32224ad747066548b1f5a759f739a387626d3fe0",
+      "verification": {
+        "bootstrap_machine": "i386",
+        "kind": "windows-installer",
+        "machine": "0x14c",
+        "note": "hashed and PE-checked; never executed",
+        "sha256": "5625d2393707e99439daa70c32224ad747066548b1f5a759f739a387626d3fe0",
+        "status": "verified"
+      }
+    }
+  ],
+  "windows": {
+    "bundle": {
+      "core_sha256": "a376cd740e19f72f90981f50de5e11b4c88fb90c24b845a19ba1a1e265b6d571",
+      "helper_sha256": "2bcd13939f104715f7c7b49ab75f80e642182a7fc3a5f6a973322a7047003928",
+      "kind": "windows-bundle",
+      "manifest_core_sha256": "a376cd740e19f72f90981f50de5e11b4c88fb90c24b845a19ba1a1e265b6d571",
+      "status": "verified",
+      "xray_sha256": "7d453decf5066e8d959c949c39b29e513c65013010df4613f81c274242d0be92"
+    },
+    "external_xray": {
+      "bytes": 31788544,
+      "goarch": "amd64",
+      "goos": "windows",
+      "patch_sha256": "ec1f17bc47372e8261d8a23d80fcb7999a6869a335a64009030de84197a75d61",
+      "path": "C:\\Users\\saved\\portal-main-inputs-20261205\\xray.exe",
+      "receipt": "C:\\Users\\saved\\portal-main-inputs-20261205\\receipt.json",
+      "receipt_sha256": "1d69d1337f661579f35e23f09c1838d6c9016a6b99ac6a7746734eb1730dfae6",
+      "sha256": "7d453decf5066e8d959c949c39b29e513c65013010df4613f81c274242d0be92",
+      "upstream_commit": "676eaf66f8f05d4d558ee7a74b4736623d3feeb9"
+    },
+    "native_zip_hashes": {
+      "FlClashCore.exe": "a376cd740e19f72f90981f50de5e11b4c88fb90c24b845a19ba1a1e265b6d571",
+      "FlClashXHelperService.exe": "2bcd13939f104715f7c7b49ab75f80e642182a7fc3a5f6a973322a7047003928",
+      "xray.exe": "7d453decf5066e8d959c949c39b29e513c65013010df4613f81c274242d0be92"
+    },
+    "xray_sha256": "7d453decf5066e8d959c949c39b29e513c65013010df4613f81c274242d0be92"
+  },
+  "tested_source_commit": "6d0d496d101d2272585cd4131369183fee92dace",
+  "overlay": {
+    "applied_patch": "C:\\p\\w1\\source-windows.overlay.patch",
+    "bytes": 3716,
+    "files": [
+      {
+        "bytes": 13780,
+        "path": "core/config.go",
+        "sha256": "abdaba1d5876cc6e7da1039a071fe06838926301016bb8ac51aae4d64da0c91b"
+      },
+      {
+        "bytes": 3110,
+        "path": "core/third_party/prizrak-core/component/dialer/bind_windows.go",
+        "sha256": "9dcd7e038efe8a5df24823917772eddb8ff5632607bcdf5ef42e5f2fef648407"
+      },
+      {
+        "bytes": 11439,
+        "path": "core/third_party/prizrak-core/component/dialer/dialer.go",
+        "sha256": "07c66d44ebe4ec82dd1fb37f02736d580d6226b55e5ef3d4cafa32f154b050ad"
+      }
+    ],
+    "normalized_line_endings": true,
+    "path": "C:\\Users\\saved\\portal-main-driver-20261205\\pipeline\\0.7.84\\overlays\\windows-stage.patch",
+    "scope": "isolated source copy only; the product checkout is unchanged",
+    "sha256": "a7c2a82fcf1156f968d07eae72f3caf10ecd04eea03c2787137c3b25999240d8",
+    "worktree_bytes": 3801
+  },
+  "driver_corrections": [
+    "Force raw LF source archive independent of core.autocrlf.",
+    "Normalize CRLF patch only when LF digest matches the pinned registry.",
+    "Use short workspace C:\\p with run-id w1 to avoid MSBuild MAX_PATH."
+  ],
+  "build_exit": 0,
+  "parent_verify_exit": 0,
+  "installation_run": false
+}

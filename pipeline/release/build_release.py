@@ -153,7 +153,8 @@ def _git(repo, *args, cwd=None):
 def _extract_archive(repo, dest, archive):
     with archive.open('wb') as out:
         proc = subprocess.run(
-            ['git', '-C', str(repo), 'archive', '--format=tar', 'HEAD'],
+            ['git', '-c', 'core.autocrlf=false', '-C', str(repo),
+             'archive', '--format=tar', 'HEAD'],
             stdout=out, stderr=subprocess.PIPE, text=False)
     if proc.returncode != 0:
         raise DriverError('git archive HEAD failed: ' + proc.stderr.decode('utf-8', 'replace'))
@@ -209,19 +210,32 @@ def prepare_source(repo, dest, overlay=None, overlay_sha256=None):
         overlay = Path(overlay).resolve()
         if not overlay.is_file():
             raise DriverError(f'overlay patch is missing: {overlay}')
-        digest = sha256_file(overlay)
+        raw = overlay.read_bytes()
+        digest = sha256_bytes(raw)
+        apply_patch = overlay
+        normalized = False
+        if overlay_sha256 and digest != overlay_sha256 and b'\r\n' in raw:
+            # A Windows checkout with core.autocrlf=true rewrites the patch's
+            # line endings, but REGISTRY.json pins the digest of the LF blob.
+            # Apply the normalized bytes instead of failing the overlay guard.
+            lf = raw.replace(b'\r\n', b'\n')
+            if sha256_bytes(lf) == overlay_sha256:
+                digest = overlay_sha256
+                apply_patch = dest.parent / (dest.name + '.overlay.patch')
+                apply_patch.write_bytes(lf)
+                normalized = True
         if overlay_sha256 and digest != overlay_sha256:
             raise DriverError(
                 f'overlay digest mismatch: expected {overlay_sha256}, got {digest}')
         check = subprocess.run(
-            ['git', '-c', 'core.autocrlf=false', 'apply', '--check', str(overlay)],
+            ['git', '-c', 'core.autocrlf=false', 'apply', '--check', str(apply_patch)],
             cwd=dest, text=True, capture_output=True,
             env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(dest.parent)))
         if check.returncode != 0:
             raise DriverError('overlay does not apply to the clean source: ' +
                               check.stderr.strip())
         applied = subprocess.run(
-            ['git', '-c', 'core.autocrlf=false', 'apply', str(overlay)],
+            ['git', '-c', 'core.autocrlf=false', 'apply', str(apply_patch)],
             cwd=dest, text=True, capture_output=True,
             env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(dest.parent)))
         if applied.returncode != 0 or 'Skipped patch' in applied.stderr:
@@ -236,8 +250,11 @@ def prepare_source(repo, dest, overlay=None, overlay_sha256=None):
                           'sha256': sha256_file(target)})
         info['overlay'] = {
             'path': str(overlay),
+            'applied_patch': str(apply_patch),
             'sha256': digest,
-            'bytes': overlay.stat().st_size,
+            'bytes': apply_patch.stat().st_size,
+            'worktree_bytes': overlay.stat().st_size,
+            'normalized_line_endings': normalized,
             'files': files,
             'scope': 'isolated source copy only; the product checkout is unchanged',
         }
@@ -1027,9 +1044,15 @@ def check_toolchain(args, executor, platform_name):
 
 def create_run(args, platform_name):
     work = Path(args.work).resolve()
-    work.mkdir(parents=True, exist_ok=True)
     run_id = args.run_id or f'{platform_name}-{time.strftime("%Y%m%d-%H%M%S")}-{os.getpid()}'
     run = work / run_id
+    # MSBuild still emits MAX_PATH-limited plugin .tlog files even on systems
+    # configured for long paths. Refuse a risky root before spending build time.
+    if (platform_name == 'windows' or
+            (platform_name == 'all' and host_platform.system() == 'Windows')):
+        if len(str(run / 'source-windows')) > 40:
+            raise DriverError(r'Windows needs a short workspace: use --work C:\p --run-id w1')
+    work.mkdir(parents=True, exist_ok=True)
     if run.exists():
         raise DriverError(f'run directory already exists: {run} (choose --run-id)')
     run.mkdir(parents=True)

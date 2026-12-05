@@ -1,0 +1,12 @@
+diff --git a/.gitignore b/.gitignore
+index df035c0bac56f59d03c4795fd3ec686084feaf29..c4ebd6f614e50a90089ea02f6eef5d9f7e23e48b 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -81,3 +81,7 @@ devtools_options.yaml
+ 
+ # Desktop cores are build inputs, produced by tool/ and never committed.
+ tool/cores/
++
++# Private inputs, reproducible build workspaces and reversible local archives.
++/.local/
++/.release-work/

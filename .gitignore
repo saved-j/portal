@@ -81,3 +81,7 @@ devtools_options.yaml
 
 # Desktop cores are build inputs, produced by tool/ and never committed.
 tool/cores/
+
+# Private inputs, reproducible build workspaces and reversible local archives.
+/.local/
+/.release-work/

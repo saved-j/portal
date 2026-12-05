@@ -28,6 +28,10 @@ source identity, platform caveats and the distinction between publication and te
 
 ## Maintainer entry points
 
+- **[Build release packages from main](docs/REPRODUCIBLE_BUILD.md)** — the supported entry point is `python3 pipeline/release/build_release.py`.
+- [Verified main build status](docs/MAIN_BUILD_STATUS.md) — actual package checks and limits.
+- [Main build corrections and cumulative replay](pipeline/main/README.md)
+
 - [Architecture and module ownership](docs/ARCHITECTURE.md)
 - [Build prerequisites and platform commands](docs/BUILDING.md)
 - [Executed rebuild and released-payload comparison](docs/REBUILD_VERIFICATION.md)
@@ -55,7 +59,9 @@ The active series is `pipeline/0.7.84/`, pinned to pristine FlClashX commit
 Verification checks patch digests, complete disjoint path coverage, exact product
 blob IDs and file modes, and reverse replay back to pristine upstream. It does not
 build installers or claim that every later-uploaded platform binary came from the
-tag without additional build inputs. Existing developer worktrees remain untouched.
+tag without additional build inputs. For the current main product, run
+`./apply.sh main verify`; for actual packages, use the unified release driver
+linked above. Retired developer trees are preserved in the private local archive.
 
 ## License and upstream projects
 

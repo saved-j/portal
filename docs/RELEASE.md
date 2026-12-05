@@ -53,12 +53,15 @@ later from a staged working tree with local changes according to prior build rep
 Do not assert that the tag contains those overlays, or promote every dirty local
 file as shipped, without reconciling their exact build receipts and native inputs.
 
-The two developer trees are preserved without resets or staging:
+The initial audit preserved the following developer trees without resets or staging
+(they were subsequently moved intact into the private local archive):
 
 - `/Users/saved/.work/portal`
 - `/Users/saved/portal-r4-stage-20261130T0744/portal`
 
-The maintenance branch is in `/Users/saved/.work/portal-maintenance`.
+The maintenance work was performed in `/Users/saved/.work/portal-maintenance`;
+that path is historical, not a second source baseline. The consolidated main
+checkout is the development source.
 Local-only historical series are copied into the archive and checksum-verified;
 they are not part of the published-source replay. Later platform source overlays
 remain a separately tracked provenance question, not a reason to replace packages.

@@ -138,15 +138,24 @@ Windows (on Windows):
 ```powershell
 python pipeline\release\build_release.py windows `
   --repo C:\src\portal `
+  --work C:\p --run-id w1 `
   --output C:\out\windows `
   --xray-source C:\src\xray-core `
   --desktop-xray-bin C:\src\xray-cross\xray.exe `
   --desktop-xray-receipt C:\src\xray-cross\receipt.json `
   --go C:\dev\go\bin\go.exe `
-  --dart C:\dev\flutter\bin\dart.exe `
+  --dart C:\dev\flutter\bin\cache\dart-sdk\bin\dart.exe `
   --flutter C:\dev\flutter\bin\flutter.bat `
   --pub-cache C:\Users\me\AppData\Local\Pub\Cache
 ```
+
+Windows requires a short workspace and short run ID: MSBuild plugin `.tlog`
+paths can exceed MAX_PATH even when long paths are enabled in the OS. The driver
+rejects source roots longer than 40 characters before compiling; choose a fresh
+run ID such as `w1` below `C:\p`. Run from the Visual Studio Developer Command
+Prompt, or call `VsDevCmd.bat -arch=amd64 -host_arch=amd64` first. Set
+`RUSTUP_TOOLCHAIN=1.99.0-x86_64-pc-windows-msvc` when that installed toolchain is
+used, avoiding unintended cross-target installation from a toolchain file.
 
 The Windows host is allowed to use Go 1.27.0 for the app core and helper. The
 desktop Xray CLI is built with the exact 1.27.4 recipe elsewhere (for example on

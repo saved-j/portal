@@ -213,6 +213,17 @@ class SourceChecks(unittest.TestCase):
                 ['git', '-C', str(tr.repo), 'status', '--porcelain'], text=True)
             self.assertNotIn('core/config.go', status)
 
+    def test_archive_ignores_autocrlf_true(self):
+        """A Windows clone with core.autocrlf=true must still archive LF blobs."""
+        with tempfile.TemporaryDirectory() as t:
+            tmp = Path(t)
+            tr = TempRepo(tmp)
+            tr.git('config', 'core.autocrlf', 'true')
+            build_release.prepare_source(tr.repo, tmp / 'src')
+            data = (tmp / 'src' / 'core' / 'config.go').read_bytes()
+            self.assertNotIn(b'\r\n', data)
+            self.assertEqual(data, b'package core\n\nconst Mode = "base"\n')
+
     def test_prepare_source_refuses_existing_dest(self):
         with tempfile.TemporaryDirectory() as t:
             tr = TempRepo(Path(t))
@@ -231,6 +242,22 @@ class SourceChecks(unittest.TestCase):
             with self.assertRaisesRegex(build_release.DriverError, 'digest'):
                 build_release.prepare_source(tr.repo, tmp / 'src', overlay=patch,
                                              overlay_sha256='0' * 64)
+    def test_crlf_overlay_is_normalized_to_the_pinned_digest(self):
+        """A Windows core.autocrlf checkout must not fail the overlay guard."""
+        with tempfile.TemporaryDirectory() as t:
+            tmp = Path(t)
+            tr = TempRepo(tmp)
+            patch = tr.overlay('core/config.go', 'package core\n\nconst Mode = "base"\n',
+                               'package core\n\nconst Mode = "windows"\n')
+            lf = patch.read_bytes()
+            pinned = hashlib.sha256(lf).hexdigest()
+            patch.write_bytes(lf.replace(b'\n', b'\r\n'))
+            info = build_release.prepare_source(
+                tr.repo, tmp / 'src', overlay=patch, overlay_sha256=pinned)
+            self.assertTrue(info['overlay']['normalized_line_endings'])
+            self.assertEqual(info['overlay']['sha256'], pinned)
+            self.assertEqual(info['overlay']['bytes'], len(lf))
+            self.assertIn('windows', (tmp / 'src' / 'core' / 'config.go').read_text())
 
 
 class ApkChecks(unittest.TestCase):
@@ -442,6 +469,12 @@ class BinaryAndSigningChecks(unittest.TestCase):
 
 
 class RecipeChecks(unittest.TestCase):
+    def test_windows_long_workspace_fails_before_build(self):
+        from types import SimpleNamespace
+        args = SimpleNamespace(work=Path(tempfile.mkdtemp(prefix='portal-path-gate-')) / ('long-workspace-' * 8), run_id='w1')
+        with self.assertRaisesRegex(build_release.DriverError, 'short'):
+            build_release.create_run(args, 'windows')
+
     def test_android_setup_two_passes_and_all_abis(self):
         plans = build_release.android_setup_invocations(Path('/repo/src'), Path('/dart'))
         self.assertEqual(len(plans), 2)
