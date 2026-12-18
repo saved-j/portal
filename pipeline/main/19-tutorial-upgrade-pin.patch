@@ -1,0 +1,139 @@
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index 8765372e06982d1d5236a4d1d836bc2a74a50ef4..4dc41f117f608413f9b5c822cc1344b251b47bb8 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -264,11 +264,21 @@ class TutorialInteractionGate {
+ /// It is drawn over the dashboard rather than inside it, so the layout underneath is the real
+ /// one — a hole that does not match the button would be worse than no tour.
+ class PortalTutorial extends ConsumerStatefulWidget {
+-  const PortalTutorial({super.key, required this.onDone, this.fromStep = 0});
++  const PortalTutorial({
++    super.key,
++    required this.onDone,
++    this.fromStep = 0,
++    this.upgradeOnly = false,
++  });
+ 
+   final VoidCallback onDone;
+   final int fromStep;
+ 
++  /// The owner already completed an older tour: only the last page (the one
++  /// added since) is shown, and it stays the last page even when the engine
++  /// availability settles after the overlay opened.
++  final bool upgradeOnly;
++
+   @override
+   ConsumerState<PortalTutorial> createState() => _PortalTutorialState();
+ }
+@@ -368,7 +378,11 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+     // quick-settings step is Android-only, so a desktop `fromStep: 8` has no index 7. Clamp
+     // against the filtered list, not the full `tutorialSteps` length, so the page never
+     // indexes past the end of the pages that exist.
+-    _index = _steps.isEmpty ? 0 : widget.fromStep.clamp(0, _steps.length - 1);
++    _index = _steps.isEmpty
++        ? 0
++        : widget.upgradeOnly
++        ? _steps.length - 1
++        : widget.fromStep.clamp(0, _steps.length - 1);
+     // A screen left open by a previous run must not count against this one: start from the
+     // current balance, not from zero, so a stale counter cannot fast-forward an opensScreen page.
+     _screens = (tutorialScreenOpened.value - tutorialScreenClosed.value).clamp(0, 9);
+@@ -885,6 +899,11 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+     if (_screens > 0) return const SizedBox.shrink();
+     // No runnable engine means no page to teach; render nothing rather than index past the list.
+     if (_steps.isEmpty) return const SizedBox.shrink();
++    // The list can settle a frame after the overlay opened (engine availability
++    // arrives late): an upgraded owner stays on the last page, the one added since.
++    if (widget.upgradeOnly) {
++      _index = _steps.length - 1;
++    }
+     if (_served && _steps[_index].opensScreen) return const SizedBox.shrink();
+     final step = _steps[_index];
+     // PortalModeSwitch hides the bolt along with the mode switch when there is
+@@ -1457,6 +1476,13 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async
+   if (system.isTV) return;
+   tourIsShowing = true;
+   tourSimulatesSimple.value = true;
++  // An owner who already finished an older tour gets only the last page (the
++  // one added since); the list can still be short until engine availability
++  // settles, so the overlay keeps them on that page itself.
++  final settings = ProviderScope.containerOf(context, listen: false)
++      .read(appSettingProvider);
++  final upgradeOnly =
++      settings.tutorialSeen && settings.tutorialVersion < tutorialVersion;
+   // A press made before the tour opened (the owner switched to the simple portal, or any
+   // control fired an event) left `last` holding it. `ValueNotifier` only notifies on change,
+   // so the tour's own switch press would then be a silent no-op. Forget it so that press is heard.
+@@ -1465,7 +1491,7 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async
+   // simple mode before the tour opens — whatever launched the tour (the first run or the
+   // settings item). Forced here, in the one shared entry point, and the `tourSimulatesSimple`
+   // flag keeps a `noglobal` panel from pushing the rule mode back over it mid-tour.
+-  if (fromStep == 0) {
++  if (fromStep == 0 && !upgradeOnly) {
+     final container = ProviderScope.containerOf(context, listen: false);
+     container
+         .read(patchClashConfigProvider.notifier)
+@@ -1482,6 +1508,7 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async
+     maintainState: true,
+     builder: (_) => PortalTutorial(
+       fromStep: fromStep,
++      upgradeOnly: upgradeOnly,
+       onDone: () {
+         if (_tourEntry != null && _tourEntry!.mounted) _tourEntry!.remove();
+         if (identical(_tourEntry, entry)) _tourEntry = null;
+diff --git a/test/views/tutorial_exceptions_test.dart b/test/views/tutorial_exceptions_test.dart
+index 4d261c8b35cfd4b174d1b909438da75e5eb234c6..0b076ee9249e9f4fd2811cea4affa5e8449b117c 100644
+--- a/test/views/tutorial_exceptions_test.dart
++++ b/test/views/tutorial_exceptions_test.dart
+@@ -33,6 +33,7 @@ Future<void> _pumpTour(
+   ProviderContainer container, {
+   required int fromStep,
+   required VoidCallback onDone,
++  bool upgradeOnly = false,
+ }) async {
+   globalState.container = container;
+   await tester.pumpWidget(
+@@ -43,7 +44,11 @@ Future<void> _pumpTour(
+         child: Stack(
+           children: [
+             const Scaffold(body: SizedBox.expand()),
+-            PortalTutorial(fromStep: fromStep, onDone: onDone),
++            PortalTutorial(
++              fromStep: fromStep,
++              upgradeOnly: upgradeOnly,
++              onDone: onDone,
++            ),
+           ],
+         ),
+       ),
+@@ -168,6 +173,30 @@ void main() {
+     expect(done, 0);
+   });
+ 
++  testWidgets(
++    'an upgraded owner stays on the exceptions page whatever index the caller passed',
++    (tester) async {
++      system.setAndroidForTesting(true);
++      final container = _container();
++      addTearDown(container.dispose);
++      // The hero can compute its index while the engine list is still short (1);
++      // the overlay must resolve the upgraded owner onto the last page itself.
++      await _pumpTour(
++        tester,
++        container,
++        fromStep: 1,
++        upgradeOnly: true,
++        onDone: () {},
++      );
++
++      expect(find.text('Adding exceptions'), findsOneWidget);
++      expect(find.text('Portal network'), findsNothing);
++      expect(find.text('9 of 9'), findsOneWidget);
++
++      await _teardownTour(tester, container);
++    },
++  );
++
+   testWidgets('a new owner walks the full tour that includes the exceptions page', (
+     tester,
+   ) async {
