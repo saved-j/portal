@@ -287,18 +287,7 @@
       "requirement": "Apply the desktop blacklist/whitelist in Simple mode by routing through the existing Prizrak listener and TUN to the selected Xray inlet; reapply rules on edits, refreshes and node changes."
     },
     {
-      "file": "17-driver-helper-name.patch",
-      "title": "Release driver expects the Portal Helper name",
-      "id": "driver-helper-name",
-      "sha256": "5f365b3acd891643877306a20e3d48e929178b845ed49af2a152fe6700f383ef",
-      "bytes": 1227,
-      "paths": [
-        "pipeline/release/build_release.py"
-      ],
-      "requirement": "Windows bundle verification and native hash map use PortalHelperService.exe, the Helper name the 0.7.85 payload ships."
-    },
-    {
-      "file": "18-linux-access-presets.patch",
+      "file": "17-linux-access-presets.patch",
       "title": "Linux access-control presets",
       "id": "linux-access-presets",
       "sha256": "672ed6783508cf0d4ae2706a1168487076b481f386da20b807c92a6c2628f8e8",
