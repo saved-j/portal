@@ -103,7 +103,7 @@ Artifact names are `Portal-<platform>-<arch><ext>` (`setup.dart:416-417`). Andro
 |---|---|---|---|
 | `FlClashCore` (desktop) | `setup` hook `GoBuilder`, `CGO_ENABLED=0`, into `libclash/<os>/` | macOS/Linux/Windows engine | macOS Xcode phase fails; the hook errors on other hosts |
 | `libclash.so` (Android) | `:core` Gradle module via `gomobile` | engine on Android | Gradle fails: "needs Go on PATH" |
-| `FlClashXHelperService[.exe]` | setup hook `RustBuilder` (Windows/Linux only), embeds core SHA-256 | privileged TUN + process launch | packaging refuses: "has no … for the service the installer registers" |
+| `PortalHelperService[.exe]` | setup hook `RustBuilder` (Windows/Linux only), embeds core SHA-256 | privileged TUN + process launch | packaging refuses: "has no … for the service the installer registers" |
 | `libxray.so` | absent from the original tag build recipe; maintenance adds `pipeline/0.7.84/native/xray-android/build.py` | simple portal on Android | missing library prevents Xray mode; verify each packaged ABI |
 | desktop `xray` binary | recovered `pipeline/0.7.84/native/xray-cli/build.py`; stage through `PORTAL_XRAY_BIN`, else `tool/cores/xray-<name>` | simple portal on desktop | missing core prevents this mode; published Intel DMG has this gap |
 | Android keystore + 3 passwords | never committed | signed release APK | Gradle signs with debug key and appends `.dev` |

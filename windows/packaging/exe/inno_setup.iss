@@ -31,6 +31,7 @@ const
   SHCNE_ASSOCCHANGED = $08000000;
   SHCNF_IDLIST = $0000;
   HelperService = '{{HELPER_SERVICE}}';
+  PreviousHelperService = '{{PREVIOUS_HELPER_SERVICE}}';
   AdoptLegacy = {{ADOPT_LEGACY}};
   LegacyUninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\728B3532-C74B-4870-9068-BE70FE12A3E6_is1';
   LegacyHelperService = 'FlClashHelperService';
@@ -76,6 +77,30 @@ begin
   Dir := AddBackslash(ExpandConstant('{app}'));
   StringChangeEx(Dir, '''', '''''', True);
   RunHidden('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-Process -Name FlClashCore -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith(''' + Dir + ''', [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"');
+end;
+
+// The Helper of the previous release was registered under its former FlClashX
+// name. It is retired only when it starts from this installation, so a separate
+// FlClashX install keeps its own Helper. The old exe stays on disk: it is no
+// longer registered and nothing launches it.
+procedure RetirePreviousHelper;
+var
+  ImagePath: String;
+  Dir: String;
+begin
+  if CompareText(PreviousHelperService, HelperService) = 0 then
+    Exit;
+  if not RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + PreviousHelperService, 'ImagePath', ImagePath) then
+    Exit;
+  Dir := AddBackslash(ExpandConstant('{app}'));
+  if Pos(Lowercase(Dir), Lowercase(ImagePath)) = 0 then
+    Exit;
+  RunHidden('sc.exe', 'config "' + PreviousHelperService + '" start= disabled');
+  RunHidden('net.exe', 'stop "' + PreviousHelperService + '"');
+  RunHidden('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' +
+    'Get-Process -Name ''' + PreviousHelperService + ''' -ErrorAction SilentlyContinue | ' +
+    'Where-Object { $_.Path -and $_.Path.StartsWith(''' + Dir + ''', [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"');
+  RunHidden('sc.exe', 'delete "' + PreviousHelperService + '"');
 end;
 
 // The client goes first so it cannot bring the Helper back, and the Helper is
@@ -437,6 +462,7 @@ begin
   if Result <> '' then
     Exit;
   ShutDownApp;
+  RetirePreviousHelper;
   if RegKeyExists(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + HelperService) and
      not HelperHeld then
   begin
@@ -533,6 +559,7 @@ begin
       ShutDownApp;
       ClearStaleProxy;
       RunHidden('sc.exe', 'delete "' + HelperService + '"');
+      RunHidden('sc.exe', 'delete "' + PreviousHelperService + '"');
     end;
     usPostUninstall:
     begin

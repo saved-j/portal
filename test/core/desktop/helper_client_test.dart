@@ -22,7 +22,7 @@ void main() {
 
     expect(peer, contains('r"${helperPortKeyFor('{}')}"'));
     expect(peer, contains('const PORT_VALUE: &str = "$helperPortValue";'));
-    expect(helperPortKey, helperPortKeyFor('FlClashXHelperService'));
+    expect(helperPortKey, helperPortKeyFor('PortalHelperService'));
   });
 
   test('only the stable app falls back to the fixed Helper port', () {
@@ -464,7 +464,7 @@ void main() {
     final adapter = _ResponseAdapter((options) {
       expect(options.queryParameters, {'coreSha256': _coreSha256});
       return ResponseBody.fromString(
-        r'C:\Program Files\FlClash\FlClashXHelperService.exe',
+        r'C:\Program Files\Portal\PortalHelperService.exe',
         200,
         headers: {
           helperProtocolVersionHeader: [helperProtocolVersion],
@@ -475,7 +475,7 @@ void main() {
     final client = _client(
       adapter,
       expectedHelperPath: () =>
-          r'C:\Program Files\FlClash\FlClashXHelperService.exe',
+          r'C:\Program Files\Portal\PortalHelperService.exe',
     );
 
     expect(await client.readiness(), HelperReadiness.ready);
