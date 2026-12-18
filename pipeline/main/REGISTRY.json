@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "698b974e15efea484dad6aa07a719281d7328e81",
+  "product_tree": "ef99bb3cedfae69be4a9465287a55e53b01ee920",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -320,6 +320,29 @@
         "lib/views/dashboard/hero.dart"
       ],
       "requirement": "A desktop keeps the first-run tour manual but a returning owner still gets the single new exceptions page on launch."
+    },
+    {
+      "file": "21-smart-selection-and-tutorial-page.patch",
+      "title": "Smart selection by region, flat action menu, tutorial exceptions page",
+      "id": "smart-selection-and-tutorial-page",
+      "sha256": "20008de9bb8364020800cd6b3704d8fb907271cfd927c56ba0b87e099640fe4f",
+      "bytes": 37726,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/common/access_presets.dart",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/views/access.dart",
+        "lib/views/dashboard/hero.dart",
+        "lib/views/tutorial/portal_tutorial.dart",
+        "test/views/access_test.dart",
+        "test/views/tutorial_exceptions_test.dart"
+      ],
+      "requirement": "Smart selection is a four-region checklist in the root action menu; the final tutorial page explains Deny/Allow, points at the Access control button and offers the Russian and Chinese regions."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
