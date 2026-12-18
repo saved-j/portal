@@ -5,7 +5,8 @@ param(
   [Parameter(Mandatory=$true)][string]$LegacyKey,
   [Parameter(Mandatory=$true)][string]$ServiceName,
   [Parameter(Mandatory=$true)][string]$LegacyServiceName,
-  [Parameter(Mandatory=$true)][string]$RestoreScript
+  [Parameter(Mandatory=$true)][string]$RestoreScript,
+  [Parameter(Mandatory=$false)][string]$PreviousServiceName = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -83,6 +84,13 @@ try {
       (Get-Item -LiteralPath $uninstallExport -Force).Length -eq 0) { throw 'Uninstall registry export failed' }
 
   if ($uninstallPath -ne ('HKLM\' + $UninstallKey)) { $ServiceName = $LegacyServiceName }
+  # A release that predates the Helper rename (0.7.84) registered the previous
+  # Helper name: snapshot that service when the current name is not there.
+  if (-not (Test-Path -LiteralPath ('HKLM:\SYSTEM\CurrentControlSet\Services\' + $ServiceName)) -and
+      -not [string]::IsNullOrWhiteSpace($PreviousServiceName) -and
+      (Test-Path -LiteralPath ('HKLM:\SYSTEM\CurrentControlSet\Services\' + $PreviousServiceName))) {
+    $ServiceName = $PreviousServiceName
+  }
   $servicePath = 'HKLM\SYSTEM\CurrentControlSet\Services\' + $ServiceName
   Invoke-Quiet { & $regExe query $servicePath }
   if ($LASTEXITCODE -eq 0) {
