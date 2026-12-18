@@ -3,7 +3,6 @@ import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
     show portalAvailabilityProvider;
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
@@ -76,6 +75,10 @@ void main() {
     await tester.pump();
     expect(ok, findsOneWidget);
     await tester.tap(ok);
+    await tester.pump();
+    // The exceptions page follows the ping lesson; declining finishes the tour.
+    expect(find.widgetWithText(TextButton, 'Later'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Later'));
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(completed, 1);

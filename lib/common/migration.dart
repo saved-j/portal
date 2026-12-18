@@ -138,7 +138,7 @@ class Migration {
   /// The out-of-the-box access control: enabled with the platform's silent
   /// Chinese-services preset — but only when nothing of it was ever touched,
   /// so a user who already picked apps or switched it off keeps their own
-  /// list. The Russian preset is not seeded: the access page offers it once.
+  /// list. The Russian preset is not seeded: the tutorial offers it once.
   Config _seedAccessControl(Config config) {
     final props = config.vpnProps.accessControlProps;
     if (!accessControlUntouched(props)) return config;

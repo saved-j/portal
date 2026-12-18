@@ -1184,6 +1184,7 @@
   "tutorialChipOff": "The filter is off. Tap the tile to switch it back on.",
   "site": "Website",
   "tutorialTitle9": "Tile in the shade",
+  "tutorialTitle10": "Adding exceptions",
   "accessControlAllow": "Allow",
   "accessControlDeny": "Deny",
   "startVpnNetwork": "VPN is starting with split tunnels",

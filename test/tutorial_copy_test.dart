@@ -98,8 +98,8 @@ void main() {
     expect(gate.stage7Ok, isFalse);
   });
 
-  test('the last page teaches the Quick-Settings shade, not a repeat of the hold', () async {
-    final shade = tutorialSteps.last;
+  test('the shade page teaches the Quick-Settings shade, not a repeat of the hold', () async {
+    final shade = tutorialSteps.firstWhere((s) => s.number == 8);
     expect(shade.number, 8);
     expect(shade.androidOnly, isTrue);
     final en = await AppLocalizations.load(const Locale('en'));
@@ -128,7 +128,7 @@ void main() {
       const Locale('ko'): (bolt: '번개', hold: '길게', shade: '알림창'),
       const Locale('zh', 'CN'): (bolt: '闪电', hold: '长按', shade: '通知栏'),
     };
-    final shadeStep = tutorialSteps.last;
+    final shadeStep = tutorialSteps.firstWhere((s) => s.number == 8);
     expect(shadeStep.number, 8);
     for (final entry in markers.entries) {
       final l = await AppLocalizations.load(entry.key);
@@ -174,7 +174,7 @@ void main() {
   });
 
   test('stage 6 reads the phone copy on mobile and the desktop copy on desktop', () async {
-    expect(tutorialVersion, 62);
+    expect(tutorialVersion, 63);
     final step = tutorialSteps.firstWhere((s) => s.number == 6);
     expect(step.number, 6);
 

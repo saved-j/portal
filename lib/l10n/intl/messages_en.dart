@@ -2241,6 +2241,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutorial"),
     "tutorialStepOf": m107,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Portal network"),
+    "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
+      "Adding exceptions",
+    ),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("The filter list"),
     "tutorialTitle3": MessageLookupByLibrary.simpleMessage(
       "Tap to enable a filter",

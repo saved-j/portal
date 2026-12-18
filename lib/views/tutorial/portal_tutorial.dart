@@ -99,9 +99,10 @@ class TutorialStep {
     5 => l.tutorialTitle5,
     6 => l.tutorialTitle6,
     7 => l.tutorialTitle7,
-    // The last page teaches the Quick-Settings shade, not another ping lesson:
+    // The shade page teaches the Quick-Settings shade, not another ping lesson:
     // its words are the «tile in the shade» pair, kept under number 9.
     8 => l.tutorialTitle9,
+    tutorialExceptionsStep => l.tutorialTitle10,
     _ => l.tutorialTitle8,
   };
 
@@ -114,6 +115,7 @@ class TutorialStep {
     6 => tutorialStage6IsMobile() ? l.tutorialBody6 : l.tutorialBody6Desktop,
     7 => l.tutorialBody7,
     8 => l.tutorialBody9,
+    tutorialExceptionsStep => l.accessPresetOfferMessage,
     _ => l.tutorialBody8,
   };
 }
@@ -125,7 +127,12 @@ class TutorialStep {
 /// from the list, so the numbering stays honest.
 /// The version of the tour below. Bump it with the steps: `AppSettingProps.tutorialVersion`
 /// is compared against it when the app starts.
-const tutorialVersion = 62;
+const tutorialVersion = 63;
+
+/// The page that offers the Russian-services exceptions preset. It is last on
+/// purpose: an owner who already walked an older tour is started on the last
+/// page, so the one page added since plays alone and then stamps the version.
+const tutorialExceptionsStep = 10;
 
 /// Which stage-6 body a platform reads. Stage 6 is the only step whose words differ
 /// between a phone and a desktop: the phone's extra paragraph explains the nearby-devices
@@ -192,7 +199,42 @@ const tutorialSteps = <TutorialStep>[
     androidOnly: true,
     needsMode: false,
   ),
+  // Some apps refuse to work through a tunnel; the owner can add the Russian
+  // services preset to the exclusion list here. It needs no engine.
+  TutorialStep(
+    target: null,
+    number: tutorialExceptionsStep,
+    needsMode: false,
+  ),
 ];
+
+/// The tour pages a platform/subscription can actually teach, in walk order.
+List<TutorialStep> tutorialStepsFor({
+  required bool isAndroid,
+  required bool engineAvailable,
+}) => [
+  for (final step in tutorialSteps)
+    if (!step.androidOnly || isAndroid)
+      if (engineAvailable || !step.needsMode) step,
+];
+
+/// The index the tour opens on for a stored tutorial state.
+///
+/// A first run starts at the beginning; an owner who already finished an older
+/// tour gets only the last page — the one added since — instead of replaying
+/// the whole tour. A stored checkpoint is honoured for the current version.
+int tutorialStartStep({
+  required bool seen,
+  required int version,
+  required int step,
+  required int visibleSteps,
+}) {
+  if (visibleSteps <= 0) return 0;
+  final clamped = step.clamp(0, visibleSteps - 1);
+  if (!seen) return version >= tutorialVersion ? clamped : 0;
+  if (version < tutorialVersion) return visibleSteps - 1;
+  return clamped;
+}
 
 /// Counts the actions that unlock the two practice pages.
 class TutorialInteractionGate {
@@ -308,11 +350,10 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
     final mode = ref.watch(
       portalAvailabilityProvider.select((state) => state.engine.available),
     );
-    return [
-      for (final step in tutorialSteps)
-        if (!step.androidOnly || system.isAndroid)
-          if (mode || !step.needsMode) step,
-    ];
+    return tutorialStepsFor(
+      isAndroid: system.isAndroid,
+      engineAvailable: mode,
+    );
   }
 
   /// A frame clock while the tour is up: the hole is measured from a widget that can move
@@ -723,6 +764,25 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
     _waitFor(_steps[_index]);
   }
 
+  /// Accepted the exceptions page: merge the Russian preset into the
+  /// exclusion list and make sure access control is on, then leave the page.
+  void _acceptExceptions() {
+    final platform = accessPlatformFromFlags(
+      isAndroid: system.isAndroid,
+      isWindows: system.isWindows,
+      isMacOS: system.isMacOS,
+    );
+    ref.read(vpnSettingProvider.notifier).update(
+      (state) => state.copyWith(
+        accessControlProps: withRussiaPresetAccepted(
+          state.accessControlProps,
+          platform,
+        ),
+      ),
+    );
+    _next();
+  }
+
   void _finish() {
     _removeFilterHint();
     // The root overlay owns completion and may sit above every Navigator.
@@ -993,6 +1053,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
               holdsMore:
                   (step.number == 1 && _showingChips) ||
                   (step.number == 7 && _showingPings && _interactionGate.stage7Ok),
+              onExceptionsAccepted: step.number == tutorialExceptionsStep
+                  ? _acceptExceptions
+                  : null,
               onNext: _next,
             ),
             ),
@@ -1041,6 +1104,7 @@ class _TutorialCard extends StatelessWidget {
     this.maxHeight,
     this.isLast = false,
     this.holdsMore = false,
+    this.onExceptionsAccepted,
   });
 
   final TutorialStep step;
@@ -1048,6 +1112,7 @@ class _TutorialCard extends StatelessWidget {
   final double? maxHeight;
   final bool isLast;
   final bool holdsMore;
+  final VoidCallback? onExceptionsAccepted;
   final int index;
   final int total;
   final VoidCallback onNext;
@@ -1126,7 +1191,16 @@ class _TutorialCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 4,
             children: [
-              if (isLast || holdsMore)
+              if (step.number == tutorialExceptionsStep) ...[
+                TextButton(
+                  onPressed: onNext,
+                  child: Text(context.appLocalizations.later),
+                ),
+                FilledButton(
+                  onPressed: onExceptionsAccepted,
+                  child: Text(context.appLocalizations.add),
+                ),
+              ] else if (isLast || holdsMore)
                 FilledButton(
                   onPressed: onNext,
                   child: Text(context.appLocalizations.tutorialOk),

@@ -163,8 +163,8 @@ List<String> presetNamesFor(
 List<String> chinaPresetNames(AccessPlatform platform) =>
     presetNamesFor(platform, AccessPresetRegion.china);
 
-/// The Russian-services preset: offered once in the access-control flow and
-/// merged into the exclusion list only when the user accepts.
+/// The Russian-services preset: offered once in the tutorial and merged
+/// into the exclusion list only when the user accepts.
 List<String> russiaPresetNames(AccessPlatform platform) =>
     presetNamesFor(platform, AccessPresetRegion.russia);
 

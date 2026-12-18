@@ -2335,6 +2335,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialStart": MessageLookupByLibrary.simpleMessage("Туториал"),
     "tutorialStepOf": m107,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Сеть порталов"),
+    "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
+      "Добавление исключений",
+    ),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("Список фильтров"),
     "tutorialTitle3": MessageLookupByLibrary.simpleMessage(
       "Нажмите, чтобы включить фильтр",
