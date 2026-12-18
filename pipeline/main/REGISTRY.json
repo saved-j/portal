@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "bbe787697aa4f0c33a14ca5531d5e07cf9d484ff",
+  "product_tree": "a055c8c937f0afb64c1e03316e51f95e8666cabd",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -192,6 +192,99 @@
         "pubspec.yaml"
       ],
       "requirement": "Bump pubspec to 0.7.85+2026121801 for the v0.7.85 release."
+    },
+    {
+      "file": "14-tutorial-exceptions.patch",
+      "title": "Tutorial exceptions screen for upgraded users",
+      "id": "tutorial-exceptions",
+      "sha256": "3e31782c69cfd5a61db96dc97a8fd22152c4e89740424c35ac12ae3a91314dc4",
+      "bytes": 4713585,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/common/access_presets.dart",
+        "lib/common/migration.dart",
+        "lib/common/preferences.dart",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/views/access.dart",
+        "lib/views/dashboard/hero.dart",
+        "lib/views/tutorial/portal_tutorial.dart",
+        "test/goldens/tour_1x_1.png",
+        "test/goldens/tour_1x_2.png",
+        "test/goldens/tour_1x_3.png",
+        "test/goldens/tour_1x_4.png",
+        "test/goldens/tour_1x_5.png",
+        "test/goldens/tour_1x_6.png",
+        "test/goldens/tour_1x_7.png",
+        "test/goldens/tour_1x_8.png",
+        "test/goldens/tour_2x_1.png",
+        "test/goldens/tour_2x_2.png",
+        "test/goldens/tour_2x_3.png",
+        "test/goldens/tour_2x_4.png",
+        "test/goldens/tour_2x_5.png",
+        "test/goldens/tour_2x_6.png",
+        "test/goldens/tour_2x_7.png",
+        "test/goldens/tour_2x_8.png",
+        "test/goldens/tour_3x_1.png",
+        "test/goldens/tour_3x_2.png",
+        "test/goldens/tour_3x_3.png",
+        "test/goldens/tour_3x_4.png",
+        "test/goldens/tour_3x_5.png",
+        "test/goldens/tour_3x_6.png",
+        "test/goldens/tour_3x_7.png",
+        "test/goldens/tour_3x_8.png",
+        "test/tour_shots_test.dart",
+        "test/tutorial_copy_test.dart",
+        "test/views/tutorial_exceptions_test.dart",
+        "test/views/tutorial_gestures_test.dart",
+        "test/views/tutorial_overlay_completion_test.dart",
+        "test/views/tutorial_screen_pages_test.dart"
+      ],
+      "requirement": "Add the exceptions page (Russian preset offer) as the tour's last step; upgraded users who completed the older tour see only that single screen."
+    },
+    {
+      "file": "15-desktop-process-macos27.patch",
+      "title": "Desktop socket owner detection on macOS 27",
+      "id": "desktop-process-macos27",
+      "sha256": "7cc5090431f804d733a0cfb93e7d391d2ebf1ea2c230d291383c9ae1d97fb1cf",
+      "bytes": 6393,
+      "paths": [
+        "core/desktop_process_test.go",
+        "core/third_party/prizrak-core/component/process/process_darwin.go"
+      ],
+      "requirement": "Resolve the owning process of desktop sockets on macOS 27 via proc_info so PROCESS-NAME access rules work there."
+    },
+    {
+      "file": "16-simple-mode-access.patch",
+      "title": "Simple portal per-app access lists on macOS and Windows",
+      "id": "simple-mode-access",
+      "sha256": "0471e28b15d4030443abcb448956581ba9bdd3782c8c0b74e9f318bf4d09f2ee",
+      "bytes": 56646,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/common/access_rules.dart",
+        "lib/core/desktop/xray_child.dart",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/providers/actions/setup.dart",
+        "lib/providers/actions/system.dart",
+        "lib/providers/state/proxies.dart",
+        "lib/providers/state/system.dart",
+        "lib/views/access.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "test/core/desktop_access_test.dart",
+        "test/providers/wireguard_variant_profile_test.dart",
+        "test/views/access_test.dart"
+      ],
+      "requirement": "Apply the desktop blacklist/whitelist in Simple mode by routing through the existing Prizrak listener and TUN to the selected Xray inlet; reapply rules on edits, refreshes and node changes."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
