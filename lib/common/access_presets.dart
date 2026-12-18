@@ -5,7 +5,7 @@ import 'russian_packages.dart';
 
 /// The platform an access-control name belongs to, so one table serves every
 /// target: Android package names, Windows executable names (`.exe`), macOS
-/// process (executable) names, and nothing curated for Linux yet.
+/// process (executable) names, and process names for Linux.
 enum AccessPlatform { android, windows, macOS, linux }
 
 /// Who a preset entry exists for: Chinese services are applied silently by
@@ -146,7 +146,40 @@ const accessPresetTable = <AccessPlatform, Map<AccessPresetRegion, Set<String>>>
       'YandexMusic',
     },
   },
-  AccessPlatform.linux: {},
+  AccessPlatform.linux: {
+    // China, by process name (same client binaries as the desktop builds).
+    AccessPresetRegion.china: {
+      'com.tencent.mm',
+      'alipay',
+      'baidunetdisk',
+      'cloudmusic',
+      'dingtalk',
+      'douyin',
+      'QQ',
+      'QQMusic',
+      'sogouexplorer',
+      'Thunder',
+      'tim',
+      'wechat',
+      'weixin',
+      'wemeet',
+      'youku',
+    },
+    // Russia, by process name.
+    AccessPresetRegion.russia: {
+      '2gis',
+      'avito',
+      'kinopoisk',
+      'ok',
+      'ozon',
+      'Sber',
+      'tbank',
+      'vk',
+      'wildberries',
+      'yandex',
+      'yandexmusic',
+    },
+  },
 };
 
 /// One region's preset of a platform, sorted.
