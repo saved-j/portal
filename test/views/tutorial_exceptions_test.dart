@@ -253,6 +253,11 @@ void main() {
       onDone: () => done++,
     );
 
+    // The regions are ticked by the owner; Russia is the one this test wants.
+    await tester.ensureVisible(find.text('Russia'));
+    await tester.pump();
+    await tester.tap(find.text('Russia'));
+    await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pump();
 

@@ -10,7 +10,7 @@ enum AccessPlatform { android, windows, macOS, linux }
 
 /// Who a preset entry exists for: Chinese services are applied silently by
 /// default, while the Russian services are offered to the user first.
-enum AccessPresetRegion { china, russia }
+enum AccessPresetRegion { china, russia, eu, us }
 
 AccessPlatform accessPlatformFromFlags({
   required bool isAndroid,
@@ -61,6 +61,24 @@ const accessPresetTable = <AccessPlatform, Map<AccessPresetRegion, Set<String>>>
     },
     // Russia: the curated package-name table already in the repo.
     AccessPresetRegion.russia: russianPackageNames,
+    // EU: banks, brokers and the eID app that refuse a VPN exit.
+    AccessPresetRegion.eu: {
+      'com.revolut.revolut',
+      'de.number26.android',
+      'com.transferwise.android',
+      'de.traderepublic.app',
+      'com.governikus.ausweisapp2',
+    },
+    // US: banks, payment apps and brokerages.
+    AccessPresetRegion.us: {
+      'com.chase.sig.android',
+      'com.infonow.bofa',
+      'com.wf.wellsfargomobile',
+      'com.squareup.cash',
+      'com.venmo',
+      'com.paypal.android.p2pmobile',
+      'com.robinhood.android',
+    },
   },
   AccessPlatform.windows: {
     // China, by executable name.
@@ -102,6 +120,8 @@ const accessPresetTable = <AccessPlatform, Map<AccessPresetRegion, Set<String>>>
       'Wildberries.exe',
       'YandexMusic.exe',
     },
+    AccessPresetRegion.eu: {'Revolut.exe', 'N26.exe', 'Wise.exe', 'TradeRepublic.exe', 'AusweisApp2.exe'},
+    AccessPresetRegion.us: {'Chase.exe', 'PayPal.exe', 'Venmo.exe', 'CashApp.exe', 'Robinhood.exe'},
   },
   AccessPlatform.macOS: {
     // China, by process name.
@@ -145,6 +165,8 @@ const accessPresetTable = <AccessPlatform, Map<AccessPresetRegion, Set<String>>>
       'Yandex Music',
       'YandexMusic',
     },
+    AccessPresetRegion.eu: {'Revolut', 'N26', 'Wise', 'TradeRepublic', 'AusweisApp2'},
+    AccessPresetRegion.us: {'Chase', 'PayPal', 'Venmo', 'Cash App', 'Robinhood'},
   },
   AccessPlatform.linux: {
     // China, by process name (same client binaries as the desktop builds).
@@ -179,6 +201,8 @@ const accessPresetTable = <AccessPlatform, Map<AccessPresetRegion, Set<String>>>
       'yandex',
       'yandexmusic',
     },
+    AccessPresetRegion.eu: {'revolut', 'n26', 'wise', 'traderepublic', 'ausweisapp2'},
+    AccessPresetRegion.us: {'chase', 'paypal', 'venmo', 'cashapp', 'robinhood'},
   },
 };
 
@@ -215,8 +239,9 @@ List<String> presetExcludedNames(AccessPlatform platform) {
 bool isPresetBypass(AccessPlatform platform, String name) {
   final names = accessPresetTable[platform];
   if (names == null || names.isEmpty) return false;
-  final flat = {...names[AccessPresetRegion.china] ?? const <String>{},
-      ...names[AccessPresetRegion.russia] ?? const <String>{}};
+  final flat = {
+    for (final set in names.values) ...set,
+  };
   if (flat.contains(name)) return true;
   if (platform == AccessPlatform.android) return false;
   return flat.any((item) => item.toLowerCase() == name.toLowerCase());
@@ -226,6 +251,67 @@ bool isPresetBypass(AccessPlatform platform, String name) {
 /// what a fresh install stores, so a preset may still be seeded.
 bool accessControlUntouched(AccessControlProps props) =>
     !props.enable && props.acceptList.isEmpty && props.rejectList.isEmpty;
+
+/// Every preset name of the given regions on a platform.
+Set<String> presetNamesForRegions(
+  AccessPlatform platform,
+  Iterable<AccessPresetRegion> regions,
+) => {
+  for (final region in regions) ...presetNamesFor(platform, region),
+};
+
+/// Whether every service of [region] is already in the exclusion list.
+bool regionPresetSelected(
+  AccessControlProps props,
+  AccessPlatform platform,
+  AccessPresetRegion region,
+) {
+  final names = presetNamesFor(platform, region);
+  return names.isNotEmpty && names.every(props.rejectList.contains);
+}
+
+/// Toggles one region in a preset-based list: adds its services when absent,
+/// removes them when all of them are already excluded.
+AccessControlProps togglePresetRegion(
+  AccessControlProps current,
+  AccessPlatform platform,
+  AccessPresetRegion region,
+) {
+  final names = presetNamesFor(platform, region).toSet();
+  final selected = names.isNotEmpty && names.every(current.rejectList.contains);
+  final reject = {...current.rejectList};
+  final accept = {...current.acceptList};
+  if (selected) {
+    reject.removeAll(names);
+  } else {
+    reject.addAll(names);
+    accept.removeAll(names);
+  }
+  return current.copyWith(
+    acceptList: accept.toList()..sort(),
+    rejectList: reject.toList()..sort(),
+  );
+}
+
+/// Accepts the chosen preset regions: access control on, deny mode, the region
+/// services in the exclusion list and out of the allow list.
+AccessControlProps withPresetRegionsAccepted(
+  AccessControlProps current,
+  AccessPlatform platform,
+  Iterable<AccessPresetRegion> regions,
+) {
+  final names = presetNamesForRegions(platform, regions);
+  final reject = {...current.rejectList, ...names}.toList()..sort();
+  final accept = current.acceptList
+      .where((name) => !names.contains(name))
+      .toList()..sort();
+  return AccessControlProps(
+    enable: true,
+    mode: AccessControlMode.rejectSelected,
+    acceptList: accept,
+    rejectList: reject,
+  );
+}
 
 /// The out-of-the-box access control: enabled with the Chinese-services
 /// preset, so those apps bypass the tunnel by default. The Russian preset is

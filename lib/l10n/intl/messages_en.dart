@@ -1495,6 +1495,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "preSharedKey": MessageLookupByLibrary.simpleMessage("Pre-shared key"),
     "preferred": MessageLookupByLibrary.simpleMessage("Preferred"),
     "prerequisites": MessageLookupByLibrary.simpleMessage("Prerequisites"),
+    "presetRegionChina": MessageLookupByLibrary.simpleMessage("China"),
+    "presetRegionEu": MessageLookupByLibrary.simpleMessage("EU"),
+    "presetRegionRussia": MessageLookupByLibrary.simpleMessage("Russia"),
+    "presetRegionUs": MessageLookupByLibrary.simpleMessage("US"),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage(
       "Press a key combination",
     ),
@@ -2195,6 +2199,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "turnOn": MessageLookupByLibrary.simpleMessage("Turn on"),
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "The portal network splits traffic, sending different apps through different countries. That is dynamic split tunnelling.\n\nIf you do not need it, the app works in the “simple mode”, where almost all traffic goes through one country.\n\nSwitch the mode here.",
+    ),
+    "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+      "Deny — the selected apps will NOT be tunneled.\nAllow — the tunnel will be ONLY FOR the selected apps.\n\nTick the regions whose services should bypass the VPN:",
     ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.",
