@@ -1341,6 +1341,51 @@ class AppLocalizations {
     );
   }
 
+  /// `Local network access`
+  String get localNetworkAccessTitle {
+    return Intl.message(
+      'Local network access',
+      name: 'localNetworkAccessTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Portal needs local network access to reach your router, printer and NAS.`
+  String get localNetworkAccessMessage {
+    return Intl.message(
+      'Portal needs local network access to reach your router, printer and NAS.',
+      name: 'localNetworkAccessMessage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Allow Portal local network access in Settings.`
+  String get localNetworkSettingsMessage {
+    return Intl.message(
+      'Allow Portal local network access in Settings.',
+      name: 'localNetworkSettingsMessage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Later`
+  String get later {
+    return Intl.message('Later', name: 'later', desc: '', args: []);
+  }
+
+  /// `Open settings`
+  String get openSettings {
+    return Intl.message(
+      'Open settings',
+      name: 'openSettings',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `This group has no portal to pick by hand`
   String get notSelectedTip {
     return Intl.message(

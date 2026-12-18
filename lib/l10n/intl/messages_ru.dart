@@ -1225,6 +1225,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "language": MessageLookupByLibrary.simpleMessage("Язык"),
     "large": MessageLookupByLibrary.simpleMessage("Крупный"),
     "lastUpdated": MessageLookupByLibrary.simpleMessage("Последнее обновление"),
+    "later": MessageLookupByLibrary.simpleMessage("Позже"),
     "launchInterrupted": MessageLookupByLibrary.simpleMessage(
       "Запуск не завершён",
     ),
@@ -1254,8 +1255,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "loading": MessageLookupByLibrary.simpleMessage("Загрузка…"),
     "local": MessageLookupByLibrary.simpleMessage("Локально"),
     "localImage": MessageLookupByLibrary.simpleMessage("Локальное изображение"),
+    "localNetworkAccessMessage": MessageLookupByLibrary.simpleMessage(
+      "Portal нужен доступ к локальной сети, чтобы видеть роутер, принтер и NAS.",
+    ),
+    "localNetworkAccessTitle": MessageLookupByLibrary.simpleMessage(
+      "Доступ к локальной сети",
+    ),
     "localNetworkDeniedTip": MessageLookupByLibrary.simpleMessage(
       "Доступ к локальной сети запрещён: используется стек gvisor, локальная сеть недоступна.",
+    ),
+    "localNetworkSettingsMessage": MessageLookupByLibrary.simpleMessage(
+      "Разрешите Portal доступ к локальной сети в настройках.",
     ),
     "localProxies": MessageLookupByLibrary.simpleMessage("Локальные прокси"),
     "locationPermission": MessageLookupByLibrary.simpleMessage(
@@ -1453,6 +1463,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Открыть папку с логами",
     ),
     "openPortal": MessageLookupByLibrary.simpleMessage("Открыть портал"),
+    "openSettings": MessageLookupByLibrary.simpleMessage("Открыть настройки"),
     "openVpnSettings": MessageLookupByLibrary.simpleMessage(
       "Открыть настройки VPN",
     ),

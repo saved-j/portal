@@ -1187,6 +1187,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "language": MessageLookupByLibrary.simpleMessage("Language"),
     "large": MessageLookupByLibrary.simpleMessage("Large"),
     "lastUpdated": MessageLookupByLibrary.simpleMessage("Last updated"),
+    "later": MessageLookupByLibrary.simpleMessage("Later"),
     "launchInterrupted": MessageLookupByLibrary.simpleMessage(
       "Launch did not finish",
     ),
@@ -1214,8 +1215,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "loading": MessageLookupByLibrary.simpleMessage("Loading…"),
     "local": MessageLookupByLibrary.simpleMessage("Local"),
     "localImage": MessageLookupByLibrary.simpleMessage("Local image"),
+    "localNetworkAccessMessage": MessageLookupByLibrary.simpleMessage(
+      "Portal needs local network access to reach your router, printer and NAS.",
+    ),
+    "localNetworkAccessTitle": MessageLookupByLibrary.simpleMessage(
+      "Local network access",
+    ),
     "localNetworkDeniedTip": MessageLookupByLibrary.simpleMessage(
       "Local network permission denied: using the gvisor stack, LAN is unreachable.",
+    ),
+    "localNetworkSettingsMessage": MessageLookupByLibrary.simpleMessage(
+      "Allow Portal local network access in Settings.",
     ),
     "localProxies": MessageLookupByLibrary.simpleMessage("Local proxies"),
     "locationPermission": MessageLookupByLibrary.simpleMessage(
@@ -1397,6 +1407,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "openLogsFolder": MessageLookupByLibrary.simpleMessage("Open logs folder"),
     "openPortal": MessageLookupByLibrary.simpleMessage("Open portal"),
+    "openSettings": MessageLookupByLibrary.simpleMessage("Open settings"),
     "openVpnSettings": MessageLookupByLibrary.simpleMessage(
       "Open VPN settings",
     ),

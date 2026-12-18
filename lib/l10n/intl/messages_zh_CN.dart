@@ -919,6 +919,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "language": MessageLookupByLibrary.simpleMessage("语言"),
     "large": MessageLookupByLibrary.simpleMessage("大"),
     "lastUpdated": MessageLookupByLibrary.simpleMessage("上次更新"),
+    "later": MessageLookupByLibrary.simpleMessage("稍后"),
     "launchInterrupted": MessageLookupByLibrary.simpleMessage("启动未完成"),
     "launchInterruptedTip": MessageLookupByLibrary.simpleMessage(
       "应用上次在启动过程中意外退出。已跳过本次自动配置，你可以手动启动重试。",
@@ -942,8 +943,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "loading": MessageLookupByLibrary.simpleMessage("加载中…"),
     "local": MessageLookupByLibrary.simpleMessage("本地"),
     "localImage": MessageLookupByLibrary.simpleMessage("本地图片"),
+    "localNetworkAccessMessage": MessageLookupByLibrary.simpleMessage(
+      "Portal 需要本地网络访问权限，才能访问路由器、打印机和 NAS。",
+    ),
+    "localNetworkAccessTitle": MessageLookupByLibrary.simpleMessage("本地网络访问"),
     "localNetworkDeniedTip": MessageLookupByLibrary.simpleMessage(
       "本地网络权限被拒绝：已改用 gvisor 栈，局域网无法访问。",
+    ),
+    "localNetworkSettingsMessage": MessageLookupByLibrary.simpleMessage(
+      "请在设置中允许 Portal 访问本地网络。",
     ),
     "localProxies": MessageLookupByLibrary.simpleMessage("本地代理"),
     "locationPermission": MessageLookupByLibrary.simpleMessage("位置权限"),
@@ -1087,6 +1095,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "onlyStatisticsProxy": MessageLookupByLibrary.simpleMessage("仅统计代理流量"),
     "openLogsFolder": MessageLookupByLibrary.simpleMessage("打开日志文件夹"),
     "openPortal": MessageLookupByLibrary.simpleMessage("打开门户"),
+    "openSettings": MessageLookupByLibrary.simpleMessage("打开设置"),
     "openVpnSettings": MessageLookupByLibrary.simpleMessage("打开 VPN 设置"),
     "optional": MessageLookupByLibrary.simpleMessage("可选"),
     "options": MessageLookupByLibrary.simpleMessage("选项"),

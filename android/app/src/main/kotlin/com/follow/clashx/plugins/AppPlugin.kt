@@ -97,7 +97,6 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     private var isRequestingLocalNetworkPermission = false
 
-    private var skipLocalNetworkPermissionRequest = false
 
     private val gson = Gson()
 
@@ -200,6 +199,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
             "requestInstalledAppsPermission" -> {
                 requestInstalledAppsPermission { granted -> result.success(granted) }
+            }
+
+            "isLocalNetworkPermissionGranted" -> {
+                result.success(isLocalNetworkPermissionGranted())
             }
 
             "requestLocalNetworkPermission" -> {
@@ -559,10 +562,6 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             invokeRequestLocalNetworkCallback(true)
             return@onMainThread
         }
-        if (skipLocalNetworkPermissionRequest) {
-            invokeRequestLocalNetworkCallback(false)
-            return@onMainThread
-        }
         if (isRequestingLocalNetworkPermission) {
             return@onMainThread
         }
@@ -583,6 +582,9 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         GlobalState.application,
         Manifest.permission.ACCESS_LOCAL_NETWORK,
     ) == PackageManager.PERMISSION_GRANTED
+
+    private fun isLocalNetworkPermissionGranted(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || hasLocalNetworkPermission()
 
     private fun invokeRequestLocalNetworkCallback(granted: Boolean) {
         isRequestingLocalNetworkPermission = false
@@ -791,7 +793,6 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         }
 
         LOCAL_NETWORK_PERMISSION_REQUEST_CODE -> {
-            skipLocalNetworkPermissionRequest = true
             invokeRequestLocalNetworkCallback(
                 grantResults.isNotEmpty() &&
                     grantResults[0] == PackageManager.PERMISSION_GRANTED,
