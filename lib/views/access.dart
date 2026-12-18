@@ -42,7 +42,6 @@ class _AccessViewState extends ConsumerState<AccessView>
       ref.read(accessControlStateProvider.notifier).value = accessControl;
       _isInit = true;
       _pinList();
-      unawaited(_offerRussiaPreset());
     });
     ref.listenManual(
       accessControlStateProvider.select((state) => state.mode),
@@ -97,37 +96,6 @@ class _AccessViewState extends ConsumerState<AccessView>
     setState(() {
       _pinedList = ref.read(accessControlStateProvider).currentList;
     });
-  }
-
-  /// The one-time first-run offer, on Android and desktops alike: add the
-  /// Russian services to the exclusion list. Accepted adds the preset and
-  /// turns the access control on; declined changes nothing — the smart
-  /// selection and the editor can do it by hand later.
-  Future<void> _offerRussiaPreset() async {
-    if (await preferences.getAccessPresetOffered()) {
-      return;
-    }
-    await preferences.setAccessPresetOffered();
-    final platform = accessPlatformFromFlags(
-      isAndroid: system.isAndroid,
-      isWindows: system.isWindows,
-      isMacOS: system.isMacOS,
-    );
-    if (russiaPresetNames(platform).isEmpty || !mounted) {
-      return;
-    }
-    final res = await dialogs.showMessage(
-      message: TextSpan(
-        text: context.appLocalizations.accessPresetOfferMessage,
-      ),
-      confirmText: context.appLocalizations.add,
-    );
-    if (res != true || !mounted) {
-      return;
-    }
-    ref
-        .read(accessControlStateProvider.notifier)
-        .update((state) => withRussiaPresetAccepted(state, platform));
   }
 
   @override

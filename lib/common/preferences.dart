@@ -76,18 +76,6 @@ class Preferences {
     await preferences?.setBool('preChannelTipShown', true);
   }
 
-  /// Whether the one-time offer to add the Russian bypass preset to the
-  /// access control has already been made.
-  Future<bool> getAccessPresetOffered() async {
-    final preferences = await _store.value;
-    return preferences?.getBool('accessPresetOffered') ?? false;
-  }
-
-  Future<void> setAccessPresetOffered() async {
-    final preferences = await _store.value;
-    await preferences?.setBool('accessPresetOffered', true);
-  }
-
   Future<void> saveShareState(SharedState shareState) async {
     final preferences = await _store.value;
     await preferences?.setString('sharedState', json.encode(shareState));

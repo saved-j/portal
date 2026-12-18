@@ -1212,6 +1212,7 @@
   "tutorialChipOff": "Фильтр выключен. Нажмите на плитку, чтобы включить.",
   "site": "Сайт",
   "tutorialTitle9": "Плитка в шторке",
+  "tutorialTitle10": "Добавление исключений",
   "accessControlAllow": "Разрешить",
   "accessControlDeny": "Запретить",
   "startVpnNetwork": "VPN запускается с раздельными туннелями",

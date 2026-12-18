@@ -9826,6 +9826,16 @@ class AppLocalizations {
     );
   }
 
+  /// `Adding exceptions`
+  String get tutorialTitle10 {
+    return Intl.message(
+      'Adding exceptions',
+      name: 'tutorialTitle10',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Allow`
   String get accessControlAllow {
     return Intl.message(

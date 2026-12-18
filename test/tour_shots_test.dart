@@ -12,7 +12,7 @@
 // over a labelled mock page (a test fixture, not the device UI), asserts the
 // overlay and the card are really rendered and that the card names THIS step
 // and no other, then captures the golden. The walk order is read from the
-// owner-approved `tutorialSteps` manifest, never a hardcoded 8.
+// owner-approved `tutorialSteps` manifest, never a hardcoded count.
 //
 //   flutter test test/tour_shots_test.dart --update-goldens
 //
@@ -222,11 +222,14 @@ void main() {
   });
 
   // The tour as this desktop host walks it: every step that is not Android-only.
-  // Read from the owner-approved `tutorialSteps` manifest, not a hardcoded 8.
+  // Read from the owner-approved `tutorialSteps` manifest, not a hardcoded count.
   final steps = tutorialSteps.where((step) => !step.androidOnly).toList();
 
-  test('tour manifest: 7 desktop steps, in owner-approved order', () {
-    expect(steps.map((s) => s.number).toList(), const [1, 3, 4, 2, 5, 6, 7]);
+  test('tour manifest: 8 desktop steps, in owner-approved order', () {
+    expect(
+      steps.map((s) => s.number).toList(),
+      const [1, 3, 4, 2, 5, 6, 7, 10],
+    );
   });
 
   for (final scale in [1.0, 2.0, 3.0]) {
