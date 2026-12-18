@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "ef99bb3cedfae69be4a9465287a55e53b01ee920",
+  "product_tree": "fd5fac9fe510f3e5509b2cfe82f2b9c26a71987c",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -343,6 +343,17 @@
         "test/views/tutorial_exceptions_test.dart"
       ],
       "requirement": "Smart selection is a four-region checklist in the root action menu; the final tutorial page explains Deny/Allow, points at the Access control button and offers the Russian and Chinese regions."
+    },
+    {
+      "file": "22-access-back-to-dashboard.patch",
+      "title": "Access page back returns to the dashboard",
+      "id": "access-back-to-dashboard",
+      "sha256": "ad0a2c74790ca26ea02972f75de37522f5e1c02278ee21f4bbc8285aa3aeaeab",
+      "bytes": 2036,
+      "paths": [
+        "lib/views/access.dart"
+      ],
+      "requirement": "Leaving the access page (with or without saving changes) must return to the dashboard instead of popping the root route."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
