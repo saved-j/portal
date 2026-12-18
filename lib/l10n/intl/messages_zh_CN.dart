@@ -285,11 +285,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "accessControlDisabledDesc": MessageLookupByLibrary.simpleMessage(
       "应用访问控制已关闭",
     ),
+    "accessControlNetworkOnly": MessageLookupByLibrary.simpleMessage(
+      "应用访问控制仅对「网络门户」生效。简单门户通过系统代理转发，无法按应用分流。",
+    ),
     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
       "选中应用将会被排除在VPN之外",
     ),
     "accessControlSelectedCount": m0,
     "accessControlSettings": MessageLookupByLibrary.simpleMessage("访问控制设置"),
+    "accessPresetOfferMessage": MessageLookupByLibrary.simpleMessage(
+      "是否将俄罗斯应用加入例外？银行、政务和市场应用通常无法通过 VPN 工作，加入后它们将绕过 VPN。",
+    ),
     "account": MessageLookupByLibrary.simpleMessage("账号"),
     "action": MessageLookupByLibrary.simpleMessage("操作"),
     "actionDelayTest": MessageLookupByLibrary.simpleMessage("测试全部延迟"),

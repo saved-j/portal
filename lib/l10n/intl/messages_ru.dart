@@ -329,12 +329,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "accessControlDisabledDesc": MessageLookupByLibrary.simpleMessage(
       "Контроль доступа приложений отключён",
     ),
+    "accessControlNetworkOnly": MessageLookupByLibrary.simpleMessage(
+      "Контроль приложений действует в режиме «Сеть порталов». Простой портал работает через системный прокси и не умеет разделять трафик по приложениям.",
+    ),
     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
       "Выбранные приложения исключаются из VPN",
     ),
     "accessControlSelectedCount": m0,
     "accessControlSettings": MessageLookupByLibrary.simpleMessage(
       "Настройки контроля доступа",
+    ),
+    "accessPresetOfferMessage": MessageLookupByLibrary.simpleMessage(
+      "Добавить российские приложения в исключения? Банки, госуслуги и маркетплейсы часто не работают через VPN — они будут ходить в обход туннеля.",
     ),
     "account": MessageLookupByLibrary.simpleMessage("Аккаунт"),
     "action": MessageLookupByLibrary.simpleMessage("Действие"),

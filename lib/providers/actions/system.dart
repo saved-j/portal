@@ -10,8 +10,11 @@ class SystemAction extends _$SystemAction {
   void build() {}
 
   Future<List<Package>> getPackages() async {
-    ref.read(packagesProvider.notifier).value = await app?.getPackages() ?? [];
-    return ref.read(packagesProvider);
+    final packages = system.isAndroid
+        ? await app?.getPackages() ?? <Package>[]
+        : await desktopPackages.getPackages();
+    ref.read(packagesProvider.notifier).value = packages;
+    return packages;
   }
 
   Future<bool> isInstalledAppsPermissionGranted() async {

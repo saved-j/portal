@@ -1443,6 +1443,15 @@ class SetupAction extends _$SetupAction {
       proxyGroups: proxyGroups,
       rules: rules,
     );
+    // The desktop access control: the picked apps become PROCESS rules that
+    // go ahead of the profile's own. Android's VPN service filters by uid
+    // instead, and the simple portal has no engine rules to ride on.
+    final desktopAccessRules =
+        !system.isAndroid && patchConfig.mode == Mode.rule
+        ? buildDesktopAccessRules(
+            ref.read(vpnSettingProvider).accessControlProps,
+          )
+        : const <Rule>[];
     final res = await makeRealProfileTask(
       MakeRealProfileState(
         rules: rules,
@@ -1457,7 +1466,7 @@ class SetupAction extends _$SetupAction {
         bypassPrivateRoute: networkSetting.bypassPrivateRoute,
         keepEmptyDnsOverrides: setupState.profileType != ProfileType.custom,
         appendSystemDns: appendSystemDns,
-        addedRules: setupState.addedRules,
+        addedRules: [...desktopAccessRules, ...setupState.addedRules],
         defaultUA: defaultUA,
         authentication: networkSetting.authentication.credentials,
         matchTarget:
@@ -1583,10 +1592,23 @@ class SetupAction extends _$SetupAction {
         ref.read(authorizedTunEnableProvider) ==
         TunAuthorizationState.authorized;
     final secure = ref.read(androidSecureProvider);
+    final accessControl = ref.read(vpnSettingProvider).accessControlProps;
+    // The desktop access control rides PROCESS-NAME rules, which a profile's
+    // `find-process-mode: off` (or a provider lock on the key) would silently
+    // disable. Strict only looks a process up when such a rule exists, so the
+    // access control takes precedence and nothing else pays for it.
+    final processRules = !system.isAndroid &&
+        accessControl.enable &&
+        accessControl.hasPackages &&
+        patchConfig.mode == Mode.rule &&
+        patchConfig.findProcessMode != FindProcessMode.strict;
     return patchConfig.copyWith(
       tun: patchConfig.tun.copyWith(
         enable: patchConfig.tun.enable && authorized,
       ),
+      findProcessMode: processRules
+          ? FindProcessMode.strict
+          : patchConfig.findProcessMode,
       mixedPort: secure ? 0 : patchConfig.mixedPort,
       port: secure ? 0 : patchConfig.port,
       socksPort: secure ? 0 : patchConfig.socksPort,

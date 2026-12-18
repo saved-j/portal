@@ -9940,6 +9940,26 @@ class AppLocalizations {
       args: [],
     );
   }
+
+  /// `Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.`
+  String get accessControlNetworkOnly {
+    return Intl.message(
+      'Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.',
+      name: 'accessControlNetworkOnly',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it.`
+  String get accessPresetOfferMessage {
+    return Intl.message(
+      'Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it.',
+      name: 'accessPresetOfferMessage',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

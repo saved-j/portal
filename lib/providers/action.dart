@@ -27,6 +27,7 @@ import 'package:fl_clash/features/proxy_chains/store.dart';
 import 'package:fl_clash/features/update/update.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
+import 'package:fl_clash/plugins/desktop_packages.dart';
 import 'package:fl_clash/plugins/portal_runtime.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/plugins/xray.dart';

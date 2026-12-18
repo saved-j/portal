@@ -42,6 +42,7 @@ class _AccessViewState extends ConsumerState<AccessView>
       ref.read(accessControlStateProvider.notifier).value = accessControl;
       _isInit = true;
       _pinList();
+      unawaited(_offerRussiaPreset());
     });
     ref.listenManual(
       accessControlStateProvider.select((state) => state.mode),
@@ -96,6 +97,37 @@ class _AccessViewState extends ConsumerState<AccessView>
     setState(() {
       _pinedList = ref.read(accessControlStateProvider).currentList;
     });
+  }
+
+  /// The one-time first-run offer, on Android and desktops alike: add the
+  /// Russian services to the exclusion list. Accepted adds the preset and
+  /// turns the access control on; declined changes nothing — the smart
+  /// selection and the editor can do it by hand later.
+  Future<void> _offerRussiaPreset() async {
+    if (await preferences.getAccessPresetOffered()) {
+      return;
+    }
+    await preferences.setAccessPresetOffered();
+    final platform = accessPlatformFromFlags(
+      isAndroid: system.isAndroid,
+      isWindows: system.isWindows,
+      isMacOS: system.isMacOS,
+    );
+    if (russiaPresetNames(platform).isEmpty || !mounted) {
+      return;
+    }
+    final res = await dialogs.showMessage(
+      message: TextSpan(
+        text: context.appLocalizations.accessPresetOfferMessage,
+      ),
+      confirmText: context.appLocalizations.add,
+    );
+    if (res != true || !mounted) {
+      return;
+    }
+    ref
+        .read(accessControlStateProvider.notifier)
+        .update((state) => withRussiaPresetAccepted(state, platform));
   }
 
   @override
@@ -236,17 +268,24 @@ class _AccessViewState extends ConsumerState<AccessView>
     if (names.isEmpty) {
       return;
     }
+    // The platform's bypass preset (Chinese and Russian services) — on
+    // Android that is the package-name table, on desktops the process names.
+    final platform = accessPlatformFromFlags(
+      isAndroid: system.isAndroid,
+      isWindows: system.isWindows,
+      isMacOS: system.isMacOS,
+    );
     ref
         .read(accessControlStateProvider.notifier)
         .update(
           (state) => state.copyWith(
             acceptList: [
               for (final name in names)
-                if (!isRussianPackage(name)) name,
+                if (!isPresetBypass(platform, name)) name,
             ],
             rejectList: [
               for (final name in names)
-                if (isRussianPackage(name)) name,
+                if (isPresetBypass(platform, name)) name,
             ],
           ),
         );
@@ -388,6 +427,12 @@ class _AccessViewState extends ConsumerState<AccessView>
     final query = SearchQuery(ref.watch(queryProvider(QueryTag.access)));
     final packages = ref.watch(packagesProvider);
     final accessControl = ref.watch(accessControlStateProvider);
+    // The simple portal routes through the system proxy, which cannot split
+    // per app: the picker keeps working for the network portal but the page
+    // says so instead of pretending it applies to both.
+    final networkOnlyNotice = system.isDesktop &&
+        ref.watch(patchClashConfigProvider.select((state) => state.mode)) ==
+            Mode.global;
     final viewPackages = packages
         .getViewList(
           pinedList: _pinedList ?? [],
@@ -449,15 +494,22 @@ class _AccessViewState extends ConsumerState<AccessView>
                     onEnable: () => _handleEnable(true),
                     onModeChanged: _handleModeChanged,
                   ),
-                  body: DisabledMask(
-                    status: !accessControl.enable,
-                    child: _buildContent(
-                      packages: viewPackages,
-                      selected: valueList.toSet(),
-                      isSearching: query.isNotEmpty,
-                      enabled: accessControl.enable,
-                      mode: accessControl.mode,
-                    ),
+                  body: Column(
+                    children: [
+                      if (networkOnlyNotice) const _NetworkOnlyNotice(),
+                      Expanded(
+                        child: DisabledMask(
+                          status: !accessControl.enable,
+                          child: _buildContent(
+                            packages: viewPackages,
+                            selected: valueList.toSet(),
+                            isSearching: query.isNotEmpty,
+                            enabled: accessControl.enable,
+                            mode: accessControl.mode,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
         ),
@@ -527,6 +579,37 @@ class _AccessStatus extends StatelessWidget {
         ],
         value: accessControl.mode,
         onChanged: onModeChanged,
+      ),
+    );
+  }
+}
+
+class _NetworkOnlyNotice extends StatelessWidget {
+  const _NetworkOnlyNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    final colorScheme = context.colorScheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
+      child: Row(
+        spacing: 12,
+        children: [
+          GlyphIcon(
+            AppGlyphs.info,
+            size: 20,
+            color: colorScheme.onSurfaceVariant,
+          ),
+          Expanded(
+            child: Text(
+              appLocalizations.accessControlNetworkOnly,
+              style: AppTextStyle.footnote
+                  .of(context)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+          ),
+        ],
       ),
     );
   }

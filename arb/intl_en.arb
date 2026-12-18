@@ -1197,5 +1197,7 @@
   "tutorialUnavailableSplitTunnel": "Your subscription does not support split-tunneling mode, so this mode is unavailable to you and this tutorial is not needed.",
   "tutorialOk": "OK",
   "tutorialChipOn": "The filter is on. Hold it to switch it off.",
-  "tutorialBody9": "The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal."
+  "tutorialBody9": "The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.",
+  "accessControlNetworkOnly": "Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.",
+  "accessPresetOfferMessage": "Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it."
 }

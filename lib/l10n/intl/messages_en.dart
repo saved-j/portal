@@ -327,12 +327,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "accessControlDisabledDesc": MessageLookupByLibrary.simpleMessage(
       "App access control is disabled",
     ),
+    "accessControlNetworkOnly": MessageLookupByLibrary.simpleMessage(
+      "Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.",
+    ),
     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
       "Selected apps are excluded from the VPN",
     ),
     "accessControlSelectedCount": m0,
     "accessControlSettings": MessageLookupByLibrary.simpleMessage(
       "Access control settings",
+    ),
+    "accessPresetOfferMessage": MessageLookupByLibrary.simpleMessage(
+      "Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it.",
     ),
     "account": MessageLookupByLibrary.simpleMessage("Account"),
     "action": MessageLookupByLibrary.simpleMessage("Action"),
