@@ -1563,6 +1563,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "prerequisites": MessageLookupByLibrary.simpleMessage(
       "Предварительные условия",
     ),
+    "presetRegionChina": MessageLookupByLibrary.simpleMessage("Китай"),
+    "presetRegionEu": MessageLookupByLibrary.simpleMessage("ЕС"),
+    "presetRegionRussia": MessageLookupByLibrary.simpleMessage("Россия"),
+    "presetRegionUs": MessageLookupByLibrary.simpleMessage("США"),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage(
       "Нажмите сочетание клавиш",
     ),
@@ -2289,6 +2293,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "turnOn": MessageLookupByLibrary.simpleMessage("Включить"),
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "Сеть порталов позволяет делить трафик, подключая разные приложения через разные страны. Это называется динамическое сплит-туннелирование.\n\nЕсли вам оно не нужно, приложением можно пользоваться в «простом режиме», когда почти весь трафик заворачивается через одну страну.\n\nПереключите режим здесь.",
+    ),
+    "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+      "Deny — выбранные приложения НЕ БУДУТ туннелироваться.\nAllow — туннель будет ТОЛЬКО ДЛЯ ВЫБРАННЫХ приложений.\n\nОтметьте регионы, чьи сервисы должны идти в обход VPN:",
     ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "Это фильтры, которые делят трафик разных приложений. Каждому фильтру можно задать свой сервер или оставить «авто». Листайте влево-вправо и посмотрите на список фильтров.",

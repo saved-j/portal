@@ -231,39 +231,36 @@ class _AccessViewState extends ConsumerState<AccessView>
     });
   }
 
-  void _smartSelect() {
-    final names = ref.read(packagesProvider).map((item) => item.packageName);
-    if (names.isEmpty) {
-      return;
-    }
-    // The platform's bypass preset (Chinese and Russian services) — on
-    // Android that is the package-name table, on desktops the process names.
-    final platform = accessPlatformFromFlags(
-      isAndroid: system.isAndroid,
-      isWindows: system.isWindows,
-      isMacOS: system.isMacOS,
-    );
+  AccessPlatform get _accessPlatform => accessPlatformFromFlags(
+    isAndroid: system.isAndroid,
+    isWindows: system.isWindows,
+    isMacOS: system.isMacOS,
+  );
+
+  /// Toggles one region of the smart selection: its services go into the
+  /// exclusion list (bypass the tunnel) or come back out of it.
+  void _toggleSmartRegion(AccessPresetRegion region) {
     ref
         .read(accessControlStateProvider.notifier)
-        .update(
-          (state) => state.copyWith(
-            acceptList: [
-              for (final name in names)
-                if (!isPresetBypass(platform, name)) name,
-            ],
-            rejectList: [
-              for (final name in names)
-                if (isPresetBypass(platform, name)) name,
-            ],
-          ),
-        );
+        .update((state) => togglePresetRegion(state, _accessPlatform, region));
+  }
+
+  String _regionLabel(BuildContext context, AccessPresetRegion region) {
+    final l = context.appLocalizations;
+    return switch (region) {
+      AccessPresetRegion.russia => l.presetRegionRussia,
+      AccessPresetRegion.china => l.presetRegionChina,
+      AccessPresetRegion.eu => l.presetRegionEu,
+      AccessPresetRegion.us => l.presetRegionUs,
+    };
   }
 
   List<CommonPopupMenuItem> _buildMenuItems(
     BuildContext context, {
-    required bool enable,
+    required AccessControlProps accessControl,
   }) {
     final appLocalizations = context.appLocalizations;
+    final platform = _accessPlatform;
     return [
       CommonPopupMenuItem(
         glyph: AppGlyphs.toggle,
@@ -271,12 +268,12 @@ class _AccessViewState extends ConsumerState<AccessView>
         subItems: [
           CommonPopupMenuItem(
             label: appLocalizations.turnOn,
-            checked: enable,
+            checked: accessControl.enable,
             onPressed: () => _handleEnable(true),
           ),
           CommonPopupMenuItem(
             label: appLocalizations.turnOff,
-            checked: !enable,
+            checked: !accessControl.enable,
             onPressed: () => _handleEnable(false),
           ),
         ],
@@ -287,25 +284,31 @@ class _AccessViewState extends ConsumerState<AccessView>
         onPressed: _handleToSetting,
       ),
       CommonPopupMenuItem(
-        glyph: AppGlyphs.moreCircle,
-        label: appLocalizations.action,
+        glyph: AppGlyphs.sparkle,
+        label: appLocalizations.intelligentSelected,
         subItems: [
-          CommonPopupMenuItem(
-            glyph: AppGlyphs.sparkle,
-            label: appLocalizations.intelligentSelected,
-            onPressed: _smartSelect,
-          ),
-          CommonPopupMenuItem(
-            glyph: AppGlyphs.copy,
-            label: appLocalizations.clipboardExport,
-            onPressed: _exportToClipboard,
-          ),
-          CommonPopupMenuItem(
-            glyph: AppGlyphs.paste,
-            label: appLocalizations.clipboardImport,
-            onPressed: _importFormClipboard,
-          ),
+          for (final region in const [
+            AccessPresetRegion.russia,
+            AccessPresetRegion.china,
+            AccessPresetRegion.eu,
+            AccessPresetRegion.us,
+          ])
+            CommonPopupMenuItem(
+              label: _regionLabel(context, region),
+              checked: regionPresetSelected(accessControl, platform, region),
+              onPressed: () => _toggleSmartRegion(region),
+            ),
         ],
+      ),
+      CommonPopupMenuItem(
+        glyph: AppGlyphs.copy,
+        label: appLocalizations.clipboardExport,
+        onPressed: _exportToClipboard,
+      ),
+      CommonPopupMenuItem(
+        glyph: AppGlyphs.paste,
+        label: appLocalizations.clipboardImport,
+        onPressed: _importFormClipboard,
       ),
     ];
   }
@@ -458,7 +461,7 @@ class _AccessViewState extends ConsumerState<AccessView>
               )
             : null,
         iconActions: [?selectAllAction],
-        menuItems: _buildMenuItems(context, enable: accessControl.enable),
+        menuItems: _buildMenuItems(context, accessControl: accessControl),
         body: AppBarClearance(
           child: needsInstalledAppsPermission
               ? _buildInstalledAppsPermissionStatus()

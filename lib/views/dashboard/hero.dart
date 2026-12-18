@@ -250,6 +250,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
                     // Shortcut to the per-app bypass list: the one setting a
                     // user reaches for while looking at the server list.
                     tooltip: context.appLocalizations.accessControl,
+                    key: tutorialKeys[TutorialTarget.accessControl],
                     onPressed: () => openRootDestination(
                       context,
                       ref,

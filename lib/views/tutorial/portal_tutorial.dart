@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
-import 'package:fl_clash/enum/enum.dart' show Mode, GroupName;
+import 'package:fl_clash/enum/enum.dart' show Mode, GroupName, PageLabel;
 import 'package:fl_clash/views/dashboard/hero.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
     show portalAvailabilityProvider;
@@ -19,7 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// The keys live here, not in the dashboard: a widget attaches its own key, so the tour can
 /// find it wherever the layout put it — one column on a phone, two on a wide window — without
 /// the dashboard knowing that a tour exists.
-enum TutorialTarget { modeSwitch, modeLabel, filters, chip, chipStrip, start, autoPing, autoPingColumn }
+enum TutorialTarget { modeSwitch, modeLabel, filters, chip, chipStrip, start, autoPing, autoPingColumn, accessControl }
 
 final tutorialKeys = {
   TutorialTarget.modeSwitch: GlobalKey(debugLabel: 'tutorial-mode-switch'),
@@ -30,6 +30,7 @@ final tutorialKeys = {
   TutorialTarget.start: GlobalKey(debugLabel: 'tutorial-start'),
   TutorialTarget.autoPing: GlobalKey(debugLabel: 'tutorial-autoping'),
   TutorialTarget.autoPingColumn: GlobalKey(debugLabel: 'tutorial-autoping-column'),
+  TutorialTarget.accessControl: GlobalKey(debugLabel: 'tutorial-access-control'),
 };
 
 /// True while the tap/hold page is up.
@@ -115,7 +116,7 @@ class TutorialStep {
     6 => tutorialStage6IsMobile() ? l.tutorialBody6 : l.tutorialBody6Desktop,
     7 => l.tutorialBody7,
     8 => l.tutorialBody9,
-    tutorialExceptionsStep => l.accessPresetOfferMessage,
+    tutorialExceptionsStep => l.tutorialBody10,
     _ => l.tutorialBody8,
   };
 }
@@ -199,10 +200,11 @@ const tutorialSteps = <TutorialStep>[
     androidOnly: true,
     needsMode: false,
   ),
-  // Some apps refuse to work through a tunnel; the owner can add the Russian
-  // services preset to the exclusion list here. It needs no engine.
+  // Some apps refuse to work through a tunnel. The arrow points at the Access
+  // control button: the card explains Deny and Allow and offers the Russian
+  // and Chinese smart-selection regions.
   TutorialStep(
-    target: null,
+    target: TutorialTarget.accessControl,
     number: tutorialExceptionsStep,
     needsMode: false,
   ),
@@ -390,6 +392,22 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
     _follow = Timer.periodic(const Duration(milliseconds: 16), (_) {
       if (mounted) setState(() {});
     });
+    // The ticked regions start from what the exclusion list already holds.
+    final props = ref.read(vpnSettingProvider).accessControlProps;
+    for (final region in AccessPresetRegion.values) {
+      if (regionPresetSelected(props, _accessPlatform, region)) {
+        _exceptionRegions.add(region);
+      }
+    }
+    // The arrow on the last page points at the Access control button: once the
+    // owner opens that page the lesson is over and the tour must get out of the way.
+    _pageSub = ref.listenManual(currentPageLabelProvider, (previous, next) {
+      if (next == PageLabel.access &&
+          _steps.isNotEmpty &&
+          _steps[_index].number == tutorialExceptionsStep) {
+        _finish();
+      }
+    });
     TutorialBus.last.addListener(_onAction);
     tutorialTilePicked.addListener(_onTilePicked);
     _syncTileLesson();
@@ -411,6 +429,34 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
   /// How many screens the tour's own pages have pushed. While it is above zero the tour is not
   /// drawn: the owner is reading the screen the tour told him to open.
   int _screens = 0;
+
+  /// Regions ticked on the exceptions page before Add is pressed.
+  final Set<AccessPresetRegion> _exceptionRegions = <AccessPresetRegion>{};
+  ProviderSubscription<PageLabel>? _pageSub;
+
+  AccessPlatform get _accessPlatform => accessPlatformFromFlags(
+    isAndroid: system.isAndroid,
+    isWindows: system.isWindows,
+    isMacOS: system.isMacOS,
+  );
+
+  void _toggleExceptionRegion(AccessPresetRegion region) {
+    setState(() {
+      if (!_exceptionRegions.add(region)) {
+        _exceptionRegions.remove(region);
+      }
+    });
+  }
+
+  String _regionLabel(BuildContext context, AccessPresetRegion region) {
+    final l = context.appLocalizations;
+    return switch (region) {
+      AccessPresetRegion.russia => l.presetRegionRussia,
+      AccessPresetRegion.china => l.presetRegionChina,
+      AccessPresetRegion.eu => l.presetRegionEu,
+      AccessPresetRegion.us => l.presetRegionUs,
+    };
+  }
 
   /// A page that opened a screen is done the moment the owner closes that screen himself: the
   /// tour steps aside while it is up, and the page advances on the way out — never on a timer,
@@ -550,6 +596,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
     tutorialScreenClosed.removeListener(_onScreenChanged);
     _follow?.cancel();
     _waitTimer?.cancel();
+    _pageSub?.close();
     super.dispose();
   }
 
@@ -778,19 +825,17 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
     _waitFor(_steps[_index]);
   }
 
-  /// Accepted the exceptions page: merge the Russian preset into the
-  /// exclusion list and make sure access control is on, then leave the page.
+  /// Accepted the exceptions page: the ticked smart-selection regions go into
+  /// the exclusion list and access control is switched on, then leave the page.
   void _acceptExceptions() {
-    final platform = accessPlatformFromFlags(
-      isAndroid: system.isAndroid,
-      isWindows: system.isWindows,
-      isMacOS: system.isMacOS,
-    );
+    final platform = _accessPlatform;
+    final regions = _exceptionRegions.toSet();
     ref.read(vpnSettingProvider.notifier).update(
       (state) => state.copyWith(
-        accessControlProps: withRussiaPresetAccepted(
+        accessControlProps: withPresetRegionsAccepted(
           state.accessControlProps,
           platform,
+          regions,
         ),
       ),
     );
@@ -1075,6 +1120,19 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
               onExceptionsAccepted: step.number == tutorialExceptionsStep
                   ? _acceptExceptions
                   : null,
+              options: step.number == tutorialExceptionsStep
+                  ? [
+                      for (final region in const [
+                        AccessPresetRegion.russia,
+                        AccessPresetRegion.china,
+                      ])
+                        _RegionCheckRow(
+                          label: _regionLabel(context, region),
+                          checked: _exceptionRegions.contains(region),
+                          onTap: () => _toggleExceptionRegion(region),
+                        ),
+                    ]
+                  : null,
               onNext: _next,
             ),
             ),
@@ -1124,6 +1182,7 @@ class _TutorialCard extends StatelessWidget {
     this.isLast = false,
     this.holdsMore = false,
     this.onExceptionsAccepted,
+    this.options,
   });
 
   final TutorialStep step;
@@ -1132,6 +1191,7 @@ class _TutorialCard extends StatelessWidget {
   final bool isLast;
   final bool holdsMore;
   final VoidCallback? onExceptionsAccepted;
+  final List<Widget>? options;
   final int index;
   final int total;
   final VoidCallback onNext;
@@ -1178,6 +1238,10 @@ class _TutorialCard extends StatelessWidget {
             bodyOverride ?? step.body(context.appLocalizations),
             style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
           ),
+          if (options != null) ...[
+            const SizedBox(height: 8),
+            ...options!,
+          ],
           if (step.pictures.isNotEmpty) ...[
             const SizedBox(height: 12),
             SizedBox(
@@ -1522,3 +1586,43 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async 
 }
 
 
+
+
+/// A tappable checkbox row used by the exceptions page of the tour.
+class _RegionCheckRow extends StatelessWidget {
+  const _RegionCheckRow({
+    required this.label,
+    required this.checked,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool checked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              checked ? Icons.check_box : Icons.check_box_outline_blank,
+              size: 22,
+              color: checked
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 8),
+            Text(label, style: theme.textTheme.bodyMedium),
+          ],
+        ),
+      ),
+    );
+  }
+}

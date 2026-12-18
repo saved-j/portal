@@ -1163,6 +1163,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "preSharedKey": MessageLookupByLibrary.simpleMessage("预共享密钥"),
     "preferred": MessageLookupByLibrary.simpleMessage("首选"),
     "prerequisites": MessageLookupByLibrary.simpleMessage("前置条件"),
+    "presetRegionChina": MessageLookupByLibrary.simpleMessage("中国"),
+    "presetRegionEu": MessageLookupByLibrary.simpleMessage("欧盟"),
+    "presetRegionRussia": MessageLookupByLibrary.simpleMessage("俄罗斯"),
+    "presetRegionUs": MessageLookupByLibrary.simpleMessage("美国"),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage("请按下组合键"),
     "preview": MessageLookupByLibrary.simpleMessage("预览"),
     "previousMatch": MessageLookupByLibrary.simpleMessage("上一个匹配"),
@@ -1719,6 +1723,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "turnOn": MessageLookupByLibrary.simpleMessage("开启"),
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "门户网络可以拆分流量，让不同应用走不同国家。这就是动态分流（split tunnelling）。\n\n如果不需要，可以使用「简单模式」：几乎所有流量都经由一个国家。\n\n在此切换模式。",
+    ),
+    "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+      "Deny — 选中的应用不经过隧道。\nAllow — 隧道仅用于选中的应用。\n\n勾选需要绕过 VPN 的地区服务：",
     ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",

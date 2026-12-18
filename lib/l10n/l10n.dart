@@ -9980,6 +9980,41 @@ class AppLocalizations {
       args: [],
     );
   }
+
+  /// `Deny — the selected apps will NOT be tunneled.\nAllow — the tunnel will be ONLY FOR the selected apps.\n\nTick the regions whose services should bypass the VPN:`
+  String get tutorialBody10 {
+    return Intl.message(
+      'Deny — the selected apps will NOT be tunneled.\nAllow — the tunnel will be ONLY FOR the selected apps.\n\nTick the regions whose services should bypass the VPN:',
+      name: 'tutorialBody10',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Russia`
+  String get presetRegionRussia {
+    return Intl.message(
+      'Russia',
+      name: 'presetRegionRussia',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `China`
+  String get presetRegionChina {
+    return Intl.message('China', name: 'presetRegionChina', desc: '', args: []);
+  }
+
+  /// `EU`
+  String get presetRegionEu {
+    return Intl.message('EU', name: 'presetRegionEu', desc: '', args: []);
+  }
+
+  /// `US`
+  String get presetRegionUs {
+    return Intl.message('US', name: 'presetRegionUs', desc: '', args: []);
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {
