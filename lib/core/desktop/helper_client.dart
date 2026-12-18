@@ -17,9 +17,10 @@ import 'launcher.dart';
 import 'model.dart';
 import 'process_probe.dart';
 
-/// [coreMismatch]: the Helper's hash of the Core on disk is not the bundled
-/// manifest's, as when a packager strips the binary; reinstalling the Helper
-/// cannot fix that.
+/// [coreMismatch]: the running Helper was built for a different Core hash.
+/// This is expected after an application update; the bundled Helper must be
+/// reinstalled so its integrity pin matches the new Core. A missing or invalid
+/// application manifest is instead [manifestMissing], which reinstalling cannot fix.
 enum HelperReadiness { ready, notReady, manifestMissing, coreMismatch }
 
 final class HelperStartResponse {

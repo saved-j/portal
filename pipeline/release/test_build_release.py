@@ -469,6 +469,13 @@ class BinaryAndSigningChecks(unittest.TestCase):
 
 
 class RecipeChecks(unittest.TestCase):
+    def test_workspace_normalization_does_not_resolve_virtual_drives(self):
+        from unittest import mock
+        with mock.patch.object(build_release.Path, 'resolve',
+                               side_effect=AssertionError('workspace must not be resolved')):
+            actual = build_release.absolute_work_path(Path('portal-work'))
+        self.assertEqual(actual, Path(os.path.abspath('portal-work')))
+
     def test_windows_long_workspace_fails_before_build(self):
         from types import SimpleNamespace
         args = SimpleNamespace(work=Path(tempfile.mkdtemp(prefix='portal-path-gate-')) / ('long-workspace-' * 8), run_id='w1')

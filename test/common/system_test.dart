@@ -3,6 +3,7 @@ import 'dart:io';
 import '../helpers/scratch_temp.dart';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/desktop/helper_client.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -460,6 +461,43 @@ void main() {
   group('Windows installArguments', () {
     test('names this process as the account the Helper serves', () {
       expect(Windows.installArguments(4242), 'install --owner-pid 4242');
+    });
+  });
+
+  group('Helper registration', () {
+    test('reinstalls a stale Helper after an application update', () async {
+      var installs = 0;
+      final code = await registerHelperService(
+        () async {
+          installs++;
+          return true;
+        },
+        readinessProbe: () async => HelperReadiness.coreMismatch,
+        waitForReady: () async => true,
+      );
+
+      expect(code, AuthorizeCode.success);
+      expect(installs, 1);
+    });
+
+    test('reports a rejected stale-Helper reinstall', () async {
+      final code = await registerHelperService(
+        () async => false,
+        readinessProbe: () async => HelperReadiness.coreMismatch,
+        waitForReady: () async => true,
+      );
+
+      expect(code, AuthorizeCode.error);
+    });
+
+    test('reports a reinstalled Helper that is still not ready', () async {
+      final code = await registerHelperService(
+        () async => true,
+        readinessProbe: () async => HelperReadiness.coreMismatch,
+        waitForReady: () async => false,
+      );
+
+      expect(code, AuthorizeCode.error);
     });
   });
 

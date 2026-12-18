@@ -1,0 +1,126 @@
+diff --git a/lib/common/system.dart b/lib/common/system.dart
+index 8512234d..38c67bf7 100644
+--- a/lib/common/system.dart
++++ b/lib/common/system.dart
+@@ -427,9 +427,13 @@ typedef ElevatedHelperInstaller = Future<bool> Function();
+ 
+ @visibleForTesting
+ Future<AuthorizeCode> registerHelperService(
+-  ElevatedHelperInstaller install,
+-) async {
+-  final readiness = await helperClient.readiness();
++  ElevatedHelperInstaller install, {
++  HelperReadinessProbe? readinessProbe,
++  Future<bool> Function()? waitForReady,
++}) async {
++  final readiness = await (readinessProbe == null
++      ? helperClient.readiness()
++      : readinessProbe());
+   switch (readiness) {
+     case HelperReadiness.ready:
+       commonPrint.log('helper service is ready');
+@@ -447,15 +451,11 @@ Future<AuthorizeCode> registerHelperService(
+       return AuthorizeCode.error;
+     case HelperReadiness.coreMismatch:
+       commonPrint.log(
+-        'the Core on disk does not match the bundled manifest, so the Helper '
+-        'refuses it; a package build may have stripped the binary',
+-        logLevel: LogLevel.error,
+-      );
+-      dialogs.showNotifier(
+-        currentAppLocalizations.helperCorruptTip,
+-        level: MessageLevel.error,
++        'the installed Helper predates the bundled Core; requesting an '
++        'elevated Helper update',
++        logLevel: LogLevel.warning,
+       );
+-      return AuthorizeCode.error;
++      break;
+     case HelperReadiness.notReady:
+       break;
+   }
+@@ -472,7 +472,9 @@ Future<AuthorizeCode> registerHelperService(
+     return AuthorizeCode.error;
+   }
+ 
+-  final isRunning = await _waitForHelperService();
++  final isRunning = waitForReady == null
++      ? await _waitForHelperService()
++      : await waitForReady();
+   commonPrint.log(
+     isRunning
+         ? 'helper service installation completed'
+diff --git a/lib/core/desktop/helper_client.dart b/lib/core/desktop/helper_client.dart
+index 3bfb0807..00c2481d 100644
+--- a/lib/core/desktop/helper_client.dart
++++ b/lib/core/desktop/helper_client.dart
+@@ -17,9 +17,10 @@ import 'launcher.dart';
+ import 'model.dart';
+ import 'process_probe.dart';
+ 
+-/// [coreMismatch]: the Helper's hash of the Core on disk is not the bundled
+-/// manifest's, as when a packager strips the binary; reinstalling the Helper
+-/// cannot fix that.
++/// [coreMismatch]: the running Helper was built for a different Core hash.
++/// This is expected after an application update; the bundled Helper must be
++/// reinstalled so its integrity pin matches the new Core. A missing or invalid
++/// application manifest is instead [manifestMissing], which reinstalling cannot fix.
+ enum HelperReadiness { ready, notReady, manifestMissing, coreMismatch }
+ 
+ final class HelperStartResponse {
+diff --git a/test/common/system_test.dart b/test/common/system_test.dart
+index 56e2bf51..82257eff 100644
+--- a/test/common/system_test.dart
++++ b/test/common/system_test.dart
+@@ -3,6 +3,7 @@ import 'dart:io';
+ import '../helpers/scratch_temp.dart';
+ 
+ import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/core/desktop/helper_client.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
+@@ -463,6 +464,43 @@ void main() {
+     });
+   });
+ 
++  group('Helper registration', () {
++    test('reinstalls a stale Helper after an application update', () async {
++      var installs = 0;
++      final code = await registerHelperService(
++        () async {
++          installs++;
++          return true;
++        },
++        readinessProbe: () async => HelperReadiness.coreMismatch,
++        waitForReady: () async => true,
++      );
++
++      expect(code, AuthorizeCode.success);
++      expect(installs, 1);
++    });
++
++    test('reports a rejected stale-Helper reinstall', () async {
++      final code = await registerHelperService(
++        () async => false,
++        readinessProbe: () async => HelperReadiness.coreMismatch,
++        waitForReady: () async => true,
++      );
++
++      expect(code, AuthorizeCode.error);
++    });
++
++    test('reports a reinstalled Helper that is still not ready', () async {
++      final code = await registerHelperService(
++        () async => true,
++        readinessProbe: () async => HelperReadiness.coreMismatch,
++        waitForReady: () async => false,
++      );
++
++      expect(code, AuthorizeCode.error);
++    });
++  });
++
+   group('Linux installService', () {
+     test('asks pkexec to install the bundled Helper', () async {
+       expect(await Linux().installService(), isTrue);

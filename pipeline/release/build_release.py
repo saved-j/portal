@@ -1042,8 +1042,17 @@ def check_toolchain(args, executor, platform_name):
     return versions
 
 
+def absolute_work_path(path):
+    """Make a build workspace absolute without resolving SUBST/junction targets.
+
+    Resolving a Windows virtual drive recreates the long physical path that the
+    MSBuild path gate is meant to avoid. Other explicit inputs still use resolve().
+    """
+    return Path(os.path.abspath(os.fspath(path)))
+
+
 def create_run(args, platform_name):
-    work = Path(args.work).resolve()
+    work = absolute_work_path(args.work)
     run_id = args.run_id or f'{platform_name}-{time.strftime("%Y%m%d-%H%M%S")}-{os.getpid()}'
     run = work / run_id
     # MSBuild still emits MAX_PATH-limited plugin .tlog files even on systems
@@ -1062,7 +1071,7 @@ def create_run(args, platform_name):
 def normalize_args(args):
     """Resolve explicit tool/signing paths once; never invent a builder-home path."""
     args.repo = Path(args.repo).resolve()
-    args.work = Path(args.work).resolve()
+    args.work = absolute_work_path(args.work)
     for name in ('xray_source', 'ndk', 'java_home', 'android_home',
                  'android_user_home', 'gradle_home', 'pub_cache', 'keystore',
                  'signing_properties', 'flutter', 'apksigner',

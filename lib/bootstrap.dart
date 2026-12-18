@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_clash/core/profile_generation.dart';
+import 'package:fl_clash/core/profile_private_path.dart';
 import 'package:fl_clash/core/profile_restore.dart';
 import 'package:fl_clash/core/profile_rollback_rotation.dart';
 
@@ -110,6 +111,7 @@ class Bootstrap {
       askRetry: askStableImportRetry,
       abandon: abandonStableImport,
     );
+    await secureProfilePrivateTree(await appPath.profilesPath);
     await recoverProfileGenerations(await appPath.profilesPath);
     await recoverRollbackRotations(await appPath.profilesPath);
     globalState.packageInfo = await PackageInfo.fromPlatform();

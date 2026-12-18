@@ -342,19 +342,25 @@ begin
       Result := 'Installed Portal has no InstallLocation; setup cannot safely upgrade it.';
       Exit;
     end;
-    if CompareText(RemoveBackslashUnlessRoot(InstalledDir), RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) <> 0 then
+    InstalledDir := RemoveBackslashUnlessRoot(InstalledDir);
+    if CompareText(InstalledDir, RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) <> 0 then
     begin
       Result := 'Selected directory differs from the registered Portal installation.';
       Exit;
     end;
   end
-  else if HasLegacyInstall and (CompareText(LegacyDir, ExpandConstant('{app}')) = 0) then
-    InstalledDir := LegacyDir
+  else if HasLegacyInstall and (CompareText(LegacyDir, RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) = 0) then
+    InstalledDir := RemoveBackslashUnlessRoot(LegacyDir)
   else
   begin
     if FileExists(AddBackslash(ExpandConstant('{app}')) + 'Portal.exe') or
        FileExists(AddBackslash(ExpandConstant('{app}')) + 'unins000.exe') then
       Result := 'Selected directory contains an unregistered installation; setup will not overwrite it.';
+    Exit;
+  end;
+  if (InstalledDir = '') or (Copy(InstalledDir, Length(InstalledDir), 1) = '\') then
+  begin
+    Result := 'Installed Portal points to a drive root; setup cannot safely upgrade it.';
     Exit;
   end;
   if not DirExists(InstalledDir) then

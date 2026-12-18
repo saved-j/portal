@@ -1,0 +1,94 @@
+diff --git a/core/third_party/sing-tun/tun_windows.go b/core/third_party/sing-tun/tun_windows.go
+index bdd1c739b0541a7fb74cc447d33ab65ba103059d..1515f180742332d0fc84ae425c7703a484b5d0b5 100644
+--- a/core/third_party/sing-tun/tun_windows.go
++++ b/core/third_party/sing-tun/tun_windows.go
+@@ -39,6 +39,19 @@ type NativeTun struct {
+ 	fwpmSession uintptr
+ }
+ 
++type sessionAdapter interface {
++	StartSession(capacity uint32) (wintun.Session, error)
++	Close() error
++}
++
++func startSession(adapter sessionAdapter, capacity uint32) (wintun.Session, error) {
++	session, err := adapter.StartSession(capacity)
++	if err != nil {
++		_ = adapter.Close()
++	}
++	return session, err
++}
++
+ func New(options Options) (WinTun, error) {
+ 	if options.FileDescriptor != 0 {
+ 		return nil, os.ErrInvalid
+@@ -58,7 +71,7 @@ func New(options Options) (WinTun, error) {
+ 		adapter: adapter,
+ 		options: options,
+ 	}
+-	session, err := adapter.StartSession(0x800000)
++	session, err := startSession(adapter, 0x800000)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+diff --git a/core/third_party/sing-tun/tun_windows_test.go b/core/third_party/sing-tun/tun_windows_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..227711f3fbc2948b565c9610a2299e9a3d74485f
+--- /dev/null
++++ b/core/third_party/sing-tun/tun_windows_test.go
+@@ -0,0 +1,55 @@
++//go:build windows
++
++package tun
++
++import (
++	"errors"
++	"testing"
++
++	"github.com/metacubex/sing-tun/internal/wintun"
++)
++
++type testSessionAdapter struct {
++	err        error
++	startCalls int
++	closeCalls int
++	capacity   uint32
++}
++
++func (a *testSessionAdapter) StartSession(capacity uint32) (wintun.Session, error) {
++	a.startCalls++
++	a.capacity = capacity
++	return wintun.Session{}, a.err
++}
++
++func (a *testSessionAdapter) Close() error {
++	a.closeCalls++
++	return nil
++}
++
++func TestStartSessionAdapterCleanup(t *testing.T) {
++	t.Run("start failure closes adapter", func(t *testing.T) {
++		adapter := &testSessionAdapter{err: errors.New("start failed")}
++		_, err := startSession(adapter, 0x800000)
++		if err == nil {
++			t.Fatal("expected the start error")
++		}
++		if adapter.startCalls != 1 || adapter.capacity != 0x800000 {
++			t.Fatalf("unexpected start calls: count=%d capacity=%#x", adapter.startCalls, adapter.capacity)
++		}
++		if adapter.closeCalls != 1 {
++			t.Fatalf("adapter close calls = %d, want 1", adapter.closeCalls)
++		}
++	})
++
++	t.Run("successful start keeps adapter open", func(t *testing.T) {
++		adapter := &testSessionAdapter{}
++		_, err := startSession(adapter, 0x800000)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if adapter.closeCalls != 0 {
++			t.Fatalf("adapter close calls = %d, want 0", adapter.closeCalls)
++		}
++	})
++}

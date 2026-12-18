@@ -570,15 +570,11 @@ extension ProfileExtension on Profile {
     final changedVariantMembers = <String>{};
     try {
       await target.parent.create(recursive: true);
-      // Existing Windows service ACLs must be checked on the device before
-      // restricting live files. POSIX/Android profile files are app-private.
-      if (!Platform.isWindows) {
-        await secureProfilePrivatePath(target.parent.path, directory: true);
-      }
+      // The Helper Core runs as LocalSystem and only reads these files.
+      // New generations inherit owner full control plus SYSTEM read/execute.
+      await secureProfilePrivatePath(target.parent.path, directory: true);
       await staging.safeWriteAsBytes(bytes);
-      if (!Platform.isWindows) {
-        await secureProfilePrivatePath(staging.path, directory: false);
-      }
+      await secureProfilePrivatePath(staging.path, directory: false);
       final message = await validate(staging.path, ageSecretKey);
       if (message.isNotEmpty) {
         throw MessageException(message);
@@ -603,9 +599,7 @@ extension ProfileExtension on Profile {
             !_sameBytes(await live.readAsBytes(), body)) {
           final staged = File('${live.path}.$uniqueId.tmp');
           await staged.create();
-          if (!Platform.isWindows) {
-            await secureProfilePrivatePath(staged.path, directory: false);
-          }
+          await secureProfilePrivatePath(staged.path, directory: false);
           await staged.writeAsBytes(body, flush: true);
           variantWrites.add(_StagedVariant(body, live, staged));
           changedVariantMembers.add(rollbackVariantMemberName(variant.id));
@@ -626,14 +620,10 @@ extension ProfileExtension on Profile {
             entry.key: entry.value.toJson(),
         }),
       );
-      if (!Platform.isWindows) {
-        await secureProfilePrivatePath(stagedEndpoints.path, directory: false);
-      }
+      await secureProfilePrivatePath(stagedEndpoints.path, directory: false);
       if (xrayChanged) {
         await stagedXray.safeWriteAsBytes(newXray);
-        if (!Platform.isWindows) {
-          await secureProfilePrivatePath(stagedXray.path, directory: false);
-        }
+        await secureProfilePrivatePath(stagedXray.path, directory: false);
       }
       if (isCurrent != null && !isCurrent()) {
         throw const ProfileUpdateSupersededException();
@@ -1233,7 +1223,10 @@ extension ProfileExtension on Profile {
     final entries = <MapEntry<String, Object?>>[
       for (final entry in item.entries)
         if (entry.key != 'meta')
-          MapEntry<String, Object?>('${entry.key}', _canonicalJson(entry.value)),
+          MapEntry<String, Object?>(
+            '${entry.key}',
+            _canonicalJson(entry.value),
+          ),
     ]..sort((a, b) => a.key.compareTo(b.key));
     return Map<String, Object?>.fromEntries(entries);
   }

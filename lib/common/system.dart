@@ -427,9 +427,13 @@ typedef ElevatedHelperInstaller = Future<bool> Function();
 
 @visibleForTesting
 Future<AuthorizeCode> registerHelperService(
-  ElevatedHelperInstaller install,
-) async {
-  final readiness = await helperClient.readiness();
+  ElevatedHelperInstaller install, {
+  HelperReadinessProbe? readinessProbe,
+  Future<bool> Function()? waitForReady,
+}) async {
+  final readiness = await (readinessProbe == null
+      ? helperClient.readiness()
+      : readinessProbe());
   switch (readiness) {
     case HelperReadiness.ready:
       commonPrint.log('helper service is ready');
@@ -447,15 +451,11 @@ Future<AuthorizeCode> registerHelperService(
       return AuthorizeCode.error;
     case HelperReadiness.coreMismatch:
       commonPrint.log(
-        'the Core on disk does not match the bundled manifest, so the Helper '
-        'refuses it; a package build may have stripped the binary',
-        logLevel: LogLevel.error,
+        'the installed Helper predates the bundled Core; requesting an '
+        'elevated Helper update',
+        logLevel: LogLevel.warning,
       );
-      dialogs.showNotifier(
-        currentAppLocalizations.helperCorruptTip,
-        level: MessageLevel.error,
-      );
-      return AuthorizeCode.error;
+      break;
     case HelperReadiness.notReady:
       break;
   }
@@ -472,7 +472,9 @@ Future<AuthorizeCode> registerHelperService(
     return AuthorizeCode.error;
   }
 
-  final isRunning = await _waitForHelperService();
+  final isRunning = waitForReady == null
+      ? await _waitForHelperService()
+      : await waitForReady();
   commonPrint.log(
     isRunning
         ? 'helper service installation completed'

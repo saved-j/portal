@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "b42c8588601f0080d12f5d3bbd8ac74011cc3c93",
+  "product_tree": "3d945a0a5a488630652e803ecce593ee791e5448",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -11,7 +11,72 @@
       "file": "02-private-build-workspaces.patch",
       "sha256": "695e60201c163055688e6f5c69b037dc84bbb4938a584dce67fd2210f88dc88b",
       "requirement": "Keep private inputs, generated workspaces and local archives out of Git."
+    },
+    {
+      "file": "03-windows-wintun-session-cleanup.patch",
+      "title": "Windows Wintun session startup cleanup",
+      "id": "windows-wintun-session-cleanup",
+      "sha256": "cc11b847d79bf89913beddcfe9eda4b8b0a1cfe1e04553b045eab390a1ea2430",
+      "bytes": 2692,
+      "paths": [
+        "core/third_party/sing-tun/tun_windows.go",
+        "core/third_party/sing-tun/tun_windows_test.go"
+      ],
+      "requirement": "Close the Wintun adapter when session startup fails; preserve the startup error and normal teardown. Future revisions re-cut this owning patch."
+    },
+    {
+      "file": "04-windows-helper-update.patch",
+      "title": "Windows Helper update after Core changes",
+      "id": "windows-helper-update",
+      "sha256": "707995d8563c7216968d3358036c8d08dfa90fd1f153a4fc9d22bb9f44591546",
+      "bytes": 4542,
+      "paths": [
+        "lib/common/system.dart",
+        "lib/core/desktop/helper_client.dart",
+        "test/common/system_test.dart"
+      ],
+      "requirement": "Reinstall the bundled Helper when its Core integrity pin predates an application update; retain manifest validation and installation failure handling."
+    },
+    {
+      "file": "05-windows-helper-profile-acl.patch",
+      "title": "Windows Helper profile ACL migration",
+      "id": "windows-helper-profile-acl",
+      "sha256": "361da1949bf054a25a67522b243d1930cd2d88de975b620b8bac0315d824e6d4",
+      "bytes": 17559,
+      "paths": [
+        "lib/bootstrap.dart",
+        "lib/core/profile_private_path.dart",
+        "lib/models/profile.dart",
+        "test/core/profile_private_path_test.dart"
+      ],
+      "requirement": "Before Core starts, migrate existing profile files to owner full control plus LocalSystem read/execute only; protect new files and reject unverified or reparse-point paths."
+    },
+    {
+      "file": "06-windows-upgrade-snapshot.patch",
+      "title": "Windows installer upgrade snapshot and rollback",
+      "id": "windows-upgrade-snapshot",
+      "sha256": "f4b6317344d27427198c8252350f9d86d56443c13430b7d2771e946da6071d0d",
+      "bytes": 29269,
+      "paths": [
+        "test/windows_upgrade_snapshot_test.dart",
+        "windows/packaging/exe/inno_setup.iss",
+        "windows/packaging/exe/restore_snapshot.ps1",
+        "windows/packaging/exe/upgrade_snapshot.ps1"
+      ],
+      "requirement": "Normalize trailing-backslash InstallLocation paths before quoting -Source, preserve PowerShell 5.1 registry candidate iteration and native stderr handling in upgrade_snapshot.ps1 and restore_snapshot.ps1, and copy DACLs without requiring SeSecurityPrivilege."
+    },
+    {
+      "file": "07-windows-mode-switch-start-race.patch",
+      "title": "Prevent desktop mode switch from cancelling a new Start",
+      "id": "windows-mode-switch-start-race",
+      "sha256": "e792b554302190f0cb70728e3dc0884afe9ab54d0a5fd3fffa03351aa84e0042",
+      "bytes": 8070,
+      "paths": [
+        "lib/views/dashboard/portal_controls.dart",
+        "test/views/dashboard/portal_mode_switch_race_test.dart"
+      ],
+      "requirement": "Do not issue a redundant post-switch setRunning(false) after desktop already stopped the pre-switch run, and never clobber a newer user runIntent issued during mode switch."
     }
   ],
-  "scope": "Build-system correction atop immutable0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
+  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
 }

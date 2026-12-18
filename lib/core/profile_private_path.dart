@@ -61,36 +61,90 @@ Future<void> secureProfilePrivatePath(
   }
 }
 
-// Use a SID, not a localized account name. Remove inherited grants, set one
-// owner ACE, then read the effective DACL back before accepting private data.
-const _windowsAclScript = r'''
-$ErrorActionPreference = 'Stop'
-$p = $env:PORTAL_PRIVATE_PATH
-$sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
-$acl = Get-Acl -LiteralPath $p
-$acl.SetAccessRuleProtection($true, $false)
-foreach ($rule in @($acl.Access)) { [void]$acl.RemoveAccessRuleAll($rule) }
-$flags = [System.Security.AccessControl.InheritanceFlags]::None
-if ($env:PORTAL_PRIVATE_DIRECTORY -eq '1') {
-  $flags = [System.Security.AccessControl.InheritanceFlags]'ContainerInherit,ObjectInherit'
+// Use SIDs, not localized account names. The interactive owner keeps full
+// control. The Windows Helper runs Core as LocalSystem, which needs read-only
+// access to the selected profile and its siblings. No other user or group is
+// granted access. SYSTEM is already the machine's privileged service account;
+// this does not make credentials available to other standard users.
+const _windowsProtectFunction = r'''
+function Protect-PortalPrivatePath {
+  param([string]$Path, [bool]$Directory)
+  $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+  $system = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+  if ($Directory) {
+    $acl = [System.Security.AccessControl.DirectorySecurity]::new()
+  } else {
+    $acl = [System.Security.AccessControl.FileSecurity]::new()
+  }
+  $acl.SetAccessRuleProtection($true, $false)
+  $flags = [System.Security.AccessControl.InheritanceFlags]::None
+  if ($Directory) {
+    $flags = [System.Security.AccessControl.InheritanceFlags]'ContainerInherit,ObjectInherit'
+  }
+  $propagation = [System.Security.AccessControl.PropagationFlags]::None
+  $ownerRule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+    $sid, 'FullControl', $flags, $propagation, 'Allow')
+  $systemRule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+    $system, 'ReadAndExecute', $flags, $propagation, 'Allow')
+  $acl.SetOwner($sid)
+  $acl.AddAccessRule($ownerRule)
+  $acl.AddAccessRule($systemRule)
+  if ($Directory) {
+    [System.IO.DirectoryInfo]::new($Path).SetAccessControl($acl)
+  } else {
+    [System.IO.FileInfo]::new($Path).SetAccessControl($acl)
+  }
+  $check = Get-Acl -LiteralPath $Path
+  $owner = $check.GetOwner([System.Security.Principal.SecurityIdentifier]).Value
+  if ($owner -ne $sid.Value -or -not $check.AreAccessRulesProtected) { exit 3 }
+  $rules = @($check.GetAccessRules($true, $true,
+    [System.Security.Principal.SecurityIdentifier]))
+  $full = [System.Security.AccessControl.FileSystemRights]::FullControl
+  $read = [System.Security.AccessControl.FileSystemRights]::ReadAndExecute -bor
+    [System.Security.AccessControl.FileSystemRights]::Synchronize
+  $ownerRules = @($rules | Where-Object {
+    $_.IdentityReference.Value -eq $sid.Value -and
+    $_.AccessControlType -eq 'Allow' -and -not $_.IsInherited -and
+    $_.FileSystemRights -eq $full
+  })
+  $systemRules = @($rules | Where-Object {
+    $_.IdentityReference.Value -eq $system.Value -and
+    $_.AccessControlType -eq 'Allow' -and -not $_.IsInherited -and
+    $_.FileSystemRights -eq $read
+  })
+  if ($rules.Count -ne 2 -or $ownerRules.Count -ne 1 -or
+      $systemRules.Count -ne 1) { exit 4 }
 }
-$rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
-  $sid, 'FullControl', $flags,
-  [System.Security.AccessControl.PropagationFlags]::None, 'Allow')
-$acl.SetOwner($sid)
-$acl.AddAccessRule($rule)
-Set-Acl -LiteralPath $p -AclObject $acl
-$check = Get-Acl -LiteralPath $p
-$owner = $check.GetOwner([System.Security.Principal.SecurityIdentifier]).Value
-if ($owner -ne $sid.Value -or -not $check.AreAccessRulesProtected) { exit 3 }
-$rules = @($check.GetAccessRules($true, $true,
-  [System.Security.Principal.SecurityIdentifier]))
-if ($rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $sid.Value -or
-    $rules[0].AccessControlType -ne 'Allow' -or $rules[0].IsInherited -or
-    ($rules[0].FileSystemRights -band
-      [System.Security.AccessControl.FileSystemRights]::FullControl) -ne
-      [System.Security.AccessControl.FileSystemRights]::FullControl) { exit 4 }
+''';
+
+const _windowsAclScript =
+    '$_windowsProtectFunction\n'
+    r'''
+$ErrorActionPreference = 'Stop'
+Protect-PortalPrivatePath -Path $env:PORTAL_PRIVATE_PATH `
+  -Directory ($env:PORTAL_PRIVATE_DIRECTORY -eq '1')
 Write-Output 'PRIVATE_OK'
+''';
+
+// Existing protected children do not inherit a changed parent DACL. Migrate the
+// complete profile tree once at startup, before recovery or Helper Core launch.
+// Reparse points are rejected rather than followed outside private storage.
+const _windowsTreeAclScript =
+    '$_windowsProtectFunction\n'
+    r'''
+$ErrorActionPreference = 'Stop'
+$root = $env:PORTAL_PRIVATE_PATH
+Protect-PortalPrivatePath -Path $root -Directory $true
+$items = @(Get-ChildItem -LiteralPath $root -Recurse -Force)
+$reparse = @($items | Where-Object {
+  ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0
+})
+if ($reparse.Count -ne 0) { exit 5 }
+foreach ($item in $items) {
+  Protect-PortalPrivatePath -Path $item.FullName `
+    -Directory ($item.PSIsContainer -eq $true)
+}
+Write-Output 'PRIVATE_TREE_OK'
 ''';
 
 Future<void> _secureWindows(String path, bool directory) async {
@@ -103,6 +157,28 @@ Future<void> _secureWindows(String path, bool directory) async {
     },
   );
   if (result.exitCode != 0 || '${result.stdout}'.trim() != 'PRIVATE_OK') {
-    throw FileSystemException('owner-only Windows ACL not verified', path);
+    throw FileSystemException(
+      'private Windows ACL not verified (${result.exitCode})',
+      path,
+    );
+  }
+}
+
+/// Migrates both inherited and previously owner-only files without exposing
+/// profile credentials to other standard users. Safe to run again after an
+/// interrupted update; every accepted path is read back and verified.
+Future<void> secureProfilePrivateTree(String path) async {
+  if (!Platform.isWindows) return;
+  await Directory(path).create(recursive: true);
+  final result = await Process.run(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-Command', _windowsTreeAclScript],
+    environment: {'PORTAL_PRIVATE_PATH': path},
+  );
+  if (result.exitCode != 0 || '${result.stdout}'.trim() != 'PRIVATE_TREE_OK') {
+    throw FileSystemException(
+      'private Windows profile tree not verified (${result.exitCode})',
+      path,
+    );
   }
 }

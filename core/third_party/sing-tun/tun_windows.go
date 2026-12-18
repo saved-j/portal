@@ -39,6 +39,19 @@ type NativeTun struct {
 	fwpmSession uintptr
 }
 
+type sessionAdapter interface {
+	StartSession(capacity uint32) (wintun.Session, error)
+	Close() error
+}
+
+func startSession(adapter sessionAdapter, capacity uint32) (wintun.Session, error) {
+	session, err := adapter.StartSession(capacity)
+	if err != nil {
+		_ = adapter.Close()
+	}
+	return session, err
+}
+
 func New(options Options) (WinTun, error) {
 	if options.FileDescriptor != 0 {
 		return nil, os.ErrInvalid
@@ -58,7 +71,7 @@ func New(options Options) (WinTun, error) {
 		adapter: adapter,
 		options: options,
 	}
-	session, err := adapter.StartSession(0x800000)
+	session, err := startSession(adapter, 0x800000)
 	if err != nil {
 		return nil, err
 	}

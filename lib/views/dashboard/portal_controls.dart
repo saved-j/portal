@@ -4223,6 +4223,8 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
   final setup = ref.read(setupActionProvider.notifier);
   final previousMode = ref.read(patchClashConfigProvider.select((s) => s.mode));
   final wasRunning = ref.read(runTimeProvider) != null;
+  final intentBeforeSwitch = setup.runIntent;
+  var stoppedBeforeSwitch = false;
   try {
     // The previous owner lets go inside the native `open` below, in one transaction: the
     // coordinator's `releaseLocked` stops the old core (the tun first, then the listener), the
@@ -4235,6 +4237,7 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
       if (wasRunning && !await setup.setRunning(false)) {
         throw const _PortalSwitchFailure('the portal did not stop');
       }
+      stoppedBeforeSwitch = wasRunning;
       // 2. A desktop has no native coordinator to close: the child is a process this side
       // started, and the stop below is what ends it. Without it the Xray core kept running
       // after the switch, and its servers — a different subscription document — were still
@@ -4276,7 +4279,9 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
         throw const _PortalSwitchFailure('the engine refused the profile');
       }
     }
-    if (wasRunning) {
+    if (wasRunning &&
+        !stoppedBeforeSwitch &&
+        identical(setup.runIntent, intentBeforeSwitch)) {
       // The owner switched mode while the portal was open. The connection is not the point —
       // reaching the new mode's list fast is, so the portal stops right now and stays stopped:
       // the owner picks a server or pings, and starts again himself. Trying to hand the tunnel
