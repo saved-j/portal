@@ -1188,7 +1188,12 @@ extension TunExt on Tun {
   Map<String, Object?> get coreJson {
     final json = toJson();
     return {
-      for (final key in const ['enable', 'device', 'stack']) key: json[key],
+      'enable': json['enable'],
+      // The WinTun adapter name is this product's identity on Windows: another
+      // Clash client's name (Meta, FlClash) would collide with its adapter, so
+      // a panel or profile value cannot rename it there.
+      'device': system.isWindows ? appName : json['device'],
+      'stack': json['stack'],
       'auto-route': true,
     };
   }

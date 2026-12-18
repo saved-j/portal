@@ -4,7 +4,13 @@ import 'package:win32_registry/win32_registry.dart';
 
 import 'print.dart';
 
-const protocolSchemes = ['clash', 'clashmeta', 'flclash', 'flclashx', 'clashx'];
+/// Portal's own link names: `portal` and the legacy `flclashx`, which the
+/// subscription links already use. The generic Clash schemes belong to the
+/// other clients installed beside Portal and are never claimed.
+const protocolSchemes = ['portal', 'flclashx'];
+
+/// Schemes the previous builds claimed; released while the handler is ours.
+const legacyProtocolSchemes = ['clash', 'clashmeta', 'flclash', 'clashx'];
 
 class ProtocolRegistrationPlan {
   final String scheme;
@@ -79,6 +85,27 @@ class Protocol {
   factory Protocol() {
     _instance ??= Protocol._internal();
     return _instance!;
+  }
+
+  /// Drops a scheme this build used to claim: the key is removed only while its
+  /// command still names this executable, so another client's handler stays.
+  void releaseForeign(String scheme) {
+    final plan = ProtocolRegistrationPlan(
+      scheme: scheme,
+      executable: Platform.resolvedExecutable,
+    );
+    try {
+      final command = CURRENT_USER.getString(
+        '',
+        path: '${plan.protocolKey}\\${plan.commandKey}',
+      );
+      if (command != plan.command) {
+        return;
+      }
+      CURRENT_USER.removeSubkey(plan.protocolKey);
+    } catch (_) {
+      // Missing key or no access: the scheme is not ours to touch.
+    }
   }
 
   void register(String scheme) {

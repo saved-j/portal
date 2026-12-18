@@ -44,6 +44,9 @@ class Window implements WindowPort {
   }) async {
     if (!safeModeBuild) {
       if (system.isWindows) {
+        for (final scheme in legacyProtocolSchemes) {
+          protocol.releaseForeign(scheme);
+        }
         for (final scheme in protocolSchemes) {
           protocol.register(scheme);
         }
