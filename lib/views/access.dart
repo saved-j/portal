@@ -7,6 +7,7 @@ import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -168,17 +169,23 @@ class _AccessViewState extends ConsumerState<AccessView>
     });
   }
 
-  Future<void> _handleBack() async {
-    final res = await dialogs.showSaveChanges();
-    if (res == null) {
+  Future<void> _handleBack(bool hasChanges) async {
+    if (hasChanges) {
+      final res = await dialogs.showSaveChanges();
+      if (res == null) {
+        return;
+      }
+      if (res) {
+        _handleSave();
+      }
+    }
+    if (!mounted) {
       return;
     }
-    if (res) {
-      _handleSave();
-    }
-    if (mounted) {
-      Navigator.of(context).pop();
-    }
+    // The page can be the window's own destination with nothing above it in the
+    // navigator: a bare pop would take the root route down to a black window, so
+    // leave the way the destination was entered — back to the dashboard.
+    closeRootDestination(context, ref, PageLabel.access)();
   }
 
   AccessControlProps _getRealAccessControlProps(
@@ -440,10 +447,11 @@ class _AccessViewState extends ConsumerState<AccessView>
             _getRealAccessControlProps(accessControl),
       ),
     );
+    final rootDestination = isRootDestination(ref, PageLabel.access);
     return CommonPopScope(
-      onPop: hasChanges
+      onPop: hasChanges || rootDestination
           ? (_) {
-              _handleBack();
+              _handleBack(hasChanges);
               return false;
             }
           : null,
