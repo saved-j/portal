@@ -116,7 +116,7 @@ endforeach(bundled_library)
 set(CORE_ARTIFACTS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../libclash/linux")
 install(PROGRAMS
   "${CORE_ARTIFACTS_DIR}/FlClashCore"
-  "${CORE_ARTIFACTS_DIR}/FlClashXHelperService"
+  "${CORE_ARTIFACTS_DIR}/PortalHelperService"
   DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 install(FILES "${CORE_ARTIFACTS_DIR}/manifest.json"

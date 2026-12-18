@@ -165,6 +165,11 @@
   "startVpn": "Starting VPN…",
   "stopVpn": "Stopping VPN…",
   "localNetworkDeniedTip": "Local network permission denied: using the gvisor stack, LAN is unreachable.",
+  "localNetworkAccessTitle": "Local network access",
+  "localNetworkAccessMessage": "Portal needs local network access to reach your router, printer and NAS.",
+  "localNetworkSettingsMessage": "Allow Portal local network access in Settings.",
+  "later": "Later",
+  "openSettings": "Open settings",
   "notSelectedTip": "This group has no portal to pick by hand",
   "changeProxyFailedTip": "Could not switch the portal, the previous choice is back",
   "databaseWriteFailedTip": "Failed to save the change; it has been rolled back",
@@ -1192,5 +1197,7 @@
   "tutorialUnavailableSplitTunnel": "Your subscription does not support split-tunneling mode, so this mode is unavailable to you and this tutorial is not needed.",
   "tutorialOk": "OK",
   "tutorialChipOn": "The filter is on. Hold it to switch it off.",
-  "tutorialBody9": "The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal."
+  "tutorialBody9": "The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.",
+  "accessControlNetworkOnly": "Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.",
+  "accessPresetOfferMessage": "Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it."
 }

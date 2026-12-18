@@ -220,7 +220,7 @@ fails the run on any mismatch:
   for the requested architecture. The app's code signature is verified with
   `codesign --verify --deep --strict` and the expected ad-hoc/Developer ID identity is
   asserted. The mount is detached in `finally`; the DMG hash is also verified.
-- **Windows**: `Portal.exe`, `FlClashCore.exe`, `FlClashXHelperService.exe` and
+- **Windows**: `Portal.exe`, `FlClashCore.exe`, `PortalHelperService.exe` and
   `xray.exe` exist; the core is x86-64; `manifest.json.coreSha256` equals the measured
   core; the helper is present; `xray.exe` equals the CLI just compiled or the externally
   supplied pinned binary whose receipt was validated; the ZIP contains those native

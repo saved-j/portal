@@ -2,10 +2,10 @@ use std::path::Path;
 
 use once_cell::sync::Lazy;
 
-const STABLE_HELPER: &str = "FlClashXHelperService";
-const PRE_HELPER: &str = "FlClashXPreHelperService";
+const STABLE_HELPER: &str = "PortalHelperService";
+const PRE_HELPER: &str = "PortalPreHelperService";
 
-/// A pre-release ships this binary as `FlClashXPreHelperService`, and every
+/// A pre-release ships this binary as `PortalPreHelperService`, and every
 /// name the Helper registers follows from that, so a stable and a pre-release
 /// install keep their own service, port key, unit and socket.
 static PRE: Lazy<bool> = Lazy::new(|| {
@@ -62,15 +62,15 @@ mod tests {
 
     #[test]
     fn names_follow_the_helper_binary() {
-        assert!(is_pre_helper(Path::new("FlClashXPreHelperService.exe")));
+        assert!(is_pre_helper(Path::new("PortalPreHelperService.exe")));
         assert!(is_pre_helper(Path::new(
-            "/opt/FlClashXPre/FlClashXPreHelperService"
+            "/opt/PortalPre/PortalPreHelperService"
         )));
         assert!(!is_pre_helper(Path::new(
-            "/opt/FlClashX/FlClashXHelperService"
+            "/opt/Portal/PortalHelperService"
         )));
-        assert_eq!(helper_name_for(true), "FlClashXPreHelperService");
-        assert_eq!(helper_name_for(false), "FlClashXHelperService");
+        assert_eq!(helper_name_for(true), "PortalPreHelperService");
+        assert_eq!(helper_name_for(false), "PortalHelperService");
         assert_eq!(linux_service_for(true), "flclashx-pre-helper");
         assert_eq!(linux_runtime_dir_for(false), "flclashx");
     }

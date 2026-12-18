@@ -1,0 +1,108 @@
+diff --git a/lib/common/system.dart b/lib/common/system.dart
+index 38c67bf7227e8445b3dccfbe8614305a94c6c5ee..a0ca3d8d30784330cc13587ec080353e3e5dd0e2 100644
+--- a/lib/common/system.dart
++++ b/lib/common/system.dart
+@@ -35,7 +35,9 @@ class System {
+ 
+   bool get isMacOS => Platform.isMacOS;
+ 
+-  bool get isAndroid => Platform.isAndroid;
++  bool? _isAndroidOverride;
++
++  bool get isAndroid => _isAndroidOverride ?? Platform.isAndroid;
+ 
+   bool get isMobile => isAndroid || Platform.isIOS;
+ 
+@@ -46,6 +48,9 @@ class System {
+   @visibleForTesting
+   void setTVForTesting(bool value) => _isTV = value;
+ 
++  @visibleForTesting
++  void setAndroidForTesting(bool? value) => _isAndroidOverride = value;
++
+   Future<int> init() async {
+     final BaseDeviceInfo deviceInfo;
+     try {
+diff --git a/lib/pages/home.dart b/lib/pages/home.dart
+index 67e6295f2ed776dc4c2c431b8c05f2e0823e279b..7deddfd307c032a1c519cba3350525735dc05545 100644
+--- a/lib/pages/home.dart
++++ b/lib/pages/home.dart
+@@ -510,14 +510,16 @@ class HomeBackScopeContainer extends ConsumerWidget {
+         if (canPop) {
+           // The route's own pop scope may hold an unsaved edit.
+           await Navigator.of(realContext).maybePop();
+-        } else if (isTV && pageLabel != PageLabel.dashboard) {
++        } else if ((isTV || system.isAndroid) &&
++            pageLabel != PageLabel.dashboard) {
+           ref
+               .read(currentPageLabelProvider.notifier)
+               .toPage(PageLabel.dashboard);
+-        } else if (!isTV) {
++        } else if (!isTV && !system.isAndroid) {
+           await portalBack(ref.read);
+         } else {
+-          // TV Back minimizes without shutting down the tunnel.
++          // TV and Android Back minimize: the portal stays open and the app
++          // returns to the recents without being closed.
+           await ref.read(systemActionProvider.notifier).handleClose(false);
+         }
+         return false;
+diff --git a/test/pages/home_back_test.dart b/test/pages/home_back_test.dart
+index fd63f2326333c5c745e4d021ce103a1ee95dca9b..f5e4947cdb2999f7f3ff582ec42b529d3839449f 100644
+--- a/test/pages/home_back_test.dart
++++ b/test/pages/home_back_test.dart
+@@ -1,4 +1,5 @@
+ import 'package:fl_clash/common/app_ports.dart';
++import 'package:fl_clash/common/system.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/pages/home.dart';
+@@ -132,19 +133,46 @@ void main() {
+     expect(closeRequests, [false]);
+   });
+ 
+-  testWidgets('Back on a phone dashboard does not request app close', (
++  testWidgets('Android Back on the dashboard minimizes without requesting exit', (
+     tester,
+   ) async {
++    system.setAndroidForTesting(true);
++    addTearDown(() => system.setAndroidForTesting(null));
+     final closeRequests = <bool>[];
+     await pumpHomeBack(tester, isTV: false, closeRequests: closeRequests);
+ 
+     await tester.binding.handlePopRoute();
+     await tester.pumpAndSettle();
+ 
+-    expect(closeRequests, isEmpty);
++    expect(closeRequests, [false]);
+     expect(find.text('Home'), findsOneWidget);
+   });
+ 
++  testWidgets('Android Back from another page returns to the dashboard first', (
++    tester,
++  ) async {
++    system.setAndroidForTesting(true);
++    addTearDown(() => system.setAndroidForTesting(null));
++    final closeRequests = <bool>[];
++    final container = await pumpHomeBack(
++      tester,
++      isTV: false,
++      closeRequests: closeRequests,
++      page: PageLabel.tools,
++    );
++
++    await tester.binding.handlePopRoute();
++    await tester.pumpAndSettle();
++
++    expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++    expect(closeRequests, isEmpty);
++
++    await tester.binding.handlePopRoute();
++    await tester.pumpAndSettle();
++
++    expect(closeRequests, [false]);
++  });
++
+   testWidgets('one system Back on the desktop dashboard hides only once', (
+     tester,
+   ) async {

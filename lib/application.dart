@@ -81,6 +81,7 @@ class ApplicationState extends ConsumerState<Application> {
       }
       _autoUpdateProfilesTask();
       _initLink();
+      unawaited(_ensureLocalNetworkPermission());
       if (!safeModeBuild) {
         unawaited(app?.initShortcuts());
       }
@@ -99,6 +100,45 @@ class ApplicationState extends ConsumerState<Application> {
         );
       }
     });
+  }
+
+  /// Android 17 gates local network traffic behind a runtime permission. The
+  /// system, mixed and gvisor stacks need it for LAN reachability and the kernel
+  /// stacks refuse to start without it, so it is asked for at launch instead of
+  /// seconds after the portal button is pressed.
+  Future<void> _ensureLocalNetworkPermission() async {
+    final plugin = app;
+    if (!system.isAndroid || plugin == null) {
+      return;
+    }
+    if (await plugin.isLocalNetworkPermissionGranted()) {
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    final appLocalizations = currentAppLocalizations;
+    final allow = await dialogs.showMessage(
+      title: appLocalizations.localNetworkAccessTitle,
+      message: TextSpan(text: appLocalizations.localNetworkAccessMessage),
+      confirmText: appLocalizations.authorize,
+      cancelText: appLocalizations.later,
+    );
+    if (allow != true) {
+      return;
+    }
+    if (await plugin.requestLocalNetworkPermission()) {
+      return;
+    }
+    final open = await dialogs.showMessage(
+      title: appLocalizations.localNetworkAccessTitle,
+      message: TextSpan(text: appLocalizations.localNetworkSettingsMessage),
+      confirmText: appLocalizations.openSettings,
+      cancelText: appLocalizations.later,
+    );
+    if (open == true) {
+      await plugin.openAppSettings();
+    }
   }
 
   void _autoUpdateProfilesTask() {

@@ -16,7 +16,7 @@ final bool isPreDesktopApp =
     isPreExecutable(Platform.resolvedExecutable);
 
 String helperServiceFor({required bool pre}) =>
-    pre ? 'FlClashXPreHelperService' : 'FlClashXHelperService';
+    pre ? 'PortalPreHelperService' : 'PortalHelperService';
 
 String helperPortKeyFor(String service) =>
     'SYSTEM\\CurrentControlSet\\Services\\$service\\Runtime';

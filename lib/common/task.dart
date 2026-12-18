@@ -354,39 +354,41 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
     if (rawConfig['rules'] != null) {
       rules = List<String>.from(rawConfig['rules']);
     }
-    if (addedRules.isNotEmpty) {
-      final hasMatchPlaceholder = addedRules.any(
-        (item) => item.ruleTarget?.toUpperCase() == 'MATCH',
-      );
-      String? replacementTarget = data.matchTarget?.trim();
-      if (replacementTarget?.isEmpty == true) {
-        replacementTarget = null;
-      }
-
-      if (hasMatchPlaceholder && replacementTarget == null) {
-        replacementTarget = lastMatchTarget(rules);
-      }
-      final List<String> finalAddedRules;
-
-      if (replacementTarget?.isNotEmpty == true) {
-        finalAddedRules = [];
-        for (int i = 0; i < addedRules.length; i++) {
-          final parsed = addedRules[i];
-          if (parsed.ruleTarget?.toUpperCase() == 'MATCH') {
-            finalAddedRules.add(
-              parsed.copyWith(ruleTarget: replacementTarget).rawValue,
-            );
-          } else {
-            finalAddedRules.add(addedRules[i].rawValue);
-          }
-        }
-      } else {
-        finalAddedRules = addedRules.map((e) => e.rawValue).toList();
-      }
-      rules = [...finalAddedRules, ...rules];
-    }
   } else {
     rules = data.rules.map((item) => item.rawValue).toList();
+  }
+  if (addedRules.isNotEmpty) {
+    final hasMatchPlaceholder = addedRules.any(
+      (item) => item.ruleTarget?.toUpperCase() == 'MATCH',
+    );
+    String? replacementTarget = data.matchTarget?.trim();
+    if (replacementTarget?.isEmpty == true) {
+      replacementTarget = null;
+    }
+
+    if (hasMatchPlaceholder && replacementTarget == null) {
+      replacementTarget = lastMatchTarget(rules);
+    }
+    final List<String> finalAddedRules;
+
+    if (replacementTarget?.isNotEmpty == true) {
+      finalAddedRules = [];
+      for (int i = 0; i < addedRules.length; i++) {
+        final parsed = addedRules[i];
+        if (parsed.ruleTarget?.toUpperCase() == 'MATCH') {
+          finalAddedRules.add(
+            parsed.copyWith(ruleTarget: replacementTarget).rawValue,
+          );
+        } else {
+          finalAddedRules.add(addedRules[i].rawValue);
+        }
+      }
+    } else {
+      finalAddedRules = addedRules.map((e) => e.rawValue).toList();
+    }
+    // The host's rules go ahead of the profile's — for a custom profile that
+    // means ahead of its own rule list, which is the one the engine gets.
+    rules = [...finalAddedRules, ...rules];
   }
   if (data.proxyGroups.isNotEmpty) {
     rawConfig['proxy-groups'] = data.proxyGroups

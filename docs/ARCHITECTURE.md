@@ -101,8 +101,8 @@ as root. `main.rs` dispatches to the Windows service, the Linux unit, or a plain
 Its HTTP surface is local-only (loopback TCP or, on Linux, a Unix socket, plus a host-header
 check): `GET /ping`, `POST /start`, `POST /stop`, `GET /logs`
 (`services/helper/src/service/hub.rs:808-855`), and requests with an `Origin` header or a
-non-local `Host` are rejected. Names follow the binary (`FlClashXHelperService` /
-`FlClashXPreHelperService`, `service/identity.rs:24-73`), so renaming the file at packaging
+non-local `Host` are rejected. Names follow the binary (`PortalHelperService` /
+`PortalPreHelperService`, `service/identity.rs:24-73`), so renaming the file at packaging
 time would orphan the service.
 
 Dart's `HelperClient` (`lib/core/desktop/helper_client.dart`) speaks to that surface — a Unix

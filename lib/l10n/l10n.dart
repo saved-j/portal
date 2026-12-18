@@ -1341,6 +1341,51 @@ class AppLocalizations {
     );
   }
 
+  /// `Local network access`
+  String get localNetworkAccessTitle {
+    return Intl.message(
+      'Local network access',
+      name: 'localNetworkAccessTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Portal needs local network access to reach your router, printer and NAS.`
+  String get localNetworkAccessMessage {
+    return Intl.message(
+      'Portal needs local network access to reach your router, printer and NAS.',
+      name: 'localNetworkAccessMessage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Allow Portal local network access in Settings.`
+  String get localNetworkSettingsMessage {
+    return Intl.message(
+      'Allow Portal local network access in Settings.',
+      name: 'localNetworkSettingsMessage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Later`
+  String get later {
+    return Intl.message('Later', name: 'later', desc: '', args: []);
+  }
+
+  /// `Open settings`
+  String get openSettings {
+    return Intl.message(
+      'Open settings',
+      name: 'openSettings',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `This group has no portal to pick by hand`
   String get notSelectedTip {
     return Intl.message(
@@ -9891,6 +9936,26 @@ class AppLocalizations {
     return Intl.message(
       'The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.',
       name: 'tutorialBody9',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.`
+  String get accessControlNetworkOnly {
+    return Intl.message(
+      'Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.',
+      name: 'accessControlNetworkOnly',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it.`
+  String get accessPresetOfferMessage {
+    return Intl.message(
+      'Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it.',
+      name: 'accessPresetOfferMessage',
       desc: '',
       args: [],
     );

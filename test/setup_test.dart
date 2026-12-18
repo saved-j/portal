@@ -491,8 +491,8 @@ hooks:
       final runtime = File(
         p.join('lib', 'common', 'desktop_channel.dart'),
       ).readAsStringSync();
-      const stable = 'FlClashXHelperService';
-      const pre = 'FlClashXPreHelperService';
+      const stable = 'PortalHelperService';
+      const pre = 'PortalPreHelperService';
 
       expect(setup.stableDesktop.helper, stable);
       expect(setup.preDesktop.helper, pre);
@@ -502,8 +502,8 @@ hooks:
       expect(runtime, contains("pre ? '$pre' : '$stable'"));
       expect(
         File('setup.dart').readAsStringSync(),
-        isNot(contains('PortalHelperService')),
-        reason: 'the Helper keeps the name its service is compiled with',
+        contains("helper: '$stable'"),
+        reason: 'the builder names the same Helper the payload ships',
       );
     });
 
@@ -649,7 +649,7 @@ hooks:
         final pre = render(setup.preDesktop);
         expect(pre, isNot(contains('D915C0D1-2F5B-4676-97D5-6D55F3EF45A4')));
         expect(pre, contains(r'DefaultDirName={autopf}\Portal Pre'));
-        expect(pre, contains("HelperService = 'FlClashXPreHelperService';"));
+        expect(pre, contains("HelperService = 'PortalPreHelperService';"));
         expect(pre, contains('AdoptLegacy = False;'));
         expect(pre, contains("KillProcess('PortalPre.exe');"));
         expect(pre, contains(r'{userappdata}\io.portal\xfc.pre'));
@@ -663,7 +663,7 @@ hooks:
         final stable = render(setup.stableDesktop);
         expect(stable, contains('AppId=D915C0D1-2F5B-4676-97D5-6D55F3EF45A4'));
         expect(stable, contains(r'DefaultDirName={autopf}\Portal'));
-        expect(stable, contains("HelperService = 'FlClashXHelperService';"));
+        expect(stable, contains("HelperService = 'PortalHelperService';"));
         expect(stable, contains('AdoptLegacy = True;'));
         expect(stable, contains("KillProcess('Portal.exe');"));
         expect(stable, contains(r"{userappdata}\io.portal\xfc')"));
@@ -751,7 +751,7 @@ hooks:
       test('renames the app and Helper in the staged bundle only for pre', () {
         final dir = scratchTempDir('channel_bundle');
         addTearDown(() => trashDir(dir));
-        for (final name in ['Portal.exe', 'FlClashXHelperService.exe']) {
+        for (final name in ['Portal.exe', 'PortalHelperService.exe']) {
           File('${dir.path}/$name').writeAsStringSync('x');
         }
         setup.renameForChannel(dir.path, setup.stableDesktop, ext: '.exe');
@@ -759,7 +759,7 @@ hooks:
         setup.renameForChannel(dir.path, setup.preDesktop, ext: '.exe');
         expect(File('${dir.path}/PortalPre.exe').existsSync(), isTrue);
         expect(
-          File('${dir.path}/FlClashXPreHelperService.exe').existsSync(),
+          File('${dir.path}/PortalPreHelperService.exe').existsSync(),
           isTrue,
         );
         expect(File('${dir.path}/Portal.exe').existsSync(), isFalse);
@@ -771,11 +771,11 @@ hooks:
 
         expect(
           setup.helperExecutable(setup.stableDesktop),
-          'FlClashXHelperService.exe',
+          'PortalHelperService.exe',
         );
         expect(
           setup.helperExecutable(setup.preDesktop),
-          'FlClashXPreHelperService.exe',
+          'PortalPreHelperService.exe',
         );
         expect(setup.helperNameOfBuildConfig('helper_name: X\n'), 'X');
         expect(setup.helperNameOfBuildConfig('tags: with_gvisor\n'), '');
@@ -790,7 +790,7 @@ hooks:
           reason:
               'a bundle without the Helper names a service that never starts',
         );
-        File('${dir.path}/FlClashXHelperService.exe').writeAsStringSync('x');
+        File('${dir.path}/PortalHelperService.exe').writeAsStringSync('x');
         setup.requireHelperPayload(
           bundleDir: dir.path,
           identity: setup.stableDesktop,
@@ -800,7 +800,7 @@ hooks:
           () => setup.requireHelperPayload(
             bundleDir: dir.path,
             identity: setup.stableDesktop,
-            buildHelperName: 'PortalHelperService',
+            buildHelperName: 'FlClashXHelperService',
           ),
           throwsA(isA<ProcessException>()),
           reason: 'build_config.yaml and the installer must name one Helper',

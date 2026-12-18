@@ -93,6 +93,15 @@ class App {
 
   /// Android 17 drops traffic between the app and the local network until the
   /// user grants this; earlier versions answer true.
+  Future<bool> isLocalNetworkPermissionGranted() async {
+    return await methodChannel.invokeMethod<bool>(
+          'isLocalNetworkPermissionGranted',
+        ) ??
+        true;
+  }
+
+  /// Android 17 drops traffic between the app and the local network until the
+  /// user grants this; earlier versions answer true.
   Future<bool> requestLocalNetworkPermission() async {
     return await methodChannel.invokeMethod<bool>(
           'requestLocalNetworkPermission',

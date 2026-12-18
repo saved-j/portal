@@ -306,11 +306,12 @@ class DesktopIdentity {
 // (`services/helper/src/service/identity.rs`): the SCM entry, the port key, the
 // socket and the unit all follow from the binary's own name, so renaming the
 // file at packaging time would leave a service nothing registers. The app is
-// Portal; the Helper is still FlClashXHelperService.
+// Portal, so the Helper carries Portal names too and cannot collide with the
+// FlClashX Helper installed beside it.
 const stableDesktop = DesktopIdentity(
   pre: false,
   executable: _appName,
-  helper: 'FlClashXHelperService',
+  helper: 'PortalHelperService',
   displayName: _appName,
   bundleId: _bundleId,
   packageName: 'flclashx',
@@ -322,7 +323,7 @@ const stableDesktop = DesktopIdentity(
 const preDesktop = DesktopIdentity(
   pre: true,
   executable: 'PortalPre',
-  helper: 'FlClashXPreHelperService',
+  helper: 'PortalPreHelperService',
   displayName: '$_appName Pre',
   bundleId: '$_bundleId.pre',
   packageName: 'flclashx-pre',
@@ -1236,6 +1237,9 @@ String renderInnoSetup(
         ? '${identity.executable}.exe'
         : (config['executable_name'] ?? '$_appName.exe') as String,
     'HELPER_SERVICE': identity.helper,
+    'PREVIOUS_HELPER_SERVICE': identity.pre
+        ? 'FlClashXPreHelperService'
+        : 'FlClashXHelperService',
     'USER_DATA_DIR': identity.windowsDataDir,
     'ADOPT_LEGACY': identity.pre ? 'False' : 'True',
     'LANGUAGES': languages.join('\n'),

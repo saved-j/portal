@@ -4,8 +4,10 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/ui/color.dart';
 
+import 'access_presets.dart';
 import 'legacy_import.dart';
 import 'preferences.dart';
+import 'system.dart';
 import 'task.dart';
 
 typedef MigrationTransform =
@@ -102,20 +104,29 @@ class Migration {
   final MigrationStore _store;
   final MigrationTransform _migrateV0;
   final LegacyImport? _importLegacy;
+  final AccessPlatform _accessPlatform;
 
   Migration({
     required MigrationStore store,
     MigrationTransform? migrateV0,
     LegacyImport? importLegacy,
+    AccessPlatform? accessPlatform,
   }) : _store = store,
        _migrateV0 = migrateV0 ?? oldToNowTask,
-       _importLegacy = importLegacy;
+       _importLegacy = importLegacy,
+       _accessPlatform =
+           accessPlatform ??
+           accessPlatformFromFlags(
+             isAndroid: system.isAndroid,
+             isWindows: system.isWindows,
+             isMacOS: system.isMacOS,
+           );
 
   static const currentVersion = 1;
 
   /// One-off setting changes for upgrades, apart from [currentVersion], which
   /// backups carry and an older app refuses when it is newer than its own.
-  static const upgradeVersion = 4;
+  static const upgradeVersion = 5;
 
   static const Map<int, Config Function(Config config)> _upgrades = {
     1: _resetThemeColors,
@@ -123,6 +134,20 @@ class Migration {
     3: _followSystemColors,
     4: _turnOffSidebarBlur,
   };
+
+  /// The out-of-the-box access control: enabled with the platform's silent
+  /// Chinese-services preset — but only when nothing of it was ever touched,
+  /// so a user who already picked apps or switched it off keeps their own
+  /// list. The Russian preset is not seeded: the access page offers it once.
+  Config _seedAccessControl(Config config) {
+    final props = config.vpnProps.accessControlProps;
+    if (!accessControlUntouched(props)) return config;
+    return config.copyWith(
+      vpnProps: config.vpnProps.copyWith(
+        accessControlProps: seededAccessControlProps(_accessPlatform),
+      ),
+    );
+  }
 
   Future<Config> run() async {
     final stored = await _store.getConfigMap();
@@ -186,7 +211,9 @@ class Migration {
     var upgraded = config;
     if (installed) {
       for (var version = from + 1; version <= upgradeVersion; version++) {
-        upgraded = _upgrades[version]!(upgraded);
+        upgraded = version == 5
+            ? _seedAccessControl(upgraded)
+            : _upgrades[version]!(upgraded);
       }
     }
     if (upgraded != config && !await _store.saveConfig(upgraded)) {
@@ -252,7 +279,7 @@ class Migration {
     }
 
     config = data.configMap == null
-        ? _freshInstall(Config.realFromJson(null))
+        ? _seedAccessControl(_freshInstall(Config.realFromJson(null)))
         : Config.realFromJson(data.configMap);
     await _store.restore(data);
     if (!await _store.saveConfig(config)) {
@@ -272,7 +299,9 @@ class Migration {
 }
 
 /// A new install opens on the enhanced dashboard; the model keeps the
-/// standard one, which any stored config without a style was made on.
+/// standard one, which any stored config without a style was made on. The
+/// access-control preset is seeded at the call site, where the platform is
+/// known.
 Config _freshInstall(Config config) => config.copyWith(
   themeProps: config.themeProps.copyWith(style: ThemeStyle.enhanced),
 );

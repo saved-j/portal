@@ -540,3 +540,6 @@ const _russianPackages = {
 
 bool isRussianPackage(String packageName) =>
     _russianPackages.contains(packageName);
+
+/// The full Russian preset as one name — exposed for the per-platform table.
+const russianPackageNames = _russianPackages;

@@ -310,13 +310,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         }
         val app = host.app()
         if (app != null) {
-            app.requestNotificationPermission { permitted ->
-                if (permitted) {
-                    app.requestLocalNetworkPermission { launch(true) }
-                } else {
-                    launch(false)
-                }
-            }
+            app.requestNotificationPermission { permitted -> launch(permitted) }
         } else {
             launch(true)
         }
@@ -451,13 +445,14 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     }
 
     // system/mixed hand TCP to the kernel via the tun subnet, which Android 17 gates as local network.
+    // The permission is asked for at app launch; a start that still lacks it falls back to gvisor
+    // without interrupting the owner with a stack name.
     private fun withLocalNetworkFallback(options: VpnOptions): VpnOptions {
         if (!options.enable || options.stack !in KERNEL_TCP_STACKS ||
             host.isLocalNetworkPermissionGranted()
         ) {
             return options
         }
-        host.showToast(sharedState.localNetworkTip)
         return options.copy(stack = FALLBACK_STACK)
     }
 

@@ -598,7 +598,7 @@ class ServiceStateMachineTest {
 
         assertTrue(machine.requestStart().await())
         assertEquals("gvisor", host.lastStartOptions?.stack)
-        assertTrue(host.toasts.contains(configuredState().localNetworkTip))
+        assertFalse(host.toasts.contains(configuredState().localNetworkTip))
     }
 
     @Test
@@ -625,7 +625,7 @@ class ServiceStateMachineTest {
     }
 
     @Test
-    fun `the local network prompt is asked once and never blocks the start`() = runTest {
+    fun `a start does not ask for the local network permission and falls back to gvisor`() = runTest {
         val host = FakeHost(backgroundScope)
         val app = FakeApp(localNetworkGranted = false)
         host.app = app
@@ -634,7 +634,7 @@ class ServiceStateMachineTest {
         machine.syncSharedState(configuredState(stack = "system"))
 
         assertTrue(machine.requestStart().await())
-        assertEquals(1, app.localNetworkRequests)
+        assertEquals(0, app.localNetworkRequests)
         assertEquals(1, host.startCalls)
         assertEquals("gvisor", host.lastStartOptions?.stack)
     }
