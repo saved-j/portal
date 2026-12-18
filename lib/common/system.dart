@@ -35,7 +35,9 @@ class System {
 
   bool get isMacOS => Platform.isMacOS;
 
-  bool get isAndroid => Platform.isAndroid;
+  bool? _isAndroidOverride;
+
+  bool get isAndroid => _isAndroidOverride ?? Platform.isAndroid;
 
   bool get isMobile => isAndroid || Platform.isIOS;
 
@@ -45,6 +47,9 @@ class System {
 
   @visibleForTesting
   void setTVForTesting(bool value) => _isTV = value;
+
+  @visibleForTesting
+  void setAndroidForTesting(bool? value) => _isAndroidOverride = value;
 
   Future<int> init() async {
     final BaseDeviceInfo deviceInfo;

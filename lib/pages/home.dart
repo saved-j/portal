@@ -510,14 +510,16 @@ class HomeBackScopeContainer extends ConsumerWidget {
         if (canPop) {
           // The route's own pop scope may hold an unsaved edit.
           await Navigator.of(realContext).maybePop();
-        } else if (isTV && pageLabel != PageLabel.dashboard) {
+        } else if ((isTV || system.isAndroid) &&
+            pageLabel != PageLabel.dashboard) {
           ref
               .read(currentPageLabelProvider.notifier)
               .toPage(PageLabel.dashboard);
-        } else if (!isTV) {
+        } else if (!isTV && !system.isAndroid) {
           await portalBack(ref.read);
         } else {
-          // TV Back minimizes without shutting down the tunnel.
+          // TV and Android Back minimize: the portal stays open and the app
+          // returns to the recents without being closed.
           await ref.read(systemActionProvider.notifier).handleClose(false);
         }
         return false;

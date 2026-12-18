@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/app_ports.dart';
+import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/pages/home.dart';
@@ -132,17 +133,44 @@ void main() {
     expect(closeRequests, [false]);
   });
 
-  testWidgets('Back on a phone dashboard does not request app close', (
+  testWidgets('Android Back on the dashboard minimizes without requesting exit', (
     tester,
   ) async {
+    system.setAndroidForTesting(true);
+    addTearDown(() => system.setAndroidForTesting(null));
     final closeRequests = <bool>[];
     await pumpHomeBack(tester, isTV: false, closeRequests: closeRequests);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    expect(closeRequests, isEmpty);
+    expect(closeRequests, [false]);
     expect(find.text('Home'), findsOneWidget);
+  });
+
+  testWidgets('Android Back from another page returns to the dashboard first', (
+    tester,
+  ) async {
+    system.setAndroidForTesting(true);
+    addTearDown(() => system.setAndroidForTesting(null));
+    final closeRequests = <bool>[];
+    final container = await pumpHomeBack(
+      tester,
+      isTV: false,
+      closeRequests: closeRequests,
+      page: PageLabel.tools,
+    );
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+    expect(closeRequests, isEmpty);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(closeRequests, [false]);
   });
 
   testWidgets('one system Back on the desktop dashboard hides only once', (
