@@ -33,6 +33,7 @@ Future<void> _pumpTour(
   ProviderContainer container, {
   required int fromStep,
   required VoidCallback onDone,
+  bool upgradeOnly = false,
 }) async {
   globalState.container = container;
   await tester.pumpWidget(
@@ -43,7 +44,11 @@ Future<void> _pumpTour(
         child: Stack(
           children: [
             const Scaffold(body: SizedBox.expand()),
-            PortalTutorial(fromStep: fromStep, onDone: onDone),
+            PortalTutorial(
+              fromStep: fromStep,
+              upgradeOnly: upgradeOnly,
+              onDone: onDone,
+            ),
           ],
         ),
       ),
@@ -167,6 +172,30 @@ void main() {
     await _teardownTour(tester, container);
     expect(done, 0);
   });
+
+  testWidgets(
+    'an upgraded owner stays on the exceptions page whatever index the caller passed',
+    (tester) async {
+      system.setAndroidForTesting(true);
+      final container = _container();
+      addTearDown(container.dispose);
+      // The hero can compute its index while the engine list is still short (1);
+      // the overlay must resolve the upgraded owner onto the last page itself.
+      await _pumpTour(
+        tester,
+        container,
+        fromStep: 1,
+        upgradeOnly: true,
+        onDone: () {},
+      );
+
+      expect(find.text('Adding exceptions'), findsOneWidget);
+      expect(find.text('Portal network'), findsNothing);
+      expect(find.text('9 of 9'), findsOneWidget);
+
+      await _teardownTour(tester, container);
+    },
+  );
 
   testWidgets('a new owner walks the full tour that includes the exceptions page', (
     tester,
