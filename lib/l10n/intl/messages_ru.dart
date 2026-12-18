@@ -335,6 +335,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
       "Выбранные приложения исключаются из VPN",
     ),
+    "accessControlProxyOnly": MessageLookupByLibrary.simpleMessage(
+      "Без TUN списки действуют только для соединений через системный прокси.",
+    ),
     "accessControlSelectedCount": m0,
     "accessControlSettings": MessageLookupByLibrary.simpleMessage(
       "Настройки контроля доступа",

@@ -1200,5 +1200,6 @@
   "formatModeSimple": "简单模式",
   "networkSubscriptionNeeded": "分隧道需要支持门户网络的订阅。您可以从我们这里获取。",
   "accessControlNetworkOnly": "应用访问控制仅对「网络门户」生效。简单门户通过系统代理转发，无法按应用分流。",
+  "accessControlProxyOnly": "未开启 TUN 时，应用名单仅对使用系统代理的连接生效。",
   "accessPresetOfferMessage": "是否将俄罗斯应用加入例外？银行、政务和市场应用通常无法通过 VPN 工作，加入后它们将绕过 VPN。"
 }

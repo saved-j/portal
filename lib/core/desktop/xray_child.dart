@@ -6,21 +6,13 @@ import 'package:flutter/foundation.dart';
 
 import '../../common/path.dart';
 import '../../common/print.dart';
+import '../../models/clash_config.dart';
 import '../../models/common.dart';
 import 'measure_config_file.dart';
 import 'measure_process.dart';
 
-/// The Xray child on a desktop: a process, not a library.
-///
-/// On Android the child runs inside this app's process and the service hands it the tunnel's
-/// descriptor. A desktop has no such handover — the tunnel belongs to the helper's TUN and to
-/// the engine that reads it — so the same role is played by a separate process: Xray listens
-/// on a loopback socks inlet with the node the owner picked, and the engine sends the whole
-/// tunnel into that inlet. The transport work is the child's, the TUN, DNS and rules stay the
-/// engine's, which is how a desktop can carry both cores at once.
-///
-/// The port is process state, not a setting: it lives as long as the child does, and the
-/// bridge config is built from it.
+/// Xray owns the Simple transport. Its loopback inlet receives traffic either
+/// from the system proxy directly or through the desktop access rules.
 class DesktopXrayChild {
   DesktopXrayChild._();
 
@@ -113,7 +105,7 @@ class DesktopXrayChild {
   /// The config is the engine-format document with one thing added: a socks inbound on a free
   /// loopback port. Everything else — every node, the selected one, the observatory — is what
   /// the Android child runs, so both platforms carry the same document.
-  static Future<bool> start(String document) async {
+  static Future<bool> start(String document, {VoidCallback? onExit}) async {
     if (running && document == _document) return true;
     await stop();
     final binary = await _binaryPath();
@@ -121,8 +113,8 @@ class DesktopXrayChild {
       commonPrint.log('desktop child: the xray binary is missing');
       return false;
     }
-    final freePort = await _freePort();
-    final apiPort = await _freePort();
+    final freePort = await freeLoopbackPort();
+    final apiPort = await freeLoopbackPort();
     final config = _withSocksInbound(document, freePort, apiPort);
     if (config == null) {
       commonPrint.log('desktop child: the document is not a JSON object');
@@ -155,7 +147,7 @@ class DesktopXrayChild {
         .transform(utf8.decoder)
         .transform(const LineSplitter())
         .listen((line) => commonPrint.log('xray: $line'));
-    final opened = await _waitForPort(freePort);
+    final opened = await waitForPort(freePort);
     if (!opened) {
       commonPrint.log('desktop child: the inlet did not open on $freePort');
       await stop();
@@ -172,6 +164,7 @@ class DesktopXrayChild {
         _document = '';
         _readyPort.value = null;
         commonPrint.log('desktop child: exited with code $code');
+        onExit?.call();
       }),
     );
     commonPrint.log('desktop child: listening on 127.0.0.1:$freePort');
@@ -265,36 +258,55 @@ class DesktopXrayChild {
     }
   }
 
-  /// The engine document for a desktop simple portal: everything into the child's inlet.
-  ///
-  /// One proxy, one group, one rule. The engine keeps the tunnel, the DNS and the routes; the
-  /// only outbound it knows is the child, so nothing of the network mode can leak into this
-  /// mode's traffic.
-  static String bridgeProfile(int inletPort, {int? mixedPort}) {
-    final buffer = StringBuffer()
-      ..writeln('mode: rule')
-      ..writeln('log-level: warning')
-      ..writeln('ipv6: false')
-      ..writeln('proxies:')
-      ..writeln('  - name: portal-xray')
-      ..writeln('    type: socks5')
-      ..writeln('    server: 127.0.0.1')
-      ..writeln('    port: $inletPort')
-      ..writeln('    udp: true')
-      ..writeln('proxy-groups:')
-      ..writeln('  - name: PORTAL')
-      ..writeln('    type: select')
-      ..writeln('    proxies:')
-      ..writeln('      - portal-xray')
-      ..writeln('rules:')
-      ..writeln('  - DOMAIN-SUFFIX,local,DIRECT')
-      ..writeln('  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve')
-      ..writeln('  - MATCH,PORTAL');
-    if (mixedPort != null && mixedPort > 0) {
-      buffer..writeln('mixed-port: $mixedPort');
-    }
-    return buffer.toString();
-  }
+  /// A standalone Prizrak config. No Network profile, groups or controller.
+  static Map<String, Object?> bridgeProfile(
+    int inletPort, {
+    required int mixedPort,
+    required List<Rule> accessRules,
+    required Tun tun,
+    required bool ipv6,
+    required bool bypassPrivateRoute,
+  }) => {
+    'mode': 'rule',
+    'find-process-mode': 'strict',
+    'log-level': 'warning',
+    'allow-lan': false,
+    'mixed-port': mixedPort,
+    'ipv6': ipv6,
+    if (tun.enable) ...{
+      'tun': {
+        ...tun.coreJson,
+        'auto-detect-interface': true,
+        'dns-hijack': defaultDnsHijack,
+        'route-exclude-address': tun.excludedRoutes(
+          bypassPrivateRoute: bypassPrivateRoute,
+        ),
+      },
+      'dns': baselineDns.overrideJson(baselineDnsOverrideKeys),
+    },
+    'proxies': [
+      {
+        'name': 'portal-xray',
+        'type': 'socks5',
+        'server': '127.0.0.1',
+        'port': inletPort,
+        'udp': true,
+      },
+    ],
+    'rules': [
+      // A TUN also captures the child's own outbound. Never send it back
+      // to its SOCKS inlet, even if the OS couldn't identify that socket.
+      if (tun.enable) ...[
+        'PROCESS-NAME,$_binaryName,DIRECT',
+        r'PROCESS-NAME-REGEX,^$,DIRECT',
+      ],
+      'DOMAIN-SUFFIX,local,DIRECT',
+      'IP-CIDR,127.0.0.0/8,DIRECT,no-resolve',
+      'IP-CIDR6,::1/128,DIRECT,no-resolve',
+      for (final rule in accessRules) rule.rawValue,
+      'MATCH,portal-xray',
+    ],
+  };
 
   static Map<String, Object?>? _withSocksInbound(
     String document,
@@ -345,20 +357,23 @@ class DesktopXrayChild {
   static Map<String, String> _assetEnvironment(File binary) {
     final configured = Platform.environment['XRAY_LOCATION_ASSET'];
     final candidates = [
-      if (configured != null) configured,
+      ?configured,
       '${binary.parent.parent.path}/Frameworks/App.framework/Resources/flutter_assets/assets/xray',
       '${binary.parent.path}/data/flutter_assets/assets/xray',
       '${Directory.current.path}/assets/xray',
     ];
     for (final path in candidates) {
-      if (File('$path/geosite.dat').existsSync())
+      if (File('$path/geosite.dat').existsSync()) {
         return {'XRAY_LOCATION_ASSET': path};
+      }
     }
     return const {};
   }
 
+  static String get _binaryName => Platform.isWindows ? 'xray.exe' : 'xray';
+
   static Future<File?> _binaryPath() async {
-    final name = Platform.isWindows ? 'xray.exe' : 'xray';
+    final name = _binaryName;
     final beside = File('${await appPath.homeDirPath}/$name');
     if (await beside.exists()) return beside;
     final executable = File(Platform.resolvedExecutable);
@@ -367,14 +382,14 @@ class DesktopXrayChild {
     return null;
   }
 
-  static Future<int> _freePort() async {
+  static Future<int> freeLoopbackPort() async {
     final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     final port = socket.port;
     await socket.close();
     return port;
   }
 
-  static Future<bool> _waitForPort(int port) async {
+  static Future<bool> waitForPort(int port) async {
     for (var attempt = 0; attempt < 40; attempt++) {
       try {
         final socket = await Socket.connect(

@@ -2015,9 +2015,9 @@ Future<PortalRuntimeAnswer> _restartChildOn(
               : null,
         )
       : jsonEncode(server.config);
-  final started = system.isAndroid
-      ? await portalRuntime.startChild(document)
-      : await _startDesktopChild(document);
+  final started = await ref
+      .read(setupActionProvider.notifier)
+      .startPortalChild(document);
   if (started.ok) {
     commonPrint.log('xray is reading the tunnel on ${server.name}');
     return started;
@@ -2027,17 +2027,6 @@ Future<PortalRuntimeAnswer> _restartChildOn(
     logLevel: LogLevel.warning,
   );
   return started;
-}
-
-/// Starts the desktop's child process for a switch. The phone runs the child inside the app;
-/// a desktop runs it as the xray binary, exactly as the first open does.
-Future<PortalRuntimeAnswer> _startDesktopChild(String document) async {
-  final ok = await DesktopXrayChild.start(document);
-  return PortalRuntimeAnswer(
-    ok: ok,
-    status: portalRuntime.status.value,
-    reason: ok ? '' : 'the portal core could not start',
-  );
 }
 
 /// Starts the child for a row the owner tapped, and says what happened when it refuses.
@@ -2067,6 +2056,9 @@ Future<void> _startFromList(WidgetRef ref, XrayServerConfig server) async {
     return;
   }
   final restored = await _restoreXrayNode(ref, previous);
+  if (!restored && system.isDesktop && ref.read(isStartProvider)) {
+    await ref.read(setupActionProvider.notifier).setRunning(false);
+  }
   _reportPortalFailure(
     restored
         ? started.reason
@@ -4256,11 +4248,8 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
         );
       }
     } else {
-      // The simple portal runs no engine and pushes it no config — that is exactly what "only
-      // Xray" means — so on the way back the engine exists only after the start below. A push
-      // before it exists answers "config is not applied", and waiting for the mode before the
-      // start it belongs to can only time out. The mode is the setting; the start applies the
-      // profile (its own forced push), and the wait after it is what proves the engine took it.
+      // Restore the Network profile before opening any listeners. The last
+      // applied config may still point to the stopped Simple child.
       final mode = await setup.pickMode(Mode.rule);
       if (!mode.ok) {
         throw _PortalSwitchFailure(
@@ -4269,11 +4258,6 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
               : mode.reason,
         );
       }
-      // While the simple portal was open the engine carried no configuration at all — the
-      // child read the tunnel and nothing built the engine's document. A listener started on a
-      // core with no config answers nothing ("Core did not answer startListener"), which is what
-      // the switch hit the moment it stopped being the only path. Push the profile first; the
-      // start that follows then has something to open.
       final applied = await setup.applyProfile(force: true, silence: true);
       if (!applied) {
         throw const _PortalSwitchFailure('the engine refused the profile');
