@@ -9961,6 +9961,16 @@ class AppLocalizations {
     );
   }
 
+  /// `Without TUN, app lists only apply to connections that use the system proxy.`
+  String get accessControlProxyOnly {
+    return Intl.message(
+      'Without TUN, app lists only apply to connections that use the system proxy.',
+      name: 'accessControlProxyOnly',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it.`
   String get accessPresetOfferMessage {
     return Intl.message(

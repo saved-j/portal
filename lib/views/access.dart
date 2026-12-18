@@ -395,12 +395,18 @@ class _AccessViewState extends ConsumerState<AccessView>
     final query = SearchQuery(ref.watch(queryProvider(QueryTag.access)));
     final packages = ref.watch(packagesProvider);
     final accessControl = ref.watch(accessControlStateProvider);
-    // The simple portal routes through the system proxy, which cannot split
-    // per app: the picker keeps working for the network portal but the page
-    // says so instead of pretending it applies to both.
-    final networkOnlyNotice = system.isDesktop &&
-        ref.watch(patchClashConfigProvider.select((state) => state.mode)) ==
-            Mode.global;
+    String? notice;
+    if (system.isDesktop &&
+        !system.isAndroid &&
+        ref.watch(patchClashConfigProvider.select((s) => s.mode)) ==
+            Mode.global) {
+      if (system.isLinux) {
+        notice = context.appLocalizations.accessControlNetworkOnly;
+      } else if (accessControl.enable &&
+          !ref.watch(patchClashConfigProvider.select((s) => s.tun.enable))) {
+        notice = context.appLocalizations.accessControlProxyOnly;
+      }
+    }
     final viewPackages = packages
         .getViewList(
           pinedList: _pinedList ?? [],
@@ -464,7 +470,7 @@ class _AccessViewState extends ConsumerState<AccessView>
                   ),
                   body: Column(
                     children: [
-                      if (networkOnlyNotice) const _NetworkOnlyNotice(),
+                      if (notice != null) _AccessNotice(notice),
                       Expanded(
                         child: DisabledMask(
                           status: !accessControl.enable,
@@ -552,12 +558,13 @@ class _AccessStatus extends StatelessWidget {
   }
 }
 
-class _NetworkOnlyNotice extends StatelessWidget {
-  const _NetworkOnlyNotice();
+class _AccessNotice extends StatelessWidget {
+  const _AccessNotice(this.message);
+
+  final String message;
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
     final colorScheme = context.colorScheme;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
@@ -571,7 +578,7 @@ class _NetworkOnlyNotice extends StatelessWidget {
           ),
           Expanded(
             child: Text(
-              appLocalizations.accessControlNetworkOnly,
+              message,
               style: AppTextStyle.footnote
                   .of(context)
                   .copyWith(color: colorScheme.onSurfaceVariant),

@@ -291,6 +291,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
       "选中应用将会被排除在VPN之外",
     ),
+    "accessControlProxyOnly": MessageLookupByLibrary.simpleMessage(
+      "未开启 TUN 时，应用名单仅对使用系统代理的连接生效。",
+    ),
     "accessControlSelectedCount": m0,
     "accessControlSettings": MessageLookupByLibrary.simpleMessage("访问控制设置"),
     "accessPresetOfferMessage": MessageLookupByLibrary.simpleMessage(
