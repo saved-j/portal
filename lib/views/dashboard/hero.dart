@@ -83,20 +83,31 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
     if (setting.tutorialSeen && setting.tutorialVersion >= tutorialVersion) {
       return;
     }
+    // A completed older tour is not replayed: the owner starts on the one page
+    // added since (the last one), so only it is shown before the version is stamped.
+    final upgradeOnly = setting.tutorialSeen;
     if (ref.read(profilesProvider).isEmpty) return;
     // There is nothing to teach without a network subscription: the tour is about the mode
     // switch, the filter strip and the tile layout, and those are the engine's. A user who only
     // has an xray subscription keeps `tutorialSeen` false, so if a network subscription arrives
-    // later the tour starts then — exactly when the mode becomes teachable.
+    // later the tour starts then — exactly when the mode becomes teachable. The upgrade page
+    // needs no engine, so a returning owner sees it anyway.
     final engineReady = ref.watch(
       portalAvailabilityProvider.select((state) => state.engine.available),
     );
-    if (!engineReady) return;
-    // A tour whose text changed starts from its first page: the stored step belongs to the
-    // previous one and would drop the owner into the middle of a story he has not begun.
-    final resume = setting.tutorialVersion >= tutorialVersion
-        ? setting.tutorialStep
-        : 0;
+    if (!engineReady && !upgradeOnly) return;
+    // A fresh tour starts from the beginning; a completed older tour starts on the last page;
+    // an interrupted tour of the current version resumes where it stopped.
+    final visibleSteps = tutorialStepsFor(
+      isAndroid: system.isAndroid,
+      engineAvailable: engineReady,
+    );
+    final resume = tutorialStartStep(
+      seen: setting.tutorialSeen,
+      version: setting.tutorialVersion,
+      step: setting.tutorialStep,
+      visibleSteps: visibleSteps.length,
+    );
     // The simple-mode simulation itself lives in `showPortalTutorial`, the one shared entry
     // point, so it holds for the settings item too.
     _tourRequested = true;

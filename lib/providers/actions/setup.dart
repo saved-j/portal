@@ -170,6 +170,16 @@ class SetupAction extends _$SetupAction {
       portalRuntime.childConfigBuilder = () async =>
           (await _portalChildDocument())?.config;
     }
+    if (system.isDesktop && !system.isAndroid) {
+      ref.listen(simpleAccessRulesProvider, (previous, next) {
+        if (listEquals(previous, next)) return;
+        _appliedInputs = null;
+        if (ref.read(isStartProvider) &&
+            ref.read(patchClashConfigProvider).mode == Mode.global) {
+          unawaited(globalState.safeRun(() => applyProfile(silence: true)));
+        }
+      });
+    }
     ref.onDispose(_stopRuntimeTicker);
     // The screen follows the record, whoever started the portal. A start from the tile is made
     // natively while this side is already running, and nothing here wrote a start time — so the
@@ -453,19 +463,12 @@ class SetupAction extends _$SetupAction {
     return running ? _start(request) : _stop(request);
   }
 
-  /// Whether the saved mode is the simple portal, where the traffic is the child's.
-  ///
-  /// On Android the child runs inside this app's process and the service hands it the tunnel.
-  /// On a desktop there is no such handover, so the child is a process of its own and the
-  /// engine keeps the tunnel, sending all of it into the child's loopback inlet — the same
-  /// division of labour, with the descriptor swapped for a local port.
-  bool get _isSimplePortal =>
-      ref.read(patchClashConfigProvider.select((state) => state.mode)) ==
-          Mode.global &&
-      ref.read(portalProfileSlotsProvider).simpleProfileFormat !=
-          SimplePortalFormat.wireguard &&
-      ref.read(portalProfileSlotsProvider).simpleProfileFormat !=
-          SimplePortalFormat.amneziawg;
+  bool get _isSimplePortal => ref.read(simpleXrayProvider);
+
+  // Turning off a live list also needs an apply to release the TUN.
+  bool get _needsDesktopBridge =>
+      ref.read(simpleAccessRulesProvider).isNotEmpty ||
+      ref.read(desktopBridgeProvider) != null;
 
   Future<bool> _start(_RunRequest request) async {
     if (_isSimplePortal) {
@@ -507,13 +510,6 @@ class SetupAction extends _$SetupAction {
     return true;
   }
 
-  /// One cold start of the simple portal: the tunnel first, then the child that reads it.
-  ///
-  /// Nothing of the engine takes part — no config is built for it, none is pushed, its
-  /// listeners are not opened, and GLOBAL keeps whatever the engine last held. If the child
-  /// does not take the tunnel it is taken back down and the reason is shown: a tunnel nothing
-  /// reads sends every packet into a black hole, and a portal reported as running over it is
-  /// worse than one reported as broken.
   Future<bool> _startSimplePortal(_RunRequest request) async {
     if (_startingChild) {
       return true;
@@ -568,12 +564,6 @@ class SetupAction extends _$SetupAction {
     }
   }
 
-  /// The simple portal on a desktop: the child first, then the engine around it.
-  ///
-  /// The order is the point. The child has to be listening before the engine is handed a
-  /// document that names its inlet, or the engine's first connections go into a port nothing
-  /// answers. Once it is up, the engine starts exactly as in the network mode — same tunnel,
-  /// same helper — but its whole document is the bridge: one outbound, one rule.
   Future<bool> _startDesktopSimplePortal(_RunRequest request) async {
     _lastPortalFailure = '';
     final document = await _portalChildDocument();
@@ -581,11 +571,12 @@ class SetupAction extends _$SetupAction {
       _rollbackRunning(request);
       return false;
     }
-    if (!await DesktopXrayChild.start(document.config)) {
+    if (!_isCurrent(request)) return false;
+    final answer = await startPortalChild(document.config);
+    if (!_isCurrent(request)) return answer.ok;
+    if (!answer.ok) {
       _rollbackRunning(request);
-      _reportPortalFailureReason(
-        'the portal core could not start on ${document.name}',
-      );
+      _reportPortalFailureReason(answer.reason);
       return false;
     }
     _commitPortalPick(document);
@@ -597,6 +588,46 @@ class SetupAction extends _$SetupAction {
       '127.0.0.1:${DesktopXrayChild.port} with ${document.name}',
     );
     return true;
+  }
+
+  /// A node change and a subscription refresh both replace the SOCKS inlet.
+  /// Acknowledge the new child only once its process rules are in place.
+  Future<PortalRuntimeAnswer> startPortalChild(String document) async {
+    if (system.isAndroid) return portalRuntime.startChild(document);
+    final request = _latestRunRequest;
+    var reason = 'the portal core could not start';
+    try {
+      final started = await DesktopXrayChild.start(
+        document,
+        onExit: () {
+          if (ref.mounted && _isSimplePortal && ref.read(isStartProvider)) {
+            unawaited(globalState.safeRun(() => setRunning(false)));
+          }
+        },
+      );
+      if (started && ref.read(isStartProvider) && _isSimplePortal) {
+        if (!_needsDesktopBridge || await applyProfile(silence: true)) {
+          return PortalRuntimeAnswer(
+            ok: true,
+            status: portalRuntime.status.value,
+          );
+        }
+        reason = lastConfigError;
+      }
+    } catch (error) {
+      reason = compactError(error);
+    }
+    if (identical(request, _latestRunRequest) || !ref.read(isStartProvider)) {
+      await DesktopXrayChild.stop();
+      if (ref.read(desktopBridgeProvider) != null) {
+        await _stopDesktopBridge();
+      }
+    }
+    return PortalRuntimeAnswer(
+      ok: false,
+      reason: reason,
+      status: portalRuntime.status.value,
+    );
   }
 
   /// The document the portal's child runs, and the node it belongs to.
@@ -732,20 +763,15 @@ class SetupAction extends _$SetupAction {
   }
 
   Future<bool> _stop(_RunRequest request) async {
-    // The simple portal's run is the service and the child it carries: stopping it is the
-    // service's own stop on both sides, with no engine listener asked for either way.
     final simple = _isSimplePortal;
-    // On a desktop the simple portal is the engine plus the child process: the engine stops
-    // through its own path, and the child goes with it — a process nothing routes to any more
-    // would keep its node connected in the background.
+    // Stop the TUN before the child it routes to.
     final bool answered;
     try {
-      answered = simple && !system.isAndroid
-          ? await _setCoreRunning(request)
-          : simple
+      answered = simple && system.isAndroid
           ? await _setPortalServiceRunning(request)
           : await _setCoreRunning(request);
-      if (simple && !system.isAndroid) {
+      if (simple && !system.isAndroid && _isCurrent(request)) {
+        ref.read(desktopBridgeProvider.notifier).value = null;
         await DesktopXrayChild.stop();
       }
     } catch (_) {
@@ -758,7 +784,7 @@ class SetupAction extends _$SetupAction {
     _clearTraffic();
     // A silent Core is gone or hung; running again would proxy traffic to it.
     if (!answered) {
-      throw simple
+      throw simple && system.isAndroid
           ? _unansweredPortalService()
           : _unanswered(CoreMethod.stopListener);
     }
@@ -813,6 +839,7 @@ class SetupAction extends _$SetupAction {
         if (!ref.read(isStartProvider) || ref.read(safeModeProvider)) {
           return;
         }
+        if (_isSimplePortal && ref.read(desktopBridgeProvider) == null) return;
         await _setListening(!ref.read(suspendProvider));
       });
     });
@@ -938,14 +965,15 @@ class SetupAction extends _$SetupAction {
   Future<void> updateConfig() async {
     _configRequests++;
     await globalState.safeRun(() async {
-      // "Config is not applied" is the answer when there is no config to update: the simple
-      // portal never builds the engine one, and between a stop and the next start nothing of
-      // the engine listens at all. The start that follows pushes the profile itself, so this
-      // push would be nothing but the error it produces — on screen, in the middle of a switch.
-      if (_isSimplePortal || !ref.read(isStartProvider)) {
+      if (!ref.read(isStartProvider)) return;
+      // A regular update would set the bridge to global and skip its rules.
+      if (_isSimplePortal && ref.read(desktopBridgeProvider) == null) return;
+      final patchConfig = ref.read(patchClashConfigProvider);
+      if (patchConfig.mode == Mode.global &&
+          (_isSimplePortal || ref.read(simpleAccessRulesProvider).isNotEmpty)) {
+        await applyProfile(silence: true);
         return;
       }
-      final patchConfig = ref.read(patchClashConfigProvider);
       final shouldContinueSetup = await requestAdmin(patchConfig.tun.enable);
       if (!shouldContinueSetup) {
         await _restartCoreAfterAuthorization();
@@ -1129,15 +1157,20 @@ class SetupAction extends _$SetupAction {
     if (!_isSimplePortal || !ref.read(isStartProvider)) return false;
     final document = await _portalChildDocument();
     if (document == null) return false;
-    final answer = await portalRuntime.startChild(document.config);
+    final previous = DesktopXrayChild.document;
+    final answer = await startPortalChild(document.config);
     if (answer.ok) {
       _commitPortalPick(document);
       commonPrint.log('portal child reloaded on ${document.name}');
       return true;
     }
+    if (!system.isAndroid && _isSimplePortal && ref.read(isStartProvider)) {
+      if (previous.isEmpty || !(await startPortalChild(previous)).ok) {
+        await setRunning(false);
+      }
+    }
     commonPrint.log(
-      'portal child reload refused, the previous document keeps running: '
-      '${answer.reason}',
+      'portal child reload refused: ${answer.reason}',
       logLevel: LogLevel.warning,
     );
     return false;
@@ -1341,14 +1374,13 @@ class SetupAction extends _$SetupAction {
       return (yaml: '', md5: '', counts: configCountsOf(const {}), base: null);
     }
     final slots = ref.read(portalProfileSlotsProvider);
-    final selectedWireGuardVariant =
+    final simpleWireGuard =
         patchConfig.mode == Mode.global &&
         slots.simpleProfileId == profileId &&
         slots.simpleProfileFormat != null &&
-        slots.simpleProfileFormat != SimplePortalFormat.xray &&
-        slots.simpleProfileVariantId != null;
+        slots.simpleProfileFormat != SimplePortalFormat.xray;
     String? wireGuardBody;
-    if (selectedWireGuardVariant) {
+    if (simpleWireGuard && slots.simpleProfileVariantId != null) {
       final profile = ref.read(profilesProvider).getProfile(profileId);
       final variant = profile?.simpleVariantFor(
         slots.simpleProfileVariantId,
@@ -1363,21 +1395,9 @@ class SetupAction extends _$SetupAction {
         );
       }
     }
-    // The desktop simple portal: the engine's whole document is the bridge into the child's
-    // inlet. Nothing of the profile reaches the engine here — the nodes live in the child's
-    // own document, and the engine is only the thing that owns the tunnel.
-    final inlet = DesktopXrayChild.port;
-    if (!system.isAndroid && _isSimplePortal && inlet != null) {
-      final yaml = DesktopXrayChild.bridgeProfile(
-        inlet,
-        mixedPort: patchConfig.mixedPort,
-      );
-      return (
-        yaml: yaml,
-        md5: yaml.toMd5(),
-        counts: configCountsOf(const {}),
-        base: null,
-      );
+    final bridge = ref.read(desktopBridgeProvider);
+    if (_isSimplePortal && bridge != null) {
+      return _bridgeProfile(bridge, _effectivePatchConfig(patchConfig));
     }
     final defaultUA = globalState.ua;
     final networkSetting = ref.read(
@@ -1445,12 +1465,14 @@ class SetupAction extends _$SetupAction {
     );
     // The desktop access control: the picked apps become PROCESS rules that
     // go ahead of the profile's own. Android's VPN service filters by uid
-    // instead, and the simple portal has no engine rules to ride on.
+    // instead. Simple WireGuard profiles end in MATCH,GLOBAL.
     final desktopAccessRules =
         !system.isAndroid && patchConfig.mode == Mode.rule
         ? buildDesktopAccessRules(
             ref.read(vpnSettingProvider).accessControlProps,
           )
+        : simpleWireGuard
+        ? ref.read(simpleAccessRulesProvider)
         : const <Rule>[];
     final res = await makeRealProfileTask(
       MakeRealProfileState(
@@ -1461,7 +1483,12 @@ class SetupAction extends _$SetupAction {
         profilesPath: directory,
         profileId: profileId,
         rawConfig: rawConfig,
-        realPatchConfig: patchConfig,
+        realPatchConfig: simpleWireGuard && desktopAccessRules.isNotEmpty
+            ? patchConfig.copyWith(
+                mode: Mode.rule,
+                findProcessMode: FindProcessMode.strict,
+              )
+            : patchConfig,
         overrides: setupState.overrides,
         bypassPrivateRoute: networkSetting.bypassPrivateRoute,
         keepEmptyDnsOverrides: setupState.profileType != ProfileType.custom,
@@ -1626,6 +1653,7 @@ class SetupAction extends _$SetupAction {
   void _reconcileTun() {
     if (!ref.mounted ||
         !coreNeedsAuthorization ||
+        (_isSimplePortal && ref.read(desktopBridgeProvider) == null) ||
         ref.read(safeModeProvider) ||
         !ref.read(patchClashConfigProvider).tun.enable) {
       return;
@@ -1710,6 +1738,97 @@ class SetupAction extends _$SetupAction {
     return fallback;
   }
 
+  BuiltProfile _bridgeProfile(DesktopBridge bridge, PatchClashConfig patch) {
+    final config = DesktopXrayChild.bridgeProfile(
+      bridge.inlet,
+      mixedPort: bridge.mixed,
+      accessRules: ref.read(simpleAccessRulesProvider),
+      tun: patch.tun,
+      ipv6: patch.ipv6,
+      bypassPrivateRoute: ref.read(networkSettingProvider).bypassPrivateRoute,
+    );
+    final text = yaml.encode(config);
+    return (
+      yaml: text,
+      md5: text.toMd5(),
+      counts: configCountsOf(config),
+      base: null,
+    );
+  }
+
+  Future<void> _stopDesktopBridge() async {
+    ref.read(desktopBridgeProvider.notifier).value = null;
+    if (!await _listenerScheduler.run(() => setCoreRunning(false))) {
+      throw _unanswered(CoreMethod.stopListener);
+    }
+  }
+
+  /// Runs on the same queue as Network pushes and uses its TUN authorization.
+  /// An Xray-only subscription needs neither a Network profile nor its picks.
+  Future<_SetupTaskResult> _setupDesktopBridge(bool force) async {
+    final request = _latestRunRequest;
+    final inlet = ref.read(desktopXrayPortProvider);
+    if (request == null || !request.running || inlet == null) {
+      return _SetupTaskResult.completed;
+    }
+    final previous = ref.read(desktopBridgeProvider);
+    if (ref.read(simpleAccessRulesProvider).isEmpty) {
+      if (previous != null) await _stopDesktopBridge();
+      return _SetupTaskResult.completed;
+    }
+    if (!await requestAdmin(ref.read(patchClashConfigProvider).tun.enable)) {
+      return _SetupTaskResult.handoffToCoreRestart;
+    }
+    final bridge = (
+      inlet: inlet,
+      mixed: previous?.mixed ?? await DesktopXrayChild.freeLoopbackPort(),
+    );
+    bool current() =>
+        _isCurrent(request) &&
+        _isSimplePortal &&
+        inlet == ref.read(desktopXrayPortProvider);
+    if (!current()) return _SetupTaskResult.failed;
+    final profile = _bridgeProfile(
+      bridge,
+      _effectivePatchConfig(ref.read(patchClashConfigProvider)),
+    );
+    if (!force &&
+        previous == bridge &&
+        profile.md5 == globalState.lastConfigMd5) {
+      return _SetupTaskResult.completed;
+    }
+    _appliedInputs = null;
+    globalState.lastConfigMd5 = null;
+    globalState.lastConfigCounts = null;
+    try {
+      await File(
+        await appPath.configFilePath,
+      ).writeAsStringAtomically(profile.yaml);
+      final message = await _core.setupConfig(params: _appliedParams);
+      if (message.isNotEmpty) throw MessageException(message);
+      if (!current()) return _SetupTaskResult.failed;
+      // A running core updates its listeners as part of setupConfig.
+      if (previous == null) await _startCoreRunning(request);
+      if (!ref.read(suspendProvider) &&
+          !await DesktopXrayChild.waitForPort(bridge.mixed)) {
+        throw _unanswered(CoreMethod.startListener);
+      }
+      if (!current()) return _SetupTaskResult.failed;
+      ref.read(desktopBridgeProvider.notifier).value = bridge;
+      globalState.lastConfigMd5 = profile.md5;
+      globalState.lastConfigCounts = profile.counts;
+      return _SetupTaskResult.completed;
+    } catch (_) {
+      if (previous?.inlet == inlet && current()) {
+        // A failed live edit must not leave the UI reporting a working tunnel.
+        await setRunning(false);
+      } else {
+        await _stopDesktopBridge();
+      }
+      rethrow;
+    }
+  }
+
   Future<_SetupTaskResult> _setupConfig({
     bool force = false,
     bool silence = false,
@@ -1717,6 +1836,10 @@ class SetupAction extends _$SetupAction {
     FutureOr Function()? onUpdated,
   }) async {
     var profile = ref.read(currentProfileProvider) ?? recoverMissingProfile();
+    // An Xray-only subscription need not have a main (Mihomo) file.
+    if (_isSimplePortal && !system.isAndroid && _needsDesktopBridge) {
+      return _setupDesktopBridge(force);
+    }
     // A refresh failure is surfaced by safeRun; setup keeps the old profile.
     if (profile case final missing? when await missing.isMissingFile) {
       await globalState.safeRun(
@@ -1728,12 +1851,7 @@ class SetupAction extends _$SetupAction {
       profile = current;
     }
     commonPrint.log('setup ===> ${profile?.realLabel}');
-    if (_isSimplePortal) {
-      // The simple portal runs no engine: nothing is built for it, nothing is pushed and the
-      // config it last applied stays untouched. The subscription is still read where the
-      // child's node list comes from — that file, not the Core, is the source of the list.
-      return _SetupTaskResult.completed;
-    }
+    if (_isSimplePortal) return _SetupTaskResult.completed;
     final patchConfig = ref.read(patchClashConfigProvider);
     final shouldContinueSetup = await requestAdmin(patchConfig.tun.enable);
     if (!shouldContinueSetup) {

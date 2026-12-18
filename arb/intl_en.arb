@@ -1184,6 +1184,7 @@
   "tutorialChipOff": "The filter is off. Tap the tile to switch it back on.",
   "site": "Website",
   "tutorialTitle9": "Tile in the shade",
+  "tutorialTitle10": "Adding exceptions",
   "accessControlAllow": "Allow",
   "accessControlDeny": "Deny",
   "startVpnNetwork": "VPN is starting with split tunnels",
@@ -1199,5 +1200,6 @@
   "tutorialChipOn": "The filter is on. Hold it to switch it off.",
   "tutorialBody9": "The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.",
   "accessControlNetworkOnly": "Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.",
+  "accessControlProxyOnly": "Without TUN, app lists only apply to connections that use the system proxy.",
   "accessPresetOfferMessage": "Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it."
 }

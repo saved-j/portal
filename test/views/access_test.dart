@@ -1,3 +1,4 @@
+import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
@@ -126,6 +127,24 @@ void main() {
   Future<void> teardownView(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
   }
+
+  testWidgets('Simple explains the scope of proxy-only filtering', (
+    tester,
+  ) async {
+    seedAccessControl(const AccessControlProps(enable: true));
+    container.read(patchClashConfigProvider.notifier).value =
+        const PatchClashConfig(mode: Mode.global, tun: Tun(enable: false));
+    await pumpAccessView(tester);
+    final strings = AppLocalizations.current;
+    expect(find.text(strings.accessControlNetworkOnly), findsNothing);
+    expect(find.text(strings.accessControlProxyOnly), findsOneWidget);
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith.tun(enable: true));
+    await tester.pump();
+    expect(find.text(strings.accessControlProxyOnly), findsNothing);
+    await teardownView(tester);
+  }, skip: !(system.isMacOS || system.isWindows));
 
   group('visible package list', () {
     testWidgets('hides system and offline apps by default', (tester) async {
@@ -398,6 +417,8 @@ void main() {
     });
 
     testWidgets('smart selection picks out the Russian apps', (tester) async {
+      system.setAndroidForTesting(true);
+      addTearDown(() => system.setAndroidForTesting(null));
       container.read(packagesProvider.notifier).value = [
         ..._packages,
         _package('ru.sberbankmobile', label: 'Sber'),

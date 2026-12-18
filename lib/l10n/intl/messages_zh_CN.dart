@@ -291,6 +291,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
       "选中应用将会被排除在VPN之外",
     ),
+    "accessControlProxyOnly": MessageLookupByLibrary.simpleMessage(
+      "未开启 TUN 时，应用名单仅对使用系统代理的连接生效。",
+    ),
     "accessControlSelectedCount": m0,
     "accessControlSettings": MessageLookupByLibrary.simpleMessage("访问控制设置"),
     "accessPresetOfferMessage": MessageLookupByLibrary.simpleMessage(
@@ -1759,6 +1762,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialStart": MessageLookupByLibrary.simpleMessage("教程"),
     "tutorialStepOf": m107,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("门户网络"),
+    "tutorialTitle10": MessageLookupByLibrary.simpleMessage("添加例外"),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("筛选器列表"),
     "tutorialTitle3": MessageLookupByLibrary.simpleMessage("点击开启筛选器"),
     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("磁贴样式"),

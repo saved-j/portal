@@ -226,7 +226,7 @@ void main() {
     tourResetTiles.value = 0;
   });
 
-  testWidgets('the filter-list page (4 of 7) advances when its OK is pressed', (
+  testWidgets('the filter-list page (4 of 8) advances when its OK is pressed', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1400, 900);
@@ -240,9 +240,9 @@ void main() {
     await _pumpApp(tester, container);
     await _startTour(tester, fromStep: 3);
 
-    // The owner is on the filter-list page, and it is the fourth page he reads: seven pages on
+    // The owner is on the filter-list page, and it is the fourth page he reads: eight pages on
     // a desktop, the quick-settings one is Android only.
-    expect(_pageLabel('4 из 7'), findsOneWidget);
+    expect(_pageLabel('4 из 8'), findsOneWidget);
     expect(find.text('Список фильтров'), findsOneWidget);
 
     // The real sliders open the real list, on the dashboard's own navigator.
@@ -262,11 +262,11 @@ void main() {
 
     // The list is gone and the tour moved on to the fifth page.
     expect(find.text('Фильтры'), findsNothing);
-    expect(_pageLabel('5 из 7'), findsOneWidget);
+    expect(_pageLabel('5 из 8'), findsOneWidget);
   });
 
   testWidgets(
-    'the server-list page (5 of 7) advances on a desktop, where the list is a destination',
+    'the server-list page (5 of 8) advances on a desktop, where the list is a destination',
     (tester) async {
       tester.view.physicalSize = const Size(1400, 900);
       tester.view.devicePixelRatio = 1;
@@ -279,7 +279,7 @@ void main() {
       await _pumpApp(tester, container);
       await _startTour(tester, fromStep: 4);
 
-      expect(_pageLabel('5 из 7'), findsOneWidget);
+      expect(_pageLabel('5 из 8'), findsOneWidget);
       expect(find.text('Все фильтры сразу'), findsOneWidget);
 
       // The real label switches the page to the list — no route is pushed.
@@ -302,7 +302,7 @@ void main() {
       // OK leaves the destination the page opened and the tour moves on to the sixth page.
       expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
       expect(find.byType(_ProxiesPage), findsNothing);
-      expect(_pageLabel('6 из 7'), findsOneWidget);
+      expect(_pageLabel('6 из 8'), findsOneWidget);
     },
   );
 }

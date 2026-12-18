@@ -9826,6 +9826,16 @@ class AppLocalizations {
     );
   }
 
+  /// `Adding exceptions`
+  String get tutorialTitle10 {
+    return Intl.message(
+      'Adding exceptions',
+      name: 'tutorialTitle10',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Allow`
   String get accessControlAllow {
     return Intl.message(
@@ -9946,6 +9956,16 @@ class AppLocalizations {
     return Intl.message(
       'Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.',
       name: 'accessControlNetworkOnly',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Without TUN, app lists only apply to connections that use the system proxy.`
+  String get accessControlProxyOnly {
+    return Intl.message(
+      'Without TUN, app lists only apply to connections that use the system proxy.',
+      name: 'accessControlProxyOnly',
       desc: '',
       args: [],
     );

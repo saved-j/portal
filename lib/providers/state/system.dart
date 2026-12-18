@@ -178,6 +178,11 @@ bool shouldPatchSystemDns(Ref ref) {
   if (!autoSetSystemDns || ref.watch(safeModeProvider)) {
     return false;
   }
+  if (system.isDesktop &&
+      ref.watch(simpleXrayProvider) &&
+      ref.watch(desktopBridgeProvider) == null) {
+    return false;
+  }
   final isStart = ref.watch(runTimeProvider.select((state) => state != null));
   final tunEnable = ref.watch(
     patchClashConfigProvider.select((state) => state.tun.enable),

@@ -333,6 +333,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
       "Selected apps are excluded from the VPN",
     ),
+    "accessControlProxyOnly": MessageLookupByLibrary.simpleMessage(
+      "Without TUN, app lists only apply to connections that use the system proxy.",
+    ),
     "accessControlSelectedCount": m0,
     "accessControlSettings": MessageLookupByLibrary.simpleMessage(
       "Access control settings",
@@ -2241,6 +2244,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutorial"),
     "tutorialStepOf": m107,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Portal network"),
+    "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
+      "Adding exceptions",
+    ),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("The filter list"),
     "tutorialTitle3": MessageLookupByLibrary.simpleMessage(
       "Tap to enable a filter",
