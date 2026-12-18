@@ -1,0 +1,42 @@
+diff --git a/windows/packaging/exe/inno_setup.iss b/windows/packaging/exe/inno_setup.iss
+index 56f9a98cfaea7b5404c36bbe23664401b060d1e8..5ea1211f9ba32583a2a04dc5989cd5ce881b1e9f 100644
+--- a/windows/packaging/exe/inno_setup.iss
++++ b/windows/packaging/exe/inno_setup.iss
+@@ -413,7 +413,8 @@ begin
+     ExpandConstant('{tmp}\upgrade_snapshot.ps1') + '" -Source "' + InstalledDir +
+     '" -Vault "' + SnapshotVault + '" -UninstallKey "' + InstalledUninstallKey +
+     '" -LegacyKey "' + LegacyUninstallKey + '" -ServiceName "' + HelperService +
+-    '" -LegacyServiceName "' + LegacyHelperService + '" -RestoreScript "' +
++    '" -LegacyServiceName "' + LegacyHelperService + '" -PreviousServiceName "' +
++    PreviousHelperService + '" -RestoreScript "' +
+     ExpandConstant('{tmp}\restore_snapshot.ps1') + '"';
+   if not Exec('powershell.exe', Args, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+     Result := 'Cannot start the upgrade snapshot'
+diff --git a/windows/packaging/exe/upgrade_snapshot.ps1 b/windows/packaging/exe/upgrade_snapshot.ps1
+index d3824d3e5b82b7a8519417f2b62d7007e33645bb..0a0e0ddaa1f70d25fc876dbc8994c0806e7478ce 100644
+--- a/windows/packaging/exe/upgrade_snapshot.ps1
++++ b/windows/packaging/exe/upgrade_snapshot.ps1
+@@ -5,7 +5,8 @@ param(
+   [Parameter(Mandatory=$true)][string]$LegacyKey,
+   [Parameter(Mandatory=$true)][string]$ServiceName,
+   [Parameter(Mandatory=$true)][string]$LegacyServiceName,
+-  [Parameter(Mandatory=$true)][string]$RestoreScript
++  [Parameter(Mandatory=$true)][string]$RestoreScript,
++  [Parameter(Mandatory=$false)][string]$PreviousServiceName = ''
+ )
+ 
+ $ErrorActionPreference = 'Stop'
+@@ -83,6 +84,13 @@ try {
+       (Get-Item -LiteralPath $uninstallExport -Force).Length -eq 0) { throw 'Uninstall registry export failed' }
+ 
+   if ($uninstallPath -ne ('HKLM\' + $UninstallKey)) { $ServiceName = $LegacyServiceName }
++  # A release that predates the Helper rename (0.7.84) registered the previous
++  # Helper name: snapshot that service when the current name is not there.
++  if (-not (Test-Path -LiteralPath ('HKLM:\SYSTEM\CurrentControlSet\Services\' + $ServiceName)) -and
++      -not [string]::IsNullOrWhiteSpace($PreviousServiceName) -and
++      (Test-Path -LiteralPath ('HKLM:\SYSTEM\CurrentControlSet\Services\' + $PreviousServiceName))) {
++    $ServiceName = $PreviousServiceName
++  }
+   $servicePath = 'HKLM\SYSTEM\CurrentControlSet\Services\' + $ServiceName
+   Invoke-Quiet { & $regExe query $servicePath }
+   if ($LASTEXITCODE -eq 0) {

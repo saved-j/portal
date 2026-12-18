@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "fd5fac9fe510f3e5509b2cfe82f2b9c26a71987c",
+  "product_tree": "d0f4103747791dc94311c475f0c43d2f32d877a2",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -354,6 +354,18 @@
         "lib/views/access.dart"
       ],
       "requirement": "Leaving the access page (with or without saving changes) must return to the dashboard instead of popping the root route."
+    },
+    {
+      "file": "23-windows-upgrade-previous-helper.patch",
+      "title": "Upgrade snapshot accepts the pre-rename Helper service",
+      "id": "windows-upgrade-previous-helper",
+      "sha256": "510d23fb21afd42c105ec9d3ce13a2e4166bb914fd1f8ebb4d1d0ee2945307f6",
+      "bytes": 2511,
+      "paths": [
+        "windows/packaging/exe/inno_setup.iss",
+        "windows/packaging/exe/upgrade_snapshot.ps1"
+      ],
+      "requirement": "Upgrading a 0.7.84 Windows install (FlClashXHelperService) must not fail the upgrade snapshot."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
