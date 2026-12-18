@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "3d945a0a5a488630652e803ecce593ee791e5448",
+  "product_tree": "bbe787697aa4f0c33a14ca5531d5e07cf9d484ff",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -76,6 +76,122 @@
         "test/views/dashboard/portal_mode_switch_race_test.dart"
       ],
       "requirement": "Do not issue a redundant post-switch setRunning(false) after desktop already stopped the pre-switch run, and never clobber a newer user runIntent issued during mode switch."
+    },
+    {
+      "file": "08-android-back-minimize.patch",
+      "title": "Android Back on the dashboard minimizes",
+      "id": "android-back-minimize",
+      "sha256": "965dbcd32d83215057d0417de73a8c4fd9adc3b9ba1da4e7bb011dbf6e93b2b8",
+      "bytes": 3942,
+      "paths": [
+        "lib/common/system.dart",
+        "lib/pages/home.dart",
+        "test/pages/home_back_test.dart"
+      ],
+      "requirement": "Android Back at the dashboard root minimizes the app (moveTaskToBack) like upstream FlClashX; pages still return to the dashboard first and desktop still hides its window."
+    },
+    {
+      "file": "09-android-local-network-permission.patch",
+      "title": "Android 17 local network permission at launch",
+      "id": "android-local-network-permission",
+      "sha256": "dfdd8dc8c135318fcee8b618eeff357a59ee66287cd7985d46a66efe269ab82a",
+      "bytes": 20270,
+      "paths": [
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/plugins/AppPlugin.kt",
+        "android/tests/app/ServiceStateMachineTest.kt",
+        "arb/intl_en.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/application.dart",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/plugins/app.dart"
+      ],
+      "requirement": "Ask for ACCESS_LOCAL_NETWORK at app launch with a short dialog, open Settings after a refusal, and fall back to the gvisor stack silently on start without the gvisor toast."
+    },
+    {
+      "file": "10-portal-helper-identity.patch",
+      "title": "Portal Helper service, port and pipe names",
+      "id": "portal-helper-identity",
+      "sha256": "ed299a75340045f6f81caeff7c675e8d505596c7a30087d0a7c8706d7979695d",
+      "bytes": 22735,
+      "paths": [
+        "build_config.yaml",
+        "lib/common/constant.dart",
+        "lib/common/desktop_channel.dart",
+        "linux/CMakeLists.txt",
+        "plugins/setup/setup_hooks/lib/src/options.dart",
+        "services/helper/src/service/hub.rs",
+        "services/helper/src/service/identity.rs",
+        "services/helper/src/service/linux.rs",
+        "setup.dart",
+        "test/core/desktop/helper_client_test.dart",
+        "test/core/transport_test.dart",
+        "test/setup_test.dart",
+        "windows/CMakeLists.txt",
+        "windows/packaging/exe/inno_setup.iss"
+      ],
+      "requirement": "Rename the Helper binary/service to PortalHelperService/PortalPreHelperService, move its fixed port to 47891 and the Windows Core pipe namespace to PortalCore_; the installer retires a FlClashX-named Helper only when its ImagePath is inside {app}."
+    },
+    {
+      "file": "11-portal-url-schemes-and-tun-name.patch",
+      "title": "Portal URL schemes and pinned TUN adapter name",
+      "id": "portal-url-schemes-and-tun-name",
+      "sha256": "7e0a0f79a7eecd597467108cbb2f4fcf741ecb6d7dd44b218733f0c9f09bcf57",
+      "bytes": 3118,
+      "paths": [
+        "lib/common/protocol.dart",
+        "lib/common/window.dart",
+        "lib/models/clash_config.dart"
+      ],
+      "requirement": "Register only portal:// and flclashx:// (releasing clash/clashmeta/flclash/clashx when they point at this executable) and pin the Windows TUN adapter name to Portal."
+    },
+    {
+      "file": "12-desktop-access-control.patch",
+      "title": "Desktop per-app access control and preset exceptions",
+      "id": "desktop-access-control",
+      "sha256": "a2611fbe8f836b874c30fd0bbb5bcdf963fdcb069a955d83f9cb23eb742d2822",
+      "bytes": 66533,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/common/access_presets.dart",
+        "lib/common/access_rules.dart",
+        "lib/common/common.dart",
+        "lib/common/migration.dart",
+        "lib/common/preferences.dart",
+        "lib/common/russian_packages.dart",
+        "lib/common/task.dart",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/plugins/desktop_packages.dart",
+        "lib/providers/action.dart",
+        "lib/providers/actions/setup.dart",
+        "lib/providers/actions/system.dart",
+        "lib/views/access.dart",
+        "test/common/access_defaults_test.dart",
+        "test/common/access_presets_test.dart",
+        "test/common/access_rules_test.dart",
+        "test/plugins/desktop_packages_test.dart"
+      ],
+      "requirement": "Add the per-app blacklist/whitelist for macOS and Windows as engine PROCESS-NAME rules with a pure-Dart app listing, seed the Chinese services preset, and offer the Russian services preset once from the access page."
+    },
+    {
+      "file": "13-version-0.7.85.patch",
+      "title": "Version 0.7.85",
+      "id": "version-0.7.85",
+      "sha256": "55dd12fac2216fabbc685b0c37906a9620ebaa98062f63c2becab1fa0a7ea0e4",
+      "bytes": 439,
+      "paths": [
+        "pubspec.yaml"
+      ],
+      "requirement": "Bump pubspec to 0.7.85+2026121801 for the v0.7.85 release."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

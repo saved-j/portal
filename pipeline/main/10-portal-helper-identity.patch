@@ -1,0 +1,490 @@
+diff --git a/build_config.yaml b/build_config.yaml
+index 0ab8c16d6e033814fef774e3d88f386c4bf2de3b..64bb20c68077fec57534ab095b9a9f39d421b04d 100644
+--- a/build_config.yaml
++++ b/build_config.yaml
+@@ -6,4 +6,4 @@ core_dir: core
+ core_name: FlClashCore
+ output_dir: libclash
+ helper_dir: services/helper
+-helper_name: FlClashXHelperService
++helper_name: PortalHelperService
+diff --git a/lib/common/constant.dart b/lib/common/constant.dart
+index a88e43e1933527f4534abe90d2698c3caa619ca4..05463f59893db101f34faadcef7416b733235554 100644
+--- a/lib/common/constant.dart
++++ b/lib/common/constant.dart
+@@ -17,8 +17,8 @@ const browserUa =
+     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+ const packageName = 'com.follow.clashx';
+ final unixSocketPath = '/tmp/FlClashSocket_${Random().nextInt(10000)}.sock';
+-final windowsPipeName = '\\\\.\\pipe\\FlClashCore_${_randomPipeId()}';
+-const helperPort = 47890;
++final windowsPipeName = '\\\\.\\pipe\\PortalCore_${_randomPipeId()}';
++const helperPort = 47891;
+ final helperPortKey = helperPortKeyFor(appHelperService);
+ const helperPortValue = 'Port';
+ final helperSocketPath = helperSocketPathFor(pre: isPreDesktopApp);
+diff --git a/lib/common/desktop_channel.dart b/lib/common/desktop_channel.dart
+index ba40d45ac1a8a6adfdd6c834a46b30bb490a8eda..0dadadfd85b2f52d966ecc7dc4df2e3abd090000 100644
+--- a/lib/common/desktop_channel.dart
++++ b/lib/common/desktop_channel.dart
+@@ -16,7 +16,7 @@ final bool isPreDesktopApp =
+     isPreExecutable(Platform.resolvedExecutable);
+ 
+ String helperServiceFor({required bool pre}) =>
+-    pre ? 'FlClashXPreHelperService' : 'FlClashXHelperService';
++    pre ? 'PortalPreHelperService' : 'PortalHelperService';
+ 
+ String helperPortKeyFor(String service) =>
+     'SYSTEM\\CurrentControlSet\\Services\\$service\\Runtime';
+diff --git a/linux/CMakeLists.txt b/linux/CMakeLists.txt
+index 72aea95314e8ed2009dc357f698018da2fc776ce..1d3fce2a7f5e9e4aea61990107cb797c25f1551f 100644
+--- a/linux/CMakeLists.txt
++++ b/linux/CMakeLists.txt
+@@ -116,7 +116,7 @@ endforeach(bundled_library)
+ set(CORE_ARTIFACTS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../libclash/linux")
+ install(PROGRAMS
+   "${CORE_ARTIFACTS_DIR}/FlClashCore"
+-  "${CORE_ARTIFACTS_DIR}/FlClashXHelperService"
++  "${CORE_ARTIFACTS_DIR}/PortalHelperService"
+   DESTINATION "${CMAKE_INSTALL_PREFIX}"
+   COMPONENT Runtime)
+ install(FILES "${CORE_ARTIFACTS_DIR}/manifest.json"
+diff --git a/plugins/setup/setup_hooks/lib/src/options.dart b/plugins/setup/setup_hooks/lib/src/options.dart
+index f360b53059afb41f09d82479b6b5b1e2bfe2ddb5..37fca692643f6ecefa72a9a2ea087c6cedd0f4b7 100644
+--- a/plugins/setup/setup_hooks/lib/src/options.dart
++++ b/plugins/setup/setup_hooks/lib/src/options.dart
+@@ -35,7 +35,7 @@ class BuildConfig {
+     coreName: 'FlClashCore',
+     outputDir: 'libclash',
+     helperDir: 'services/helper',
+-    helperName: 'FlClashXHelperService',
++    helperName: 'PortalHelperService',
+   );
+ 
+   static BuildConfig load({required String rootDir}) {
+diff --git a/services/helper/src/service/hub.rs b/services/helper/src/service/hub.rs
+index 6a642257641273ece9c28693166f2f8bb33f91bb..93d4b9e2028274c7c485b209065433af492a0acf 100644
+--- a/services/helper/src/service/hub.rs
++++ b/services/helper/src/service/hub.rs
+@@ -34,9 +34,9 @@ use windows_sys::Win32::System::JobObjects::{
+     all(feature = "windows-service", target_os = "windows"),
+     target_os = "linux"
+ )))]
+-const LISTEN_PORT: u16 = 47890;
++const LISTEN_PORT: u16 = 47891;
+ #[cfg(not(target_os = "linux"))]
+-const CORE_PIPE_PREFIX: &str = r"\\.\pipe\FlClashCore_";
++const CORE_PIPE_PREFIX: &str = r"\\.\pipe\PortalCore_";
+ #[cfg(target_os = "linux")]
+ const CORE_SOCKET_PREFIX: &str = "/tmp/FlClashSocket_";
+ #[cfg(target_os = "linux")]
+@@ -973,7 +973,7 @@ mod tests {
+     }
+ 
+     #[cfg(not(target_os = "linux"))]
+-    const ALLOWED_CORE_ADDRESS: &str = r"\\.\pipe\FlClashCore_0123456789abcdef0123456789abcdef";
++    const ALLOWED_CORE_ADDRESS: &str = r"\\.\pipe\PortalCore_0123456789abcdef0123456789abcdef";
+     #[cfg(target_os = "linux")]
+     const ALLOWED_CORE_ADDRESS: &str = "/tmp/FlClashSocket_4821.sock";
+ 
+@@ -1044,7 +1044,7 @@ mod tests {
+ 
+     #[tokio::test]
+     async fn ping_returns_running_helper_path_for_verified_core() {
+-        let response = ping_response(Ok(PathBuf::from("FlClashXHelperService.exe")));
++        let response = ping_response(Ok(PathBuf::from("PortalHelperService.exe")));
+ 
+         assert_eq!(response.status(), StatusCode::OK);
+         assert_eq!(
+@@ -1055,7 +1055,7 @@ mod tests {
+             warp::hyper::body::to_bytes(response.into_body())
+                 .await
+                 .unwrap(),
+-            "FlClashXHelperService.exe"
++            "PortalHelperService.exe"
+         );
+     }
+ 
+@@ -1527,7 +1527,7 @@ mod tests {
+             for (header, value) in [
+                 ("origin", "https://attacker.test"),
+                 ("origin", "null"),
+-                ("host", "attacker.test:47890"),
++                ("host", "attacker.test:47891"),
+             ] {
+                 let response = warp::test::request()
+                     .method(method)
+@@ -1543,9 +1543,9 @@ mod tests {
+             }
+         }
+         for host in [
+-            "127.0.0.1:47890",
+-            "localhost:47890",
+-            "FlClashXHelperService",
++            "127.0.0.1:47891",
++            "localhost:47891",
++            "PortalHelperService",
+         ] {
+             let response = warp::test::request()
+                 .path("/logs")
+@@ -1582,20 +1582,20 @@ mod tests {
+     #[test]
+     fn only_accepts_random_core_pipe_namespace() {
+         assert!(is_allowed_core_address(
+-            r"\\.\pipe\FlClashCore_0123456789abcdef0123456789abcdef"
++            r"\\.\pipe\PortalCore_0123456789abcdef0123456789abcdef"
+         ));
+         assert!(!is_allowed_core_address(r"\\.\pipe\FlClashCore"));
+         assert!(!is_allowed_core_address(
+             r"\\.\pipe\Other_0123456789abcdef0123456789abcdef"
+         ));
+         assert!(!is_allowed_core_address(
+-            r"\\.\pipe\FlClashCore_0123456789abcdef"
++            r"\\.\pipe\PortalCore_0123456789abcdef"
+         ));
+         assert!(!is_allowed_core_address(
+-            r"\\.\pipe\FlClashCore_0123456789abcdef0123456789abcdeg"
++            r"\\.\pipe\PortalCore_0123456789abcdef0123456789abcdeg"
+         ));
+         assert!(!is_allowed_core_address(
+-            r"\\.\pipe\FlClashCore_ABCDEF0123456789abcdef0123456789"
++            r"\\.\pipe\PortalCore_ABCDEF0123456789abcdef0123456789"
+         ));
+     }
+ 
+diff --git a/services/helper/src/service/identity.rs b/services/helper/src/service/identity.rs
+index 0c30d69056fd05b901b3e1e3fc4a6ad8366fa7e1..931d8f1c2bb89b598d975f2d6e49762fc3ba2a25 100644
+--- a/services/helper/src/service/identity.rs
++++ b/services/helper/src/service/identity.rs
+@@ -2,10 +2,10 @@ use std::path::Path;
+ 
+ use once_cell::sync::Lazy;
+ 
+-const STABLE_HELPER: &str = "FlClashXHelperService";
+-const PRE_HELPER: &str = "FlClashXPreHelperService";
++const STABLE_HELPER: &str = "PortalHelperService";
++const PRE_HELPER: &str = "PortalPreHelperService";
+ 
+-/// A pre-release ships this binary as `FlClashXPreHelperService`, and every
++/// A pre-release ships this binary as `PortalPreHelperService`, and every
+ /// name the Helper registers follows from that, so a stable and a pre-release
+ /// install keep their own service, port key, unit and socket.
+ static PRE: Lazy<bool> = Lazy::new(|| {
+@@ -62,15 +62,15 @@ mod tests {
+ 
+     #[test]
+     fn names_follow_the_helper_binary() {
+-        assert!(is_pre_helper(Path::new("FlClashXPreHelperService.exe")));
++        assert!(is_pre_helper(Path::new("PortalPreHelperService.exe")));
+         assert!(is_pre_helper(Path::new(
+-            "/opt/FlClashXPre/FlClashXPreHelperService"
++            "/opt/PortalPre/PortalPreHelperService"
+         )));
+         assert!(!is_pre_helper(Path::new(
+-            "/opt/FlClashX/FlClashXHelperService"
++            "/opt/Portal/PortalHelperService"
+         )));
+-        assert_eq!(helper_name_for(true), "FlClashXPreHelperService");
+-        assert_eq!(helper_name_for(false), "FlClashXHelperService");
++        assert_eq!(helper_name_for(true), "PortalPreHelperService");
++        assert_eq!(helper_name_for(false), "PortalHelperService");
+         assert_eq!(linux_service_for(true), "flclashx-pre-helper");
+         assert_eq!(linux_runtime_dir_for(false), "flclashx");
+     }
+diff --git a/services/helper/src/service/linux.rs b/services/helper/src/service/linux.rs
+index 1a480f7131971132d416ad0d089c12fa4917cda6..97d819694dcb0d6a9b025f4c067120988b8816ee 100644
+--- a/services/helper/src/service/linux.rs
++++ b/services/helper/src/service/linux.rs
+@@ -402,14 +402,14 @@ mod tests {
+     #[test]
+     fn unit_names_the_owner_and_the_helper_it_starts() {
+         let unit = unit_contents(
+-            Path::new("/opt/FlClashX/FlClashXHelperService"),
++            Path::new("/opt/Portal/PortalHelperService"),
+             Owner {
+                 uid: 1000,
+                 gid: 1001,
+             },
+         );
+ 
+-        assert!(unit.contains("ExecStart=\"/opt/FlClashX/FlClashXHelperService\"\n"));
++        assert!(unit.contains("ExecStart=\"/opt/Portal/PortalHelperService\"\n"));
+         assert!(unit.contains("Group=1001\n"));
+         assert!(unit.contains("Environment=FLCLASH_HELPER_OWNER_UID=1000\n"));
+         assert!(unit.contains("Environment=FLCLASH_HELPER_OWNER_GID=1001\n"));
+@@ -429,7 +429,7 @@ mod tests {
+     #[test]
+     fn reads_the_owner_back_out_of_an_installed_unit() {
+         let unit = unit_contents(
+-            Path::new("/opt/FlClashX/FlClashXHelperService"),
++            Path::new("/opt/Portal/PortalHelperService"),
+             Owner {
+                 uid: 1000,
+                 gid: 1001,
+diff --git a/setup.dart b/setup.dart
+index e85820d55c2518e9f383fdfe17dd41f2e7ecad43..5ea572b4d67b9a90d8f71584cba17a6b6b0e5888 100755
+--- a/setup.dart
++++ b/setup.dart
+@@ -306,11 +306,12 @@ class DesktopIdentity {
+ // (`services/helper/src/service/identity.rs`): the SCM entry, the port key, the
+ // socket and the unit all follow from the binary's own name, so renaming the
+ // file at packaging time would leave a service nothing registers. The app is
+-// Portal; the Helper is still FlClashXHelperService.
++// Portal, so the Helper carries Portal names too and cannot collide with the
++// FlClashX Helper installed beside it.
+ const stableDesktop = DesktopIdentity(
+   pre: false,
+   executable: _appName,
+-  helper: 'FlClashXHelperService',
++  helper: 'PortalHelperService',
+   displayName: _appName,
+   bundleId: _bundleId,
+   packageName: 'flclashx',
+@@ -322,7 +323,7 @@ const stableDesktop = DesktopIdentity(
+ const preDesktop = DesktopIdentity(
+   pre: true,
+   executable: 'PortalPre',
+-  helper: 'FlClashXPreHelperService',
++  helper: 'PortalPreHelperService',
+   displayName: '$_appName Pre',
+   bundleId: '$_bundleId.pre',
+   packageName: 'flclashx-pre',
+@@ -1236,6 +1237,9 @@ String renderInnoSetup(
+         ? '${identity.executable}.exe'
+         : (config['executable_name'] ?? '$_appName.exe') as String,
+     'HELPER_SERVICE': identity.helper,
++    'PREVIOUS_HELPER_SERVICE': identity.pre
++        ? 'FlClashXPreHelperService'
++        : 'FlClashXHelperService',
+     'USER_DATA_DIR': identity.windowsDataDir,
+     'ADOPT_LEGACY': identity.pre ? 'False' : 'True',
+     'LANGUAGES': languages.join('\n'),
+diff --git a/test/core/desktop/helper_client_test.dart b/test/core/desktop/helper_client_test.dart
+index 3ac3f782917c62c3c567e512a4fc9aa7e05d3450..2e7897f99e80e9db04d884d0a8536e3724250868 100644
+--- a/test/core/desktop/helper_client_test.dart
++++ b/test/core/desktop/helper_client_test.dart
+@@ -22,7 +22,7 @@ void main() {
+ 
+     expect(peer, contains('r"${helperPortKeyFor('{}')}"'));
+     expect(peer, contains('const PORT_VALUE: &str = "$helperPortValue";'));
+-    expect(helperPortKey, helperPortKeyFor('FlClashXHelperService'));
++    expect(helperPortKey, helperPortKeyFor('PortalHelperService'));
+   });
+ 
+   test('only the stable app falls back to the fixed Helper port', () {
+@@ -464,7 +464,7 @@ void main() {
+     final adapter = _ResponseAdapter((options) {
+       expect(options.queryParameters, {'coreSha256': _coreSha256});
+       return ResponseBody.fromString(
+-        r'C:\Program Files\FlClash\FlClashXHelperService.exe',
++        r'C:\Program Files\Portal\PortalHelperService.exe',
+         200,
+         headers: {
+           helperProtocolVersionHeader: [helperProtocolVersion],
+@@ -475,7 +475,7 @@ void main() {
+     final client = _client(
+       adapter,
+       expectedHelperPath: () =>
+-          r'C:\Program Files\FlClash\FlClashXHelperService.exe',
++          r'C:\Program Files\Portal\PortalHelperService.exe',
+     );
+ 
+     expect(await client.readiness(), HelperReadiness.ready);
+diff --git a/test/core/transport_test.dart b/test/core/transport_test.dart
+index b2c7a88af7e15e11d26797f0d4d1fff01ac56360..31be36463e684366db7785ef191972f2a94e7f34 100644
+--- a/test/core/transport_test.dart
++++ b/test/core/transport_test.dart
+@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
+ 
+ void main() {
+   test('Windows Core pipe uses a 128-bit random suffix', () {
+-    const prefix = r'\\.\pipe\FlClashCore_';
++    const prefix = r'\\.\pipe\PortalCore_';
+     expect(windowsPipeName, startsWith(prefix));
+     expect(
+       windowsPipeName.substring(prefix.length),
+diff --git a/test/setup_test.dart b/test/setup_test.dart
+index c3c6f90b41656651b39a1185928cbf09e210570e..e0c0d4034ad7fae596b7b898d9a713237b29050d 100644
+--- a/test/setup_test.dart
++++ b/test/setup_test.dart
+@@ -491,8 +491,8 @@ hooks:
+       final runtime = File(
+         p.join('lib', 'common', 'desktop_channel.dart'),
+       ).readAsStringSync();
+-      const stable = 'FlClashXHelperService';
+-      const pre = 'FlClashXPreHelperService';
++      const stable = 'PortalHelperService';
++      const pre = 'PortalPreHelperService';
+ 
+       expect(setup.stableDesktop.helper, stable);
+       expect(setup.preDesktop.helper, pre);
+@@ -502,8 +502,8 @@ hooks:
+       expect(runtime, contains("pre ? '$pre' : '$stable'"));
+       expect(
+         File('setup.dart').readAsStringSync(),
+-        isNot(contains('PortalHelperService')),
+-        reason: 'the Helper keeps the name its service is compiled with',
++        contains("helper: '$stable'"),
++        reason: 'the builder names the same Helper the payload ships',
+       );
+     });
+ 
+@@ -649,7 +649,7 @@ hooks:
+         final pre = render(setup.preDesktop);
+         expect(pre, isNot(contains('D915C0D1-2F5B-4676-97D5-6D55F3EF45A4')));
+         expect(pre, contains(r'DefaultDirName={autopf}\Portal Pre'));
+-        expect(pre, contains("HelperService = 'FlClashXPreHelperService';"));
++        expect(pre, contains("HelperService = 'PortalPreHelperService';"));
+         expect(pre, contains('AdoptLegacy = False;'));
+         expect(pre, contains("KillProcess('PortalPre.exe');"));
+         expect(pre, contains(r'{userappdata}\io.portal\xfc.pre'));
+@@ -663,7 +663,7 @@ hooks:
+         final stable = render(setup.stableDesktop);
+         expect(stable, contains('AppId=D915C0D1-2F5B-4676-97D5-6D55F3EF45A4'));
+         expect(stable, contains(r'DefaultDirName={autopf}\Portal'));
+-        expect(stable, contains("HelperService = 'FlClashXHelperService';"));
++        expect(stable, contains("HelperService = 'PortalHelperService';"));
+         expect(stable, contains('AdoptLegacy = True;'));
+         expect(stable, contains("KillProcess('Portal.exe');"));
+         expect(stable, contains(r"{userappdata}\io.portal\xfc')"));
+@@ -751,7 +751,7 @@ hooks:
+       test('renames the app and Helper in the staged bundle only for pre', () {
+         final dir = scratchTempDir('channel_bundle');
+         addTearDown(() => trashDir(dir));
+-        for (final name in ['Portal.exe', 'FlClashXHelperService.exe']) {
++        for (final name in ['Portal.exe', 'PortalHelperService.exe']) {
+           File('${dir.path}/$name').writeAsStringSync('x');
+         }
+         setup.renameForChannel(dir.path, setup.stableDesktop, ext: '.exe');
+@@ -759,7 +759,7 @@ hooks:
+         setup.renameForChannel(dir.path, setup.preDesktop, ext: '.exe');
+         expect(File('${dir.path}/PortalPre.exe').existsSync(), isTrue);
+         expect(
+-          File('${dir.path}/FlClashXPreHelperService.exe').existsSync(),
++          File('${dir.path}/PortalPreHelperService.exe').existsSync(),
+           isTrue,
+         );
+         expect(File('${dir.path}/Portal.exe').existsSync(), isFalse);
+@@ -771,11 +771,11 @@ hooks:
+ 
+         expect(
+           setup.helperExecutable(setup.stableDesktop),
+-          'FlClashXHelperService.exe',
++          'PortalHelperService.exe',
+         );
+         expect(
+           setup.helperExecutable(setup.preDesktop),
+-          'FlClashXPreHelperService.exe',
++          'PortalPreHelperService.exe',
+         );
+         expect(setup.helperNameOfBuildConfig('helper_name: X\n'), 'X');
+         expect(setup.helperNameOfBuildConfig('tags: with_gvisor\n'), '');
+@@ -790,7 +790,7 @@ hooks:
+           reason:
+               'a bundle without the Helper names a service that never starts',
+         );
+-        File('${dir.path}/FlClashXHelperService.exe').writeAsStringSync('x');
++        File('${dir.path}/PortalHelperService.exe').writeAsStringSync('x');
+         setup.requireHelperPayload(
+           bundleDir: dir.path,
+           identity: setup.stableDesktop,
+@@ -800,7 +800,7 @@ hooks:
+           () => setup.requireHelperPayload(
+             bundleDir: dir.path,
+             identity: setup.stableDesktop,
+-            buildHelperName: 'PortalHelperService',
++            buildHelperName: 'FlClashXHelperService',
+           ),
+           throwsA(isA<ProcessException>()),
+           reason: 'build_config.yaml and the installer must name one Helper',
+diff --git a/windows/CMakeLists.txt b/windows/CMakeLists.txt
+index 9851fae1baf77b96eb4c7993e5fc348e220af453..a467a5a92dfb23eae62c0e1813522f06d465dae6 100644
+--- a/windows/CMakeLists.txt
++++ b/windows/CMakeLists.txt
+@@ -106,8 +106,8 @@ set(CORE_ARTIFACTS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../libclash/windows")
+ # opaque MSB3073; only a Debug install with a changed Helper stops it, matched
+ # by path so a Helper registered from an installed release is left alone.
+ install(CODE "
+-  set(helper_src \"${CORE_ARTIFACTS_DIR}/FlClashXHelperService.exe\")
+-  set(helper_dst \"${INSTALL_BUNDLE_LIB_DIR}/FlClashXHelperService.exe\")
++  set(helper_src \"${CORE_ARTIFACTS_DIR}/PortalHelperService.exe\")
++  set(helper_dst \"${INSTALL_BUNDLE_LIB_DIR}/PortalHelperService.exe\")
+   if(\"\${CMAKE_INSTALL_CONFIG_NAME}\" STREQUAL \"Debug\" AND EXISTS \"\${helper_dst}\")
+     file(SHA256 \"\${helper_src}\" helper_src_hash)
+     file(SHA256 \"\${helper_dst}\" helper_dst_hash)
+@@ -115,14 +115,14 @@ install(CODE "
+       message(STATUS \"Stopping the Helper running from \${helper_dst} before installing the Debug build\")
+       file(TO_NATIVE_PATH \"\${helper_dst}\" helper_dst_native)
+       execute_process(COMMAND powershell -NoProfile -NonInteractive -Command
+-        \"Get-Process -Name FlClashXHelperService -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '\${helper_dst_native}' } | Stop-Process -Force\"
++        \"Get-Process -Name PortalHelperService -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '\${helper_dst_native}' } | Stop-Process -Force\"
+         OUTPUT_QUIET ERROR_QUIET)
+     endif()
+   endif()
+ " COMPONENT Runtime)
+ install(FILES
+   "${CORE_ARTIFACTS_DIR}/FlClashCore.exe"
+-  "${CORE_ARTIFACTS_DIR}/FlClashXHelperService.exe"
++  "${CORE_ARTIFACTS_DIR}/PortalHelperService.exe"
+   "${CORE_ARTIFACTS_DIR}/manifest.json"
+   DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+   COMPONENT Runtime)
+diff --git a/windows/packaging/exe/inno_setup.iss b/windows/packaging/exe/inno_setup.iss
+index cfff0faca5f85cd9c3c317bf334c685e5e9f5e3a..56f9a98cfaea7b5404c36bbe23664401b060d1e8 100644
+--- a/windows/packaging/exe/inno_setup.iss
++++ b/windows/packaging/exe/inno_setup.iss
+@@ -31,6 +31,7 @@ const
+   SHCNE_ASSOCCHANGED = $08000000;
+   SHCNF_IDLIST = $0000;
+   HelperService = '{{HELPER_SERVICE}}';
++  PreviousHelperService = '{{PREVIOUS_HELPER_SERVICE}}';
+   AdoptLegacy = {{ADOPT_LEGACY}};
+   LegacyUninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\728B3532-C74B-4870-9068-BE70FE12A3E6_is1';
+   LegacyHelperService = 'FlClashHelperService';
+@@ -78,6 +79,30 @@ begin
+   RunHidden('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-Process -Name FlClashCore -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith(''' + Dir + ''', [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"');
+ end;
+ 
++// The Helper of the previous release was registered under its former FlClashX
++// name. It is retired only when it starts from this installation, so a separate
++// FlClashX install keeps its own Helper. The old exe stays on disk: it is no
++// longer registered and nothing launches it.
++procedure RetirePreviousHelper;
++var
++  ImagePath: String;
++  Dir: String;
++begin
++  if CompareText(PreviousHelperService, HelperService) = 0 then
++    Exit;
++  if not RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + PreviousHelperService, 'ImagePath', ImagePath) then
++    Exit;
++  Dir := AddBackslash(ExpandConstant('{app}'));
++  if Pos(Lowercase(Dir), Lowercase(ImagePath)) = 0 then
++    Exit;
++  RunHidden('sc.exe', 'config "' + PreviousHelperService + '" start= disabled');
++  RunHidden('net.exe', 'stop "' + PreviousHelperService + '"');
++  RunHidden('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' +
++    'Get-Process -Name ''' + PreviousHelperService + ''' -ErrorAction SilentlyContinue | ' +
++    'Where-Object { $_.Path -and $_.Path.StartsWith(''' + Dir + ''', [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"');
++  RunHidden('sc.exe', 'delete "' + PreviousHelperService + '"');
++end;
++
+ // The client goes first so it cannot bring the Helper back, and the Helper is
+ // disabled before it stops because the SCM restarts a killed Helper in 5 s.
+ procedure ShutDownApp;
+@@ -437,6 +462,7 @@ begin
+   if Result <> '' then
+     Exit;
+   ShutDownApp;
++  RetirePreviousHelper;
+   if RegKeyExists(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + HelperService) and
+      not HelperHeld then
+   begin
+@@ -533,6 +559,7 @@ begin
+       ShutDownApp;
+       ClearStaleProxy;
+       RunHidden('sc.exe', 'delete "' + HelperService + '"');
++      RunHidden('sc.exe', 'delete "' + PreviousHelperService + '"');
+     end;
+     usPostUninstall:
+     begin

@@ -1,0 +1,1741 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 8169e8a3cffaa4f2ff694e244dea27a67f71d57e..27ec4d5c9d08d571d049982651c2e3ca393149d0 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1197,5 +1197,7 @@
+   "tutorialUnavailableSplitTunnel": "Your subscription does not support split-tunneling mode, so this mode is unavailable to you and this tutorial is not needed.",
+   "tutorialOk": "OK",
+   "tutorialChipOn": "The filter is on. Hold it to switch it off.",
+-  "tutorialBody9": "The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal."
++  "tutorialBody9": "The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.",
++  "accessControlNetworkOnly": "Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.",
++  "accessPresetOfferMessage": "Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it."
+ }
+\ No newline at end of file
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 4c0635cdaec36cd67fcb147af3c7378dc6e937dc..b34f2a3e2f4d80949b3797be851fa55c007abab8 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1225,5 +1225,7 @@
+   "tutorialUnavailableSplitTunnel": "Ваша подписка не поддерживает режим сплит-туннелей, вам этот режим недоступен и потому этот туториал вам не нужен.",
+   "tutorialOk": "ОК",
+   "tutorialChipOn": "Фильтр включён. Удержите, чтобы выключить.",
+-  "tutorialBody9": "Плитка запускает портал из любого экрана: откройте шторку, нажмите карандаш, пролистайте до пользовательских приложений и добавьте «Портал»."
++  "tutorialBody9": "Плитка запускает портал из любого экрана: откройте шторку, нажмите карандаш, пролистайте до пользовательских приложений и добавьте «Портал».",
++  "accessControlNetworkOnly": "Контроль приложений действует в режиме «Сеть порталов». Простой портал работает через системный прокси и не умеет разделять трафик по приложениям.",
++  "accessPresetOfferMessage": "Добавить российские приложения в исключения? Банки, госуслуги и маркетплейсы часто не работают через VPN — они будут ходить в обход туннеля."
+ }
+\ No newline at end of file
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 19c73115cbfc0522f3dd472002dca4c468a09e61..c1add7e9fa8b799ba4635fa69235bf547b8bb136 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1197,5 +1197,7 @@
+   "site": "网站",
+   "formatModeNetwork": "门户网络",
+   "formatModeSimple": "简单模式",
+-  "networkSubscriptionNeeded": "分隧道需要支持门户网络的订阅。您可以从我们这里获取。"
++  "networkSubscriptionNeeded": "分隧道需要支持门户网络的订阅。您可以从我们这里获取。",
++  "accessControlNetworkOnly": "应用访问控制仅对「网络门户」生效。简单门户通过系统代理转发，无法按应用分流。",
++  "accessPresetOfferMessage": "是否将俄罗斯应用加入例外？银行、政务和市场应用通常无法通过 VPN 工作，加入后它们将绕过 VPN。"
+ }
+\ No newline at end of file
+diff --git a/lib/common/access_presets.dart b/lib/common/access_presets.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..5225b0a584ee40ff3be83dfddb81ff526c24ff3f
+--- /dev/null
++++ b/lib/common/access_presets.dart
+@@ -0,0 +1,226 @@
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++
++import 'russian_packages.dart';
++
++/// The platform an access-control name belongs to, so one table serves every
++/// target: Android package names, Windows executable names (`.exe`), macOS
++/// process (executable) names, and nothing curated for Linux yet.
++enum AccessPlatform { android, windows, macOS, linux }
++
++/// Who a preset entry exists for: Chinese services are applied silently by
++/// default, while the Russian services are offered to the user first.
++enum AccessPresetRegion { china, russia }
++
++AccessPlatform accessPlatformFromFlags({
++  required bool isAndroid,
++  required bool isWindows,
++  required bool isMacOS,
++}) {
++  if (isAndroid) return AccessPlatform.android;
++  if (isWindows) return AccessPlatform.windows;
++  if (isMacOS) return AccessPlatform.macOS;
++  return AccessPlatform.linux;
++}
++
++/// The default exception lists per platform: services that break or refuse to
++/// work through a VPN (banks, government, marketplaces), so they bypass it.
++///
++/// Values are exactly what the engine matches — PROCESS-NAME on desktops,
++/// package names on Android — and what the picker stores. Names are
++/// case-insensitive on desktop (the engine folds case) and sensitive on
++/// Android.
++///
++/// macOS entries are process names (`filepath.Base` of the executable), so a
++/// single app may need more than one candidate when the executable differs
++/// from the app name (e.g. Yandex Browser runs as `Yandex`).
++const accessPresetTable = <AccessPlatform, Map<AccessPresetRegion, Set<String>>>{
++  AccessPlatform.android: {
++    // China: the big messengers, pay, travel and media apps.
++    AccessPresetRegion.china: {
++      'com.alibaba.android.rimet',
++      'com.autonavi.minimap',
++      'com.baidu.BaiduMap',
++      'com.baidu.netdisk',
++      'com.baidu.searchbox',
++      'com.eg.android.AlipayGphone',
++      'com.netease.cloudmusic',
++      'com.qiyi.video',
++      'com.smile.gifmaker',
++      'com.ss.android.ugc.aweme',
++      'com.taobao.taobao',
++      'com.tencent.mm',
++      'com.tencent.mobileqq',
++      'com.tencent.mtt',
++      'com.tencent.qqlive',
++      'com.tencent.qqmusic',
++      'com.tencent.wework',
++      'com.tmall.wireless',
++      'com.xunlei.downloadprovider',
++      'com.youku.phone',
++    },
++    // Russia: the curated package-name table already in the repo.
++    AccessPresetRegion.russia: russianPackageNames,
++  },
++  AccessPlatform.windows: {
++    // China, by executable name.
++    AccessPresetRegion.china: {
++      '360se.exe',
++      'alipay.exe',
++      'BaiduNetdisk.exe',
++      'cloudmusic.exe',
++      'DingtalkLauncher.exe',
++      'douyin.exe',
++      'kwai.exe',
++      'QQ.exe',
++      'QQMusic.exe',
++      'QyClient.exe',
++      'SogouExplorer.exe',
++      'taobao.exe',
++      'Thunder.exe',
++      'TIM.exe',
++      'WeChat.exe',
++      'wegame.exe',
++      'Weixin.exe',
++      'wemeetapp.exe',
++      'YoukuClient.exe',
++    },
++    // Russia: messengers, banks and marketplaces with desktop clients.
++    // Yandex Browser's real executable is the generic browser.exe.
++    AccessPresetRegion.russia: {
++      '2gis.exe',
++      'Avito.exe',
++      'browser.exe',
++      'Kinopoisk.exe',
++      'ok.exe',
++      'Ozon.exe',
++      'Sberbank.exe',
++      'SberBank.exe',
++      'T-Bank.exe',
++      'TBank.exe',
++      'VK.exe',
++      'Wildberries.exe',
++      'YandexMusic.exe',
++    },
++  },
++  AccessPlatform.macOS: {
++    // China, by process name.
++    AccessPresetRegion.china: {
++      'Alipay',
++      'BaiduNetdisk',
++      'Bilibili',
++      'DingTalk',
++      'douyin',
++      'iQIYI',
++      'Kuaishou',
++      'NeteaseMusic',
++      'QQ',
++      'QQMusic',
++      'Taobao',
++      'Thunder',
++      'WeChat',
++      'WeCom',
++      'Weibo',
++      'wemeet',
++      'Ximalaya',
++      'Youku',
++    },
++    // Russia: banks, government-adjacent and marketplace apps. Yandex
++    // Browser's process is plain `Yandex`, and the Music app ships as both
++    // `Yandex Music` and `YandexMusic` depending on the release.
++    AccessPresetRegion.russia: {
++      '2GIS',
++      'Avito',
++      'Kinopoisk',
++      'Ok',
++      'Ozon',
++      'Samokat',
++      'Sber',
++      'SberBank',
++      'SberMarket',
++      'TBank',
++      'VK',
++      'Wildberries',
++      'Yandex',
++      'Yandex Music',
++      'YandexMusic',
++    },
++  },
++  AccessPlatform.linux: {},
++};
++
++/// One region's preset of a platform, sorted.
++List<String> presetNamesFor(
++  AccessPlatform platform,
++  AccessPresetRegion region,
++) {
++  final names = accessPresetTable[platform]?[region] ?? const <String>{};
++  return names.toList()..sort();
++}
++
++/// The Chinese-services preset: applied silently by default so those apps
++/// bypass the tunnel for everyone, in and out of China alike.
++List<String> chinaPresetNames(AccessPlatform platform) =>
++    presetNamesFor(platform, AccessPresetRegion.china);
++
++/// The Russian-services preset: offered once in the access-control flow and
++/// merged into the exclusion list only when the user accepts.
++List<String> russiaPresetNames(AccessPlatform platform) =>
++    presetNamesFor(platform, AccessPresetRegion.russia);
++
++/// The whole default exception list of a platform, sorted.
++List<String> presetExcludedNames(AccessPlatform platform) {
++  final sorted = [
++    ...chinaPresetNames(platform),
++    ...russiaPresetNames(platform),
++  ]..sort();
++  return sorted;
++}
++
++/// Whether [name] is in the platform's default bypass list. Desktop matching
++/// folds case like the engine's PROCESS-NAME rules do.
++bool isPresetBypass(AccessPlatform platform, String name) {
++  final names = accessPresetTable[platform];
++  if (names == null || names.isEmpty) return false;
++  final flat = {...names[AccessPresetRegion.china] ?? const <String>{},
++      ...names[AccessPresetRegion.russia] ?? const <String>{}};
++  if (flat.contains(name)) return true;
++  if (platform == AccessPlatform.android) return false;
++  return flat.any((item) => item.toLowerCase() == name.toLowerCase());
++}
++
++/// True when nothing of the access control was ever touched: it is exactly
++/// what a fresh install stores, so a preset may still be seeded.
++bool accessControlUntouched(AccessControlProps props) =>
++    !props.enable && props.acceptList.isEmpty && props.rejectList.isEmpty;
++
++/// The out-of-the-box access control: enabled with the Chinese-services
++/// preset, so those apps bypass the tunnel by default. The Russian preset is
++/// not seeded — it is offered to the user instead.
++AccessControlProps seededAccessControlProps(AccessPlatform platform) {
++  final china = chinaPresetNames(platform);
++  if (china.isEmpty) return const AccessControlProps();
++  return AccessControlProps(
++    enable: true,
++    mode: AccessControlMode.rejectSelected,
++    rejectList: china,
++  );
++}
++
++/// The Russian-preset offer accepted: access control on, blacklist mode, the
++/// preset merged into the current exclusion list.
++AccessControlProps withRussiaPresetAccepted(
++  AccessControlProps current,
++  AccessPlatform platform,
++) {
++  final rejectList = {
++    ...current.rejectList,
++    ...russiaPresetNames(platform),
++  }.toList()..sort();
++  return AccessControlProps(
++    enable: true,
++    mode: AccessControlMode.rejectSelected,
++    acceptList: current.acceptList,
++    rejectList: rejectList,
++  );
++}
+diff --git a/lib/common/access_rules.dart b/lib/common/access_rules.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..b0dce6118f2691ac329d830fc9b3f256ba1bbbaa
+--- /dev/null
++++ b/lib/common/access_rules.dart
+@@ -0,0 +1,83 @@
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++
++/// Engine-side process rules that make the desktop access control real.
++///
++/// The network portal's engine (Prizrak-Core) resolves the owning process of
++/// every connection (`find-process-mode`) and matches `PROCESS-NAME` rules
++/// against it, so the picked apps become routing rules — no native filter is
++/// needed. The rules are prepended ahead of the profile's own, and a rule
++/// that matches wins:
++///
++/// * Blacklist: one `PROCESS-NAME,<app>,DIRECT` per excluded app, so those
++///   apps bypass the tunnel while everything else follows the profile.
++/// * Whitelist: a single negative-lookahead `PROCESS-NAME-REGEX` that sends
++///   every process NOT in the allow list DIRECT; the allowed apps fall
++///   through to the profile's rules, and its final MATCH routes them.
++///
++/// Connections whose process cannot be identified (empty name — notably DNS,
++/// which carries none) never match these rules and keep the profile's
++/// routing, so the allowed apps can still resolve names through the tunnel.
++/// That is the honest limit of the mechanism: it splits connections, not
++/// packets.
++List<Rule> buildDesktopAccessRules(AccessControlProps props) {
++  if (!props.enable) return const [];
++  final names = props.currentList;
++  return switch (props.mode) {
++    AccessControlMode.rejectSelected => [
++      for (final name in names)
++        if (_usableName(name) case final clean?)
++          Rule(
++            ruleAction: RuleAction.PROCESS_NAME,
++            content: clean,
++            ruleTarget: RuleTarget.DIRECT.value,
++          ),
++    ],
++    AccessControlMode.acceptSelected => [
++      if (_whitelistExcludePattern(names) case final pattern?)
++        Rule(
++          ruleAction: RuleAction.PROCESS_NAME_REGEX,
++          content: pattern,
++          ruleTarget: RuleTarget.DIRECT.value,
++        )
++      else
++        // An empty (or all-malformed) allow list means nothing may use the
++        // tunnel: a leading catch-all DIRECT, exactly Android's semantics.
++        Rule(
++          ruleAction: RuleAction.MATCH,
++          ruleTarget: RuleTarget.DIRECT.value,
++        ),
++    ],
++  };
++}
++
++/// A name the engine can parse and match: no commas (the rule format's own
++/// separator), no comment marker, not blank. A name with either can never
++/// match a real process, so it is dropped rather than mutated into a rule
++/// that silently never fires.
++String? _usableName(String name) {
++  final clean = name.trim();
++  if (clean.isEmpty || clean.contains(',') || clean.contains('#')) {
++    return null;
++  }
++  return clean;
++}
++
++/// `^(?!a$|b$).+$` over the sanitized allow list: matches any non-empty
++/// process name that is NOT allowed, so the rule before the profile's rules
++/// sends everything else DIRECT. Null when the allow list holds no usable
++/// name — a negative lookahead of an empty pattern matches nothing in the
++/// engine's regex engine, so the caller emits a leading MATCH instead.
++String? _whitelistExcludePattern(List<String> names) {
++  final excluded = [
++    for (final name in names)
++      if (_usableName(name) case final clean?) '${_regexEscape(clean)}\$',
++  ];
++  if (excluded.isEmpty) return null;
++  return '^(?!${excluded.join('|')}).+\$';
++}
++
++String _regexEscape(String value) => value.replaceAllMapped(
++  RegExp(r'([\\.^$*+?()[\]{}|])'),
++  (match) => '\\${match.group(1)}',
++);
+diff --git a/lib/common/common.dart b/lib/common/common.dart
+index 5f16caadf72166867c3f1729f118c3919b915cc1..f84eb7e83c423969f0b4a04fbbbe41100d0fed3d 100644
+--- a/lib/common/common.dart
++++ b/lib/common/common.dart
+@@ -1,4 +1,6 @@
+ export 'app_localizations.dart';
++export 'access_presets.dart';
++export 'access_rules.dart';
+ export 'app_ports.dart';
+ export 'backup.dart';
+ export 'changelog.dart';
+diff --git a/lib/common/migration.dart b/lib/common/migration.dart
+index 21aae292f65ac4b97a97fce8822e68d8f1cb5b2b..a3fd3e6adeb716c862ef91fcff3f1c66433b9083 100644
+--- a/lib/common/migration.dart
++++ b/lib/common/migration.dart
+@@ -4,8 +4,10 @@ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/ui/color.dart';
+ 
++import 'access_presets.dart';
+ import 'legacy_import.dart';
+ import 'preferences.dart';
++import 'system.dart';
+ import 'task.dart';
+ 
+ typedef MigrationTransform =
+@@ -102,20 +104,29 @@ class Migration {
+   final MigrationStore _store;
+   final MigrationTransform _migrateV0;
+   final LegacyImport? _importLegacy;
++  final AccessPlatform _accessPlatform;
+ 
+   Migration({
+     required MigrationStore store,
+     MigrationTransform? migrateV0,
+     LegacyImport? importLegacy,
++    AccessPlatform? accessPlatform,
+   }) : _store = store,
+        _migrateV0 = migrateV0 ?? oldToNowTask,
+-       _importLegacy = importLegacy;
++       _importLegacy = importLegacy,
++       _accessPlatform =
++           accessPlatform ??
++           accessPlatformFromFlags(
++             isAndroid: system.isAndroid,
++             isWindows: system.isWindows,
++             isMacOS: system.isMacOS,
++           );
+ 
+   static const currentVersion = 1;
+ 
+   /// One-off setting changes for upgrades, apart from [currentVersion], which
+   /// backups carry and an older app refuses when it is newer than its own.
+-  static const upgradeVersion = 4;
++  static const upgradeVersion = 5;
+ 
+   static const Map<int, Config Function(Config config)> _upgrades = {
+     1: _resetThemeColors,
+@@ -124,6 +135,20 @@ class Migration {
+     4: _turnOffSidebarBlur,
+   };
+ 
++  /// The out-of-the-box access control: enabled with the platform's silent
++  /// Chinese-services preset — but only when nothing of it was ever touched,
++  /// so a user who already picked apps or switched it off keeps their own
++  /// list. The Russian preset is not seeded: the access page offers it once.
++  Config _seedAccessControl(Config config) {
++    final props = config.vpnProps.accessControlProps;
++    if (!accessControlUntouched(props)) return config;
++    return config.copyWith(
++      vpnProps: config.vpnProps.copyWith(
++        accessControlProps: seededAccessControlProps(_accessPlatform),
++      ),
++    );
++  }
++
+   Future<Config> run() async {
+     final stored = await _store.getConfigMap();
+     final isFresh = stored == null && await _store.getVersion() == 0;
+@@ -186,7 +211,9 @@ class Migration {
+     var upgraded = config;
+     if (installed) {
+       for (var version = from + 1; version <= upgradeVersion; version++) {
+-        upgraded = _upgrades[version]!(upgraded);
++        upgraded = version == 5
++            ? _seedAccessControl(upgraded)
++            : _upgrades[version]!(upgraded);
+       }
+     }
+     if (upgraded != config && !await _store.saveConfig(upgraded)) {
+@@ -252,7 +279,7 @@ class Migration {
+     }
+ 
+     config = data.configMap == null
+-        ? _freshInstall(Config.realFromJson(null))
++        ? _seedAccessControl(_freshInstall(Config.realFromJson(null)))
+         : Config.realFromJson(data.configMap);
+     await _store.restore(data);
+     if (!await _store.saveConfig(config)) {
+@@ -272,7 +299,9 @@ class Migration {
+ }
+ 
+ /// A new install opens on the enhanced dashboard; the model keeps the
+-/// standard one, which any stored config without a style was made on.
++/// standard one, which any stored config without a style was made on. The
++/// access-control preset is seeded at the call site, where the platform is
++/// known.
+ Config _freshInstall(Config config) => config.copyWith(
+   themeProps: config.themeProps.copyWith(style: ThemeStyle.enhanced),
+ );
+diff --git a/lib/common/preferences.dart b/lib/common/preferences.dart
+index ee1633ebf2fccf20ce73c723a4682c0c4b4abc25..746792097d4e9bd4e35a4964d7910ff595f97f52 100644
+--- a/lib/common/preferences.dart
++++ b/lib/common/preferences.dart
+@@ -76,6 +76,18 @@ class Preferences {
+     await preferences?.setBool('preChannelTipShown', true);
+   }
+ 
++  /// Whether the one-time offer to add the Russian bypass preset to the
++  /// access control has already been made.
++  Future<bool> getAccessPresetOffered() async {
++    final preferences = await _store.value;
++    return preferences?.getBool('accessPresetOffered') ?? false;
++  }
++
++  Future<void> setAccessPresetOffered() async {
++    final preferences = await _store.value;
++    await preferences?.setBool('accessPresetOffered', true);
++  }
++
+   Future<void> saveShareState(SharedState shareState) async {
+     final preferences = await _store.value;
+     await preferences?.setString('sharedState', json.encode(shareState));
+diff --git a/lib/common/russian_packages.dart b/lib/common/russian_packages.dart
+index 7e47ff5ec678210a0e32639616ac634ef0f14433..1eb3e62a9ee99b9637f006aa78f6e0af4ae66aff 100644
+--- a/lib/common/russian_packages.dart
++++ b/lib/common/russian_packages.dart
+@@ -540,3 +540,6 @@ const _russianPackages = {
+ 
+ bool isRussianPackage(String packageName) =>
+     _russianPackages.contains(packageName);
++
++/// The full Russian preset as one name — exposed for the per-platform table.
++const russianPackageNames = _russianPackages;
+diff --git a/lib/common/task.dart b/lib/common/task.dart
+index 49880c76124a4ba6be2864f2ce59a22d78532a9b..7cd1d4560eb7de6a710a58cde1460a04aa09aaa1 100644
+--- a/lib/common/task.dart
++++ b/lib/common/task.dart
+@@ -354,39 +354,41 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
+     if (rawConfig['rules'] != null) {
+       rules = List<String>.from(rawConfig['rules']);
+     }
+-    if (addedRules.isNotEmpty) {
+-      final hasMatchPlaceholder = addedRules.any(
+-        (item) => item.ruleTarget?.toUpperCase() == 'MATCH',
+-      );
+-      String? replacementTarget = data.matchTarget?.trim();
+-      if (replacementTarget?.isEmpty == true) {
+-        replacementTarget = null;
+-      }
++  } else {
++    rules = data.rules.map((item) => item.rawValue).toList();
++  }
++  if (addedRules.isNotEmpty) {
++    final hasMatchPlaceholder = addedRules.any(
++      (item) => item.ruleTarget?.toUpperCase() == 'MATCH',
++    );
++    String? replacementTarget = data.matchTarget?.trim();
++    if (replacementTarget?.isEmpty == true) {
++      replacementTarget = null;
++    }
+ 
+-      if (hasMatchPlaceholder && replacementTarget == null) {
+-        replacementTarget = lastMatchTarget(rules);
+-      }
+-      final List<String> finalAddedRules;
+-
+-      if (replacementTarget?.isNotEmpty == true) {
+-        finalAddedRules = [];
+-        for (int i = 0; i < addedRules.length; i++) {
+-          final parsed = addedRules[i];
+-          if (parsed.ruleTarget?.toUpperCase() == 'MATCH') {
+-            finalAddedRules.add(
+-              parsed.copyWith(ruleTarget: replacementTarget).rawValue,
+-            );
+-          } else {
+-            finalAddedRules.add(addedRules[i].rawValue);
+-          }
++    if (hasMatchPlaceholder && replacementTarget == null) {
++      replacementTarget = lastMatchTarget(rules);
++    }
++    final List<String> finalAddedRules;
++
++    if (replacementTarget?.isNotEmpty == true) {
++      finalAddedRules = [];
++      for (int i = 0; i < addedRules.length; i++) {
++        final parsed = addedRules[i];
++        if (parsed.ruleTarget?.toUpperCase() == 'MATCH') {
++          finalAddedRules.add(
++            parsed.copyWith(ruleTarget: replacementTarget).rawValue,
++          );
++        } else {
++          finalAddedRules.add(addedRules[i].rawValue);
+         }
+-      } else {
+-        finalAddedRules = addedRules.map((e) => e.rawValue).toList();
+       }
+-      rules = [...finalAddedRules, ...rules];
++    } else {
++      finalAddedRules = addedRules.map((e) => e.rawValue).toList();
+     }
+-  } else {
+-    rules = data.rules.map((item) => item.rawValue).toList();
++    // The host's rules go ahead of the profile's — for a custom profile that
++    // means ahead of its own rule list, which is the one the engine gets.
++    rules = [...finalAddedRules, ...rules];
+   }
+   if (data.proxyGroups.isNotEmpty) {
+     rawConfig['proxy-groups'] = data.proxyGroups
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index ed93e8c9853c027872a444913f679b7d9643d733..b6270d2b7944883dfa19e92f7782a83a108215e1 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -327,6 +327,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "accessControlDisabledDesc": MessageLookupByLibrary.simpleMessage(
+       "App access control is disabled",
+     ),
++    "accessControlNetworkOnly": MessageLookupByLibrary.simpleMessage(
++      "Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.",
++    ),
+     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
+       "Selected apps are excluded from the VPN",
+     ),
+@@ -334,6 +337,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "accessControlSettings": MessageLookupByLibrary.simpleMessage(
+       "Access control settings",
+     ),
++    "accessPresetOfferMessage": MessageLookupByLibrary.simpleMessage(
++      "Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it.",
++    ),
+     "account": MessageLookupByLibrary.simpleMessage("Account"),
+     "action": MessageLookupByLibrary.simpleMessage("Action"),
+     "actionDelayTest": MessageLookupByLibrary.simpleMessage("Test all delays"),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 8bfb8ad67b2a16d393291e7655dcde27f2655d5c..72c50a2fa45c950569cc016e93e7eed92f54305c 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -329,6 +329,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "accessControlDisabledDesc": MessageLookupByLibrary.simpleMessage(
+       "Контроль доступа приложений отключён",
+     ),
++    "accessControlNetworkOnly": MessageLookupByLibrary.simpleMessage(
++      "Контроль приложений действует в режиме «Сеть порталов». Простой портал работает через системный прокси и не умеет разделять трафик по приложениям.",
++    ),
+     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
+       "Выбранные приложения исключаются из VPN",
+     ),
+@@ -336,6 +339,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "accessControlSettings": MessageLookupByLibrary.simpleMessage(
+       "Настройки контроля доступа",
+     ),
++    "accessPresetOfferMessage": MessageLookupByLibrary.simpleMessage(
++      "Добавить российские приложения в исключения? Банки, госуслуги и маркетплейсы часто не работают через VPN — они будут ходить в обход туннеля.",
++    ),
+     "account": MessageLookupByLibrary.simpleMessage("Аккаунт"),
+     "action": MessageLookupByLibrary.simpleMessage("Действие"),
+     "actionDelayTest": MessageLookupByLibrary.simpleMessage(
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index f78d487aef73a0d83e29ee79a281dff4e03a7835..95c6952570ff39cf55b4268fda6a6ee462a4f3d3 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -285,11 +285,17 @@ class MessageLookup extends MessageLookupByLibrary {
+     "accessControlDisabledDesc": MessageLookupByLibrary.simpleMessage(
+       "应用访问控制已关闭",
+     ),
++    "accessControlNetworkOnly": MessageLookupByLibrary.simpleMessage(
++      "应用访问控制仅对「网络门户」生效。简单门户通过系统代理转发，无法按应用分流。",
++    ),
+     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
+       "选中应用将会被排除在VPN之外",
+     ),
+     "accessControlSelectedCount": m0,
+     "accessControlSettings": MessageLookupByLibrary.simpleMessage("访问控制设置"),
++    "accessPresetOfferMessage": MessageLookupByLibrary.simpleMessage(
++      "是否将俄罗斯应用加入例外？银行、政务和市场应用通常无法通过 VPN 工作，加入后它们将绕过 VPN。",
++    ),
+     "account": MessageLookupByLibrary.simpleMessage("账号"),
+     "action": MessageLookupByLibrary.simpleMessage("操作"),
+     "actionDelayTest": MessageLookupByLibrary.simpleMessage("测试全部延迟"),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index bb9c4557b30336b0bc66245bac0df4a7f06244a6..e82055fd68ba0d1ab50939d8ed76865f21029141 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -9940,6 +9940,26 @@ class AppLocalizations {
+       args: [],
+     );
+   }
++
++  /// `Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.`
++  String get accessControlNetworkOnly {
++    return Intl.message(
++      'Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.',
++      name: 'accessControlNetworkOnly',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it.`
++  String get accessPresetOfferMessage {
++    return Intl.message(
++      'Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it.',
++      name: 'accessPresetOfferMessage',
++      desc: '',
++      args: [],
++    );
++  }
+ }
+ 
+ class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {
+diff --git a/lib/plugins/desktop_packages.dart b/lib/plugins/desktop_packages.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..3995b3ea254296e8a3aec3623a7d8fb95dc7fb9d
+--- /dev/null
++++ b/lib/plugins/desktop_packages.dart
+@@ -0,0 +1,230 @@
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:flutter/foundation.dart' show visibleForTesting;
++
++/// Installed desktop applications, read without any native code: Spotlight on
++/// macOS, the registry through PowerShell on Windows, and `.desktop` files on
++/// Linux. `packageName` carries the name the engine matches with
++/// PROCESS-NAME — the executable basename — so a picked app is also the rule
++/// it becomes.
++class DesktopPackages {
++  DesktopPackages._internal();
++
++  static DesktopPackages? _instance;
++
++  factory DesktopPackages() {
++    _instance ??= DesktopPackages._internal();
++    return _instance!;
++  }
++
++  @visibleForTesting
++  ProcessRunner runProcess = Process.run;
++
++  Future<List<Package>> getPackages() async {
++    try {
++      if (system.isMacOS) return _sortByName(await _listMacOSApps());
++      if (system.isWindows) return _sortByName(await _listWindowsApps());
++      if (system.isLinux) return _sortByName(_listLinuxApps());
++    } catch (error) {
++      commonPrint.log(
++        'desktop app listing failed: ${compactError(error)}',
++        logLevel: LogLevel.warning,
++      );
++    }
++    return [];
++  }
++
++  static List<Package> _sortByName(List<Package> packages) {
++    final sorted = [...packages];
++    sorted.sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
++    return sorted;
++  }
++
++  // ---- macOS: Spotlight for the bundles, Info.plist for the executable ----
++
++  static const _macOSMaxConcurrency = 8;
++
++  Future<List<Package>> _listMacOSApps() async {
++    final found = await runProcess(
++      'mdfind',
++      const ['kMDItemContentType == "com.apple.application-bundle"'],
++    );
++    if (found.exitCode != 0) return [];
++    final paths = (found.stdout as String)
++        .split('\n')
++        .map((item) => item.trim())
++        .where((item) => item.endsWith('.app'))
++        .toList();
++    final pool = TaskPool(_macOSMaxConcurrency);
++    final apps = await Future.wait(
++      paths.map((path) => pool.run(() => _macOSAppFrom(path))),
++    );
++    return apps.whereType<Package>().toList();
++  }
++
++  Future<Package?> _macOSAppFrom(String path) async {
++    final executable = await _macOSExecutable(path);
++    if (executable.isEmpty) return null;
++    final name = path.split('/').last;
++    final label = name.endsWith('.app')
++        ? name.substring(0, name.length - '.app'.length)
++        : name;
++    final systemApp = path.startsWith('/System/') ||
++        path.startsWith('/Library/') ||
++        path.startsWith('/usr/');
++    return Package(
++      packageName: executable,
++      label: label,
++      system: systemApp,
++      internet: true,
++      lastUpdateTime: 0,
++    );
++  }
++
++  /// The executable name an app's processes run as, from its Info.plist —
++  /// the exact string PROCESS-NAME matches.
++  Future<String> _macOSExecutable(String appPath) async {
++    final plist = File('$appPath/Contents/Info.plist');
++    try {
++      final text = latin1.decode(await plist.readAsBytes());
++      final executable = parseMacOSExecutable(text);
++      if (executable != null) return executable;
++    } catch (_) {
++      // The file is missing or unreadable; the slow path below reports it.
++    }
++    try {
++      final result = await runProcess('defaults', [
++        'read',
++        '$appPath/Contents/Info.plist',
++        'CFBundleExecutable',
++      ]);
++      if (result.exitCode == 0) {
++        final value = (result.stdout as String).trim();
++        if (value.isNotEmpty) return value;
++      }
++    } catch (_) {}
++    return '';
++  }
++
++  @visibleForTesting
++  static String? parseMacOSExecutable(String plistText) {
++    return RegExp(
++      r'<key>\s*CFBundleExecutable\s*</key>\s*<string>([^<]+)</string>',
++    ).firstMatch(plistText)?.group(1)?.trim();
++  }
++
++  // ---- Windows: uninstall registry + App Paths, in one PowerShell call ----
++
++  static const _windowsScript = r'''
++$ErrorActionPreference = 'SilentlyContinue'
++$items = @{}
++$roots = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
++Get-ItemProperty $roots | Where-Object { $_.DisplayName } | ForEach-Object {
++  $icon = $_.DisplayIcon
++  if ($icon -and $icon -match '\.exe(,|$)') {
++    $exe = [System.IO.Path]::GetFileName(($icon -split ',')[0])
++    if ($exe -and -not $items.ContainsKey($exe)) { $items[$exe] = "$($_.DisplayName)" }
++  }
++}
++Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths' | ForEach-Object {
++  $exe = $_.PSChildName
++  if (-not $items.ContainsKey($exe)) { $items[$exe] = $exe }
++}
++$items.GetEnumerator() | ForEach-Object { [PSCustomObject]@{ exe = $_.Key; name = $_.Value } } | ConvertTo-Json -Compress
++''';
++
++  Future<List<Package>> _listWindowsApps() async {
++    final result = await runProcess('powershell.exe', [
++      '-NoProfile',
++      '-NonInteractive',
++      '-ExecutionPolicy',
++      'Bypass',
++      '-Command',
++      _windowsScript,
++    ]);
++    if (result.exitCode != 0) return [];
++    return parseWindowsAppsJson(result.stdout as String);
++  }
++
++  @visibleForTesting
++  static List<Package> parseWindowsAppsJson(String output) {
++    final decoded = json.decode(output);
++    final entries = decoded is List ? decoded : decoded == null ? [] : [decoded];
++    return [
++      for (final entry in entries)
++        if (entry is Map)
++          Package(
++            packageName: '${entry['exe']}',
++            label: '${entry['name'] ?? entry['exe']}',
++            system: false,
++            internet: true,
++            lastUpdateTime: 0,
++          ),
++    ];
++  }
++
++  // ---- Linux: .desktop entries, executables stripped of launch args ----
++
++  static List<Package> _listLinuxApps() {
++    final dirs = [
++      '/usr/share/applications',
++      '/usr/local/share/applications',
++      '${Platform.environment['HOME']}/.local/share/applications',
++    ];
++    final packages = <String, Package>{};
++    for (final dir in dirs) {
++      final entries = Directory(dir).listSync().whereType<File>();
++      for (final file in entries) {
++        if (!file.path.endsWith('.desktop')) continue;
++        final package = parseLinuxDesktopFile(
++          file.readAsStringSync(),
++          file.path,
++        );
++        if (package != null) {
++          packages.putIfAbsent(package.packageName, () => package);
++        }
++      }
++    }
++    return packages.values.toList();
++  }
++
++  @visibleForTesting
++  static Package? parseLinuxDesktopFile(String content, String path) {
++    if (content.contains('NoDisplay=true')) return null;
++    if (content.contains('Terminal=true')) return null;
++    String? value(String key) {
++      final match = RegExp('^$key=(.*)\$', multiLine: true)
++          .firstMatch(content);
++      return match?.group(1)?.trim();
++    }
++
++    final exec = value('Exec');
++    if (exec == null || exec.isEmpty) return null;
++    final command = exec
++        .replaceAll(RegExp(r'%[fFuUdDnNickvm]'), '')
++        .trim()
++        .split(RegExp(r'\s+'))
++        .first;
++    final executable = command
++        .replaceAll("'", '')
++        .replaceAll('"', '')
++        .split('/')
++        .last;
++    if (executable.isEmpty) return null;
++    final name = value('Name') ??
++        path.split('/').last.replaceAll('.desktop', '');
++    return Package(
++      packageName: executable,
++      label: name,
++      system: !path.startsWith('${Platform.environment['HOME']}'),
++      internet: true,
++      lastUpdateTime: 0,
++    );
++  }
++}
++
++final desktopPackages = DesktopPackages();
+diff --git a/lib/providers/action.dart b/lib/providers/action.dart
+index f2e8345453a5f4b9b99fd43b98f4ad94079d1340..5e38b89c08ab6b38067788eef05ce770a98ef4d8 100644
+--- a/lib/providers/action.dart
++++ b/lib/providers/action.dart
+@@ -27,6 +27,7 @@ import 'package:fl_clash/features/proxy_chains/store.dart';
+ import 'package:fl_clash/features/update/update.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/plugins/app.dart';
++import 'package:fl_clash/plugins/desktop_packages.dart';
+ import 'package:fl_clash/plugins/portal_runtime.dart';
+ import 'package:fl_clash/plugins/service.dart';
+ import 'package:fl_clash/plugins/xray.dart';
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index 1c68364067218335c35d83935982dfd39263fc69..ff41a982c298e1f1c561675d9e95d78ba4ff8a52 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -1443,6 +1443,15 @@ class SetupAction extends _$SetupAction {
+       proxyGroups: proxyGroups,
+       rules: rules,
+     );
++    // The desktop access control: the picked apps become PROCESS rules that
++    // go ahead of the profile's own. Android's VPN service filters by uid
++    // instead, and the simple portal has no engine rules to ride on.
++    final desktopAccessRules =
++        !system.isAndroid && patchConfig.mode == Mode.rule
++        ? buildDesktopAccessRules(
++            ref.read(vpnSettingProvider).accessControlProps,
++          )
++        : const <Rule>[];
+     final res = await makeRealProfileTask(
+       MakeRealProfileState(
+         rules: rules,
+@@ -1457,7 +1466,7 @@ class SetupAction extends _$SetupAction {
+         bypassPrivateRoute: networkSetting.bypassPrivateRoute,
+         keepEmptyDnsOverrides: setupState.profileType != ProfileType.custom,
+         appendSystemDns: appendSystemDns,
+-        addedRules: setupState.addedRules,
++        addedRules: [...desktopAccessRules, ...setupState.addedRules],
+         defaultUA: defaultUA,
+         authentication: networkSetting.authentication.credentials,
+         matchTarget:
+@@ -1583,10 +1592,23 @@ class SetupAction extends _$SetupAction {
+         ref.read(authorizedTunEnableProvider) ==
+         TunAuthorizationState.authorized;
+     final secure = ref.read(androidSecureProvider);
++    final accessControl = ref.read(vpnSettingProvider).accessControlProps;
++    // The desktop access control rides PROCESS-NAME rules, which a profile's
++    // `find-process-mode: off` (or a provider lock on the key) would silently
++    // disable. Strict only looks a process up when such a rule exists, so the
++    // access control takes precedence and nothing else pays for it.
++    final processRules = !system.isAndroid &&
++        accessControl.enable &&
++        accessControl.hasPackages &&
++        patchConfig.mode == Mode.rule &&
++        patchConfig.findProcessMode != FindProcessMode.strict;
+     return patchConfig.copyWith(
+       tun: patchConfig.tun.copyWith(
+         enable: patchConfig.tun.enable && authorized,
+       ),
++      findProcessMode: processRules
++          ? FindProcessMode.strict
++          : patchConfig.findProcessMode,
+       mixedPort: secure ? 0 : patchConfig.mixedPort,
+       port: secure ? 0 : patchConfig.port,
+       socksPort: secure ? 0 : patchConfig.socksPort,
+diff --git a/lib/providers/actions/system.dart b/lib/providers/actions/system.dart
+index 62b714299de8e3f2a27f8c3edaff0e68297660db..78308909e53f6cfe78881aeb639c420b0b80ad19 100644
+--- a/lib/providers/actions/system.dart
++++ b/lib/providers/actions/system.dart
+@@ -10,8 +10,11 @@ class SystemAction extends _$SystemAction {
+   void build() {}
+ 
+   Future<List<Package>> getPackages() async {
+-    ref.read(packagesProvider.notifier).value = await app?.getPackages() ?? [];
+-    return ref.read(packagesProvider);
++    final packages = system.isAndroid
++        ? await app?.getPackages() ?? <Package>[]
++        : await desktopPackages.getPackages();
++    ref.read(packagesProvider.notifier).value = packages;
++    return packages;
+   }
+ 
+   Future<bool> isInstalledAppsPermissionGranted() async {
+diff --git a/lib/views/access.dart b/lib/views/access.dart
+index 36727fa23b727ce7fedb90fd0132c2c9c6ac221b..cd8361fef441993d369e88506fbd18ba353eb23b 100644
+--- a/lib/views/access.dart
++++ b/lib/views/access.dart
+@@ -42,6 +42,7 @@ class _AccessViewState extends ConsumerState<AccessView>
+       ref.read(accessControlStateProvider.notifier).value = accessControl;
+       _isInit = true;
+       _pinList();
++      unawaited(_offerRussiaPreset());
+     });
+     ref.listenManual(
+       accessControlStateProvider.select((state) => state.mode),
+@@ -98,6 +99,37 @@ class _AccessViewState extends ConsumerState<AccessView>
+     });
+   }
+ 
++  /// The one-time first-run offer, on Android and desktops alike: add the
++  /// Russian services to the exclusion list. Accepted adds the preset and
++  /// turns the access control on; declined changes nothing — the smart
++  /// selection and the editor can do it by hand later.
++  Future<void> _offerRussiaPreset() async {
++    if (await preferences.getAccessPresetOffered()) {
++      return;
++    }
++    await preferences.setAccessPresetOffered();
++    final platform = accessPlatformFromFlags(
++      isAndroid: system.isAndroid,
++      isWindows: system.isWindows,
++      isMacOS: system.isMacOS,
++    );
++    if (russiaPresetNames(platform).isEmpty || !mounted) {
++      return;
++    }
++    final res = await dialogs.showMessage(
++      message: TextSpan(
++        text: context.appLocalizations.accessPresetOfferMessage,
++      ),
++      confirmText: context.appLocalizations.add,
++    );
++    if (res != true || !mounted) {
++      return;
++    }
++    ref
++        .read(accessControlStateProvider.notifier)
++        .update((state) => withRussiaPresetAccepted(state, platform));
++  }
++
+   @override
+   void dispose() {
+     _controller.dispose();
+@@ -236,17 +268,24 @@ class _AccessViewState extends ConsumerState<AccessView>
+     if (names.isEmpty) {
+       return;
+     }
++    // The platform's bypass preset (Chinese and Russian services) — on
++    // Android that is the package-name table, on desktops the process names.
++    final platform = accessPlatformFromFlags(
++      isAndroid: system.isAndroid,
++      isWindows: system.isWindows,
++      isMacOS: system.isMacOS,
++    );
+     ref
+         .read(accessControlStateProvider.notifier)
+         .update(
+           (state) => state.copyWith(
+             acceptList: [
+               for (final name in names)
+-                if (!isRussianPackage(name)) name,
++                if (!isPresetBypass(platform, name)) name,
+             ],
+             rejectList: [
+               for (final name in names)
+-                if (isRussianPackage(name)) name,
++                if (isPresetBypass(platform, name)) name,
+             ],
+           ),
+         );
+@@ -388,6 +427,12 @@ class _AccessViewState extends ConsumerState<AccessView>
+     final query = SearchQuery(ref.watch(queryProvider(QueryTag.access)));
+     final packages = ref.watch(packagesProvider);
+     final accessControl = ref.watch(accessControlStateProvider);
++    // The simple portal routes through the system proxy, which cannot split
++    // per app: the picker keeps working for the network portal but the page
++    // says so instead of pretending it applies to both.
++    final networkOnlyNotice = system.isDesktop &&
++        ref.watch(patchClashConfigProvider.select((state) => state.mode)) ==
++            Mode.global;
+     final viewPackages = packages
+         .getViewList(
+           pinedList: _pinedList ?? [],
+@@ -449,15 +494,22 @@ class _AccessViewState extends ConsumerState<AccessView>
+                     onEnable: () => _handleEnable(true),
+                     onModeChanged: _handleModeChanged,
+                   ),
+-                  body: DisabledMask(
+-                    status: !accessControl.enable,
+-                    child: _buildContent(
+-                      packages: viewPackages,
+-                      selected: valueList.toSet(),
+-                      isSearching: query.isNotEmpty,
+-                      enabled: accessControl.enable,
+-                      mode: accessControl.mode,
+-                    ),
++                  body: Column(
++                    children: [
++                      if (networkOnlyNotice) const _NetworkOnlyNotice(),
++                      Expanded(
++                        child: DisabledMask(
++                          status: !accessControl.enable,
++                          child: _buildContent(
++                            packages: viewPackages,
++                            selected: valueList.toSet(),
++                            isSearching: query.isNotEmpty,
++                            enabled: accessControl.enable,
++                            mode: accessControl.mode,
++                          ),
++                        ),
++                      ),
++                    ],
+                   ),
+                 ),
+         ),
+@@ -532,6 +584,37 @@ class _AccessStatus extends StatelessWidget {
+   }
+ }
+ 
++class _NetworkOnlyNotice extends StatelessWidget {
++  const _NetworkOnlyNotice();
++
++  @override
++  Widget build(BuildContext context) {
++    final appLocalizations = context.appLocalizations;
++    final colorScheme = context.colorScheme;
++    return Padding(
++      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
++      child: Row(
++        spacing: 12,
++        children: [
++          GlyphIcon(
++            AppGlyphs.info,
++            size: 20,
++            color: colorScheme.onSurfaceVariant,
++          ),
++          Expanded(
++            child: Text(
++              appLocalizations.accessControlNetworkOnly,
++              style: AppTextStyle.footnote
++                  .of(context)
++                  .copyWith(color: colorScheme.onSurfaceVariant),
++            ),
++          ),
++        ],
++      ),
++    );
++  }
++}
++
+ class PackageListItem extends StatelessWidget {
+   final Package package;
+   final bool value;
+diff --git a/test/common/access_defaults_test.dart b/test/common/access_defaults_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca22ebe547fb5e9cbbc4afb569c981cb85d2587b
+--- /dev/null
++++ b/test/common/access_defaults_test.dart
+@@ -0,0 +1,179 @@
++import 'dart:convert';
++
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/common/migration.dart' show Migration, MigrationStore;
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  group('access control defaults', () {
++    test('a fresh install seeds the silent China preset, enabled', () async {
++      final store = _FakeMigrationStore(
++        configMap: null,
++        version: 0,
++        upgradeVersion: 0,
++      );
++
++      final config = await Migration(
++        store: store,
++        accessPlatform: AccessPlatform.windows,
++      ).run();
++
++      final accessControl = config.vpnProps.accessControlProps;
++      expect(accessControl.enable, isTrue);
++      expect(accessControl.mode, AccessControlMode.rejectSelected);
++      expect(accessControl.acceptList, isEmpty);
++      expect(accessControl.rejectList, contains('WeChat.exe'));
++      expect(accessControl.rejectList, isNot(contains('VK.exe')));
++      expect(store.savedConfig?.vpnProps.accessControlProps, accessControl);
++    });
++
++    test('an upgrade seeds an untouched access control', () async {
++      final store = _FakeMigrationStore(
++        configMap: _configMap(),
++        version: Migration.currentVersion,
++        upgradeVersion: 4,
++      );
++
++      final config = await Migration(
++        store: store,
++        accessPlatform: AccessPlatform.macOS,
++      ).run();
++
++      final accessControl = config.vpnProps.accessControlProps;
++      expect(accessControl.enable, isTrue);
++      expect(accessControl.rejectList, contains('WeChat'));
++      expect(accessControl.rejectList, isNot(contains('Sber')));
++      expect(store.savedConfig?.vpnProps.accessControlProps, accessControl);
++    });
++
++    test('a touched access control survives the upgrade untouched', () async {
++      final configMap = _configMap();
++      (configMap['vpnProps']! as Map<String, Object?>)[
++          'accessControlProps'] = {
++        'enable': false,
++        'mode': 'rejectSelected',
++        'acceptList': <String>[],
++        'rejectList': ['MyApp.exe'],
++      };
++      final store = _FakeMigrationStore(
++        configMap: configMap,
++        version: Migration.currentVersion,
++        upgradeVersion: 4,
++      );
++
++      final config = await Migration(
++        store: store,
++        accessPlatform: AccessPlatform.windows,
++      ).run();
++
++      expect(config.vpnProps.accessControlProps.enable, isFalse);
++      expect(config.vpnProps.accessControlProps.rejectList, ['MyApp.exe']);
++      expect(store.savedConfig, isNull);
++    });
++
++    test('an enabled-but-empty access control is still the user state', () async {
++      final configMap = _configMap();
++      (configMap['vpnProps']! as Map<String, Object?>)[
++          'accessControlProps'] = {
++        'enable': true,
++        'mode': 'rejectSelected',
++        'acceptList': <String>[],
++        'rejectList': <String>[],
++      };
++      final store = _FakeMigrationStore(
++        configMap: configMap,
++        version: Migration.currentVersion,
++        upgradeVersion: 4,
++      );
++
++      final config = await Migration(
++        store: store,
++        accessPlatform: AccessPlatform.android,
++      ).run();
++
++      expect(config.vpnProps.accessControlProps.enable, isTrue);
++      expect(config.vpnProps.accessControlProps.rejectList, isEmpty);
++      expect(store.savedConfig, isNull);
++    });
++
++    test('an already-upgraded store is not rewritten', () async {
++      final store = _FakeMigrationStore(
++        configMap: _configMap(),
++        version: Migration.currentVersion,
++        upgradeVersion: Migration.upgradeVersion,
++      );
++
++      final config = await Migration(
++        store: store,
++        accessPlatform: AccessPlatform.android,
++      ).run();
++
++      expect(config.vpnProps.accessControlProps.enable, isFalse);
++      expect(store.savedConfig, isNull);
++    });
++  });
++}
++
++Map<String, Object?> _configMap() {
++  return jsonDecode(
++    jsonEncode(const Config(themeProps: defaultThemeProps)),
++  ) as Map<String, Object?>;
++}
++
++class _FakeMigrationStore implements MigrationStore {
++  final Map<String, Object?>? configMap;
++  int version;
++  int upgradeVersion;
++  Config? savedConfig;
++
++  _FakeMigrationStore({
++    required this.configMap,
++    required this.version,
++    required this.upgradeVersion,
++  });
++
++  @override
++  Future<bool> get isAvailable async => true;
++
++  @override
++  Future<Map<String, Object?>?> getConfigMap() async => configMap;
++
++  @override
++  Future<int> getVersion() async => version;
++
++  @override
++  Future<Map<String, Object?>?> getClashConfigMap() async => null;
++
++  @override
++  Future<void> restore(MigrationData data) async {}
++
++  @override
++  Future<bool> saveConfig(Config config) async {
++    savedConfig = config;
++    return true;
++  }
++
++  @override
++  Future<void> clearClashConfig() async {}
++
++  @override
++  Future<void> setVersion(int version) async => this.version = version;
++
++  @override
++  Future<int> getUpgradeVersion() async => upgradeVersion;
++
++  @override
++  Future<void> setUpgradeVersion(int version) async =>
++      upgradeVersion = version;
++
++  @override
++  Future<bool> hasProfiles() async => false;
++
++  @override
++  Future<bool> getLegacyImported() async => true;
++
++  @override
++  Future<void> setLegacyImported() async {}
++}
+diff --git a/test/common/access_presets_test.dart b/test/common/access_presets_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..27a5e2cc938827a7103777a9d99da1dcc680046a
+--- /dev/null
++++ b/test/common/access_presets_test.dart
+@@ -0,0 +1,187 @@
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  group('AccessPlatform', () {
++    test('maps flags to the platform', () {
++      expect(
++        accessPlatformFromFlags(
++          isAndroid: true,
++          isWindows: false,
++          isMacOS: false,
++        ),
++        AccessPlatform.android,
++      );
++      expect(
++        accessPlatformFromFlags(
++          isAndroid: false,
++          isWindows: true,
++          isMacOS: false,
++        ),
++        AccessPlatform.windows,
++      );
++      expect(
++        accessPlatformFromFlags(
++          isAndroid: false,
++          isWindows: false,
++          isMacOS: true,
++        ),
++        AccessPlatform.macOS,
++      );
++      expect(
++        accessPlatformFromFlags(
++          isAndroid: false,
++          isWindows: false,
++          isMacOS: false,
++        ),
++        AccessPlatform.linux,
++      );
++    });
++  });
++
++  group('access preset', () {
++    test('android holds Chinese package names and the Russian set', () {
++      final names = presetExcludedNames(AccessPlatform.android);
++      expect(names, contains('com.tencent.mm'));
++      expect(names, contains('com.eg.android.AlipayGphone'));
++      expect(names, contains('ru.sberbankmobile'));
++      expect(names, contains('ru.tbank.online'));
++      expect(names, contains('ru.ozon.app.android'));
++      expect(names, contains('ru.gosuslugi.auto'));
++    });
++
++    test('windows holds executable names', () {
++      final names = presetExcludedNames(AccessPlatform.windows);
++      expect(names, contains('WeChat.exe'));
++      expect(names, contains('QQ.exe'));
++      expect(names, contains('VK.exe'));
++      expect(names, contains('Ozon.exe'));
++    });
++
++    test('macOS holds process names', () {
++      final names = presetExcludedNames(AccessPlatform.macOS);
++      expect(names, contains('WeChat'));
++      expect(names, contains('QQ'));
++      expect(names, contains('VK'));
++      expect(names, contains('Sber'));
++    });
++
++    test('linux is empty for now', () {
++      expect(presetExcludedNames(AccessPlatform.linux), isEmpty);
++    });
++
++    test('the regions split China and Russia', () {
++      final windowsChina = chinaPresetNames(AccessPlatform.windows);
++      final windowsRussia = russiaPresetNames(AccessPlatform.windows);
++      expect(windowsChina, contains('WeChat.exe'));
++      expect(windowsChina, isNot(contains('VK.exe')));
++      expect(windowsRussia, contains('VK.exe'));
++      expect(windowsRussia, isNot(contains('WeChat.exe')));
++      expect(
++        russiaPresetNames(AccessPlatform.android),
++        contains('ru.sberbankmobile'),
++      );
++      expect(
++        chinaPresetNames(AccessPlatform.android),
++        contains('com.tencent.mm'),
++      );
++      expect(
++        russiaPresetNames(AccessPlatform.android),
++        isNot(contains('com.tencent.mm')),
++      );
++    });
++
++    test('every name survives rule building (no commas, no markers)', () {
++      for (final platform in AccessPlatform.values) {
++        for (final name in presetExcludedNames(platform)) {
++          expect(name.trim(), name);
++          expect(name, isNotEmpty);
++          expect(name, isNot(contains(',')));
++          expect(name, isNot(contains('#')));
++        }
++      }
++    });
++
++    test('isPresetBypass folds case on desktops only', () {
++      expect(
++        isPresetBypass(AccessPlatform.windows, 'wechat.exe'),
++        isTrue,
++      );
++      expect(isPresetBypass(AccessPlatform.macOS, 'ozon'), isTrue);
++      expect(
++        isPresetBypass(AccessPlatform.android, 'COM.TENCENT.MM'),
++        isFalse,
++      );
++      expect(isPresetBypass(AccessPlatform.android, 'com.tencent.mm'), isTrue);
++      expect(isPresetBypass(AccessPlatform.windows, 'unknown.exe'), isFalse);
++      expect(isPresetBypass(AccessPlatform.linux, 'anything'), isFalse);
++    });
++  });
++
++  group('seeded access control', () {
++    test('is enabled with the silent China preset only', () {
++      final props = seededAccessControlProps(AccessPlatform.windows);
++      expect(props.enable, isTrue);
++      expect(props.mode, AccessControlMode.rejectSelected);
++      expect(props.acceptList, isEmpty);
++      expect(props.rejectList, contains('WeChat.exe'));
++      expect(props.rejectList, isNot(contains('VK.exe')));
++      expect(
++        props.rejectList,
++        props.rejectList.toList()..sort(),
++      );
++    });
++
++    test('a platform without a China preset stays untouched', () {
++      expect(
++        seededAccessControlProps(AccessPlatform.linux),
++        const AccessControlProps(),
++      );
++    });
++
++    test('the accepted Russian offer merges and enables', () {
++      final props = withRussiaPresetAccepted(
++        const AccessControlProps().copyWith(rejectList: ['WeChat.exe']),
++        AccessPlatform.windows,
++      );
++      expect(props.enable, isTrue);
++      expect(props.mode, AccessControlMode.rejectSelected);
++      expect(props.rejectList, contains('VK.exe'));
++      expect(props.rejectList, contains('WeChat.exe'));
++      expect(props.rejectList, props.rejectList.toList()..sort());
++    });
++
++    test('the accepted offer keeps a custom pick', () {
++      final props = withRussiaPresetAccepted(
++        const AccessControlProps().copyWith(rejectList: ['MyApp.exe']),
++        AccessPlatform.macOS,
++      );
++      expect(props.rejectList, contains('MyApp.exe'));
++      expect(props.rejectList, contains('Sber'));
++    });
++
++    test('leaves nothing of the user touched state to seed over', () {
++      expect(accessControlUntouched(const AccessControlProps()), isTrue);
++      expect(
++        accessControlUntouched(
++          const AccessControlProps().copyWith(enable: true),
++        ),
++        isFalse,
++      );
++      expect(
++        accessControlUntouched(
++          const AccessControlProps().copyWith(rejectList: ['VK.exe']),
++        ),
++        isFalse,
++      );
++      expect(
++        accessControlUntouched(
++          const AccessControlProps().copyWith(acceptList: ['WeChat.exe']),
++        ),
++        isFalse,
++      );
++    });
++  });
++}
+diff --git a/test/common/access_rules_test.dart b/test/common/access_rules_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..f551346807eb92a6c51739b5fb59696bc9427a9a
+--- /dev/null
++++ b/test/common/access_rules_test.dart
+@@ -0,0 +1,98 @@
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  group('buildDesktopAccessRules', () {
++    test('disabled access control builds no rules', () {
++      expect(buildDesktopAccessRules(const AccessControlProps()), isEmpty);
++      expect(
++        buildDesktopAccessRules(
++          const AccessControlProps().copyWith(
++            enable: true,
++            mode: AccessControlMode.rejectSelected,
++          ),
++        ),
++        isEmpty,
++      );
++    });
++
++    test('blacklist builds one DIRECT PROCESS-NAME rule per app', () {
++      final rules = buildDesktopAccessRules(
++        const AccessControlProps().copyWith(
++          enable: true,
++          mode: AccessControlMode.rejectSelected,
++          rejectList: ['VK.exe', 'WeChat', 'Sber'],
++        ),
++      );
++      expect(rules.map((rule) => rule.rawValue), [
++        'PROCESS-NAME,VK.exe,DIRECT',
++        'PROCESS-NAME,WeChat,DIRECT',
++        'PROCESS-NAME,Sber,DIRECT',
++      ]);
++    });
++
++    test('whitelist builds one negative-lookahead rule', () {
++      final rules = buildDesktopAccessRules(
++        const AccessControlProps().copyWith(
++          enable: true,
++          mode: AccessControlMode.acceptSelected,
++          acceptList: ['WeChat.exe', 'Sber'],
++        ),
++      );
++      expect(rules, hasLength(1));
++      expect(
++        rules.single.rawValue,
++        r'PROCESS-NAME-REGEX,^(?!WeChat\.exe$|Sber$).+$,DIRECT',
++      );
++    });
++
++    test('an empty whitelist matches every process (nothing routes)', () {
++      final rules = buildDesktopAccessRules(
++        const AccessControlProps().copyWith(
++          enable: true,
++          mode: AccessControlMode.acceptSelected,
++        ),
++      );
++      expect(rules, hasLength(1));
++      expect(rules.single.rawValue, 'MATCH,DIRECT');
++    });
++
++    test('a whitelist of only malformed names still routes nothing', () {
++      final rules = buildDesktopAccessRules(
++        const AccessControlProps().copyWith(
++          enable: true,
++          mode: AccessControlMode.acceptSelected,
++          acceptList: ['bad,name', '#nope'],
++        ),
++      );
++      expect(rules.single.rawValue, 'MATCH,DIRECT');
++    });
++
++    test('regex metacharacters in names are escaped', () {
++      final rules = buildDesktopAccessRules(
++        const AccessControlProps().copyWith(
++          enable: true,
++          mode: AccessControlMode.acceptSelected,
++          acceptList: ['C++ (dev)', 'a.b|d'],
++        ),
++      );
++      expect(
++        rules.single.rawValue,
++        r'PROCESS-NAME-REGEX,^(?!C\+\+ \(dev\)$|a\.b\|d$).+$,DIRECT',
++      );
++    });
++
++    test('names that would break the rule format are dropped', () {
++      final rules = buildDesktopAccessRules(
++        const AccessControlProps().copyWith(
++          enable: true,
++          mode: AccessControlMode.rejectSelected,
++          rejectList: ['bad,name', '#comment', '  good  '],
++        ),
++      );
++      expect(rules.map((rule) => rule.rawValue), ['PROCESS-NAME,good,DIRECT']);
++    });
++  });
++}
+diff --git a/test/plugins/desktop_packages_test.dart b/test/plugins/desktop_packages_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..53b8fb0525b407356025205d3f49236a3fb2fe61
+--- /dev/null
++++ b/test/plugins/desktop_packages_test.dart
+@@ -0,0 +1,91 @@
++import 'package:fl_clash/plugins/desktop_packages.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  group('macOS listing', () {
++    test('extracts CFBundleExecutable from an XML Info.plist', () {
++      const plist = '''
++<?xml version="1.0" encoding="UTF-8"?>
++<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
++  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
++<plist version="1.0">
++<dict>
++  <key>CFBundleIdentifier</key>
++  <string>com.tencent.xinWeChat</string>
++  <key>CFBundleExecutable</key>
++  <string>WeChat</string>
++  <key>CFBundleName</key>
++  <string>微信</string>
++</dict>
++</plist>
++''';
++      expect(DesktopPackages.parseMacOSExecutable(plist), 'WeChat');
++    });
++
++    test('a binary plist has no XML executable to read', () {
++      expect(DesktopPackages.parseMacOSExecutable('bplist00\u0000\u0001\u0002'), isNull);
++      expect(DesktopPackages.parseMacOSExecutable('<dict></dict>'), isNull);
++    });
++  });
++
++  group('Windows listing', () {
++    test('parses the PowerShell JSON payload', () {
++      final packages = DesktopPackages.parseWindowsAppsJson(
++        '[{"exe":"WeChat.exe","name":"WeChat"},'
++        '{"exe":"VK.exe","name":"VK Messenger"}]',
++      );
++      expect(packages, hasLength(2));
++      expect(packages.first.packageName, 'WeChat.exe');
++      expect(packages.first.label, 'WeChat');
++      expect(packages.last.packageName, 'VK.exe');
++      expect(packages.last.label, 'VK Messenger');
++    });
++
++    test('a single object still parses', () {
++      final packages = DesktopPackages.parseWindowsAppsJson(
++        '{"exe":"Ozon.exe","name":"Ozon"}',
++      );
++      expect(packages.single.packageName, 'Ozon.exe');
++    });
++  });
++
++  group('Linux listing', () {
++    test('reads the executable from a .desktop entry', () {
++      const entry = '''
++[Desktop Entry]
++Type=Application
++Name=Telegram Desktop
++Exec=/opt/telegram/Telegram -- %u
++Icon=telegram
++''';
++      final package = DesktopPackages.parseLinuxDesktopFile(entry, '/usr/share/applications/telegram.desktop');
++      expect(package?.packageName, 'Telegram');
++      expect(package?.label, 'Telegram Desktop');
++      expect(package?.system, isTrue);
++    });
++
++    test('skips hidden and terminal entries', () {
++      expect(
++        DesktopPackages.parseLinuxDesktopFile(
++          'NoDisplay=true\nName=Hidden\nExec=hidden',
++          '/usr/share/applications/hidden.desktop',
++        ),
++        isNull,
++      );
++      expect(
++        DesktopPackages.parseLinuxDesktopFile(
++          'Terminal=true\nName=Console\nExec=top',
++          '/usr/share/applications/top.desktop',
++        ),
++        isNull,
++      );
++      expect(
++        DesktopPackages.parseLinuxDesktopFile(
++          'Name=Broken',
++          '/usr/share/applications/broken.desktop',
++        ),
++        isNull,
++      );
++    });
++  });
++}

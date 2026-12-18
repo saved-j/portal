@@ -1,0 +1,13 @@
+diff --git a/pubspec.yaml b/pubspec.yaml
+index c4577c837b3738832cacb2c9e6638822e56f6ac0..7ed840f82ff834ecae1e33901f640d53201a2678 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -1,7 +1,7 @@
+ name: fl_clash
+ description: FlClashX, a fork of FlClash - a multi-platform proxy client based on ClashMeta for Remnawave users.
+ publish_to: 'none'
+-version: 0.7.84+2026113002
++version: 0.7.85+2026121801
+ environment:
+   sdk: '>=3.10.0 <4.0.0'
+ 

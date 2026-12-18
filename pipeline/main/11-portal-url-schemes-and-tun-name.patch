@@ -1,0 +1,79 @@
+diff --git a/lib/common/protocol.dart b/lib/common/protocol.dart
+index 582810343bd4ec4147c525438af4cc4075b001d6..fdbba584f7a67589b84bccc3f496073c998df5c0 100644
+--- a/lib/common/protocol.dart
++++ b/lib/common/protocol.dart
+@@ -4,7 +4,13 @@ import 'package:win32_registry/win32_registry.dart';
+ 
+ import 'print.dart';
+ 
+-const protocolSchemes = ['clash', 'clashmeta', 'flclash', 'flclashx', 'clashx'];
++/// Portal's own link names: `portal` and the legacy `flclashx`, which the
++/// subscription links already use. The generic Clash schemes belong to the
++/// other clients installed beside Portal and are never claimed.
++const protocolSchemes = ['portal', 'flclashx'];
++
++/// Schemes the previous builds claimed; released while the handler is ours.
++const legacyProtocolSchemes = ['clash', 'clashmeta', 'flclash', 'clashx'];
+ 
+ class ProtocolRegistrationPlan {
+   final String scheme;
+@@ -81,6 +87,27 @@ class Protocol {
+     return _instance!;
+   }
+ 
++  /// Drops a scheme this build used to claim: the key is removed only while its
++  /// command still names this executable, so another client's handler stays.
++  void releaseForeign(String scheme) {
++    final plan = ProtocolRegistrationPlan(
++      scheme: scheme,
++      executable: Platform.resolvedExecutable,
++    );
++    try {
++      final command = CURRENT_USER.getString(
++        '',
++        path: '${plan.protocolKey}\\${plan.commandKey}',
++      );
++      if (command != plan.command) {
++        return;
++      }
++      CURRENT_USER.removeSubkey(plan.protocolKey);
++    } catch (_) {
++      // Missing key or no access: the scheme is not ours to touch.
++    }
++  }
++
+   void register(String scheme) {
+     final plan = ProtocolRegistrationPlan(
+       scheme: scheme,
+diff --git a/lib/common/window.dart b/lib/common/window.dart
+index d3304287a2a5d10d1d910bd766982579990de768..348d18d57d0d05923d366052e617759c41ed3c64 100755
+--- a/lib/common/window.dart
++++ b/lib/common/window.dart
+@@ -44,6 +44,9 @@ class Window implements WindowPort {
+   }) async {
+     if (!safeModeBuild) {
+       if (system.isWindows) {
++        for (final scheme in legacyProtocolSchemes) {
++          protocol.releaseForeign(scheme);
++        }
+         for (final scheme in protocolSchemes) {
+           protocol.register(scheme);
+         }
+diff --git a/lib/models/clash_config.dart b/lib/models/clash_config.dart
+index 6c34de97f96f3d9eaff590f23594e391882a7018..696bb45f873d94801bedb438f640724a0d4df056 100644
+--- a/lib/models/clash_config.dart
++++ b/lib/models/clash_config.dart
+@@ -1188,7 +1188,12 @@ extension TunExt on Tun {
+   Map<String, Object?> get coreJson {
+     final json = toJson();
+     return {
+-      for (final key in const ['enable', 'device', 'stack']) key: json[key],
++      'enable': json['enable'],
++      // The WinTun adapter name is this product's identity on Windows: another
++      // Clash client's name (Meta, FlClash) would collide with its adapter, so
++      // a panel or profile value cannot rename it there.
++      'device': system.isWindows ? appName : json['device'],
++      'stack': json['stack'],
+       'auto-route': true,
+     };
+   }
