@@ -1,0 +1,91 @@
+diff --git a/lib/common/access_presets.dart b/lib/common/access_presets.dart
+index 5225b0a584ee40ff3be83dfddb81ff526c24ff3f..c6834e730cb483e3045c689ffa28f26970b373aa 100644
+--- a/lib/common/access_presets.dart
++++ b/lib/common/access_presets.dart
+@@ -5,7 +5,7 @@ import 'russian_packages.dart';
+ 
+ /// The platform an access-control name belongs to, so one table serves every
+ /// target: Android package names, Windows executable names (`.exe`), macOS
+-/// process (executable) names, and nothing curated for Linux yet.
++/// process (executable) names, and process names for Linux.
+ enum AccessPlatform { android, windows, macOS, linux }
+ 
+ /// Who a preset entry exists for: Chinese services are applied silently by
+@@ -146,7 +146,40 @@ const accessPresetTable = <AccessPlatform, Map<AccessPresetRegion, Set<String>>>
+       'YandexMusic',
+     },
+   },
+-  AccessPlatform.linux: {},
++  AccessPlatform.linux: {
++    // China, by process name (same client binaries as the desktop builds).
++    AccessPresetRegion.china: {
++      'com.tencent.mm',
++      'alipay',
++      'baidunetdisk',
++      'cloudmusic',
++      'dingtalk',
++      'douyin',
++      'QQ',
++      'QQMusic',
++      'sogouexplorer',
++      'Thunder',
++      'tim',
++      'wechat',
++      'weixin',
++      'wemeet',
++      'youku',
++    },
++    // Russia, by process name.
++    AccessPresetRegion.russia: {
++      '2gis',
++      'avito',
++      'kinopoisk',
++      'ok',
++      'ozon',
++      'Sber',
++      'tbank',
++      'vk',
++      'wildberries',
++      'yandex',
++      'yandexmusic',
++    },
++  },
+ };
+ 
+ /// One region's preset of a platform, sorted.
+diff --git a/test/common/access_presets_test.dart b/test/common/access_presets_test.dart
+index 27a5e2cc938827a7103777a9d99da1dcc680046a..d0cf57158d65e9265da02b7be95845ad113612f6 100644
+--- a/test/common/access_presets_test.dart
++++ b/test/common/access_presets_test.dart
+@@ -68,8 +68,9 @@ void main() {
+       expect(names, contains('Sber'));
+     });
+ 
+-    test('linux is empty for now', () {
+-      expect(presetExcludedNames(AccessPlatform.linux), isEmpty);
++    test('linux carries the same China and Russia client presets', () {
++      expect(chinaPresetNames(AccessPlatform.linux), isNotEmpty);
++      expect(russiaPresetNames(AccessPlatform.linux), isNotEmpty);
+     });
+ 
+     test('the regions split China and Russia', () {
+@@ -134,11 +135,14 @@ void main() {
+       );
+     });
+ 
+-    test('a platform without a China preset stays untouched', () {
+-      expect(
+-        seededAccessControlProps(AccessPlatform.linux),
+-        const AccessControlProps(),
+-      );
++    test('every platform seeds the China preset', () {
++      for (final platform in AccessPlatform.values) {
++        expect(
++          seededAccessControlProps(platform).rejectList,
++          isNotEmpty,
++          reason: '$platform has a China preset',
++        );
++      }
+     });
+ 
+     test('the accepted Russian offer merges and enables', () {
