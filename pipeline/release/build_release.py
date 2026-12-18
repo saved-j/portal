@@ -585,7 +585,7 @@ def verify_apk(path, abi, libxray_sha256, version, patch, allow_dev_package=Fals
 def verify_windows_bundle(bundle, xray_sha256, expected_core_sha256=None):
     bundle = Path(bundle)
     core = bundle / 'FlClashCore.exe'
-    helper = bundle / 'FlClashXHelperService.exe'
+    helper = bundle / 'PortalHelperService.exe'
     xray = bundle / 'xray.exe'
     app = bundle / 'Portal.exe'
     for path in (app, core, helper, xray):
@@ -1350,7 +1350,7 @@ def build_windows(args, run, executor):
     bundle_check = verify_windows_bundle(bundle, xray_sha, args.expected_core_sha256)
     native = {'xray.exe': xray_sha,
               'FlClashCore.exe': bundle_check['core_sha256'],
-              'FlClashXHelperService.exe': bundle_check['helper_sha256']}
+              'PortalHelperService.exe': bundle_check['helper_sha256']}
     artifacts = []
     zpath = src / 'dist/Portal-windows-amd64.zip'
     zcheck = verify_windows_zip(zpath, native)
