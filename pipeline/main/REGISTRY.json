@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "bbe787697aa4f0c33a14ca5531d5e07cf9d484ff",
+  "product_tree": "59235bef43cb82a11b001589562afaede3faaa6c",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -192,6 +192,29 @@
         "pubspec.yaml"
       ],
       "requirement": "Bump pubspec to 0.7.85+2026121801 for the v0.7.85 release."
+    },
+    {
+      "file": "14-pick-restore-quiet.patch",
+      "title": "A refused automatic pick re-apply stays in the log",
+      "id": "pick-restore-quiet",
+      "sha256": "03305062ae56c88d773e96f93f01dd1fb0e481564af6380d8899919482e7a38c",
+      "bytes": 5433,
+      "paths": [
+        "lib/providers/actions/proxies.dart",
+        "test/providers/proxies_action_test.dart"
+      ],
+      "requirement": "A pick the Core refuses while restoring stored selections on start, mode switch or subscription update must not raise the failed-switch notifier; a manual tap still reports."
+    },
+    {
+      "file": "15-version-0.7.86.patch",
+      "title": "Version 0.7.86",
+      "id": "version-0.7.86",
+      "sha256": "e94c95340e1d34d3421f9381d9657a1a9109693ff1557d901b9c9682bbad0494",
+      "bytes": 375,
+      "paths": [
+        "pubspec.yaml"
+      ],
+      "requirement": "Bump pubspec to 0.7.86+2026122001 for the v0.7.86 release."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
