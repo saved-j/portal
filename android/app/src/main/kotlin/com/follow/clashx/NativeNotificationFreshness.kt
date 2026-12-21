@@ -453,30 +453,34 @@ internal object NativeNotificationBridge {
     val isInstalled: Boolean
         get() = installed
 
-    @Synchronized
     fun installForMihomo(reason: String = "", onReset: () -> Unit = {}) {
-        if (installed) return
-        val token = runToken + 1
-        runToken = token
-        val bound = runCatching {
-            core.bind { payload -> onPayloadForRun(payload, token) }
-        }.isSuccess
-        if (!bound) {
-            runToken++
-            return
+        synchronized(this) {
+            if (installed) return
+            val token = runToken + 1
+            runToken = token
+            val bound = runCatching {
+                core.bind { payload -> onPayloadForRun(payload, token) }
+            }.isSuccess
+            if (!bound) {
+                runToken++
+                return
+            }
+            installed = true
+            runCatching { core.subscribe(subscription) }
         }
-        installed = true
-        runCatching { core.subscribe(subscription) }
+        // State publication may re-enter updateSubscription. Never hold this
+        // monitor while acquiring ServiceStateMachine's monitor.
         onReset()
     }
 
-    @Synchronized
     fun stopForMihomo(reason: String = "", onReset: () -> Unit = {}) {
-        val wasInstalled = installed
-        runToken++
-        installed = false
-        if (wasInstalled) {
-            runCatching { core.unbind() }
+        synchronized(this) {
+            val wasInstalled = installed
+            runToken++
+            installed = false
+            if (wasInstalled) {
+                runCatching { core.unbind() }
+            }
         }
         onReset()
     }

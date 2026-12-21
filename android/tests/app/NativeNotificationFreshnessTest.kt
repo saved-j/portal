@@ -127,6 +127,26 @@ private class FakeNativeCoreBridge : NativeCoreBridge {
 
 class NativeNotificationFreshnessTest {
     @Test
+    fun resetCallbacksDoNotHoldBridgeMonitor() {
+        val oldCore = NativeNotificationBridge.core
+        try {
+            NativeNotificationBridge.stopForMihomo()
+            NativeNotificationBridge.core = FakeNativeCoreBridge()
+            NativeNotificationBridge.installForMihomo {
+                assertFalse("State callbacks must not invert the state-to-bridge lock order",
+                    Thread.holdsLock(NativeNotificationBridge))
+            }
+            NativeNotificationBridge.stopForMihomo {
+                assertFalse("Stop callbacks must not hold the bridge lock",
+                    Thread.holdsLock(NativeNotificationBridge))
+            }
+        } finally {
+            NativeNotificationBridge.stopForMihomo()
+            NativeNotificationBridge.core = oldCore
+        }
+    }
+
+    @Test
     fun queuedEventIsRejectedAfterListenerRestart() {
         val oldCore = NativeNotificationBridge.core
         val fake = FakeNativeCoreBridge()
