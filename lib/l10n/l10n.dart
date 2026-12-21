@@ -10076,10 +10076,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Add Portal`
+  /// `Drag the П tile up`
   String get quickSettingsGuideAdd {
     return Intl.message(
-      'Add Portal',
+      'Drag the П tile up',
       name: 'quickSettingsGuideAdd',
       desc: '',
       args: [],

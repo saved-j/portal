@@ -1361,7 +1361,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "quickActions": MessageLookupByLibrary.simpleMessage("빠른 작업"),
     "quickEdit": MessageLookupByLibrary.simpleMessage("빠른 편집"),
-    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("Portal 추가"),
+    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
+      "П 타일을 위로 드래그",
+    ),
     "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
       "정확한 단계는 휴대폰마다 다릅니다.",
     ),

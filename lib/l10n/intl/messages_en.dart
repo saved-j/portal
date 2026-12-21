@@ -1630,7 +1630,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "quickActions": MessageLookupByLibrary.simpleMessage("Quick actions"),
     "quickEdit": MessageLookupByLibrary.simpleMessage("Quick edit"),
-    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("Add Portal"),
+    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
+      "Drag the П tile up",
+    ),
     "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
       "The exact steps vary by phone.",
     ),

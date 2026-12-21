@@ -359,7 +359,7 @@ class _StepLabel extends StatelessWidget {
 }
 
 /// Paints the generic phone, its shade gesture, and the three-symbol sequence
-/// (pull down, pencil, add tile). Every coordinate is in a 168 x 106 logical canvas that is
+/// (pull down, pencil, drag tile up). Every coordinate is in a 168 x 106 logical canvas that is
 /// scaled to fit the available slot, so the drawing stays sharp at any card width.
 @visibleForTesting
 class QuickSettingsGuidePainter extends CustomPainter {
@@ -632,83 +632,57 @@ class QuickSettingsGuidePainter extends CustomPainter {
       }
     }
 
-    final portalRect = Rect.fromLTWH(
-      portalCenter.dx - tileWidth / 2,
-      gridTop,
-      tileWidth,
-      tileHeight,
+    final destination = Rect.fromCenter(
+      center: portalCenter,
+      width: tileWidth,
+      height: tileHeight,
     );
-    final portalHighlight = staticAllSteps || active == 2;
-    var pop = 1.0;
-    if (!staticAllSteps && active == 2) {
-      pop = Curves.easeOutBack.transform(
-        ((local - 0.16) / 0.34).clamp(0.0, 1.0),
+    final source = destination.shift(const Offset(0, 40));
+    final separatorY = gridTop + 34;
+    canvas.drawLine(
+      Offset(gridLeft, separatorY),
+      Offset(shadeRect.right - 4.5, separatorY),
+      _stroke(lineColor.withValues(alpha: 0.35), 0.8),
+    );
+    for (final slot in [source, destination]) {
+      canvas.drawRSuperellipse(
+        RSuperellipse.fromRectAndRadius(slot, const Radius.circular(2.6)),
+        _stroke(lineColor.withValues(alpha: 0.4), 0.8),
       );
     }
-    final portalScale = (!staticAllSteps && active == 2)
-        ? 0.72 + 0.28 * pop
-        : 1.0;
-    final scaledPortal = Rect.fromCenter(
-      center: portalRect.center,
-      width: portalRect.width * portalScale,
-      height: portalRect.height * portalScale,
+    final center = _dragCenter(portalCenter, active, local);
+    final tile = Rect.fromCenter(
+      center: center,
+      width: tileWidth,
+      height: tileHeight,
     );
-    final portalShape = RSuperellipse.fromRectAndRadius(
-      scaledPortal,
-      const Radius.circular(2.6),
+    canvas.drawRSuperellipse(
+      RSuperellipse.fromRectAndRadius(tile, const Radius.circular(2.6)),
+      _fill(accentColor),
     );
-    final ringRadius = math.min(scaledPortal.width, scaledPortal.height) * 0.22;
-    if (portalHighlight) {
-      canvas.drawRSuperellipse(portalShape, _fill(accentColor));
-      canvas.drawCircle(
-        scaledPortal.center,
-        ringRadius,
-        _stroke(onAccentColor, 1.4),
-      );
-    } else {
-      canvas.drawRSuperellipse(
-        portalShape,
-        _fill(accentColor.withValues(alpha: 0.14)),
-      );
-      canvas.drawRSuperellipse(
-        portalShape,
-        _stroke(accentColor.withValues(alpha: 0.75), 1.1),
-      );
-      canvas.drawCircle(
-        scaledPortal.center,
-        ringRadius,
-        _stroke(accentColor.withValues(alpha: 0.85), 1.3),
+    _paintPortalLetter(canvas, center, 4.6, onAccentColor, 1.2);
+    if (staticAllSteps) {
+      _paintPortalLetter(canvas, source.center, 4.6, accentColor, 1.2);
+      _paintUpArrow(
+        canvas,
+        Offset(portalCenter.dx, portalCenter.dy + 20),
+        accentColor,
+        24,
       );
     }
+  }
 
-    if (portalHighlight) {
-      final badgeAlpha = (!staticAllSteps && active == 2)
-          ? ((local - 0.42) / 0.16).clamp(0.0, 1.0)
-          : 1.0;
-      if (badgeAlpha > 0.01) {
-        final badgeCenter = Offset(
-          scaledPortal.right - 0.5,
-          scaledPortal.top + 0.5,
-        );
-        canvas.drawCircle(
-          badgeCenter,
-          3.6,
-          _fill(screenColor.withValues(alpha: badgeAlpha)),
-        );
-        canvas.drawCircle(
-          badgeCenter,
-          3.6,
-          _stroke(accentColor.withValues(alpha: badgeAlpha), 1.1),
-        );
-        _paintPlus(
-          canvas,
-          badgeCenter,
-          3.2,
-          accentColor.withValues(alpha: badgeAlpha),
-          1.3,
-        );
-      }
-    }
+  // Hold the lower tile, drag it upward, then release it in the active grid.
+  // Both tile and fingertip use the same trajectory.
+  Offset _dragCenter(Offset destination, int active, double local) {
+    final t = staticAllSteps
+        ? 1.0
+        : active == 2
+        ? Curves.easeInOutCubic.transform(
+            ((local - 0.20) / 0.48).clamp(0.0, 1.0),
+          )
+        : 0.0;
+    return destination + Offset(0, 40 * (1 - t));
   }
 
   void _paintFinger(
@@ -743,12 +717,11 @@ class QuickSettingsGuidePainter extends CustomPainter {
       rippleCenter = pencilCenter;
       rippleT = ((local - 0.34) / 0.36).clamp(-1.0, 1.0);
     } else {
-      finger = portalCenter + const Offset(2.8, 5.0);
+      finger =
+          _dragCenter(portalCenter, active, local) + const Offset(2.8, 5.0);
       alpha =
-          ((local - 0.12) / 0.10).clamp(0.0, 1.0) *
-          (1 - ((local - 0.68) / 0.16).clamp(0.0, 1.0));
-      rippleCenter = portalCenter;
-      rippleT = ((local - 0.28) / 0.36).clamp(-1.0, 1.0);
+          ((local - 0.04) / 0.10).clamp(0.0, 1.0) *
+          (1 - ((local - 0.72) / 0.12).clamp(0.0, 1.0));
     }
 
     if (alpha <= 0.01) {
@@ -897,33 +870,42 @@ class QuickSettingsGuidePainter extends CustomPainter {
   }
 
   void _paintAddTile(Canvas canvas, Offset center, Color color) {
-    final rect = Rect.fromCenter(center: center, width: 16, height: 16);
+    final tileCenter = center + const Offset(-3, 3);
+    final rect = Rect.fromCenter(center: tileCenter, width: 12, height: 12);
     canvas.drawRSuperellipse(
-      RSuperellipse.fromRectAndRadius(rect, const Radius.circular(4)),
-      _stroke(color, 1.8),
+      RSuperellipse.fromRectAndRadius(rect, const Radius.circular(3)),
+      _stroke(color, 1.5),
     );
-    _paintPlus(canvas, center, 5.6, color, 1.8);
+    _paintPortalLetter(canvas, tileCenter, 6, color, 1.5);
+    _paintUpArrow(canvas, center + const Offset(7, -1), color, 14);
   }
 
-  void _paintPlus(
+  // Cyrillic capital Pe, drawn as a vector so it stays legible at tile scale.
+  void _paintPortalLetter(
     Canvas canvas,
     Offset center,
     double size,
     Color color,
     double strokeWidth,
   ) {
-    final paint = _stroke(color, strokeWidth);
     final half = size / 2;
-    canvas.drawLine(
-      Offset(center.dx - half, center.dy),
-      Offset(center.dx + half, center.dy),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(center.dx, center.dy - half),
-      Offset(center.dx, center.dy + half),
-      paint,
-    );
+    final path = Path()
+      ..moveTo(center.dx - half, center.dy + half)
+      ..lineTo(center.dx - half, center.dy - half)
+      ..lineTo(center.dx + half, center.dy - half)
+      ..lineTo(center.dx + half, center.dy + half);
+    canvas.drawPath(path, _stroke(color, strokeWidth));
+  }
+
+  void _paintUpArrow(Canvas canvas, Offset center, Color color, double height) {
+    final top = center.dy - height / 2;
+    final path = Path()
+      ..moveTo(center.dx, center.dy + height / 2)
+      ..lineTo(center.dx, top)
+      ..moveTo(center.dx - 3, top + 3)
+      ..lineTo(center.dx, top)
+      ..lineTo(center.dx + 3, top + 3);
+    canvas.drawPath(path, _stroke(color, 1.3));
   }
 
   void _drawDashedLine(Canvas canvas, Offset from, Offset to, Paint paint) {

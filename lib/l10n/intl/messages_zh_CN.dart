@@ -1280,7 +1280,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "quickActions": MessageLookupByLibrary.simpleMessage("快捷操作"),
     "quickEdit": MessageLookupByLibrary.simpleMessage("快速编辑"),
-    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("添加 Portal"),
+    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("将 П 磁贴拖到上方"),
     "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
       "具体步骤因手机而异。",
     ),

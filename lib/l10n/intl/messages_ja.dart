@@ -1386,7 +1386,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "quickActions": MessageLookupByLibrary.simpleMessage("クイック操作"),
     "quickEdit": MessageLookupByLibrary.simpleMessage("クイック編集"),
-    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("Portal を追加"),
+    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
+      "П タイルを上へドラッグ",
+    ),
     "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
       "手順は機種によって異なります。",
     ),

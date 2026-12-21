@@ -1695,7 +1695,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "quickActions": MessageLookupByLibrary.simpleMessage("Быстрые действия"),
     "quickEdit": MessageLookupByLibrary.simpleMessage("Быстрое редактирование"),
     "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
-      "Добавьте Portal",
+      "Перетащите П наверх",
     ),
     "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
       "Точные шаги зависят от модели телефона.",

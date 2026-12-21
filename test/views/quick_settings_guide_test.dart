@@ -15,30 +15,30 @@ const _expected = <String, List<String>>{
   'en': [
     'Pull down the shade',
     'Tap the pencil',
-    'Add Portal',
+    'Drag the П tile up',
     'The exact steps vary by phone.',
   ],
   'ru': [
     'Откройте шторку',
     'Нажмите карандаш',
-    'Добавьте Portal',
+    'Перетащите П наверх',
     'Точные шаги зависят от модели телефона.',
   ],
-  'zh_CN': ['下拉通知栏', '点击铅笔', '添加 Portal', '具体步骤因手机而异。'],
+  'zh_CN': ['下拉通知栏', '点击铅笔', '将 П 磁贴拖到上方', '具体步骤因手机而异。'],
   'es': [
     'Baja la cortina',
     'Toca el lápiz',
-    'Añade Portal',
+    'Arrastra la ficha П arriba',
     'Los pasos varían según el teléfono.',
   ],
   'fr': [
     'Ouvrez le volet',
     'Touchez le crayon',
-    'Ajoutez Portal',
+    'Glissez la tuile П vers le haut',
     'Les étapes varient selon le téléphone.',
   ],
-  'ja': ['シェードを開く', '鉛筆をタップ', 'Portal を追加', '手順は機種によって異なります。'],
-  'ko': ['알림창 내리기', '연필 누르기', 'Portal 추가', '정확한 단계는 휴대폰마다 다릅니다.'],
+  'ja': ['シェードを開く', '鉛筆をタップ', 'П タイルを上へドラッグ', '手順は機種によって異なります。'],
+  'ko': ['알림창 내리기', '연필 누르기', 'П 타일을 위로 드래그', '정확한 단계는 휴대폰마다 다릅니다.'],
 };
 
 Locale _localeOf(String tag) =>
