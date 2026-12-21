@@ -1,0 +1,88 @@
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/NativeNotificationFreshness.kt b/android/app/src/main/kotlin/com/follow/clashx/NativeNotificationFreshness.kt
+index bb3e67d67b792a5462482319dfdaec8463baa0d4..1d134d7278bdfcef86e84a2ffde5064cfe48eade 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/NativeNotificationFreshness.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/NativeNotificationFreshness.kt
+@@ -453,30 +453,34 @@ internal object NativeNotificationBridge {
+     val isInstalled: Boolean
+         get() = installed
+ 
+-    @Synchronized
+     fun installForMihomo(reason: String = "", onReset: () -> Unit = {}) {
+-        if (installed) return
+-        val token = runToken + 1
+-        runToken = token
+-        val bound = runCatching {
+-            core.bind { payload -> onPayloadForRun(payload, token) }
+-        }.isSuccess
+-        if (!bound) {
+-            runToken++
+-            return
++        synchronized(this) {
++            if (installed) return
++            val token = runToken + 1
++            runToken = token
++            val bound = runCatching {
++                core.bind { payload -> onPayloadForRun(payload, token) }
++            }.isSuccess
++            if (!bound) {
++                runToken++
++                return
++            }
++            installed = true
++            runCatching { core.subscribe(subscription) }
+         }
+-        installed = true
+-        runCatching { core.subscribe(subscription) }
++        // State publication may re-enter updateSubscription. Never hold this
++        // monitor while acquiring ServiceStateMachine's monitor.
+         onReset()
+     }
+ 
+-    @Synchronized
+     fun stopForMihomo(reason: String = "", onReset: () -> Unit = {}) {
+-        val wasInstalled = installed
+-        runToken++
+-        installed = false
+-        if (wasInstalled) {
+-            runCatching { core.unbind() }
++        synchronized(this) {
++            val wasInstalled = installed
++            runToken++
++            installed = false
++            if (wasInstalled) {
++                runCatching { core.unbind() }
++            }
+         }
+         onReset()
+     }
+diff --git a/android/tests/app/NativeNotificationFreshnessTest.kt b/android/tests/app/NativeNotificationFreshnessTest.kt
+index 65a16a818f3b24edfd9d76fec43200682af8b9e4..06332d0e79b582d381eabae3c66a809408cd6238 100644
+--- a/android/tests/app/NativeNotificationFreshnessTest.kt
++++ b/android/tests/app/NativeNotificationFreshnessTest.kt
+@@ -126,6 +126,26 @@ private class FakeNativeCoreBridge : NativeCoreBridge {
+ }
+ 
+ class NativeNotificationFreshnessTest {
++    @Test
++    fun resetCallbacksDoNotHoldBridgeMonitor() {
++        val oldCore = NativeNotificationBridge.core
++        try {
++            NativeNotificationBridge.stopForMihomo()
++            NativeNotificationBridge.core = FakeNativeCoreBridge()
++            NativeNotificationBridge.installForMihomo {
++                assertFalse("State callbacks must not invert the state-to-bridge lock order",
++                    Thread.holdsLock(NativeNotificationBridge))
++            }
++            NativeNotificationBridge.stopForMihomo {
++                assertFalse("Stop callbacks must not hold the bridge lock",
++                    Thread.holdsLock(NativeNotificationBridge))
++            }
++        } finally {
++            NativeNotificationBridge.stopForMihomo()
++            NativeNotificationBridge.core = oldCore
++        }
++    }
++
+     @Test
+     fun queuedEventIsRejectedAfterListenerRestart() {
+         val oldCore = NativeNotificationBridge.core
