@@ -1,0 +1,28 @@
+{
+  "source_head": "3a9866bd",
+  "product_tree": "4bac57bc75836d234088db7efe7bb0f2782b6da0",
+  "pipeline": {"patches": 38, "replay_and_reverse": "PASS"},
+  "parent_targeted_tests_passed": 42,
+  "apk": {"version_name": "0.7.86_297a-portal-duo", "version_code": 2026127297, "sha256": "fc0a4fd872c263261f4f34dde0f96b17f6f49941ce87df87cdc547ea9bad8abc", "certificate_sha256": "1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb"},
+  "motorola": {
+    "serial": "ZY22BFXN4N",
+    "installed_version_name": "0.7.86_297a-portal-duo",
+    "installed_version_code": 2026127297,
+    "stage4": {
+      "first_real_switch_tap": "Mask/arrow removed; second tap restored visibility; scrolling did not restore mask.",
+      "arrow_color_pixels_in_original_arrow_region": {"before": 3610, "after_tap": 0, "after_scroll": 0},
+      "background_rgb_at_420_500": {"before": [5,6,6], "after_tap": [17,20,20], "after_scroll": [17,20,20]}
+    },
+    "stage5": {
+      "first_real_power_tap": "Mask/arrow removed; controls continued responding; scrolling did not restore mask.",
+      "arrow_color_pixels_in_original_arrow_region": {"before": 3606, "after_tap": 0, "after_scroll": 0},
+      "background_rgb_at_420_500": {"before": [10,11,11], "after_tap": [36,38,39], "after_scroll": [36,38,39]}
+    },
+    "access_reveal": "After stage7 ping-list scroll, the introduction returned the Access shortcut onscreen; highlight bounds [109,134,226,251], arrow visible. Tapping its real centre opened the non-dimming Access lesson.",
+    "access_lesson": "Real apps list and localized Deny/Allow guidance displayed. Returning advanced to final tile step. The attempted save-cancel device scenario did not produce a save prompt and is NOT accepted as verified; its contract remains unit-tested only.",
+    "final_guide": {"page": "9 of 9 / Tile in the shade", "labels": ["Pull down the shade", "Tap the pencil", "Add Portal"], "changed_pixels_over_10_between_frames": 10091, "immediate_OK": "Completed without adding a system tile", "preview": "/Users/saved/.hermes/cache/scratch/portal-guide-297-preview.mp4", "preview_dimensions": [768,610], "preview_duration_seconds": 8.048618},
+    "final_state": "MAIN restored to Auto; Everything else and VK/Yandex/Sber confirmed DIRECT; VPN service absent and app backgrounded."
+  },
+  "vivo": "Not touched during this verification; last confirmed install remains build295.",
+  "limitations": ["Not a full release sign-off; full-suite failures reported by a child require separate triage.", "No thermal/battery recovery claim or country-routing implementation.", "No GitHub publication."]
+}
