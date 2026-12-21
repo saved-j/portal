@@ -194,12 +194,6 @@ class TestSetupAction extends SetupAction {
   }
 }
 
-class _AndroidNotificationSetupAction extends TestSetupAction {
-  // This policy is true on a device but false on the macOS test host.
-  @override
-  bool get keepNotificationTimerWhileHidden => true;
-}
-
 /// TUN is on by default, and authorizing it has no place in a test.
 // TUN is on by default, and authorizing it has no place in a test. The fresh
 // install defaults to the Simple portal (global), which skips the Core; these
@@ -546,15 +540,11 @@ void main() {
 
     // Built inside each test, on its fake clock: futures made there never
     // settle in the shared tearDown.
-    SetupAction buildScoped({bool androidNotification = false}) {
+    SetupAction buildScoped() {
       scoped = ProviderContainer(
         overrides: [
           profilesProvider.overrideWith(TestProfiles.new),
-          setupActionProvider.overrideWith(
-            androidNotification
-                ? _AndroidNotificationSetupAction.new
-                : TestSetupAction.new,
-          ),
+          setupActionProvider.overrideWith(TestSetupAction.new),
           // The ticker tests need a running core, not a subscription document.
           patchClashConfigProvider.overrideWithBuild(
             (_, _) => _tunOff.copyWith(mode: Mode.rule),
@@ -626,23 +616,40 @@ void main() {
     });
 
     testWidgets(
-      'Android notification uptime advances while hidden without polling traffic',
+      'Android hidden run leaves uptime to the native notification without '
+      'ticking shared state or polling traffic',
       (tester) async {
-        final setup = buildScoped(androidNotification: true);
+        system.setAndroidForTesting(true);
+        addTearDown(() => system.setAndroidForTesting(null));
+        final setup = buildScoped();
         setVisible(false);
-        final subscription = scoped.listen(sharedStateProvider, (_, _) {});
+        var sharedStateUpdates = 0;
+        final subscription = scoped.listen(sharedStateProvider, (_, _) {
+          sharedStateUpdates++;
+        });
         await setup.setRunning(true);
         final before = scoped.read(sharedStateProvider);
+        final beforeRunTime = scoped.read(runTimeProvider);
+        final updatesAfterStart = sharedStateUpdates;
+        expect(before.stats, contains('↓'));
+        expect(before.stats, contains('↑'));
+        expect(before.stats, isNot(contains('⏱')));
         expect(before.latency, isEmpty);
-        expect(before.stats, contains('⏱'));
         // The widget tester advances timers, not DateTime.now's wall clock.
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 1200)),
         );
         await tester.pump(const Duration(seconds: 2));
-        final after = scoped.read(sharedStateProvider);
-        expect(after.stats, isNot(before.stats));
+        expect(scoped.read(sharedStateProvider), before);
+        expect(sharedStateUpdates, updatesAfterStart);
+        expect(scoped.read(runTimeProvider), beforeRunTime);
         expect(trafficUpdates(), 0);
+
+        // Coming back to the UI resumes both the clock and traffic collection.
+        setVisible(true);
+        await tester.pump();
+        expect(trafficUpdates(), 1);
+        expect(scoped.read(runTimeProvider), greaterThan(beforeRunTime!));
         await setup.setRunning(false);
         subscription.close();
         scoped.dispose();

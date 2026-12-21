@@ -211,9 +211,6 @@ class SetupAction extends _$SetupAction {
           !ref.read(safeModeProvider) &&
           ref.read(appSettingProvider).showTrayTitle);
 
-  @protected
-  bool get keepNotificationTimerWhileHidden => system.isAndroid;
-
   SetupParams get _setupParams {
     final selectedMap = ref.read(selectedMapProvider);
     final appSetting = ref.read(appSettingProvider);
@@ -315,8 +312,7 @@ class SetupAction extends _$SetupAction {
   }
 
   void _syncRuntimeTicker() {
-    if (_startTime == null ||
-        (!_isTrafficShown && !keepNotificationTimerWhileHidden)) {
+    if (_startTime == null || !_isTrafficShown) {
       _stopRuntimeTicker();
       return;
     }

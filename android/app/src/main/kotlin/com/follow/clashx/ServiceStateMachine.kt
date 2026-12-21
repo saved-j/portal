@@ -318,7 +318,15 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     }
 
     private fun applySharedState() {
-        host.updateNotificationParams(notificationParams(sharedState, pingError, pingInFlight.get()))
+        host.updateNotificationParams(
+            notificationParams(
+                sharedState,
+                pingError,
+                pingInFlight.get(),
+                startedAtMillis = host.runtime?.startedAtMillis
+                    ?.takeIf { isRunRequested } ?: 0L,
+            ),
+        )
     }
 
     /// Whether this machine already holds options, from the app's own push or an earlier load.
@@ -514,6 +522,9 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             isRunRequested -> RunState.STARTED
             else -> RunState.STOPPING
         }
+        // The runtime is created and dropped around the service call, so the notification's
+        // native uptime start follows the same transitions as the run state.
+        applySharedState()
     }
 
     private suspend fun prepareVpn(request: RunRequest, options: VpnOptions): Boolean {
@@ -578,6 +589,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             state: SharedState,
             pingError: String = "",
             pingInFlight: Boolean = false,
+            startedAtMillis: Long = 0L,
         ): NotificationParams {
             // The producer still posts one "filter · route" line; the shade draws it as two, so a
             // large system font cannot push the route out of a single row. The profile name is not
@@ -605,6 +617,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
                 latency = state.latency,
                 detail = state.detail,
                 stats = state.stats,
+                startedAtMillis = startedAtMillis,
             )
         }
     }

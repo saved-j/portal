@@ -297,14 +297,13 @@ SharedState sharedState(Ref ref) {
     trafficText,
     expiryText,
   ].where((part) => part.isNotEmpty).join(' · ');
-  // The stats row: data actually transferred through the tunnel, and how long it has been up.
+  // The stats row: data actually transferred through the tunnel. The elapsed
+  // time is drawn by the native Android notification's own Chronometer so the
+  // Dart side does not need a background one-second tick to keep it fresh.
   final sessionTraffic = ref.watch(totalTrafficProvider);
-  final runTime = ref.watch(runTimeProvider);
   final downText = sessionTraffic.down.traffic.show;
   final upText = sessionTraffic.up.traffic.show;
-  final stats = runTime == null
-      ? '↓ $downText · ↑ $upText'
-      : '↓ $downText · ↑ $upText · ⏱ ${_uptime(runTime)}';
+  final stats = '↓ $downText · ↑ $upText';
   // The notification tests the selected filter's route. When that route is a
   // URLTest group (pinned or not), the Test re-measures its members natively,
   // re-picking the fastest member unless the owner pinned it; otherwise it
@@ -414,17 +413,6 @@ String shadeServerLine({
   if (mode == Mode.global) return serverLine;
   final filter = [mark, filterName].where((part) => part.isNotEmpty).join(' ');
   return [filter, serverLine].where((part) => part.isNotEmpty).join(' · ');
-}
-
-/// The tunnel's uptime as the owner reads it — "3ч 24м", "12м 5с", "40с".
-String _uptime(int milliseconds) {
-  final total = Duration(milliseconds: milliseconds);
-  final hours = total.inHours;
-  final minutes = total.inMinutes % 60;
-  final seconds = total.inSeconds % 60;
-  if (hours > 0) return '${hours}ч ${minutes}м';
-  if (minutes > 0) return '${minutes}м ${seconds}с';
-  return '${seconds}с';
 }
 
 @Riverpod(keepAlive: true)
