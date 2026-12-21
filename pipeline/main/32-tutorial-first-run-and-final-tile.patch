@@ -1,0 +1,995 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 04b25d6a822a3dff3a028b6b3b1f4269a39c45e8..562304fcf07f00f5460758e63d844c391314a57f 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -73,34 +73,31 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+     });
+   }
+ 
+-  /// Shows the tour once a profile exists to point at and it has not been seen. Called on the
+-  /// first frame and whenever the profile list changes — a subscription imported after launch
+-  /// (the normal first run: install, then import) still starts the tour instead of being
+-  /// missed by a one-shot check that ran before the list was populated.
++  /// Shows the tour once a profile exists to point at, but only on the first
++  /// launch before the owner has completed it. Called on the first frame and
++  /// whenever the profile list changes — a subscription imported after launch
++  /// (the normal first run: install, then import) still starts the tour instead
++  /// of being missed by a one-shot check that ran before the list was populated.
++  ///
++  /// A completed tour is never auto-started again, neither on later startups
++  /// nor after an upgrade; the Settings item remains the manual replay entry.
+   void _maybeShowTutorial() {
+     if (!mounted || _tourRequested) return;
+     final setting = ref.read(appSettingProvider);
+-    if (setting.tutorialSeen && setting.tutorialVersion >= tutorialVersion) {
+-      return;
+-    }
+-    // A completed older tour is not replayed: the owner starts on the one page
+-    // added since (the last one), so only it is shown before the version is stamped.
+-    final upgradeOnly = setting.tutorialSeen;
+-    // A desktop never opens the first-run tour on its own; a returning desktop
+-    // owner still gets the one new page, the same as on a phone.
+-    if (!system.isMobile && !upgradeOnly) return;
++    if (setting.tutorialSeen) return;
++    // A desktop never opens the first-run tour on its own; it stays manual in Settings.
++    if (!system.isMobile) return;
+     if (ref.read(profilesProvider).isEmpty) return;
+     // There is nothing to teach without a network subscription: the tour is about the mode
+     // switch, the filter strip and the tile layout, and those are the engine's. A user who only
+     // has an xray subscription keeps `tutorialSeen` false, so if a network subscription arrives
+-    // later the tour starts then — exactly when the mode becomes teachable. The upgrade page
+-    // needs no engine, so a returning owner sees it anyway.
++    // later the tour starts then — exactly when the mode becomes teachable.
+     final engineReady = ref.watch(
+       portalAvailabilityProvider.select((state) => state.engine.available),
+     );
+-    if (!engineReady && !upgradeOnly) return;
+-    // A fresh tour starts from the beginning; a completed older tour starts on the last page;
+-    // an interrupted tour of the current version resumes where it stopped.
++    if (!engineReady) return;
++    // A fresh tour starts from the beginning; an interrupted first-run tour of
++    // the current version resumes where it stopped.
+     final visibleSteps = tutorialStepsFor(
+       isAndroid: system.isAndroid,
+       engineAvailable: engineReady,
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index f12347f1a3cd54ed32811116de97ac4fd1cca7b8..d2802cd55f7f749e32cee61709c7701e31e147d7 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -130,9 +130,9 @@ class TutorialStep {
+ /// is compared against it when the app starts.
+ const tutorialVersion = 63;
+ 
+-/// The page that offers the Russian-services exceptions preset. It is last on
+-/// purpose: an owner who already walked an older tour is started on the last
+-/// page, so the one page added since plays alone and then stamps the version.
++/// The page that offers the Russian-services exceptions preset. It sits just
++/// before the Android-only Quick Settings page, so a desktop walks it last and
++/// an Android owner can still finish on the final tile page without adding it.
+ const tutorialExceptionsStep = 10;
+ 
+ /// Which stage-6 body a platform reads. Stage 6 is the only step whose words differ
+@@ -193,13 +193,6 @@ const tutorialSteps = <TutorialStep>[
+     target: TutorialTarget.autoPing,
+     number: 7,
+   ),
+-  // Adding the portal tile to the quick settings through the pencil on Android.
+-  TutorialStep(
+-    target: null,
+-    number: 8,
+-    androidOnly: true,
+-    needsMode: false,
+-  ),
+   // Some apps refuse to work through a tunnel. The arrow points at the Access
+   // control button: the card explains Deny and Allow and offers the Russian
+   // and Chinese smart-selection regions.
+@@ -208,6 +201,15 @@ const tutorialSteps = <TutorialStep>[
+     number: tutorialExceptionsStep,
+     needsMode: false,
+   ),
++  // Adding the portal tile to the quick settings through the pencil on Android.
++  // Always last so the walk ends on a finishable page even when the owner does
++  // not add the tile.
++  TutorialStep(
++    target: null,
++    number: 8,
++    androidOnly: true,
++    needsMode: false,
++  ),
+ ];
+ 
+ /// The tour pages a platform/subscription can actually teach, in walk order.
+@@ -222,9 +224,9 @@ List<TutorialStep> tutorialStepsFor({
+ 
+ /// The index the tour opens on for a stored tutorial state.
+ ///
+-/// A first run starts at the beginning; an owner who already finished an older
+-/// tour gets only the last page — the one added since — instead of replaying
+-/// the whole tour. A stored checkpoint is honoured for the current version.
++/// A first run starts at the beginning; an unfinished current-version first
++/// run resumes where it stopped. A completed tour has no automatic upgrade
++/// page and starts from page one when opened manually.
+ int tutorialStartStep({
+   required bool seen,
+   required int version,
+@@ -233,9 +235,8 @@ int tutorialStartStep({
+ }) {
+   if (visibleSteps <= 0) return 0;
+   final clamped = step.clamp(0, visibleSteps - 1);
+-  if (!seen) return version >= tutorialVersion ? clamped : 0;
+-  if (version < tutorialVersion) return visibleSteps - 1;
+-  return clamped;
++  if (seen) return 0;
++  return version >= tutorialVersion ? clamped : 0;
+ }
+ 
+ /// Counts the actions that unlock the two practice pages.
+@@ -270,17 +271,11 @@ class PortalTutorial extends ConsumerStatefulWidget {
+     super.key,
+     required this.onDone,
+     this.fromStep = 0,
+-    this.upgradeOnly = false,
+   });
+ 
+   final VoidCallback onDone;
+   final int fromStep;
+ 
+-  /// The owner already completed an older tour: only the last page (the one
+-  /// added since) is shown, and it stays the last page even when the engine
+-  /// availability settles after the overlay opened.
+-  final bool upgradeOnly;
+-
+   @override
+   ConsumerState<PortalTutorial> createState() => _PortalTutorialState();
+ }
+@@ -398,8 +393,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     // indexes past the end of the pages that exist.
+     _index = _steps.isEmpty
+         ? 0
+-        : widget.upgradeOnly
+-        ? _steps.length - 1
+         : widget.fromStep.clamp(0, _steps.length - 1);
+     // A screen left open by a previous run must not count against this one: start from the
+     // current balance, not from zero, so a stale counter cannot fast-forward an opensScreen page.
+@@ -414,13 +407,15 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+         _exceptionRegions.add(region);
+       }
+     }
+-    // The arrow on the last page points at the Access control button: once the
+-    // owner opens that page the lesson is over and the tour must get out of the way.
++    // The arrow on the exceptions page points at the Access control button: once
++    // the owner opens that page the exceptions lesson is over. Advance through
++    // the normal path so Android still reaches its final tile page, while a
++    // desktop finishes because exceptions is its last page.
+     _pageSub = ref.listenManual(currentPageLabelProvider, (previous, next) {
+       if (next == PageLabel.access &&
+           _steps.isNotEmpty &&
+           _steps[_index].number == tutorialExceptionsStep) {
+-        _finish();
++        _next();
+       }
+     });
+     TutorialBus.last.addListener(_onAction);
+@@ -960,11 +955,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     if (_screens > 0) return const SizedBox.shrink();
+     // No runnable engine means no page to teach; render nothing rather than index past the list.
+     if (_steps.isEmpty) return const SizedBox.shrink();
+-    // The list can settle a frame after the overlay opened (engine availability
+-    // arrives late): an upgraded owner stays on the last page, the one added since.
+-    if (widget.upgradeOnly) {
+-      _index = _steps.length - 1;
+-    }
+     if (_served && _steps[_index].opensScreen) return const SizedBox.shrink();
+     final step = _steps[_index];
+     // PortalModeSwitch hides the bolt along with the mode switch when there is
+@@ -1556,13 +1546,6 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async
+   if (system.isTV) return;
+   tourIsShowing = true;
+   tourSimulatesSimple.value = true;
+-  // An owner who already finished an older tour gets only the last page (the
+-  // one added since); the list can still be short until engine availability
+-  // settles, so the overlay keeps them on that page itself.
+-  final settings = ProviderScope.containerOf(context, listen: false)
+-      .read(appSettingProvider);
+-  final upgradeOnly =
+-      settings.tutorialSeen && settings.tutorialVersion < tutorialVersion;
+   // A press made before the tour opened (the owner switched to the simple portal, or any
+   // control fired an event) left `last` holding it. `ValueNotifier` only notifies on change,
+   // so the tour's own switch press would then be a silent no-op. Forget it so that press is heard.
+@@ -1571,7 +1554,7 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async
+   // simple mode before the tour opens — whatever launched the tour (the first run or the
+   // settings item). Forced here, in the one shared entry point, and the `tourSimulatesSimple`
+   // flag keeps a `noglobal` panel from pushing the rule mode back over it mid-tour.
+-  if (fromStep == 0 && !upgradeOnly) {
++  if (fromStep == 0) {
+     final container = ProviderScope.containerOf(context, listen: false);
+     container
+         .read(patchClashConfigProvider.notifier)
+@@ -1588,7 +1571,6 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async
+     maintainState: true,
+     builder: (_) => PortalTutorial(
+       fromStep: fromStep,
+-      upgradeOnly: upgradeOnly,
+       onDone: () {
+         if (_tourEntry != null && _tourEntry!.mounted) _tourEntry!.remove();
+         if (identical(_tourEntry, entry)) _tourEntry = null;
+diff --git a/test/views/desktop_tutorial_entry_test.dart b/test/views/desktop_tutorial_entry_test.dart
+index 70bddfa9b5b6338a8a42e6e536189f2ddfe5bd2a..220beb294b8efd91ea4b87fa463816d49cc02d32 100644
+--- a/test/views/desktop_tutorial_entry_test.dart
++++ b/test/views/desktop_tutorial_entry_test.dart
+@@ -7,6 +7,7 @@ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+     show portalAvailabilityProvider;
+ import 'package:fl_clash/views/tools.dart';
+ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
++import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
+@@ -81,6 +82,89 @@ void main() {
+     expect(tourIsShowing, isFalse);
+   });
+ 
++  testWidgets('desktop manual replay of a completed old tour starts on page one', (
++    tester,
++  ) async {
++    tester.view.physicalSize = const Size(1400, 900);
++    tester.view.devicePixelRatio = 1;
++    addTearDown(tester.view.reset);
++    tourIsShowing = false;
++    tourSimulatesSimple.value = false;
++    TutorialBus.last.value = null;
++
++    final profile = Profile.normal(url: 'https://example.invalid/desktop-replay');
++    final container = ProviderContainer(
++      overrides: [
++        profilesProvider.overrideWith(() => TestProfiles([profile])),
++        currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++        portalAvailabilityProvider.overrideWith(
++          (ref) => (
++            engine: (available: true, strikes: const FeedStrikes(), reason: ''),
++            xray: (available: true, strikes: const FeedStrikes(), reason: ''),
++          ),
++        ),
++      ],
++    );
++    addTearDown(container.dispose);
++    final settingsSub = container.listen(appSettingProvider, (_, _) {});
++    addTearDown(settingsSub.close);
++    container.read(appSettingProvider.notifier).update(
++      (state) => state.copyWith(
++        tutorialSeen: true,
++        tutorialVersion: tutorialVersion - 1,
++        tutorialStep: 3,
++      ),
++    );
++    globalState.container = container;
++    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.tools);
++
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(
++          includeNavigatorKey: false,
++          locale: Locale('en'),
++          child: Scaffold(
++            body: Row(
++              children: [
++                Expanded(
++                  child: SizedBox(
++                    key: GlobalObjectKey(PageLabel.dashboard),
++                    child: Text('Dashboard tour target'),
++                  ),
++                ),
++                Expanded(child: ToolsView()),
++              ],
++            ),
++          ),
++        ),
++      ),
++    );
++    await tester.pumpAndSettle();
++
++    expect(tourIsShowing, isFalse, reason: 'desktop must not auto-launch');
++    final entry = find.text('Tutorial');
++    expect(entry, findsOneWidget);
++    await tester.ensureVisible(entry);
++    await tester.tap(entry);
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 100));
++
++    expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++    expect(tourIsShowing, isTrue);
++    expect(find.byType(PortalTutorial), findsOneWidget);
++    expect(find.text('Portal network'), findsOneWidget);
++    expect(find.text('1 of 8'), findsOneWidget);
++    expect(find.text('Adding exceptions'), findsNothing);
++
++    await tester.tap(find.byIcon(Icons.close).last);
++    await tester.pumpAndSettle();
++    expect(tourIsShowing, isFalse);
++    tourSimulatesSimple.value = false;
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
+   testWidgets('a tour with no runnable engine renders nothing instead of crashing', (
+     tester,
+   ) async {
+diff --git a/test/views/tutorial_exceptions_test.dart b/test/views/tutorial_exceptions_test.dart
+index 19a090dca28c8d845512dc8adb34c850e79be1ec..4cad6e0d92b6db3f276a00dcd59504b0b08d57c4 100644
+--- a/test/views/tutorial_exceptions_test.dart
++++ b/test/views/tutorial_exceptions_test.dart
+@@ -33,7 +33,6 @@ Future<void> _pumpTour(
+   ProviderContainer container, {
+   required int fromStep,
+   required VoidCallback onDone,
+-  bool upgradeOnly = false,
+ }) async {
+   globalState.container = container;
+   await tester.pumpWidget(
+@@ -46,7 +45,6 @@ Future<void> _pumpTour(
+             const Scaffold(body: SizedBox.expand()),
+             PortalTutorial(
+               fromStep: fromStep,
+-              upgradeOnly: upgradeOnly,
+               onDone: onDone,
+             ),
+           ],
+@@ -66,6 +64,11 @@ Future<void> _teardownTour(
+   await tester.pump(const Duration(milliseconds: 1));
+ }
+ 
++Finder get _ok => find.widgetWithText(FilledButton, 'OK');
++
++int _indexOf(List<TutorialStep> steps, int number) =>
++    steps.indexWhere((step) => step.number == number);
++
+ void main() {
+   setUp(() {
+     tutorialScreenOpened.value = 0;
+@@ -87,144 +90,176 @@ void main() {
+     TutorialBus.last.value = null;
+   });
+ 
+-  test('upgraded owner starts only on the exceptions page; new owner starts at page one', () {
++  test('Android ends on the tile page; desktop ends on exceptions; first run starts fresh and resumes', () {
++    const desktopNumbers = [1, 3, 4, 2, 5, 6, 7, 10];
++    const androidNumbers = [1, 3, 4, 2, 5, 6, 7, 10, 8];
++    expect(
++      tutorialStepsFor(isAndroid: false, engineAvailable: true)
++          .map((s) => s.number)
++          .toList(),
++      desktopNumbers,
++    );
++    expect(
++      tutorialStepsFor(isAndroid: true, engineAvailable: true)
++          .map((s) => s.number)
++          .toList(),
++      androidNumbers,
++    );
+     for (final isAndroid in [false, true]) {
+       final visible = tutorialStepsFor(
+         isAndroid: isAndroid,
+         engineAvailable: true,
+       );
+-      // The exceptions page is last, so starting on the last index plays it alone.
+-      expect(visible.last.number, tutorialExceptionsStep);
+-      expect(visible.where((s) => s.number == tutorialExceptionsStep), hasLength(1));
+-
++      expect(visible.last.number, isAndroid ? 8 : tutorialExceptionsStep);
++      expect(
++        visible.where((s) => s.number == tutorialExceptionsStep),
++        hasLength(1),
++      );
++      expect(
++        visible.where((s) => s.number == 8).length,
++        isAndroid ? 1 : 0,
++      );
+       expect(
+         tutorialStartStep(
+-          seen: true,
+-          version: tutorialVersion - 1,
+-          step: 3,
++          seen: false,
++          version: 1,
++          step: 0,
+           visibleSteps: visible.length,
+         ),
+-        visible.length - 1,
++        0,
+       );
+       expect(
+         tutorialStartStep(
+           seen: false,
+-          version: 1,
+-          step: 0,
++          version: tutorialVersion,
++          step: 3,
++          visibleSteps: visible.length,
++        ),
++        3,
++        reason: 'an unfinished first-run tour resumes at its stored step',
++      );
++      expect(
++        tutorialStartStep(
++          seen: true,
++          version: tutorialVersion - 1,
++          step: 3,
+           visibleSteps: visible.length,
+         ),
+         0,
++        reason: 'a completed tour has no automatic upgrade-only page',
+       );
+     }
++    // Even without a runnable engine, the Android tile page remains last.
+     expect(
+-      tutorialStepsFor(isAndroid: false, engineAvailable: true)
++      tutorialStepsFor(isAndroid: true, engineAvailable: false)
+           .map((s) => s.number)
+           .toList(),
+-      [1, 3, 4, 2, 5, 6, 7, 10],
++      [tutorialExceptionsStep, 8],
+     );
+     expect(
+-      tutorialStepsFor(isAndroid: true, engineAvailable: true)
++      tutorialStepsFor(isAndroid: false, engineAvailable: false)
+           .map((s) => s.number)
+           .toList(),
+-      [1, 3, 4, 2, 5, 6, 7, 8, 10],
++      [tutorialExceptionsStep],
+     );
+   });
+ 
+-  testWidgets('an old-version owner sees only the new exceptions page', (
++  testWidgets('Android final tile page finishes with OK without adding the tile', (
+     tester,
+   ) async {
+     system.setAndroidForTesting(true);
+     final container = _container();
+     addTearDown(container.dispose);
+-    container.read(appSettingProvider.notifier).update(
+-      (state) => state.copyWith(
+-        tutorialSeen: true,
+-        tutorialVersion: tutorialVersion - 1,
+-        tutorialStep: 3,
+-      ),
+-    );
++    final settingsSub = container.listen(appSettingProvider, (_, _) {});
++    addTearDown(settingsSub.close);
+     final visible = tutorialStepsFor(
+       isAndroid: true,
+       engineAvailable: true,
+     );
+-    final start = tutorialStartStep(
+-      seen: true,
+-      version: tutorialVersion - 1,
+-      step: 3,
+-      visibleSteps: visible.length,
+-    );
++    expect(visible.last.number, 8);
+     var done = 0;
+     await _pumpTour(
+       tester,
+       container,
+-      fromStep: start,
++      fromStep: visible.length - 1,
+       onDone: () => done++,
+     );
+ 
+-    expect(find.text('Adding exceptions'), findsOneWidget);
+-    expect(find.text('Portal network'), findsNothing);
+-    expect(
+-      find.text('${start + 1} of ${visible.length}'),
+-      findsOneWidget,
+-    );
+-    expect(find.widgetWithText(TextButton, 'Later'), findsOneWidget);
+-
+-    await _teardownTour(tester, container);
++    expect(find.text('Tile in the shade'), findsOneWidget);
++    expect(find.text('9 of 9'), findsOneWidget);
++    expect(_ok, findsOneWidget);
+     expect(done, 0);
+-  });
+ 
+-  testWidgets(
+-    'an upgraded owner stays on the exceptions page whatever index the caller passed',
+-    (tester) async {
+-      system.setAndroidForTesting(true);
+-      final container = _container();
+-      addTearDown(container.dispose);
+-      // The hero can compute its index while the engine list is still short (1);
+-      // the overlay must resolve the upgraded owner onto the last page itself.
+-      await _pumpTour(
+-        tester,
+-        container,
+-        fromStep: 1,
+-        upgradeOnly: true,
+-        onDone: () {},
+-      );
++    await tester.tap(_ok);
++    await tester.pump();
+ 
+-      expect(find.text('Adding exceptions'), findsOneWidget);
+-      expect(find.text('Portal network'), findsNothing);
+-      expect(find.text('9 of 9'), findsOneWidget);
++    final settings = container.read(appSettingProvider);
++    expect(settings.tutorialSeen, isTrue);
++    expect(settings.tutorialVersion, tutorialVersion);
++    expect(settings.tutorialStep, 0);
++    expect(done, 1);
+ 
+-      await _teardownTour(tester, container);
+-    },
+-  );
++    await _teardownTour(tester, container);
++  });
+ 
+-  testWidgets('a new owner walks the full tour that includes the exceptions page', (
++  testWidgets('Android Later on exceptions advances to the final tile page, then OK finishes', (
+     tester,
+   ) async {
+     system.setAndroidForTesting(true);
+     final container = _container();
+     addTearDown(container.dispose);
++    final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
++    addTearDown(vpnSub.close);
++    final settingsSub = container.listen(appSettingProvider, (_, _) {});
++    addTearDown(settingsSub.close);
++    const initial = AccessControlProps(
++      enable: false,
++      rejectList: ['Existing'],
++    );
++    container.read(vpnSettingProvider.notifier).update(
++      (state) => state.copyWith(accessControlProps: initial),
++    );
+     final visible = tutorialStepsFor(
+       isAndroid: true,
+       engineAvailable: true,
+     );
+-    expect(visible.last.number, tutorialExceptionsStep);
+-    final start = tutorialStartStep(
+-      seen: false,
+-      version: 1,
+-      step: 0,
+-      visibleSteps: visible.length,
++    final exceptionsIndex = _indexOf(visible, tutorialExceptionsStep);
++    expect(exceptionsIndex, visible.length - 2);
++    var done = 0;
++    await _pumpTour(
++      tester,
++      container,
++      fromStep: exceptionsIndex,
++      onDone: () => done++,
+     );
+-    expect(start, 0);
+-    await _pumpTour(tester, container, fromStep: start, onDone: () {});
+ 
+-    expect(find.text('Portal network'), findsOneWidget);
+-    expect(find.text('1 of ${visible.length}'), findsOneWidget);
+-    expect(find.text('Adding exceptions'), findsNothing);
++    expect(find.text('Adding exceptions'), findsOneWidget);
++    expect(find.text('8 of 9'), findsOneWidget);
++    await tester.tap(find.widgetWithText(TextButton, 'Later'));
++    await tester.pump();
++
++    expect(done, 0, reason: 'Android still has the final tile page ahead');
++    expect(find.text('Tile in the shade'), findsOneWidget);
++    expect(find.text('9 of 9'), findsOneWidget);
++    expect(_ok, findsOneWidget);
++    expect(container.read(vpnSettingProvider).accessControlProps, initial);
++    var settings = container.read(appSettingProvider);
++    expect(settings.tutorialSeen, isFalse);
++    expect(settings.tutorialStep, visible.length - 1);
++
++    await tester.tap(_ok);
++    await tester.pump();
++
++    settings = container.read(appSettingProvider);
++    expect(settings.tutorialSeen, isTrue);
++    expect(settings.tutorialVersion, tutorialVersion);
++    expect(settings.tutorialStep, 0);
++    expect(done, 1);
+ 
+     await _teardownTour(tester, container);
+   });
+ 
+-  testWidgets('accepting merges the Russian preset and enables access control', (
++  testWidgets('Android Add on exceptions merges the preset and advances to the final tile page', (
+     tester,
+   ) async {
+     system.setAndroidForTesting(true);
+@@ -245,11 +280,12 @@ void main() {
+       isAndroid: true,
+       engineAvailable: true,
+     );
++    final exceptionsIndex = _indexOf(visible, tutorialExceptionsStep);
+     var done = 0;
+     await _pumpTour(
+       tester,
+       container,
+-      fromStep: visible.length - 1,
++      fromStep: exceptionsIndex,
+       onDone: () => done++,
+     );
+ 
+@@ -261,6 +297,7 @@ void main() {
+     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+     await tester.pump();
+ 
++    expect(done, 0, reason: 'Android still has the final tile page ahead');
+     final props = container.read(vpnSettingProvider).accessControlProps;
+     expect(props.enable, isTrue);
+     expect(props.mode, AccessControlMode.rejectSelected);
+@@ -270,7 +307,17 @@ void main() {
+       expect(props.rejectList, contains(name));
+     }
+     expect(props.rejectList, [...props.rejectList]..sort());
+-    final settings = container.read(appSettingProvider);
++    expect(find.text('Tile in the shade'), findsOneWidget);
++    expect(find.text('9 of 9'), findsOneWidget);
++    expect(_ok, findsOneWidget);
++    var settings = container.read(appSettingProvider);
++    expect(settings.tutorialSeen, isFalse);
++    expect(settings.tutorialStep, visible.length - 1);
++
++    await tester.tap(_ok);
++    await tester.pump();
++
++    settings = container.read(appSettingProvider);
+     expect(settings.tutorialSeen, isTrue);
+     expect(settings.tutorialVersion, tutorialVersion);
+     expect(settings.tutorialStep, 0);
+@@ -279,37 +326,39 @@ void main() {
+     await _teardownTour(tester, container);
+   });
+ 
+-  testWidgets('declining the exceptions page changes nothing', (tester) async {
++  testWidgets('Android opening Access from exceptions advances to the final tile page, then OK finishes', (
++    tester,
++  ) async {
+     system.setAndroidForTesting(true);
+     final container = _container();
+     addTearDown(container.dispose);
+-    final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
+-    addTearDown(vpnSub.close);
+     final settingsSub = container.listen(appSettingProvider, (_, _) {});
+     addTearDown(settingsSub.close);
+-    const initial = AccessControlProps(
+-      enable: false,
+-      rejectList: ['Existing'],
+-    );
+-    container.read(vpnSettingProvider.notifier).update(
+-      (state) => state.copyWith(accessControlProps: initial),
+-    );
+     final visible = tutorialStepsFor(
+       isAndroid: true,
+       engineAvailable: true,
+     );
++    final exceptionsIndex = _indexOf(visible, tutorialExceptionsStep);
+     var done = 0;
+     await _pumpTour(
+       tester,
+       container,
+-      fromStep: visible.length - 1,
++      fromStep: exceptionsIndex,
+       onDone: () => done++,
+     );
+ 
+-    await tester.tap(find.widgetWithText(TextButton, 'Later'));
++    expect(find.text('Adding exceptions'), findsOneWidget);
++    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.access);
++    await tester.pump();
++
++    expect(done, 0, reason: 'open Access must advance, not finish, on Android');
++    expect(find.text('Tile in the shade'), findsOneWidget);
++    expect(find.text('9 of 9'), findsOneWidget);
++    expect(container.read(appSettingProvider).tutorialSeen, isFalse);
++
++    await tester.tap(_ok);
+     await tester.pump();
+ 
+-    expect(container.read(vpnSettingProvider).accessControlProps, initial);
+     final settings = container.read(appSettingProvider);
+     expect(settings.tutorialSeen, isTrue);
+     expect(settings.tutorialVersion, tutorialVersion);
+@@ -318,4 +367,56 @@ void main() {
+ 
+     await _teardownTour(tester, container);
+   });
++
++  testWidgets('desktop exceptions page finishes the tour on Later and on Add', (
++    tester,
++  ) async {
++    system.setAndroidForTesting(false);
++    for (final accept in [false, true]) {
++      final container = _container();
++      addTearDown(container.dispose);
++      final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
++      addTearDown(vpnSub.close);
++      final settingsSub = container.listen(appSettingProvider, (_, _) {});
++      addTearDown(settingsSub.close);
++      final visible = tutorialStepsFor(
++        isAndroid: false,
++        engineAvailable: true,
++      );
++      expect(visible.last.number, tutorialExceptionsStep);
++      var done = 0;
++      await _pumpTour(
++        tester,
++        container,
++        fromStep: visible.length - 1,
++        onDone: () => done++,
++      );
++      expect(find.text('Adding exceptions'), findsOneWidget);
++      expect(find.text('8 of 8'), findsOneWidget);
++
++      if (accept) {
++        await tester.ensureVisible(find.text('Russia'));
++        await tester.pump();
++        await tester.tap(find.text('Russia'));
++        await tester.pump();
++        await tester.tap(find.widgetWithText(FilledButton, 'Add'));
++      } else {
++        await tester.tap(find.widgetWithText(TextButton, 'Later'));
++      }
++      await tester.pump();
++
++      expect(done, 1);
++      final settings = container.read(appSettingProvider);
++      expect(settings.tutorialSeen, isTrue);
++      expect(settings.tutorialVersion, tutorialVersion);
++      expect(settings.tutorialStep, 0);
++      if (accept) {
++        expect(
++          container.read(vpnSettingProvider).accessControlProps.enable,
++          isTrue,
++        );
++      }
++      await _teardownTour(tester, container);
++    }
++  });
+ }
+diff --git a/test/views/tutorial_first_launch_entry_test.dart b/test/views/tutorial_first_launch_entry_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..dbfa2a1b6bc664187608749eae7d824809eb4856
+--- /dev/null
++++ b/test/views/tutorial_first_launch_entry_test.dart
+@@ -0,0 +1,238 @@
++import '../helpers/scratch_temp.dart';
++
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
++import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/ip_quality.dart';
++import 'package:fl_clash/providers/outbound_ip.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/providers/routed_probe.dart';
++import 'package:fl_clash/state.dart';
++import 'package:fl_clash/views/dashboard/hero.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart'
++    show portalAvailabilityProvider;
++import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
++import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../helpers/app_paths.dart';
++import '../helpers/test_app.dart';
++import '../helpers/test_profiles.dart';
++
++const _ip = '203.0.113.9';
++
++class _RecordingSetupAction extends SetupAction {
++  @override
++  Future<bool> setRunning(bool running, {bool initialize = false}) {
++    ref.read(runTimeProvider.notifier).value = running ? 1 : null;
++    return Future.value(true);
++  }
++}
++
++class _Ips extends OutboundIpProbe {
++  @override
++  void refresh(Iterable<String> targets) {}
++
++  @override
++  RoutedProbeState<String, IpInfo> build() => const RoutedProbeState({
++    routedOutbound: ProbeEntry(
++      phase: ProbePhase.fresh,
++      value: IpInfo(ip: _ip, countryCode: 'GB'),
++    ),
++  });
++}
++
++Profile _profile() => const Profile(
++  id: 1,
++  type: ProfileType.url,
++  url: 'https://sub.example.com/abc',
++  label: 'P1',
++  autoUpdateDuration: Duration.zero,
++);
++
++bool? _tutorialSeen;
++int _tutorialVersion = 1;
++int _tutorialStep = 0;
++
++void main() {
++  late ProviderContainer container;
++
++  setUpAll(() async {
++    final home = scratchTempDir('tutorial-entry');
++    addTearDown(() => trashDir(home));
++    await useAppPaths(home);
++  });
++
++  setUp(() {
++    tourIsShowing = false;
++    tourSimulatesSimple.value = false;
++    tourScrollLocked.value = false;
++    tutorialScreenOpened.value = 0;
++    tutorialScreenClosed.value = 0;
++    tutorialScreenCloser = null;
++    tourResetTiles.value = 0;
++    TutorialBus.last.value = null;
++  });
++
++  tearDown(() {
++    system.setAndroidForTesting(null);
++    tourIsShowing = false;
++    tourSimulatesSimple.value = false;
++    tourScrollLocked.value = false;
++    tutorialScreenOpened.value = 0;
++    tutorialScreenClosed.value = 0;
++    tutorialScreenCloser = null;
++    tourResetTiles.value = 0;
++    TutorialBus.last.value = null;
++  });
++
++  void setUpEnv({
++    required bool tutorialSeen,
++    int? tutorialVersion,
++    int tutorialStep = 0,
++  }) {
++    _tutorialSeen = tutorialSeen;
++    _tutorialVersion = tutorialVersion ?? 1;
++    _tutorialStep = tutorialStep;
++    container = ProviderContainer(
++      overrides: [
++        initProvider.overrideWithBuild((_, _) => true),
++        panelLogoPathProvider.overrideWith((_, _) async => null),
++        profilesProvider.overrideWith(() => TestProfiles([_profile()])),
++        outboundIpProbeProvider.overrideWith(_Ips.new),
++        ipQualityProvider.overrideWith(
++          (_, ip) async => IpQuality(
++            ip: ip,
++            source: IpQualitySource.ipInfo,
++            type: IpType.residential,
++            organization: 'Example',
++            asn: 64500,
++          ),
++        ),
++        setupActionProvider.overrideWith(_RecordingSetupAction.new),
++        suspendProvider.overrideWithValue(false),
++        viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
++        portalAvailabilityProvider.overrideWith(
++          (ref) => (
++            engine: (
++              available: true,
++              strikes: const FeedStrikes(),
++              reason: '',
++            ),
++            xray: (
++              available: true,
++              strikes: const FeedStrikes(),
++              reason: '',
++            ),
++          ),
++        ),
++      ],
++    );
++    globalState.container = container;
++    addTearDown(container.dispose);
++    container.listen(currentProfileIdProvider, (_, _) {});
++    container.read(currentProfileIdProvider.notifier).value = 1;
++    container.listen(groupsProvider, (_, _) {});
++    container.read(groupsProvider.notifier).value = indexGroupMembers([]);
++    container.read(appSettingProvider.notifier).update(
++      (s) => s.copyWith(
++        portalPingRulesEnabled: false,
++        portalPingXrayEnabled: false,
++        tutorialSeen: _tutorialSeen!,
++        tutorialVersion: _tutorialVersion,
++        tutorialStep: _tutorialStep,
++      ),
++    );
++  }
++
++  Future<void> pumpHero(WidgetTester tester) async {
++    tester.view.physicalSize = const Size(450, 900);
++    tester.view.devicePixelRatio = 1;
++    addTearDown(tester.view.resetPhysicalSize);
++    addTearDown(tester.view.resetDevicePixelRatio);
++    // The tour locks scrolling in initState; starting locked avoids a debug-only
++    // setState-during-build assertion on the dashboard's lock listener.
++    tourScrollLocked.value = true;
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(
++          locale: Locale('en'),
++          child: Scaffold(body: HeroDashboard()),
++        ),
++      ),
++    );
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 300));
++  }
++
++  Future<void> unmount(WidgetTester tester) async {
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 1));
++    container.dispose();
++    tourIsShowing = false;
++    tourSimulatesSimple.value = false;
++    tourScrollLocked.value = false;
++    tutorialScreenOpened.value = 0;
++    tutorialScreenClosed.value = 0;
++    tutorialScreenCloser = null;
++    TutorialBus.last.value = null;
++  }
++
++  testWidgets('completed tutorial is never auto-started on startup or after an upgrade', (
++    tester,
++  ) async {
++    system.setAndroidForTesting(true);
++    for (final version in [tutorialVersion, tutorialVersion - 1]) {
++      setUpEnv(
++        tutorialSeen: true,
++        tutorialVersion: version,
++        tutorialStep: 3,
++      );
++      await pumpHero(tester);
++
++      expect(tourIsShowing, isFalse);
++      expect(find.byType(PortalTutorial), findsNothing);
++
++      await unmount(tester);
++    }
++  });
++
++  testWidgets('first launch auto-starts the first-launch tutorial on page one', (
++    tester,
++  ) async {
++    system.setAndroidForTesting(true);
++    setUpEnv(tutorialSeen: false, tutorialVersion: 1, tutorialStep: 0);
++    await pumpHero(tester);
++
++    expect(tourIsShowing, isTrue);
++    expect(find.byType(PortalTutorial), findsOneWidget);
++    expect(find.text('Portal network'), findsOneWidget);
++    expect(find.text('1 of 9'), findsOneWidget);
++
++    await unmount(tester);
++  });
++
++  testWidgets('unfinished first-run tutorial resumes at its saved step', (
++    tester,
++  ) async {
++    system.setAndroidForTesting(true);
++    setUpEnv(
++      tutorialSeen: false,
++      tutorialVersion: tutorialVersion,
++      tutorialStep: 2,
++    );
++    await pumpHero(tester);
++
++    expect(tourIsShowing, isTrue);
++    expect(find.byType(PortalTutorial), findsOneWidget);
++    expect(find.text('Tile view'), findsOneWidget);
++    expect(find.text('3 of 9'), findsOneWidget);
++
++    await unmount(tester);
++  });
++}

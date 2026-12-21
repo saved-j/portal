@@ -1,0 +1,931 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index d12985d59df52afeaa3dc766295361f86a473bff..cec6694a964543b0f027cdf82946a8983a53f468 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -113,6 +113,9 @@
+   "portalStrikes": "Failed attempts in a row: {count}",
+   "portalModeUnavailable": "This mode is unavailable: {reason}",
+   "portalModesUnavailable": "Both modes are unavailable: {reason}",
++  "portalModeProfileMissing": "No profile is assigned to this mode. Go to the subscriptions list?",
++  "portalModeProfileMissingCancel": "cancel",
++  "portalModeProfileMissingAssign": "assign",
+   "tilePortal": "Portal",
+   "autoPingOff": "Off",
+   "autoPingAsInSubscription": "As in the subscription",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 7c1dbc7d3c18dd70f55782d80c69e85a8ff397f2..7ab53067f95421240bc642feda843ae48ace5a9e 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1167,6 +1167,9 @@
+   "portalBypassFilter": "Directo, sin pasar por el portal",
+   "portalModeUnavailable": "Este modo no está disponible: {reason}",
+   "portalModesUnavailable": "Ambos modos no están disponibles: {reason}",
++  "portalModeProfileMissing": "No hay ningún perfil asignado a este modo. ¿Ir a la lista de suscripciones?",
++  "portalModeProfileMissingCancel": "cancelar",
++  "portalModeProfileMissingAssign": "asignar",
+   "portalOff": "Portal apagado",
+   "portalRestoreFilter": "De vuelta al portal",
+   "portalStartFailed": "No se pudo abrir el portal: {reason}",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 7525ed3fbc7429ec5b683183815c029469494fb3..90744538ebe707e3180cbcbb9b722405e2a0bde3 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1167,6 +1167,9 @@
+   "portalBypassFilter": "Directement, sans passer par le portail",
+   "portalModeUnavailable": "Ce mode est indisponible : {reason}",
+   "portalModesUnavailable": "Les deux modes sont indisponibles : {reason}",
++  "portalModeProfileMissing": "Aucun profil n'est attribué à ce mode. Aller à la liste des abonnements ?",
++  "portalModeProfileMissingCancel": "annuler",
++  "portalModeProfileMissingAssign": "attribuer",
+   "portalOff": "Portail désactivé",
+   "portalRestoreFilter": "De retour dans le portail",
+   "portalStartFailed": "Impossible d'ouvrir le portail : {reason}",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index a822a9b9dc3f2b90a431887ec414760c147895a6..6887b10ec20a9056f351157499c57f3d75f69b20 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1167,6 +1167,9 @@
+   "portalBypassFilter": "ポータルを通さず直接接続",
+   "portalModeUnavailable": "このモードは利用できません: {reason}",
+   "portalModesUnavailable": "どちらのモードも利用できません: {reason}",
++  "portalModeProfileMissing": "このモードにはプロフィールが割り当てられていません。サブスクリプション一覧へ移動しますか？",
++  "portalModeProfileMissingCancel": "キャンセル",
++  "portalModeProfileMissingAssign": "割り当て",
+   "portalOff": "ポータルはオフ",
+   "portalRestoreFilter": "ポータル経由に戻す",
+   "portalStartFailed": "ポータルを開けませんでした: {reason}",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index 9f496718c50933d03cabfbfe5249d83d4bdd15f1..4a7cb4483c1c3f2a69c2c27e298f1b8838e4c39e 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1167,6 +1167,9 @@
+   "portalBypassFilter": "포털을 거치지 않고 직접 연결",
+   "portalModeUnavailable": "이 모드를 사용할 수 없습니다: {reason}",
+   "portalModesUnavailable": "두 모드 모두 사용할 수 없습니다: {reason}",
++  "portalModeProfileMissing": "이 모드에는 프로필이 할당되지 않았습니다. 구독 목록으로 이동할까요?",
++  "portalModeProfileMissingCancel": "취소",
++  "portalModeProfileMissingAssign": "할당",
+   "portalOff": "포털 꺼짐",
+   "portalRestoreFilter": "포털 경유로 복원",
+   "portalStartFailed": "포털을 열 수 없습니다: {reason}",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 074f2204c37ffadebd796bc83f5549d7be707f62..980495a4beaafd77ae8a7bcd4d1b72f85f2efc88 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -113,6 +113,9 @@
+   "portalStrikes": "Неудачных попыток подряд: {count}",
+   "portalModeUnavailable": "Этот режим недоступен: {reason}",
+   "portalModesUnavailable": "Оба режима недоступны: {reason}",
++  "portalModeProfileMissing": "Для этого режима не назначен профиль. Перейти к списку подписок?",
++  "portalModeProfileMissingCancel": "отмена",
++  "portalModeProfileMissingAssign": "назначить",
+   "tilePortal": "Портал",
+   "autoPingOff": "Выключен",
+   "autoPingAsInSubscription": "Как в подписке",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 872fdb058bbe1dab32246fcb7192ca1b7ab88a8b..438abedd24f635e00e697fd14f109137dc7aea2d 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -119,6 +119,9 @@
+   "portalStrikes": "连续失败次数：{count}",
+   "portalModeUnavailable": "此模式不可用：{reason}",
+   "portalModesUnavailable": "两种模式均不可用：{reason}",
++  "portalModeProfileMissing": "此模式未分配配置。要前往订阅列表吗？",
++  "portalModeProfileMissingCancel": "取消",
++  "portalModeProfileMissingAssign": "分配",
+   "openPortal": "打开门户",
+   "closePortal": "关闭门户",
+   "inPortal": "门户已开启",
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index 88e94d7dbcaf9c8a1d53c7c2cf681b85c60815a1..2bfd67829c369a092b0ee0b80b22858a37a4a75e 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -1472,6 +1472,15 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
+       "Straight out, past the portal",
+     ),
++    "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
++      "No profile is assigned to this mode. Go to the subscriptions list?",
++    ),
++    "portalModeProfileMissingAssign": MessageLookupByLibrary.simpleMessage(
++      "assign",
++    ),
++    "portalModeProfileMissingCancel": MessageLookupByLibrary.simpleMessage(
++      "cancel",
++    ),
+     "portalModeUnavailable": m65,
+     "portalModesUnavailable": m66,
+     "portalNoNodes": MessageLookupByLibrary.simpleMessage(
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 335af4154a8c30bc8efdbc340c9764ab53206765..ce6bec89641a1593b5cd9ead97142d56fe193a5f 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -1562,6 +1562,15 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
+       "Directo, sin pasar por el portal",
+     ),
++    "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
++      "No hay ningún perfil asignado a este modo. ¿Ir a la lista de suscripciones?",
++    ),
++    "portalModeProfileMissingAssign": MessageLookupByLibrary.simpleMessage(
++      "asignar",
++    ),
++    "portalModeProfileMissingCancel": MessageLookupByLibrary.simpleMessage(
++      "cancelar",
++    ),
+     "portalModeUnavailable": m65,
+     "portalModesUnavailable": m66,
+     "portalNoNodes": MessageLookupByLibrary.simpleMessage(
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index fabd32132d4971cd4c61ad8142cca399c36f01c3..2f41c38a89cb4160b8ef53505fcb20f4219199dc 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -1564,6 +1564,15 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
+       "Directement, sans passer par le portail",
+     ),
++    "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
++      "Aucun profil n\'est attribué à ce mode. Aller à la liste des abonnements ?",
++    ),
++    "portalModeProfileMissingAssign": MessageLookupByLibrary.simpleMessage(
++      "attribuer",
++    ),
++    "portalModeProfileMissingCancel": MessageLookupByLibrary.simpleMessage(
++      "annuler",
++    ),
+     "portalModeUnavailable": m65,
+     "portalModesUnavailable": m66,
+     "portalNoNodes": MessageLookupByLibrary.simpleMessage(
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index 1c8bca015e685d093453609b347f552fc0e70e9d..d0e95b983f27ce55dd1f068f3ecff6660fab715f 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -1246,6 +1246,15 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portTip": m63,
+     "portValue": m64,
+     "portalBypassFilter": MessageLookupByLibrary.simpleMessage("ポータルを通さず直接接続"),
++    "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
++      "このモードにはプロフィールが割り当てられていません。サブスクリプション一覧へ移動しますか？",
++    ),
++    "portalModeProfileMissingAssign": MessageLookupByLibrary.simpleMessage(
++      "割り当て",
++    ),
++    "portalModeProfileMissingCancel": MessageLookupByLibrary.simpleMessage(
++      "キャンセル",
++    ),
+     "portalModeUnavailable": m65,
+     "portalModesUnavailable": m66,
+     "portalNoNodes": MessageLookupByLibrary.simpleMessage(
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index b90726850f361a4b39eae6f3fc67a86f353a3e0f..0512b6702453f636ccf3ae4155d54e94bd693045 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -1225,6 +1225,15 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
+       "포털을 거치지 않고 직접 연결",
+     ),
++    "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
++      "이 모드에는 프로필이 할당되지 않았습니다. 구독 목록으로 이동할까요?",
++    ),
++    "portalModeProfileMissingAssign": MessageLookupByLibrary.simpleMessage(
++      "할당",
++    ),
++    "portalModeProfileMissingCancel": MessageLookupByLibrary.simpleMessage(
++      "취소",
++    ),
+     "portalModeUnavailable": m65,
+     "portalModesUnavailable": m66,
+     "portalNoNodes": MessageLookupByLibrary.simpleMessage(
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 772f5a4348f60736f9aab3d9531b306203267770..b7a51fe0f62a66a4693e2cad2dc6f6a3376282e9 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -1538,6 +1538,15 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
+       "Напрямую, мимо портала",
+     ),
++    "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
++      "Для этого режима не назначен профиль. Перейти к списку подписок?",
++    ),
++    "portalModeProfileMissingAssign": MessageLookupByLibrary.simpleMessage(
++      "назначить",
++    ),
++    "portalModeProfileMissingCancel": MessageLookupByLibrary.simpleMessage(
++      "отмена",
++    ),
+     "portalModeUnavailable": m65,
+     "portalModesUnavailable": m66,
+     "portalNoNodes": MessageLookupByLibrary.simpleMessage(
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index b0e0773a90f44845c74d32ea75691f7e5c8e2d74..5e05476a2ae32e9ef8839847fc3d7a7c4bcdbbc2 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -1146,6 +1146,15 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portTip": m63,
+     "portValue": m64,
+     "portalBypassFilter": MessageLookupByLibrary.simpleMessage("直接连接，不经门户"),
++    "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
++      "此模式未分配配置。要前往订阅列表吗？",
++    ),
++    "portalModeProfileMissingAssign": MessageLookupByLibrary.simpleMessage(
++      "分配",
++    ),
++    "portalModeProfileMissingCancel": MessageLookupByLibrary.simpleMessage(
++      "取消",
++    ),
+     "portalModeUnavailable": m65,
+     "portalModesUnavailable": m66,
+     "portalNoNodes": MessageLookupByLibrary.simpleMessage("此订阅不包含简单门户的服务器"),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 53e50e3b152161503db1b1d82df867d42a65375a..977ac2b92323ad998a789f7026beec8d2f6f7044 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -930,6 +930,36 @@ class AppLocalizations {
+     );
+   }
+ 
++  /// `No profile is assigned to this mode. Go to the subscriptions list?`
++  String get portalModeProfileMissing {
++    return Intl.message(
++      'No profile is assigned to this mode. Go to the subscriptions list?',
++      name: 'portalModeProfileMissing',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `cancel`
++  String get portalModeProfileMissingCancel {
++    return Intl.message(
++      'cancel',
++      name: 'portalModeProfileMissingCancel',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `assign`
++  String get portalModeProfileMissingAssign {
++    return Intl.message(
++      'assign',
++      name: 'portalModeProfileMissingAssign',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `Portal`
+   String get tilePortal {
+     return Intl.message('Portal', name: 'tilePortal', desc: '', args: []);
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 808df20bce2239704d8ed0690fb79521890351ad..3b9659e538a17aa566ba839a884c68863b75df11 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -7,6 +7,7 @@ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/views/proxies/proxies.dart';
++import 'package:fl_clash/views/profiles/profiles.dart';
+ import 'package:fl_clash/views/navigation.dart';
+ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+ import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+@@ -1382,6 +1383,34 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+                       value: mode == Mode.rule,
+                       onChanged: (network) {
+                         if (network == (mode == Mode.rule)) return;
++                        final slots = ref.read(portalProfileSlotsProvider);
++                        final missingProfile = network
++                            ? slots.networkProfileId == null
++                            : slots.simpleProfileId == null;
++                        if (missingProfile &&
++                            !(tourSimulatesSimple.value && !network)) {
++                          final l10n = context.appLocalizations;
++                          unawaited(() async {
++                            final accepted = await dialogs.showMessage(
++                              context: context,
++                              message: TextSpan(
++                                text: l10n.portalModeProfileMissing,
++                              ),
++                              cancelText: l10n.portalModeProfileMissingCancel,
++                              confirmText: l10n.portalModeProfileMissingAssign,
++                            );
++                            if (accepted != true || !context.mounted) return;
++                            unawaited(
++                              openRootDestination(
++                                context,
++                                ref,
++                                PageLabel.profiles,
++                                (_) => const ProfilesView(),
++                              ),
++                            );
++                          }());
++                          return;
++                        }
+                         // Neither side can be entered: the control still shows the
+                         // current mode, and its tooltip carries both reasons.
+                         if (bothUnavailable) return;
+diff --git a/test/views/dashboard/portal_mode_control_test.dart b/test/views/dashboard/portal_mode_control_test.dart
+index 73d77074e0a8815ad9a03185095fa4a3786399cd..9433e26adf546651df7d508a60ddd9eeb8d27c2b 100644
+--- a/test/views/dashboard/portal_mode_control_test.dart
++++ b/test/views/dashboard/portal_mode_control_test.dart
+@@ -90,6 +90,14 @@ ProviderContainer _container({
+   container
+       .read(patchClashConfigProvider.notifier)
+       .update((state) => state.copyWith(mode: mode));
++  container
++      .read(portalProfileSlotsProvider.notifier)
++      .restore((
++        networkProfileId: 1,
++        simpleProfileId: 1,
++        simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
++      ));
+   container
+       .read(appSettingProvider.notifier)
+       .update(
+diff --git a/test/views/dashboard/portal_mode_missing_profile_test.dart b/test/views/dashboard/portal_mode_missing_profile_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..974cb7bc494a6a16e0a3ad0c9e5ffddada1f62c8
+--- /dev/null
++++ b/test/views/dashboard/portal_mode_missing_profile_test.dart
+@@ -0,0 +1,561 @@
++import 'package:fl_clash/common/app_ports.dart';
++import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/l10n/l10n.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/plugins/xray.dart' show PortalCoreResult;
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/state.dart';
++import 'package:fl_clash/ui/ui.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:fl_clash/views/navigation.dart';
++import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../../helpers/test_app.dart';
++import '../../helpers/test_profiles.dart';
++
++const _profileA = Profile(
++  id: 1,
++  type: ProfileType.url,
++  url: 'https://example.invalid/missing-profile-a',
++  label: 'Profile A',
++  autoUpdateDuration: Duration.zero,
++);
++
++const _profileB = Profile(
++  id: 2,
++  type: ProfileType.url,
++  url: 'https://example.invalid/missing-profile-b',
++  label: 'Profile B',
++  autoUpdateDuration: Duration.zero,
++);
++
++const _missingBodyRu =
++    'Для этого режима не назначен профиль. Перейти к списку подписок?';
++
++class _RecordingSetupAction extends SetupAction {
++  int picks = 0;
++  int applies = 0;
++  final setRunningCalls = <bool>[];
++
++  @override
++  Future<PortalCoreResult> pickMode(Mode mode, {bool ask = true}) async {
++    picks++;
++    ref
++        .read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: mode));
++    return const PortalCoreResult.ok();
++  }
++
++  @override
++  Future<bool> applyProfile({
++    bool silence = false,
++    bool force = false,
++    Future<void> Function()? preloadInvoke,
++  }) async {
++    applies++;
++    return true;
++  }
++
++  @override
++  Future<bool> setRunning(bool running, {bool initialize = false}) async {
++    setRunningCalls.add(running);
++    ref.read(runTimeProvider.notifier).value = running ? 1000 : null;
++    return true;
++  }
++}
++
++ProviderContainer _container({
++  required _RecordingSetupAction setup,
++  required Mode mode,
++  required int? networkProfileId,
++  required int? simpleProfileId,
++  SimplePortalFormat? simpleProfileFormat,
++  required bool engineAvailable,
++  required bool xrayAvailable,
++  String engineReason = '',
++  String xrayReason = '',
++}) {
++  final container = ProviderContainer(
++    overrides: [
++      initProvider.overrideWithBuild((_, _) => true),
++      profilesProvider.overrideWith(
++        () => TestProfiles(const [_profileA, _profileB]),
++      ),
++      currentProfileIdProvider.overrideWithBuild((_, _) => 1),
++      setupActionProvider.overrideWith(() => setup),
++      portalAvailabilityProvider.overrideWith(
++        (ref) => (
++          engine: (
++            available: engineAvailable,
++            strikes: const FeedStrikes(),
++            reason: engineAvailable ? '' : engineReason,
++          ),
++          xray: (
++            available: xrayAvailable,
++            strikes: const FeedStrikes(),
++            reason: xrayAvailable ? '' : xrayReason,
++          ),
++        ),
++      ),
++    ],
++  );
++  addTearDown(container.dispose);
++  globalState.container = container;
++  container.listen(currentProfileIdProvider, (_, _) {});
++  container.listen(patchClashConfigProvider, (_, _) {});
++  container.listen(runTimeProvider, (_, _) {});
++  container.listen(currentPageLabelProvider, (_, _) {});
++  container.listen(currentNavigationItemsStateProvider, (_, _) {});
++  container.listen(shownPageLabelProvider, (_, _) {});
++  navigationPort = navigation;
++  addTearDown(() => navigationPort = null);
++  container.read(patchClashConfigProvider.notifier).update(
++    (state) => state.copyWith(mode: mode),
++  );
++  container.read(portalProfileSlotsProvider.notifier).restore((
++    networkProfileId: networkProfileId,
++    simpleProfileId: simpleProfileId,
++    simpleProfileFormat: simpleProfileFormat,
++    simpleProfileVariantId: null,
++  ));
++  container.read(appSettingProvider.notifier).update(
++    (state) => state.copyWith(
++      portalPingRulesEnabled: false,
++      portalPingXrayEnabled: false,
++    ),
++  );
++  container.read(runTimeProvider.notifier).value = 5000;
++  return container;
++}
++
++Future<void> _pump(
++  WidgetTester tester,
++  ProviderContainer container, {
++  Locale locale = const Locale('ru'),
++  bool withStatusManager = false,
++}) async {
++  tester.view.physicalSize = const Size(500, 900);
++  tester.view.devicePixelRatio = 1;
++  addTearDown(tester.view.reset);
++  await tester.pumpWidget(
++    UncontrolledProviderScope(
++      container: container,
++      child: TestApp(
++        locale: locale,
++        withStatusManager: withStatusManager,
++        child: const Scaffold(body: PortalModeSwitch()),
++      ),
++    ),
++  );
++  await tester.pump();
++}
++
++void _expectPreserved(
++  ProviderContainer container,
++  _RecordingSetupAction setup, {
++  required Mode mode,
++  required int? networkProfileId,
++  required int? simpleProfileId,
++  SimplePortalFormat? simpleProfileFormat,
++  PageLabel page = PageLabel.dashboard,
++}) {
++  expect(container.read(patchClashConfigProvider).mode, mode);
++  expect(container.read(currentProfileIdProvider), 1);
++  expect(
++    container.read(portalProfileSlotsProvider),
++    (
++      networkProfileId: networkProfileId,
++      simpleProfileId: simpleProfileId,
++      simpleProfileFormat: simpleProfileFormat,
++      simpleProfileVariantId: null,
++    ),
++  );
++  expect(container.read(runTimeProvider), 5000);
++  expect(container.read(currentPageLabelProvider), page);
++  expect(setup.picks, 0);
++  expect(setup.applies, 0);
++  expect(setup.setRunningCalls, isEmpty);
++}
++
++void main() {
++  testWidgets(
++    'missing profile slot prompts in either direction and cancel changes nothing',
++    (tester) async {
++      addTearDown(() {
++        TutorialBus.last.value = null;
++        tourSimulatesSimple.value = false;
++      });
++      final scenarios = [
++        (
++          mode: Mode.global,
++          label: 'Сеть\nпорталов',
++          networkProfileId: null,
++          simpleProfileId: 2,
++          simpleProfileFormat: SimplePortalFormat.xray,
++          engineAvailable: false,
++          xrayAvailable: true,
++          engineReason: 'portal-network-subscription-required',
++          xrayReason: '',
++        ),
++        (
++          mode: Mode.rule,
++          label: 'Простой\nрежим',
++          networkProfileId: 2,
++          simpleProfileId: null,
++          simpleProfileFormat: null,
++          engineAvailable: true,
++          xrayAvailable: false,
++          engineReason: '',
++          xrayReason: 'portal-format-pending',
++        ),
++      ];
++
++      for (final scenario in scenarios) {
++        final setup = _RecordingSetupAction();
++        final container = _container(
++          setup: setup,
++          mode: scenario.mode,
++          networkProfileId: scenario.networkProfileId,
++          simpleProfileId: scenario.simpleProfileId,
++          simpleProfileFormat: scenario.simpleProfileFormat,
++          engineAvailable: scenario.engineAvailable,
++          xrayAvailable: scenario.xrayAvailable,
++          engineReason: scenario.engineReason,
++          xrayReason: scenario.xrayReason,
++        );
++        await _pump(tester, container);
++        TutorialBus.last.value = null;
++
++        await tester.tap(find.text(scenario.label));
++        await tester.pumpAndSettle();
++
++        expect(find.byType(CommonDialog), findsOneWidget);
++        expect(find.text(_missingBodyRu), findsOneWidget);
++        expect(find.text('отмена'), findsOneWidget);
++        expect(find.text('назначить'), findsOneWidget);
++        _expectPreserved(
++          container,
++          setup,
++          mode: scenario.mode,
++          networkProfileId: scenario.networkProfileId,
++          simpleProfileId: scenario.simpleProfileId,
++          simpleProfileFormat: scenario.simpleProfileFormat,
++        );
++        expect(TutorialBus.last.value, isNot(TutorialEvent.modeChanged));
++
++        await tester.tap(find.text('отмена'));
++        await tester.pumpAndSettle();
++
++        expect(find.byType(CommonDialog), findsNothing);
++        expect(find.text(_missingBodyRu), findsNothing);
++        _expectPreserved(
++          container,
++          setup,
++          mode: scenario.mode,
++          networkProfileId: scenario.networkProfileId,
++          simpleProfileId: scenario.simpleProfileId,
++          simpleProfileFormat: scenario.simpleProfileFormat,
++        );
++        expect(TutorialBus.last.value, isNot(TutorialEvent.modeChanged));
++
++        await tester.pumpWidget(const SizedBox.shrink());
++        await tester.pump(const Duration(milliseconds: 1));
++      }
++    },
++  );
++
++  testWidgets(
++    'assigning a missing profile opens the subscriptions root destination without changing mode, profile or tunnel',
++    (tester) async {
++      addTearDown(() {
++        TutorialBus.last.value = null;
++        tourSimulatesSimple.value = false;
++      });
++      final scenarios = [
++        (
++          mode: Mode.global,
++          label: 'Сеть\nпорталов',
++          networkProfileId: null,
++          simpleProfileId: 2,
++          simpleProfileFormat: SimplePortalFormat.xray,
++          engineAvailable: false,
++          xrayAvailable: true,
++          engineReason: 'portal-network-subscription-required',
++          xrayReason: '',
++        ),
++        (
++          mode: Mode.rule,
++          label: 'Простой\nрежим',
++          networkProfileId: 2,
++          simpleProfileId: null,
++          simpleProfileFormat: null,
++          engineAvailable: true,
++          xrayAvailable: false,
++          engineReason: '',
++          xrayReason: 'portal-format-pending',
++        ),
++      ];
++
++      for (final scenario in scenarios) {
++        final setup = _RecordingSetupAction();
++        final container = _container(
++          setup: setup,
++          mode: scenario.mode,
++          networkProfileId: scenario.networkProfileId,
++          simpleProfileId: scenario.simpleProfileId,
++          simpleProfileFormat: scenario.simpleProfileFormat,
++          engineAvailable: scenario.engineAvailable,
++          xrayAvailable: scenario.xrayAvailable,
++          engineReason: scenario.engineReason,
++          xrayReason: scenario.xrayReason,
++        );
++        expect(
++          container
++              .read(currentNavigationItemsStateProvider)
++              .value
++              .map((item) => item.label),
++          contains(PageLabel.profiles),
++        );
++        await _pump(tester, container);
++        TutorialBus.last.value = null;
++
++        await tester.tap(find.text(scenario.label));
++        await tester.pumpAndSettle();
++
++        expect(find.byType(CommonDialog), findsOneWidget);
++        _expectPreserved(
++          container,
++          setup,
++          mode: scenario.mode,
++          networkProfileId: scenario.networkProfileId,
++          simpleProfileId: scenario.simpleProfileId,
++          simpleProfileFormat: scenario.simpleProfileFormat,
++        );
++
++        await tester.tap(find.text('назначить'));
++        await tester.pumpAndSettle();
++
++        expect(find.byType(CommonDialog), findsNothing);
++        expect(find.text(_missingBodyRu), findsNothing);
++        _expectPreserved(
++          container,
++          setup,
++          mode: scenario.mode,
++          networkProfileId: scenario.networkProfileId,
++          simpleProfileId: scenario.simpleProfileId,
++          simpleProfileFormat: scenario.simpleProfileFormat,
++          page: PageLabel.profiles,
++        );
++        expect(container.read(shownPageLabelProvider), PageLabel.profiles);
++        expect(TutorialBus.last.value, isNot(TutorialEvent.modeChanged));
++
++        await tester.pumpWidget(const SizedBox.shrink());
++        await tester.pump(const Duration(milliseconds: 1));
++      }
++    },
++  );
++
++  testWidgets(
++    'assigned but unavailable modes keep their existing reason instead of the missing-profile prompt',
++    (tester) async {
++      addTearDown(() {
++        TutorialBus.last.value = null;
++        tourSimulatesSimple.value = false;
++      });
++      final scenarios = [
++        (
++          mode: Mode.global,
++          label: 'Portal\nnetwork',
++          networkProfileId: 2,
++          simpleProfileId: 1,
++          simpleProfileFormat: SimplePortalFormat.xray,
++          engineAvailable: false,
++          xrayAvailable: true,
++          engineReason: 'portal-format-invalid',
++          xrayReason: '',
++          expected: (AppLocalizations l10n) =>
++              l10n.engineFormatUnusable(l10n.subscriptionFormatInvalid),
++        ),
++        (
++          mode: Mode.rule,
++          label: 'Simple\nmode',
++          networkProfileId: 1,
++          simpleProfileId: 2,
++          simpleProfileFormat: SimplePortalFormat.xray,
++          engineAvailable: true,
++          xrayAvailable: false,
++          engineReason: '',
++          xrayReason: 'portal-format-invalid',
++          expected: (AppLocalizations l10n) =>
++              l10n.portalModeUnavailable(l10n.subscriptionFormatInvalid),
++        ),
++        (
++          mode: Mode.global,
++          label: 'Portal\nnetwork',
++          networkProfileId: 2,
++          simpleProfileId: 1,
++          simpleProfileFormat: SimplePortalFormat.xray,
++          engineAvailable: false,
++          xrayAvailable: true,
++          engineReason: 'portal-format-pending',
++          xrayReason: '',
++          expected: (AppLocalizations l10n) =>
++              l10n.engineFormatUnusable(l10n.loading),
++        ),
++      ];
++
++      for (final scenario in scenarios) {
++        final setup = _RecordingSetupAction();
++        final container = _container(
++          setup: setup,
++          mode: scenario.mode,
++          networkProfileId: scenario.networkProfileId,
++          simpleProfileId: scenario.simpleProfileId,
++          simpleProfileFormat: scenario.simpleProfileFormat,
++          engineAvailable: scenario.engineAvailable,
++          xrayAvailable: scenario.xrayAvailable,
++          engineReason: scenario.engineReason,
++          xrayReason: scenario.xrayReason,
++        );
++        await _pump(
++          tester,
++          container,
++          locale: const Locale('en'),
++          withStatusManager: true,
++        );
++        final l10n = AppLocalizations.of(
++          tester.element(find.byType(PortalModeSwitch)),
++        );
++        TutorialBus.last.value = null;
++
++        await tester.tap(find.text(scenario.label));
++        await tester.pump();
++        await tester.pump(const Duration(milliseconds: 300));
++
++        expect(find.byType(CommonDialog), findsNothing);
++        expect(find.text(l10n.portalModeProfileMissing), findsNothing);
++        expect(find.text(scenario.expected(l10n)), findsOneWidget);
++        _expectPreserved(
++          container,
++          setup,
++          mode: scenario.mode,
++          networkProfileId: scenario.networkProfileId,
++          simpleProfileId: scenario.simpleProfileId,
++          simpleProfileFormat: scenario.simpleProfileFormat,
++        );
++        expect(TutorialBus.last.value, isNot(TutorialEvent.modeChanged));
++
++        await tester.pumpWidget(const SizedBox.shrink());
++        await tester.pump(const Duration(milliseconds: 1));
++      }
++    },
++  );
++
++  testWidgets(
++    'tutorial simulated simple selection still switches without a missing-profile prompt',
++    (tester) async {
++      addTearDown(() {
++        TutorialBus.last.value = null;
++        tourSimulatesSimple.value = false;
++      });
++      final setup = _RecordingSetupAction();
++      final container = _container(
++        setup: setup,
++        mode: Mode.rule,
++        networkProfileId: 2,
++        simpleProfileId: null,
++        engineAvailable: true,
++        xrayAvailable: false,
++        xrayReason: 'portal-format-pending',
++      );
++      await _pump(tester, container);
++      tourSimulatesSimple.value = true;
++      TutorialBus.last.value = null;
++
++      await tester.tap(find.text('Простой\nрежим'));
++      await tester.pumpAndSettle();
++
++      expect(find.byType(CommonDialog), findsNothing);
++      expect(container.read(patchClashConfigProvider).mode, Mode.global);
++      expect(container.read(currentProfileIdProvider), 1);
++      expect(
++        container.read(portalProfileSlotsProvider),
++        (
++          networkProfileId: 2,
++          simpleProfileId: null,
++          simpleProfileFormat: null,
++          simpleProfileVariantId: null,
++        ),
++      );
++      expect(container.read(runTimeProvider), 5000);
++      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++      expect(setup.picks, 0);
++      expect(setup.applies, 0);
++      expect(setup.setRunningCalls, isEmpty);
++
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 1));
++    },
++  );
++
++  testWidgets('missing profile prompt is localized in English and Chinese', (
++    tester,
++  ) async {
++    final scenarios = [
++      (
++        locale: const Locale('en'),
++        body: 'No profile is assigned to this mode. Go to the subscriptions list?',
++        cancel: 'cancel',
++        assign: 'assign',
++      ),
++      (
++        locale: const Locale('zh', 'CN'),
++        body: '此模式未分配配置。要前往订阅列表吗？',
++        cancel: '取消',
++        assign: '分配',
++      ),
++    ];
++    for (final scenario in scenarios) {
++      final setup = _RecordingSetupAction();
++      final container = _container(
++        setup: setup,
++        mode: Mode.global,
++        networkProfileId: null,
++        simpleProfileId: 2,
++        simpleProfileFormat: SimplePortalFormat.xray,
++        engineAvailable: false,
++        xrayAvailable: true,
++        engineReason: 'portal-network-subscription-required',
++      );
++      await _pump(tester, container, locale: scenario.locale);
++      final label = AppLocalizations.of(
++        tester.element(find.byType(PortalModeSwitch)),
++      ).modeNetwork.replaceFirst(RegExp(r'\s+'), '\n');
++
++      await tester.tap(find.text(label));
++      await tester.pumpAndSettle();
++
++      expect(find.byType(CommonDialog), findsOneWidget);
++      expect(find.text(scenario.body), findsOneWidget);
++      expect(find.text(scenario.cancel), findsOneWidget);
++      expect(find.text(scenario.assign), findsOneWidget);
++      _expectPreserved(
++        container,
++        setup,
++        mode: Mode.global,
++        networkProfileId: null,
++        simpleProfileId: 2,
++        simpleProfileFormat: SimplePortalFormat.xray,
++      );
++
++      await tester.tap(find.text(scenario.cancel));
++      await tester.pumpAndSettle();
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 1));
++    }
++  });
++}
+diff --git a/test/views/dashboard/portal_mode_switch_race_test.dart b/test/views/dashboard/portal_mode_switch_race_test.dart
+index c38d2ca282c09735d15363f27d215a09812fc5bd..857e6f2a452c1d14a291f88309f3923022adcea3 100644
+--- a/test/views/dashboard/portal_mode_switch_race_test.dart
++++ b/test/views/dashboard/portal_mode_switch_race_test.dart
+@@ -92,6 +92,14 @@ ProviderContainer _makeContainer(_DelayedApplySetupAction setup) {
+   container
+       .read(patchClashConfigProvider.notifier)
+       .update((state) => state.copyWith(mode: Mode.global));
++  container
++      .read(portalProfileSlotsProvider.notifier)
++      .restore((
++        networkProfileId: 1,
++        simpleProfileId: 1,
++        simpleProfileFormat: SimplePortalFormat.xray,
++        simpleProfileVariantId: null,
++      ));
+   container
+       .read(appSettingProvider.notifier)
+       .update(
