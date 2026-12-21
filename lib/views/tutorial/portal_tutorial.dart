@@ -285,7 +285,8 @@ class PortalTutorial extends ConsumerStatefulWidget {
   ConsumerState<PortalTutorial> createState() => _PortalTutorialState();
 }
 
-class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+class _PortalTutorialState extends ConsumerState<PortalTutorial>
+    with WidgetsBindingObserver {
   late int _index;
   final _interactionGate = TutorialInteractionGate();
 
@@ -368,10 +369,25 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
     );
   }
 
-  /// A frame clock while the tour is up: the hole is measured from a widget that can move
-  /// under it — the list scrolls, and a mask that stayed where the row used to be points at
-  /// nothing. Sixty rebuilds a second of one CustomPaint is cheaper than a wrong frame.
+  /// Track moving targets only while the app is visible. A mounted background
+  /// tour must not keep waking the Dart isolate for invisible mask updates.
   Timer? _follow;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _syncFollowTimer(state);
+  }
+
+  void _syncFollowTimer(AppLifecycleState? state) {
+    if (state != null && state != AppLifecycleState.resumed) {
+      _follow?.cancel();
+      _follow = null;
+      return;
+    }
+    _follow ??= Timer.periodic(const Duration(milliseconds: 16), (_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   @override
   void initState() {
@@ -389,9 +405,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
     // current balance, not from zero, so a stale counter cannot fast-forward an opensScreen page.
     _screens = (tutorialScreenOpened.value - tutorialScreenClosed.value).clamp(0, 9);
     tourScrollLocked.value = true;
-    _follow = Timer.periodic(const Duration(milliseconds: 16), (_) {
-      if (mounted) setState(() {});
-    });
+    WidgetsBinding.instance.addObserver(this);
+    _syncFollowTimer(WidgetsBinding.instance.lifecycleState);
     // The ticked regions start from what the exclusion list already holds.
     final props = ref.read(vpnSettingProvider).accessControlProps;
     for (final region in AccessPresetRegion.values) {
@@ -586,6 +601,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     tourScrollLocked.value = false;
     _removeFilterHint();
     TutorialBus.last.removeListener(_onAction);

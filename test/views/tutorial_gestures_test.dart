@@ -5,6 +5,8 @@
 //
 //   flutter test test/views/tutorial_gestures_test.dart
 
+import 'dart:async';
+
 import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -104,6 +106,48 @@ void main() {
     tourSimulatesSimple.value = false;
     tutorialTileLesson.value = false;
     tutorialTilePicked.value = null;
+  });
+
+  testWidgets('tour frame timer stops outside resumed lifecycle and on dispose',
+      (tester) async {
+    final container = _container();
+    var frameTicks = 0;
+    await runZoned(() async {
+      try {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await _pumpTour(tester, container, fromStep: 2);
+        expect(frameTicks, greaterThan(0));
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.detached,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+          final stoppedAt = frameTicks;
+          await tester.pump(const Duration(seconds: 1));
+          expect(frameTicks, stoppedAt, reason: 'No timer wakeups while $state');
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+          await tester.pump(const Duration(milliseconds: 64));
+          expect(frameTicks, greaterThan(stoppedAt));
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        final disposedAt = frameTicks;
+        await tester.pump(const Duration(seconds: 1));
+        expect(frameTicks, disposedAt);
+      } finally {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+      }
+    }, zoneSpecification: ZoneSpecification(
+      createPeriodicTimer: (self, parent, zone, duration, callback) {
+        return parent.createPeriodicTimer(zone, duration, (timer) {
+          if (duration == const Duration(milliseconds: 16)) frameTicks++;
+          callback(timer);
+        });
+      },
+    ));
   });
 
   testWidgets('stage 3 advances only after three double taps', (tester) async {
