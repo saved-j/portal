@@ -8,7 +8,7 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Symptom: subscription refresh succeeds, but Simple/Xray cannot be selected; preflight reports an incomplete or unsupported node definition.
 - Requirement: accept valid Xray loopback service outbounds while preserving source documents, routing, actual-node validation, and rejection of malformed loopback settings.
 - Acceptance: regression is RED before the fix, GREEN after; current server response is usable without modification; Motorola can select and start the refreshed Simple/Xray source.
-- Status: implemented and parent source tests verified; device acceptance pending local build 289.
+- Status: implemented, parent source tests and Motorola build 289 acceptance verified; see `DEVICE_VERIFICATION_289.json`. Full thermal/battery diagnosis remains open.
 
 ## R-MAIN-017: Event-driven Android notification with native uptime
 
@@ -16,7 +16,7 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Supersedes implementation choice: keeping a Dart one-second runtime timer active on Android solely to refresh notification uptime. Preserve the useful uptime display, server, traffic, actions and foreground behavior.
 - Requirement: no background Dart one-second shared-state/notification loop. Native notification elapsed time continues correctly across cold tile start, UI attach/background, stop/restart; meaningful state changes still update notification.
 - Acceptance: targeted lifecycle/native tests; Motorola shows zero periodic uptime-only notification enqueues in a bounded idle background window after opening UI, while VPN remains active and notification actions remain functional.
-- Status: implemented and parent source tests verified; device acceptance pending local build 289.
+- Status: implemented, parent source tests and Motorola build 289 acceptance verified; see `DEVICE_VERIFICATION_289.json`. Full thermal/battery diagnosis remains open.
 
 ## R-MAIN-018: Compare tile-only and UI-created runtime
 
