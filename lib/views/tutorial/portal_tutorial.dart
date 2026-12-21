@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/gestures.dart';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -399,6 +400,31 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
   /// frames so scrolling moves the frame with the same real hitbox until it
   /// leaves the visible area, at which point a visible registered control wins.
   final Map<TutorialScreenTarget, GlobalKey> _screenTargetKeys = {};
+  bool _screenSpotlightDismissed = false;
+  final Map<int, Offset> _spotlightTapStarts = {};
+
+  // Observe taps without joining the gesture arena or consuming real controls.
+  void _onScreenPointer(PointerEvent event) {
+    if (!mounted || _screenSpotlightDismissed || !_served || _screens <= 0 ||
+        _steps.isEmpty || _screenSpotlightTargetFor(_steps[_index].number) == null) {
+      _spotlightTapStarts.clear();
+      return;
+    }
+    if (event is PointerDownEvent) {
+      _spotlightTapStarts[event.pointer] = event.position;
+    } else if (event is PointerMoveEvent) {
+      final start = _spotlightTapStarts[event.pointer];
+      if (start != null && (event.position - start).distance > kTouchSlop) {
+        _spotlightTapStarts.remove(event.pointer);
+      }
+    } else if (event is PointerCancelEvent) {
+      _spotlightTapStarts.remove(event.pointer);
+    } else if (event is PointerUpEvent &&
+        _spotlightTapStarts.remove(event.pointer) != null) {
+      _spotlightTapStarts.clear();
+      setState(() => _screenSpotlightDismissed = true);
+    }
+  }
 
   /// Whether the Access step's target has been brought on screen and the
   /// lesson may draw its card/arrow. While pending the overlay draws nothing
@@ -450,6 +476,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     _screens = (tutorialScreenOpened.value - tutorialScreenClosed.value).clamp(0, 9);
     tourScrollLocked.value = true;
     WidgetsBinding.instance.addObserver(this);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onScreenPointer);
     _syncFollowTimer(WidgetsBinding.instance.lifecycleState);
     TutorialBus.last.addListener(_onAction);
     tutorialTilePicked.addListener(_onTilePicked);
@@ -612,6 +639,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onScreenPointer);
+    _spotlightTapStarts.clear();
     tourScrollLocked.value = false;
     _removeFilterHint();
     TutorialBus.last.removeListener(_onAction);
@@ -875,6 +904,18 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     commonPrint.log('_onAction: event=${TutorialBus.last.value} step=${_steps.isEmpty ? 'none' : _steps[_index].number} waiting=$_waiting mounted=$mounted');
     if (!mounted || _waiting || _steps.isEmpty) return;
     final step = _steps[_index];
+    final action = TutorialBus.last.value;
+    // The spotlight introduces a real control once, then gets out of the way
+    // for the rest of this screen lesson, including scrolling and other actions.
+    if (_served &&
+        !_screenSpotlightDismissed &&
+        _screenSpotlightTargetFor(step.number) != null &&
+        (action == TutorialEvent.filterToggled ||
+            action == TutorialEvent.filterExpanded ||
+            action == TutorialEvent.groupPinged ||
+            action == TutorialEvent.serverSelected)) {
+      setState(() => _screenSpotlightDismissed = true);
+    }
     // The switch page, after the switch: a swept chip strip is one more step toward the three
     // or four that move the page on.
     if (step.number == 1 &&
@@ -1049,6 +1090,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
   }
 
   void _next() {
+    _spotlightTapStarts.clear();
+    _screenSpotlightDismissed = false;
     tutorialAccessLessonActive.value = false;
     _served = false;
     _confirmed = false;
@@ -1208,7 +1251,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     // of that screen; the Access lesson (step 10) remains non-dimming.
     if (_screens > 0 || (_served && step.opensScreen)) {
       final target = _screenSpotlightTargetFor(step.number);
-      if (_screens > 0 && target != null) {
+      if (_screens > 0 && target != null && !_screenSpotlightDismissed) {
         final padding = MediaQuery.paddingOf(context);
         final rect = _screenSpotlightRect(target, size, padding);
         if (rect == null) return const SizedBox.shrink();

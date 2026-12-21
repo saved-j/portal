@@ -488,6 +488,22 @@ void main() {
     system.setAndroidForTesting(null);
   });
 
+  testWidgets('stage 4 dismisses its spotlight on the first screen tap even outside a switch',
+      (tester) async {
+    final container = _spotlightContainer([_group('Arbitrary', ['Node'])]);
+    addTearDown(container.dispose);
+    await _pumpSpotlightApp(tester, container);
+    await _startTour(tester, fromStep: 3);
+    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.filters]!));
+    await tester.pumpAndSettle();
+    expect(_spotlightPaint(), findsOneWidget);
+    await tester.tap(find.text('Filters').first);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_spotlightPaint(), findsNothing);
+    expect(container.read(portalFiltersProvider).hidden, isEmpty);
+    await _disposeSpotlight(tester, container);
+  });
+
   testWidgets(
     'stage 4 frames a real visibility switch with arbitrary names and a tap through the hole toggles only visibility',
     (tester) async {
@@ -531,6 +547,12 @@ void main() {
 
       final hidden = container.read(portalFiltersProvider).hidden;
       expect(hidden, {hit.name});
+      expect(_spotlightPaint(), findsNothing,
+          reason: 'the spotlight is a one-shot hint, not a persistent mask');
+      await tester.drag(find.byType(Switch).first, const Offset(0, -100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(_spotlightPaint(), findsNothing,
+          reason: 'scrolling must not restore a dismissed spotlight');
       expect(find.byType(Switch), findsWidgets,
           reason: 'the filter sheet stays open after the visibility toggle');
       expect(container.read(appSettingProvider).tutorialStep, stepBefore);
@@ -694,13 +716,11 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'OK'), findsNothing,
           reason: 'one interaction does not unlock the hint OK');
 
-      // Second tap: the same real control returns to the fallback server.
+      expect(_spotlightPaint(), findsNothing,
+          reason: 'the first actual power action removes dimming and arrow');
+      // The second tap uses the same real control, now without any spotlight.
       await tester.pump(const Duration(milliseconds: 50));
-      final holeAfter = _spotlightHole(tester);
-      final hitAfter = _powerButtonAtHole(tester, holeAfter);
-      expect(hitAfter.groupName, hit.groupName,
-          reason: 'the spotlight stays on the real control it teaches');
-      await tester.tapAt(holeAfter.center);
+      await tester.tapAt(hit.rect.center);
       await tester.pump(const Duration(milliseconds: 100));
       final restored = container.read(
         selectedProxyNameProvider(hit.groupName),
