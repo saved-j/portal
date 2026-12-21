@@ -4,6 +4,64 @@ import 'dart:io';
 import 'package:fl_clash/core/subscription_health.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+const _testUuid = '3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce';
+
+Map<String, Object?> _vlessOutbound({String tag = 'proxy'}) => {
+  'tag': tag,
+  'protocol': 'vless',
+  'settings': {
+    'vnext': [
+      {
+        'address': 'example.org',
+        'port': 443,
+        'users': [
+          {'id': _testUuid},
+        ],
+      },
+    ],
+  },
+};
+
+Map<String, Object?> _loopbackOutbound({Map<String, Object?>? settings}) => {
+  'tag': 'loop-to-fb',
+  'protocol': 'loopback',
+  'settings': ?settings,
+};
+
+Map<String, Object?> _happDocument({
+  required String remark,
+  Map<String, Object?>? loopback,
+}) => {
+  'remarks': remark,
+  'inbounds': [
+    {'tag': 'socks', 'protocol': 'socks', 'listen': '127.0.0.1', 'port': 10808},
+  ],
+  'outbounds': [
+    _vlessOutbound(),
+    {
+      'tag': 'direct',
+      'protocol': 'freedom',
+      'settings': {'domainStrategy': 'AsIs'},
+    },
+    loopback ?? _loopbackOutbound(settings: {'inboundTag': 'from-loop-fb'}),
+  ],
+  'routing': {
+    'rules': [
+      {
+        'inboundTag': ['from-loop-fb'],
+        'outboundTag': 'direct',
+      },
+    ],
+    'balancers': [
+      {
+        'tag': 'tier1',
+        'selector': ['proxy'],
+        'fallbackTag': 'loop-to-fb',
+      },
+    ],
+  },
+};
+
 void main() {
   test('Mihomo placeholder is not a usable subscription', () {
     const fake = '''
@@ -84,6 +142,132 @@ rules:
     );
     expect(result.usable, isTrue);
     expect(result.serverCount, 1);
+  });
+
+  test('a Happ config with a loopback outbound stays usable', () {
+    final result = xrayHealth(
+      jsonEncode(_happDocument(remark: 'Working node')),
+    );
+    expect(result.usable, isTrue);
+    expect(result.serverCount, 1);
+    expect(result.problem, isNull);
+  });
+
+  test('multiple JSON entries with loopback outbounds are all accepted', () {
+    final result = xrayHealth(
+      jsonEncode([
+        _happDocument(remark: 'Node A'),
+        _happDocument(remark: 'Node B'),
+      ]),
+    );
+    expect(result.usable, isTrue);
+    expect(result.serverCount, 2);
+    expect(result.problem, isNull);
+  });
+
+  test('a loopback outbound without settings is rejected', () {
+    final result = xrayHealth(
+      jsonEncode(_happDocument(remark: 'Node', loopback: _loopbackOutbound())),
+    );
+    expect(result.usable, isFalse);
+    expect(result.problem, FormatProblem.invalid);
+  });
+
+  test('a loopback outbound with a blank inboundTag is rejected', () {
+    final result = xrayHealth(
+      jsonEncode(
+        _happDocument(
+          remark: 'Node',
+          loopback: _loopbackOutbound(settings: {'inboundTag': '   '}),
+        ),
+      ),
+    );
+    expect(result.usable, isFalse);
+    expect(result.problem, FormatProblem.invalid);
+  });
+
+  test('a loopback outbound with a non-string inboundTag is rejected', () {
+    final result = xrayHealth(
+      jsonEncode(
+        _happDocument(
+          remark: 'Node',
+          loopback: _loopbackOutbound(settings: {'inboundTag': 42}),
+        ),
+      ),
+    );
+    expect(result.usable, isFalse);
+    expect(result.problem, FormatProblem.invalid);
+  });
+
+  test('a loopback outbound with non-map settings is rejected', () {
+    final document = _happDocument(remark: 'Node');
+    final outbounds = document['outbounds'] as List;
+    outbounds[outbounds.length - 1] = {
+      'tag': 'loop-to-fb',
+      'protocol': 'loopback',
+      'settings': 'from-loop-fb',
+    };
+    final result = xrayHealth(jsonEncode(document));
+    expect(result.usable, isFalse);
+    expect(result.problem, FormatProblem.invalid);
+  });
+
+  test(
+    'an invalid real Xray node is still rejected beside a loopback outbound',
+    () {
+      final document = _happDocument(remark: 'Invalid node');
+      final outbounds = document['outbounds'] as List;
+      outbounds[0] = {
+        'tag': 'proxy',
+        'protocol': 'vless',
+        'settings': {
+          'vnext': [
+            {'address': 'example.org', 'port': 443, 'users': <Object?>[]},
+          ],
+        },
+      };
+      final result = xrayHealth(jsonEncode(document));
+      expect(result.usable, isFalse);
+      expect(result.problem, FormatProblem.invalid);
+    },
+  );
+
+  test('a loopback server address is not accepted as a real Xray node', () {
+    final document = _happDocument(remark: 'Loopback node');
+    final outbounds = document['outbounds'] as List;
+    outbounds[0] = {
+      'tag': 'proxy',
+      'protocol': 'vless',
+      'settings': {
+        'vnext': [
+          {
+            'address': '127.0.0.1',
+            'port': 443,
+            'users': [
+              {'id': _testUuid},
+            ],
+          },
+        ],
+      },
+    };
+    final result = xrayHealth(jsonEncode(document));
+    expect(result.usable, isFalse);
+    expect(result.problem, FormatProblem.invalid);
+  });
+
+  test('control and loopback outbounds alone are not a server', () {
+    final document = _happDocument(remark: 'No node');
+    document['outbounds'] = [
+      {
+        'tag': 'direct',
+        'protocol': 'freedom',
+        'settings': {'domainStrategy': 'AsIs'},
+      },
+      _loopbackOutbound(settings: {'inboundTag': 'from-loop-fb'}),
+    ];
+    final result = xrayHealth(jsonEncode(document));
+    expect(result.usable, isFalse);
+    expect(result.problem, FormatProblem.invalid);
   });
 
   test('real format status counts only usable nodes', () {
