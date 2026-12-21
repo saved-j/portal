@@ -4169,7 +4169,8 @@ class _FilterEditorSheet extends ConsumerWidget {
                           opacity: filters.hidden.contains(name) ? 0.45 : 1,
                           child: Text(name),
                         ),
-                        trailing: Switch(
+                        trailing: _TutorialFilterVisibilitySwitch(
+                          name: name,
                           // Stage three teaches the tile list: this candle removes a tile from
                           // the list, or puts it back. It deals in visibility, not tunnelling —
                           // the power button that (de)activates tunnelling lives on stage four.
@@ -4189,6 +4190,89 @@ class _FilterEditorSheet extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Registers the real visibility switch with the tour's spotlight registry.
+///
+/// The key sits on the production [Switch], not on a painted copy, so the
+/// cutout measures its live hitbox and a tap inside the hole flips the filter's
+/// visibility through the same handler as ordinary use.
+class _TutorialFilterVisibilitySwitch extends StatefulWidget {
+  const _TutorialFilterVisibilitySwitch({
+    required this.name,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String name;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  State<_TutorialFilterVisibilitySwitch> createState() =>
+      _TutorialFilterVisibilitySwitchState();
+}
+
+class _TutorialFilterVisibilitySwitchState
+    extends State<_TutorialFilterVisibilitySwitch> {
+  final GlobalKey _key = GlobalKey(debugLabel: 'tutorial-filter-visibility');
+  bool _registered = false;
+  String? _registeredName;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncRegistration();
+  }
+
+  @override
+  void didUpdateWidget(_TutorialFilterVisibilitySwitch oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncRegistration();
+  }
+
+  void _syncRegistration() {
+    final shouldRegister = widget.name.isNotEmpty;
+    if (_registered && (!shouldRegister || _registeredName != widget.name)) {
+      tutorialSpotlightRegistry.unregister(
+        TutorialScreenTarget.filterVisibilitySwitch,
+        _registeredName ?? widget.name,
+        _key,
+      );
+      _registered = false;
+      _registeredName = null;
+    }
+    if (shouldRegister && (!_registered || _registeredName != widget.name)) {
+      tutorialSpotlightRegistry.register(
+        TutorialScreenTarget.filterVisibilitySwitch,
+        widget.name,
+        _key,
+      );
+      _registered = true;
+      _registeredName = widget.name;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_registered) {
+      tutorialSpotlightRegistry.unregister(
+        TutorialScreenTarget.filterVisibilitySwitch,
+        _registeredName ?? widget.name,
+        _key,
+      );
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Switch(
+      key: _key,
+      value: widget.value,
+      onChanged: widget.onChanged,
     );
   }
 }

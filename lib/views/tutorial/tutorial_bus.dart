@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 /// What the tour is waiting for, fired by the widget that actually does it.
 ///
@@ -83,3 +83,40 @@ final portalModeSwitching = ValueNotifier<bool>(false);
 /// explanations and the China/Russia smart-selection offers live on the page,
 /// not in an overlay that would cover the app list or the Allow selector.
 final tutorialAccessLessonActive = ValueNotifier<bool>(false);
+
+/// A real control inside a screen the tour opened that it can spotlight.
+///
+/// The tour never paints a copy of a lesson control: it frames the actual widget
+/// registered here. The switch and power handlers stay the production handlers.
+enum TutorialScreenTarget { filterVisibilitySwitch, portalPowerButton }
+
+/// Registry of real screen controls the tour may point at.
+///
+/// Controls register the [GlobalKey] attached to their real hitbox and drop it
+/// when they are disposed or no longer eligible. The tour chooses among the
+/// currently visible entries by geometry, never by a filter name, and measures
+/// the live [RenderBox] every frame so scrolling moves or replaces the cutout.
+final class TutorialSpotlightRegistry extends ChangeNotifier {
+  final Map<TutorialScreenTarget, Map<Object, GlobalKey>> _keys = {
+    for (final target in TutorialScreenTarget.values) target: <Object, GlobalKey>{},
+  };
+
+  void register(TutorialScreenTarget target, Object id, GlobalKey key) {
+    final entries = _keys[target]!;
+    if (identical(entries[id], key)) return;
+    entries[id] = key;
+    notifyListeners();
+  }
+
+  void unregister(TutorialScreenTarget target, Object id, GlobalKey key) {
+    final entries = _keys[target]!;
+    if (!identical(entries[id], key)) return;
+    entries.remove(id);
+    notifyListeners();
+  }
+
+  List<GlobalKey> keysOf(TutorialScreenTarget target) =>
+      List<GlobalKey>.unmodifiable(_keys[target]!.values);
+}
+
+final tutorialSpotlightRegistry = TutorialSpotlightRegistry();

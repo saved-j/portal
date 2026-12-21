@@ -900,13 +900,19 @@ class _GroupActions extends ConsumerWidget {
         ref.watch(selectedProxyNameProvider(group.name)) ?? group.now ?? '';
     final bypassed =
         inMemoryBypassed || (isBuiltinOutboundName(selectedName) && !picked);
+    final canTogglePower =
+        !bypassed ||
+        portalFallbackFor(group) != null ||
+        ref.read(portalBypassProvider)[group.name] != null;
     return TonalButtonTheme(
       size: TonalButtonSize.compact,
       child: Row(
         children: [
           // Power: this filter out of the portal for a while, and back. The same switch the
           // portal theme has on its chips, in the place the list already keeps its controls.
-          IconButton(
+          _TutorialProxyPowerButton(
+            id: group.name,
+            eligible: canTogglePower,
             tooltip: bypassed
                 ? context.appLocalizations.portalRestoreFilter
                 : context.appLocalizations.portalBypassFilter,
@@ -946,6 +952,93 @@ class _GroupActions extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Registers the filter's real power control with the tour's spotlight registry.
+///
+/// The key sits on the production [IconButton], so the cutout frames the live
+/// hitbox and a tap inside the hole presses this same power handler.
+class _TutorialProxyPowerButton extends StatefulWidget {
+  const _TutorialProxyPowerButton({
+    required this.id,
+    required this.eligible,
+    required this.tooltip,
+    required this.onPressed,
+    required this.icon,
+  });
+
+  final String id;
+  final bool eligible;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final Widget icon;
+
+  @override
+  State<_TutorialProxyPowerButton> createState() =>
+      _TutorialProxyPowerButtonState();
+}
+
+class _TutorialProxyPowerButtonState
+    extends State<_TutorialProxyPowerButton> {
+  final GlobalKey _key = GlobalKey(debugLabel: 'tutorial-proxy-power');
+  bool _registered = false;
+  String? _registeredId;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncRegistration();
+  }
+
+  @override
+  void didUpdateWidget(_TutorialProxyPowerButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncRegistration();
+  }
+
+  void _syncRegistration() {
+    final shouldRegister = widget.eligible && widget.id.isNotEmpty;
+    if (_registered && (!shouldRegister || _registeredId != widget.id)) {
+      tutorialSpotlightRegistry.unregister(
+        TutorialScreenTarget.portalPowerButton,
+        _registeredId ?? widget.id,
+        _key,
+      );
+      _registered = false;
+      _registeredId = null;
+    }
+    if (shouldRegister && (!_registered || _registeredId != widget.id)) {
+      tutorialSpotlightRegistry.register(
+        TutorialScreenTarget.portalPowerButton,
+        widget.id,
+        _key,
+      );
+      _registered = true;
+      _registeredId = widget.id;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_registered) {
+      tutorialSpotlightRegistry.unregister(
+        TutorialScreenTarget.portalPowerButton,
+        _registeredId ?? widget.id,
+        _key,
+      );
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      key: _key,
+      tooltip: widget.tooltip,
+      onPressed: widget.onPressed,
+      icon: widget.icon,
     );
   }
 }
