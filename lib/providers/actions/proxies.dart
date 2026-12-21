@@ -424,7 +424,11 @@ class ProxiesAction extends _$ProxiesAction {
         profileId != ref.read(currentProfileIdProvider)) {
       return;
     }
-    await changeProxy(groupName: groupName, proxyName: proxyName);
+    await changeProxy(
+      groupName: groupName,
+      proxyName: proxyName,
+      reportFailure: false,
+    );
   }
 
   /// A pick made while an apply ran may have reached the groups it replaced,
@@ -464,12 +468,17 @@ class ProxiesAction extends _$ProxiesAction {
       return;
     }
     _pendingSelectedRollback[key] = running;
-    await changeProxy(groupName: groupName, proxyName: proxyName);
+    await changeProxy(
+      groupName: groupName,
+      proxyName: proxyName,
+      reportFailure: false,
+    );
   }
 
   Future<void> changeProxy({
     required String groupName,
     required String proxyName,
+    bool reportFailure = true,
   }) async {
     final profilesAction = ref.read(profilesActionProvider.notifier);
     final profileId = ref.read(currentProfileIdProvider);
@@ -512,10 +521,15 @@ class ProxiesAction extends _$ProxiesAction {
       if (_selectionIntents[key] != intent) return;
       picks.failedIntent = intent;
       _storeSelection(profileId, groupName, picks.confirmed);
-      dialogs.showNotifier(
-        currentAppLocalizations.changeProxyFailedTip,
-        level: MessageLevel.error,
-      );
+      // An automatic re-apply answers the engine, not a tap: a refusal there
+      // stays in the log instead of greeting the owner before they touched
+      // anything.
+      if (reportFailure) {
+        dialogs.showNotifier(
+          currentAppLocalizations.changeProxyFailedTip,
+          level: MessageLevel.error,
+        );
+      }
       return;
     } finally {
       if (--picks.count == 0) {

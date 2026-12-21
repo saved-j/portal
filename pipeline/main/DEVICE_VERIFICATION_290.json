@@ -1,0 +1,47 @@
+{
+  "candidate": "RC follow-ups plus committed 0.7.86 fixes and tutorial lifecycle patch",
+  "branch": "integrate/0.7.86-rc-energy",
+  "source_head": "e2e0fb19c021383efee5ca1baa6493d9e6a1e406",
+  "product_tree": "871a1406b6ba21e1953ea7b070e2826fbe054a67",
+  "pipeline": {"patches": 27, "replay": "PASS", "reverse": "PASS", "differing_paths": 0},
+  "tests": {"combined_rc_targeted_flutter_passed": 171, "tutorial_after_lifecycle_integration_passed": 19},
+  "apk": {
+    "path": "/Users/saved/.work/portal-wt-086-candidate/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk",
+    "bytes": 78148163,
+    "sha256": "1a778dd1ffc0ca263aa24f86c56d674dbdf26dd8ec0bf99d0f1869b876a6810c",
+    "version_name": "0.7.86_290a-portal-duo",
+    "version_code": 2026127290,
+    "certificate_sha256": "1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb",
+    "zip_integrity": "PASS",
+    "dist_matches": true,
+    "xray_sha256": "a53ad8081c8929ca9fd8a26c75856ef6f782ccb3948693c30ad9948f436496a7",
+    "xray_input": "Unchanged arm64 native input verified equal to the tested build 289 APK member before staging."
+  },
+  "device": {
+    "serial": "ZY22BFXN4N",
+    "install": "adb install -r succeeded; no data clearing",
+    "installed_version_name": "0.7.86_290a-portal-duo",
+    "installed_version_code": 2026127290,
+    "last_update_time": "2026-12-21 18:36:43",
+    "cold_activity_start": "Status ok",
+    "ui_connect": "Active, owner Mihomo; portal open ok=true",
+    "https_smoke": {"http": 204, "curl_exit": 0},
+    "ui_then_home_window": {
+      "start_device_epoch": 1797849544,
+      "end_device_epoch": 1797849574,
+      "seconds": 30,
+      "notification_enqueues": 1,
+      "vpn_service_present": true,
+      "interpretation": "No per-second notification enqueue pattern in this bounded window; the single enqueue was not attributed. Not a battery or thermal result."
+    },
+    "final_state": "VPN service absent after UI Stop; app backgrounded",
+    "upgrade_tutorial": "Not visible on initial launch screenshot; upgrade-only eligibility and full interactive tutorial acceptance not established in this run."
+  },
+  "limitations": [
+    "Native notification freshness review fixes are not included.",
+    "Opt-in telemetry and screen-off notification optimization are not included.",
+    "No claim of full RC UI, Xray, rollback, Windows or macOS acceptance from this smoke run.",
+    "No claim of heating or battery drain resolved.",
+    "No publication; Vivo untouched."
+  ]
+}

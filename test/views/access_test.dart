@@ -1,3 +1,4 @@
+import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
@@ -126,6 +127,24 @@ void main() {
   Future<void> teardownView(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
   }
+
+  testWidgets('Simple explains the scope of proxy-only filtering', (
+    tester,
+  ) async {
+    seedAccessControl(const AccessControlProps(enable: true));
+    container.read(patchClashConfigProvider.notifier).value =
+        const PatchClashConfig(mode: Mode.global, tun: Tun(enable: false));
+    await pumpAccessView(tester);
+    final strings = AppLocalizations.current;
+    expect(find.text(strings.accessControlNetworkOnly), findsNothing);
+    expect(find.text(strings.accessControlProxyOnly), findsOneWidget);
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith.tun(enable: true));
+    await tester.pump();
+    expect(find.text(strings.accessControlProxyOnly), findsNothing);
+    await teardownView(tester);
+  }, skip: !(system.isMacOS || system.isWindows));
 
   group('visible package list', () {
     testWidgets('hides system and offline apps by default', (tester) async {
@@ -397,7 +416,11 @@ void main() {
       await teardownView(tester);
     });
 
-    testWidgets('smart selection picks out the Russian apps', (tester) async {
+    testWidgets('smart selection tick puts the Russian preset in the list', (
+      tester,
+    ) async {
+      system.setAndroidForTesting(true);
+      addTearDown(() => system.setAndroidForTesting(null));
       container.read(packagesProvider.notifier).value = [
         ..._packages,
         _package('ru.sberbankmobile', label: 'Sber'),
@@ -407,28 +430,48 @@ void main() {
       await pumpAccessView(tester);
 
       await openBarMenu(tester);
-      for (final label in ['Action', 'Smart selection']) {
-        await tester.tap(
-          find
-              .descendant(
-                of: find.byType(CommonPopupMenu),
-                matching: find.text(label),
-              )
-              .last,
-        );
-        await tester.pumpAndSettle();
-      }
+      await tester.tap(
+        find.descendant(
+          of: find.byType(CommonPopupMenu),
+          matching: find.text('Smart selection'),
+        ).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(CommonPopupMenu),
+          matching: find.text('Russia'),
+        ).last,
+      );
+      await tester.pumpAndSettle();
 
       final props = container.read(accessControlStateProvider);
-      expect(props.rejectList, ['ru.sberbankmobile', 'com.vkontakte.android']);
-      expect(props.acceptList, [
-        for (final item in _packages) item.packageName,
-      ]);
+      expect(props.rejectList, containsAll(['ru.sberbankmobile', 'com.vkontakte.android']));
+      expect(props.rejectList, [...props.rejectList]..sort());
+      expect(props.acceptList, isEmpty);
+
+      // Ticking the same region again takes its services back out.
+      await openBarMenu(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(CommonPopupMenu),
+          matching: find.text('Smart selection'),
+        ).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(CommonPopupMenu),
+          matching: find.text('Russia'),
+        ).last,
+      );
+      await tester.pumpAndSettle();
+      expect(container.read(accessControlStateProvider).rejectList, isEmpty);
 
       await teardownView(tester);
     });
 
-    testWidgets('smart selection keeps the lists without an app list', (
+    testWidgets('smart selection toggling a region leaves the other list alone', (
       tester,
     ) async {
       container.read(packagesProvider.notifier).value = [];
@@ -441,21 +484,25 @@ void main() {
       await pumpAccessView(tester);
 
       await openBarMenu(tester);
-      for (final label in ['Action', 'Smart selection']) {
-        await tester.tap(
-          find
-              .descendant(
-                of: find.byType(CommonPopupMenu),
-                matching: find.text(label),
-              )
-              .last,
-        );
-        await tester.pumpAndSettle();
-      }
+      await tester.tap(
+        find.descendant(
+          of: find.byType(CommonPopupMenu),
+          matching: find.text('Smart selection'),
+        ).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(CommonPopupMenu),
+          matching: find.text('China'),
+        ).last,
+      );
+      await tester.pumpAndSettle();
 
       final props = container.read(accessControlStateProvider);
       expect(props.acceptList, picked.acceptList);
-      expect(props.rejectList, picked.rejectList);
+      expect(props.rejectList, contains('r.app'));
+      expect(props.rejectList.length, greaterThan(picked.rejectList.length));
 
       await teardownView(tester);
     });

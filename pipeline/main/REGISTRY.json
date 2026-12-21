@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "bbe787697aa4f0c33a14ca5531d5e07cf9d484ff",
+  "product_tree": "93091ba5a8a10ecc133eeb6344b0be0321022e86",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -192,6 +192,496 @@
         "pubspec.yaml"
       ],
       "requirement": "Bump pubspec to 0.7.85+2026121801 for the v0.7.85 release."
+    },
+    {
+      "file": "14-pick-restore-quiet.patch",
+      "title": "A refused automatic pick re-apply stays in the log",
+      "id": "pick-restore-quiet",
+      "sha256": "03305062ae56c88d773e96f93f01dd1fb0e481564af6380d8899919482e7a38c",
+      "bytes": 5433,
+      "paths": [
+        "lib/providers/actions/proxies.dart",
+        "test/providers/proxies_action_test.dart"
+      ],
+      "requirement": "A pick the Core refuses while restoring stored selections on start, mode switch or subscription update must not raise the failed-switch notifier; a manual tap still reports."
+    },
+    {
+      "file": "15-version-0.7.86.patch",
+      "title": "Version 0.7.86",
+      "id": "version-0.7.86",
+      "sha256": "e94c95340e1d34d3421f9381d9657a1a9109693ff1557d901b9c9682bbad0494",
+      "bytes": 375,
+      "paths": [
+        "pubspec.yaml"
+      ],
+      "requirement": "Bump pubspec to 0.7.86+2026122001 for the v0.7.86 release."
+    },
+    {
+      "file": "16-xray-loopback-preflight.patch",
+      "title": "Recognize Xray loopback service outbounds",
+      "id": "xray-loopback-preflight",
+      "sha256": "9bde0a0fb484fa741b4f5c7844149e0e5c573c336971d518feca8ea990248cd0",
+      "bytes": 10633,
+      "paths": [
+        "lib/core/subscription_health.dart",
+        "test/core/subscription_health_test.dart",
+        "test/views/profiles/loopback_selection_test.dart"
+      ],
+      "requirement": "R-MAIN-016: Accept valid Xray loopback service outbounds without modifying subscription routing; reject malformed inboundTag and invalid actual nodes, and keep valid Xray assignments selectable."
+    },
+    {
+      "file": "17-android-native-notification-uptime.patch",
+      "title": "Native Android notification uptime without background Dart ticks",
+      "id": "android-native-notification-uptime",
+      "sha256": "1213d31b44ef9e9f3661876fb079044a1c0beea0ebe1c6b8aae4bd47879966c9",
+      "bytes": 21831,
+      "paths": [
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt",
+        "android/service/src/main/java/com/follow/clashx/service/models/NotificationParams.kt",
+        "android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt",
+        "android/service/src/main/java/com/follow/clashx/service/modules/NotificationUptime.kt",
+        "android/service/src/main/res/layout/notification_portal.xml",
+        "android/tests/app/ServiceStateMachineTest.kt",
+        "android/tests/service/NotificationLayoutContractTest.kt",
+        "android/tests/service/NotificationUptimeTest.kt",
+        "lib/providers/actions/setup.dart",
+        "lib/providers/state/system.dart",
+        "test/providers/setup_action_test.dart"
+      ],
+      "requirement": "R-MAIN-017: Use native Chronometer uptime and event-driven notification updates; stop background Dart runtime ticks while preserving foreground traffic, macOS tray behavior, cold tile start, UI attach and stop/restart."
+    },
+    {
+      "file": "18-tutorial-exceptions.patch",
+      "title": "Tutorial exceptions screen for upgraded users",
+      "id": "tutorial-exceptions",
+      "sha256": "3e31782c69cfd5a61db96dc97a8fd22152c4e89740424c35ac12ae3a91314dc4",
+      "bytes": 4713585,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/common/access_presets.dart",
+        "lib/common/migration.dart",
+        "lib/common/preferences.dart",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/views/access.dart",
+        "lib/views/dashboard/hero.dart",
+        "lib/views/tutorial/portal_tutorial.dart",
+        "test/goldens/tour_1x_1.png",
+        "test/goldens/tour_1x_2.png",
+        "test/goldens/tour_1x_3.png",
+        "test/goldens/tour_1x_4.png",
+        "test/goldens/tour_1x_5.png",
+        "test/goldens/tour_1x_6.png",
+        "test/goldens/tour_1x_7.png",
+        "test/goldens/tour_1x_8.png",
+        "test/goldens/tour_2x_1.png",
+        "test/goldens/tour_2x_2.png",
+        "test/goldens/tour_2x_3.png",
+        "test/goldens/tour_2x_4.png",
+        "test/goldens/tour_2x_5.png",
+        "test/goldens/tour_2x_6.png",
+        "test/goldens/tour_2x_7.png",
+        "test/goldens/tour_2x_8.png",
+        "test/goldens/tour_3x_1.png",
+        "test/goldens/tour_3x_2.png",
+        "test/goldens/tour_3x_3.png",
+        "test/goldens/tour_3x_4.png",
+        "test/goldens/tour_3x_5.png",
+        "test/goldens/tour_3x_6.png",
+        "test/goldens/tour_3x_7.png",
+        "test/goldens/tour_3x_8.png",
+        "test/tour_shots_test.dart",
+        "test/tutorial_copy_test.dart",
+        "test/views/tutorial_exceptions_test.dart",
+        "test/views/tutorial_gestures_test.dart",
+        "test/views/tutorial_overlay_completion_test.dart",
+        "test/views/tutorial_screen_pages_test.dart"
+      ],
+      "requirement": "Add the exceptions page (Russian preset offer) as the tour's last step; upgraded users who completed the older tour see only that single screen."
+    },
+    {
+      "file": "19-desktop-process-macos27.patch",
+      "title": "Desktop socket owner detection on macOS 27",
+      "id": "desktop-process-macos27",
+      "sha256": "7cc5090431f804d733a0cfb93e7d391d2ebf1ea2c230d291383c9ae1d97fb1cf",
+      "bytes": 6393,
+      "paths": [
+        "core/desktop_process_test.go",
+        "core/third_party/prizrak-core/component/process/process_darwin.go"
+      ],
+      "requirement": "Resolve the owning process of desktop sockets on macOS 27 via proc_info so PROCESS-NAME access rules work there."
+    },
+    {
+      "file": "20-simple-mode-access.patch",
+      "title": "Simple portal per-app access lists on macOS and Windows",
+      "id": "simple-mode-access",
+      "sha256": "aa2d2bfbda93019e831460c67fd99a9467bdff3e28d041be71f52f560e127651",
+      "bytes": 56646,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/common/access_rules.dart",
+        "lib/core/desktop/xray_child.dart",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/providers/actions/setup.dart",
+        "lib/providers/actions/system.dart",
+        "lib/providers/state/proxies.dart",
+        "lib/providers/state/system.dart",
+        "lib/views/access.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "test/core/desktop_access_test.dart",
+        "test/providers/wireguard_variant_profile_test.dart",
+        "test/views/access_test.dart"
+      ],
+      "requirement": "Apply the desktop blacklist/whitelist in Simple mode by routing through the existing Prizrak listener and TUN to the selected Xray inlet; reapply rules on edits, refreshes and node changes."
+    },
+    {
+      "file": "21-linux-access-presets.patch",
+      "title": "Linux access-control presets",
+      "id": "linux-access-presets",
+      "sha256": "ec792f3176f960d18f89e9aa571ee8287c2ff1d34813d0145c834b53043609de",
+      "bytes": 2959,
+      "paths": [
+        "lib/common/access_presets.dart",
+        "test/common/access_presets_test.dart"
+      ],
+      "requirement": "Give Linux the same China and Russia access-control presets (by process name) so seeding and the offer work there too."
+    },
+    {
+      "file": "22-tutorial-upgrade-pin.patch",
+      "title": "Tutorial: upgraded owner stays on the exceptions page",
+      "id": "tutorial-upgrade-pin",
+      "sha256": "379e864c6e979e355abfc69b7aa7af0b122e712dbea6a23e31884dfedcd49be2",
+      "bytes": 6507,
+      "paths": [
+        "lib/views/tutorial/portal_tutorial.dart",
+        "test/views/tutorial_exceptions_test.dart"
+      ],
+      "requirement": "Resolve the upgrade-only tutorial page inside the overlay so a late engine availability cannot move a returning owner off the new exceptions page."
+    },
+    {
+      "file": "23-tutorial-desktop-new-page.patch",
+      "title": "Tutorial: desktop returning owners get the new page",
+      "id": "tutorial-desktop-new-page",
+      "sha256": "233b490f41886307bb43a3ce2841e4d4dbb1289ffeba09bf7efee3ec7c76786b",
+      "bytes": 1518,
+      "paths": [
+        "lib/views/dashboard/hero.dart"
+      ],
+      "requirement": "A desktop keeps the first-run tour manual but a returning owner still gets the single new exceptions page on launch."
+    },
+    {
+      "file": "24-smart-selection-and-tutorial-page.patch",
+      "title": "Smart selection by region, flat action menu, tutorial exceptions page",
+      "id": "smart-selection-and-tutorial-page",
+      "sha256": "20008de9bb8364020800cd6b3704d8fb907271cfd927c56ba0b87e099640fe4f",
+      "bytes": 37726,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/common/access_presets.dart",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/views/access.dart",
+        "lib/views/dashboard/hero.dart",
+        "lib/views/tutorial/portal_tutorial.dart",
+        "test/views/access_test.dart",
+        "test/views/tutorial_exceptions_test.dart"
+      ],
+      "requirement": "Smart selection is a four-region checklist in the root action menu; the final tutorial page explains Deny/Allow, points at the Access control button and offers the Russian and Chinese regions."
+    },
+    {
+      "file": "25-access-back-to-dashboard.patch",
+      "title": "Access page back returns to the dashboard",
+      "id": "access-back-to-dashboard",
+      "sha256": "ad0a2c74790ca26ea02972f75de37522f5e1c02278ee21f4bbc8285aa3aeaeab",
+      "bytes": 2036,
+      "paths": [
+        "lib/views/access.dart"
+      ],
+      "requirement": "Leaving the access page (with or without saving changes) must return to the dashboard instead of popping the root route."
+    },
+    {
+      "file": "26-windows-upgrade-previous-helper.patch",
+      "title": "Upgrade snapshot accepts the pre-rename Helper service",
+      "id": "windows-upgrade-previous-helper",
+      "sha256": "510d23fb21afd42c105ec9d3ce13a2e4166bb914fd1f8ebb4d1d0ee2945307f6",
+      "bytes": 2511,
+      "paths": [
+        "windows/packaging/exe/inno_setup.iss",
+        "windows/packaging/exe/upgrade_snapshot.ps1"
+      ],
+      "requirement": "Upgrading a 0.7.84 Windows install (FlClashXHelperService) must not fail the upgrade snapshot."
+    },
+    {
+      "file": "27-tutorial-background-frame-tracking.patch",
+      "title": "Suspend tutorial visual tracking while inactive",
+      "id": "tutorial-background-frame-tracking",
+      "sha256": "2687de034d6f44e0a6440dffffc97b73c7deb6151e70eee10dfa2dffa62bc934",
+      "bytes": 5309,
+      "paths": [
+        "lib/views/tutorial/portal_tutorial.dart",
+        "test/views/tutorial_gestures_test.dart"
+      ],
+      "requirement": "Stop the tutorial 16 ms visual timer for inactive, hidden, paused and detached lifecycle states; resume a single timer and dispose it without changing pages, controls or gestures."
+    },
+    {
+      "file": "28-native-notification-freshness.patch",
+      "title": "Scoped native notification freshness independent of Flutter",
+      "id": "native-notification-freshness",
+      "sha256": "34571514e2cfbbe1133568681885e94c9250e8d3ada458734f57a29f57319a15",
+      "bytes": 139390,
+      "paths": [
+        "android/app/src/main/kotlin/com/follow/clashx/Ext.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/NativeNotificationFreshness.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceController.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceStateHost.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/models/State.kt",
+        "android/core/src/main/java/com/follow/clashx/core/Core.kt",
+        "android/tests/app/NativeNotificationFreshnessTest.kt",
+        "android/tests/app/PortalRuntimeCoordinatorGroupTest.kt",
+        "android/tests/app/ServiceStateMachineTest.kt",
+        "android/tests/app/SharedStateTest.kt",
+        "core/delay_watch.go",
+        "core/mobile/mobile.go",
+        "core/native_freshness.go",
+        "core/native_freshness_test.go",
+        "core/route.go",
+        "core/third_party/prizrak-core/adapter/adapter.go",
+        "core/third_party/prizrak-core/adapter/outboundgroup/selection_observer.go",
+        "core/third_party/prizrak-core/adapter/outboundgroup/urltest.go",
+        "lib/core/lib.dart",
+        "lib/manager/android_manager.dart",
+        "lib/plugins/service.dart",
+        "lib/providers/actions/setup.dart",
+        "test/plugins/service_test.dart"
+      ],
+      "requirement": "R-MAIN-019: Deliver scoped native Mihomo measurements and selected-route events independently of Flutter; detach on stop, reject stale runs and preserve operational settings. Retain native uptime and existing Xray manual paths; automatic Xray freshness is not claimed."
+    },
+    {
+      "file": "29-notification-lifecycle-lock-order.patch",
+      "title": "Avoid notification lifecycle lock inversion",
+      "id": "notification-lifecycle-lock-order",
+      "sha256": "d0b1debfbcfd6a2d00c9097e727904f5e5da6d06aeb379e56a25f3294e4aebfd",
+      "bytes": 3577,
+      "paths": [
+        "android/app/src/main/kotlin/com/follow/clashx/NativeNotificationFreshness.kt",
+        "android/tests/app/NativeNotificationFreshnessTest.kt"
+      ],
+      "requirement": "Invoke service-state lifecycle callbacks outside the native notification bridge monitor to avoid inversion against state-to-bridge subscription updates; regression test must fail before the fix."
+    },
+    {
+      "file": "30-resolved-direct-activation.patch",
+      "title": "Use resolved filter selection for DIRECT activation",
+      "id": "resolved-direct-activation",
+      "sha256": "454e488398ba1460734c2a26c24b0b6d46d5a9957d338d155b1789eac5998419",
+      "bytes": 4033,
+      "paths": [
+        "lib/views/dashboard/portal_controls.dart",
+        "test/views/default_direct_activation_test.dart"
+      ],
+      "requirement": "All default-DIRECT filters activate through the same resolved selection on dashboard and list screens; a stale group.now must not prevent selecting a usable fallback."
+    },
+    {
+      "file": "31-missing-mode-profile-dialog.patch",
+      "title": "Offer subscription assignment when a mode has no profile",
+      "id": "missing-mode-profile-dialog",
+      "sha256": "08bf87cb5718fa84a8eb73f5b2821c32a0d670026cfe5913af567d8cfdb209dd",
+      "bytes": 37281,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_es.arb",
+        "arb/intl_fr.arb",
+        "arb/intl_ja.arb",
+        "arb/intl_ko.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_es.dart",
+        "lib/l10n/intl/messages_fr.dart",
+        "lib/l10n/intl/messages_ja.dart",
+        "lib/l10n/intl/messages_ko.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "test/views/dashboard/portal_mode_control_test.dart",
+        "test/views/dashboard/portal_mode_missing_profile_test.dart",
+        "test/views/dashboard/portal_mode_switch_race_test.dart"
+      ],
+      "requirement": "An unassigned mode prompts with the owner's exact localized text; Cancel leaves state intact and Assign opens subscriptions without assigning a profile or changing mode/tunnel. Preserve errors for assigned but unavailable profiles."
+    },
+    {
+      "file": "32-tutorial-first-run-and-final-tile.patch",
+      "title": "First-run-only automatic tutorial and final Android tile page",
+      "id": "tutorial-first-run-and-final-tile",
+      "sha256": "110d89cab2ae6961aa30dec2458210509e79bd134b9a90725e4ead4faa620900",
+      "bytes": 37855,
+      "paths": [
+        "lib/views/dashboard/hero.dart",
+        "lib/views/tutorial/portal_tutorial.dart",
+        "test/views/desktop_tutorial_entry_test.dart",
+        "test/views/tutorial_exceptions_test.dart",
+        "test/views/tutorial_first_launch_entry_test.dart"
+      ],
+      "requirement": "Automatically enter the tutorial only before first completion, never on upgrades; preserve manual replay. Android Quick Settings step 8 is last and finishable without adding a tile; all exceptions-page actions advance to it."
+    },
+    {
+      "file": "33-clear-pending-direct-activation.patch",
+      "title": "Clear obsolete pending activation on DIRECT",
+      "id": "clear-pending-direct-activation",
+      "sha256": "5bd0d0357325ea9c365e67213717ac370f080b8623a8193c1ff1203a6196c0da",
+      "bytes": 2435,
+      "paths": [
+        "lib/views/dashboard/portal_controls.dart",
+        "test/views/default_direct_activation_test.dart"
+      ],
+      "requirement": "A prior optimistic activation must not survive an explicit DIRECT choice and invert the next power action after tutorial mode simulation; reproduce activation/deactivation/mode switch/activation for arbitrary filter names."
+    },
+    {
+      "file": "34-tutorial-safe-viewport.patch",
+      "title": "Keep tutorial actions inside the safe viewport",
+      "id": "tutorial-safe-viewport",
+      "sha256": "c1fbdca709c844384055ac45e90c2b978bf95f82fce51de0c26fd5f5ba23be89",
+      "bytes": 14842,
+      "paths": [
+        "lib/views/tutorial/portal_tutorial.dart",
+        "test/views/tutorial_offscreen_target_test.dart"
+      ],
+      "requirement": "Clip tutorial card gaps to safe visible bounds for fully/partially offscreen targets; real Later and final tile OK taps must complete the tour after scrolling, including enlarged text."
+    },
+    {
+      "file": "35-tutorial-access-screen-lesson.patch",
+      "title": "Non-modal exceptions guidance on the real apps screen",
+      "id": "tutorial-access-screen-lesson",
+      "sha256": "0834db75451aeb2321315aa57ace6dc4dcd2ba9aaa652e8082d38c79784ff163",
+      "bytes": 99377,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_es.arb",
+        "arb/intl_fr.arb",
+        "arb/intl_ja.arb",
+        "arb/intl_ko.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_es.dart",
+        "lib/l10n/intl/messages_fr.dart",
+        "lib/l10n/intl/messages_ja.dart",
+        "lib/l10n/intl/messages_ko.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/views/access.dart",
+        "lib/views/dashboard/hero.dart",
+        "lib/views/tutorial/portal_tutorial.dart",
+        "lib/views/tutorial/tutorial_bus.dart",
+        "test/tutorial_copy_test.dart",
+        "test/views/tutorial_access_lesson_test.dart",
+        "test/views/tutorial_exceptions_test.dart",
+        "test/views/tutorial_offscreen_target_test.dart",
+        "test/views/tutorial_overlay_completion_test.dart"
+      ],
+      "requirement": "Enter actual AccessView for the exceptions lesson; non-dimming guidance and preset offers edit only the draft. Do not advance to final Android tile until Access closes; respect save, discard and cancel, and preserve first-run-only automatic entry."
+    },
+    {
+      "file": "36-tutorial-control-spotlights-and-access-reveal.patch",
+      "title": "Spotlight real filter selectors and reveal the Access shortcut",
+      "id": "tutorial-control-spotlights-and-access-reveal",
+      "sha256": "93601e54ba3d190f57aae434afb0fbca2648ed8716785966fc1ce5774f59dd13",
+      "bytes": 82771,
+      "paths": [
+        "lib/views/tutorial/portal_tutorial.dart",
+        "lib/views/tutorial/tutorial_bus.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "lib/views/proxies/list.dart",
+        "test/views/tutorial_spotlight_access_scroll_test.dart"
+      ],
+      "requirement": "Displayed stages 4/5 dim around a real visible filter selector with a cutout/arrow, preserving hit testing, real handlers and scrolling. Reveal the actual Access shortcut before its introduction, including after scrolled stage 7; the real Access lesson remains non-dimming."
+    },
+    {
+      "file": "37-animated-quick-settings-guide.patch",
+      "title": "Energy-aware animated Quick Settings tile guide",
+      "id": "animated-quick-settings-guide",
+      "sha256": "e77547b4b4f598ddc0c361dd7461cdd2333159b7c0ac9f0ab7871d48f66153c4",
+      "bytes": 64103,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_es.arb",
+        "arb/intl_fr.arb",
+        "arb/intl_ja.arb",
+        "arb/intl_ko.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/l10n/l10n.dart",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_es.dart",
+        "lib/l10n/intl/messages_fr.dart",
+        "lib/l10n/intl/messages_ja.dart",
+        "lib/l10n/intl/messages_ko.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/views/tutorial/portal_tutorial.dart",
+        "lib/views/tutorial/quick_settings_guide.dart",
+        "test/views/quick_settings_guide_test.dart",
+        "test/views/tutorial_final_guide_integration_test.dart"
+      ],
+      "requirement": "Final Android tutorial shows a localized animated shade/edit/add-tile schematic with immediate OK. Stop animation outside visible resumed lifecycle; provide a static reduced-motion sequence, accessible transcript and large-text-safe layout without new dependencies or system actions."
+    },
+    {
+      "file": "38-one-shot-screen-spotlights.patch",
+      "title": "Dismiss filter screen spotlights after the first tap",
+      "id": "one-shot-screen-spotlights",
+      "sha256": "0c532bce0352ae53e66cb3926932401ce7e7272614d8b56a99bca59b4b3aa11a",
+      "bytes": 7939,
+      "paths": [
+        "lib/views/tutorial/portal_tutorial.dart",
+        "test/views/tutorial_spotlight_access_scroll_test.dart"
+      ],
+      "requirement": "For displayed stages 4/5, hide the mask and arrow after the first screen tap or accessible control action, retain the normal hint and controls, and never restore the spotlight during scrolling in that lesson."
+    },
+    {
+      "file": "39-tile-drag-quick-settings-guide.patch",
+      "title": "Drag the П tile upward in the Quick Settings guide",
+      "id": "tile-drag-quick-settings-guide",
+      "sha256": "ef059fd2eb2498cf18d68950a8f8ed514aee6344f5ac4b405500cd750fd58af4",
+      "bytes": 21808,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_es.arb",
+        "arb/intl_fr.arb",
+        "arb/intl_ja.arb",
+        "arb/intl_ko.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_es.dart",
+        "lib/l10n/intl/messages_fr.dart",
+        "lib/l10n/intl/messages_ja.dart",
+        "lib/l10n/intl/messages_ko.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/views/tutorial/quick_settings_guide.dart",
+        "test/views/quick_settings_guide_test.dart",
+        "test/views/quick_settings_tile_drag_test.dart"
+      ],
+      "requirement": "Owner final tutorial touch: show the Portal tile being dragged upward from available tiles into the active grid instead of a plus tap. Update the localized step label accordingly; keep reduced-motion, transcript, energy-aware animation and compact layout."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

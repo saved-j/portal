@@ -115,6 +115,11 @@ bool _xrayConfigReady(Map config) {
   for (final outbound in outbounds) {
     if (outbound is! Map) return false;
     final protocol = '${outbound['protocol'] ?? ''}'.toLowerCase();
+    if (protocol == 'loopback') {
+      final settings = outbound['settings'];
+      if (settings is! Map || !_filled(settings['inboundTag'])) return false;
+      continue;
+    }
     if (const {'freedom', 'blackhole', 'dns'}.contains(protocol)) continue;
     final settings = outbound['settings'];
     if (settings is! Map) return false;

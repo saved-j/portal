@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Portable release build driver for Portal 0.7.85.
+"""Portable release build driver for Portal 0.7.86.
 
 Builds the published artifact matrix from a clean Git checkout:
 
@@ -53,8 +53,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = '0.7.85'
-PATCH = 287
+VERSION = '0.7.86'
+PATCH = 298
 ANDROID_ABIS = ('arm64-v8a', 'armeabi-v7a', 'x86_64')
 ANDROID_TRIPLE = {
     'arm64-v8a': ('arm64', 'aarch64-linux-android'),
@@ -585,7 +585,7 @@ def verify_apk(path, abi, libxray_sha256, version, patch, allow_dev_package=Fals
 def verify_windows_bundle(bundle, xray_sha256, expected_core_sha256=None):
     bundle = Path(bundle)
     core = bundle / 'FlClashCore.exe'
-    helper = bundle / 'FlClashXHelperService.exe'
+    helper = bundle / 'PortalHelperService.exe'
     xray = bundle / 'xray.exe'
     app = bundle / 'Portal.exe'
     for path in (app, core, helper, xray):
@@ -1350,7 +1350,7 @@ def build_windows(args, run, executor):
     bundle_check = verify_windows_bundle(bundle, xray_sha, args.expected_core_sha256)
     native = {'xray.exe': xray_sha,
               'FlClashCore.exe': bundle_check['core_sha256'],
-              'FlClashXHelperService.exe': bundle_check['helper_sha256']}
+              'PortalHelperService.exe': bundle_check['helper_sha256']}
     artifacts = []
     zpath = src / 'dist/Portal-windows-amd64.zip'
     zcheck = verify_windows_zip(zpath, native)

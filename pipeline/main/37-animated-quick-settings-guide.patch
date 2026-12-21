@@ -1,0 +1,1807 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index b22941d362908a617cceb413612282b34558c2a0..6e82d7910536ed0729f7d778b78fc2e65ffc38c9 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1210,5 +1210,9 @@
+   "presetRegionRussia": "Russia",
+   "presetRegionChina": "China",
+   "presetRegionEu": "EU",
+-  "presetRegionUs": "US"
+-}
+\ No newline at end of file
++  "presetRegionUs": "US",
++  "quickSettingsGuidePull": "Pull down the shade",
++  "quickSettingsGuidePencil": "Tap the pencil",
++  "quickSettingsGuideAdd": "Add Portal",
++  "quickSettingsGuideDeviceNote": "The exact steps vary by phone."
++}
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 4dde477fe84b6c0f1045dbb0d39cd38696a09445..82b24b539df9e15a0c160151b1b15bfa31906909 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1196,5 +1196,9 @@
+   "subscriptionFormatUnusable": "No hay servidores utilizables en este formato guardado.",
+   "tilePortal": "Portal",
+   "timeoutLabel": "tiempo de espera",
+-  "trafficLine": "Tráfico: {value}"
+-}
+\ No newline at end of file
++  "trafficLine": "Tráfico: {value}",
++  "quickSettingsGuidePull": "Baja la cortina",
++  "quickSettingsGuidePencil": "Toca el lápiz",
++  "quickSettingsGuideAdd": "Añade Portal",
++  "quickSettingsGuideDeviceNote": "Los pasos varían según el teléfono."
++}
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 910b483d4b38c89d86d72230cc47552f8c51d4f3..d79ff8138a172363cd0ed1d68f17f9e37bf85550 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1196,5 +1196,9 @@
+   "subscriptionFormatUnusable": "Aucun serveur utilisable dans ce format enregistré.",
+   "tilePortal": "Portail",
+   "timeoutLabel": "délai d'attente",
+-  "trafficLine": "Trafic : {value}"
+-}
+\ No newline at end of file
++  "trafficLine": "Trafic : {value}",
++  "quickSettingsGuidePull": "Ouvrez le volet",
++  "quickSettingsGuidePencil": "Touchez le crayon",
++  "quickSettingsGuideAdd": "Ajoutez Portal",
++  "quickSettingsGuideDeviceNote": "Les étapes varient selon le téléphone."
++}
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 18f1ee1e1e294cb2da208905d0874145518fc1f2..4b10e5ed6819944d56c86fb593b02a0a102c909e 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1196,5 +1196,9 @@
+   "subscriptionFormatUnusable": "この保存形式には使用可能なサーバーがありません。",
+   "tilePortal": "ポータル",
+   "timeoutLabel": "タイムアウト",
+-  "trafficLine": "トラフィック: {value}"
+-}
+\ No newline at end of file
++  "trafficLine": "トラフィック: {value}",
++  "quickSettingsGuidePull": "シェードを開く",
++  "quickSettingsGuidePencil": "鉛筆をタップ",
++  "quickSettingsGuideAdd": "Portal を追加",
++  "quickSettingsGuideDeviceNote": "手順は機種によって異なります。"
++}
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index 64618b1fb3d672de557c984baa778d478d6ef380..ed0a2c77459e32634b169df30481568c77ed1f9f 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1196,5 +1196,9 @@
+   "subscriptionFormatUnusable": "이 저장된 형식에 사용 가능한 서버가 없습니다.",
+   "tilePortal": "포털",
+   "timeoutLabel": "시간 초과",
+-  "trafficLine": "트래픽: {value}"
+-}
+\ No newline at end of file
++  "trafficLine": "트래픽: {value}",
++  "quickSettingsGuidePull": "알림창 내리기",
++  "quickSettingsGuidePencil": "연필 누르기",
++  "quickSettingsGuideAdd": "Portal 추가",
++  "quickSettingsGuideDeviceNote": "정확한 단계는 휴대폰마다 다릅니다."
++}
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index bec6a2b0670cb897b209b20f88086359ca81497f..8356566d34a3e093455f65e8c7c0deacdb567842 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1238,5 +1238,9 @@
+   "presetRegionRussia": "Россия",
+   "presetRegionChina": "Китай",
+   "presetRegionEu": "ЕС",
+-  "presetRegionUs": "США"
+-}
+\ No newline at end of file
++  "presetRegionUs": "США",
++  "quickSettingsGuidePull": "Откройте шторку",
++  "quickSettingsGuidePencil": "Нажмите карандаш",
++  "quickSettingsGuideAdd": "Добавьте Portal",
++  "quickSettingsGuideDeviceNote": "Точные шаги зависят от модели телефона."
++}
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 4b57b0c6a43e71941c2c48ebf3571aeb5da57897..418d46969d0365c5180403642d6df7832b1be6f0 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1210,5 +1210,9 @@
+   "presetRegionRussia": "俄罗斯",
+   "presetRegionChina": "中国",
+   "presetRegionEu": "欧盟",
+-  "presetRegionUs": "美国"
+-}
+\ No newline at end of file
++  "presetRegionUs": "美国",
++  "quickSettingsGuidePull": "下拉通知栏",
++  "quickSettingsGuidePencil": "点击铅笔",
++  "quickSettingsGuideAdd": "添加 Portal",
++  "quickSettingsGuideDeviceNote": "具体步骤因手机而异。"
++}
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index 2dcd03d18dbcc451351face93f8e114bf532e88a..bc6d645868e9fe1ca98c4ca2227aac8ab60b9ec4 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -1630,6 +1630,16 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "quickActions": MessageLookupByLibrary.simpleMessage("Quick actions"),
+     "quickEdit": MessageLookupByLibrary.simpleMessage("Quick edit"),
++    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("Add Portal"),
++    "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
++      "The exact steps vary by phone.",
++    ),
++    "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage(
++      "Tap the pencil",
++    ),
++    "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage(
++      "Pull down the shade",
++    ),
+     "recentRequests": MessageLookupByLibrary.simpleMessage("Recent requests"),
+     "recommendedIcons": MessageLookupByLibrary.simpleMessage("Suggested"),
+     "recordType": MessageLookupByLibrary.simpleMessage("Record type"),
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index a77188dbb335a2c315c825b86e656eb52634d5bd..535008905fe15db5b322e24cfa970ec3c124b6c1 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -1726,6 +1726,18 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "quickActions": MessageLookupByLibrary.simpleMessage("Acciones rápidas"),
+     "quickEdit": MessageLookupByLibrary.simpleMessage("Edición rápida"),
++    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
++      "Añade Portal",
++    ),
++    "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
++      "Los pasos varían según el teléfono.",
++    ),
++    "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage(
++      "Toca el lápiz",
++    ),
++    "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage(
++      "Baja la cortina",
++    ),
+     "recentRequests": MessageLookupByLibrary.simpleMessage(
+       "Solicitudes recientes",
+     ),
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index 5874630fb6af1768f49809214bba6309fd01c9f0..ce6b22129b0a7982a287f6393bebd7e19814ed53 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -1726,6 +1726,18 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "quickActions": MessageLookupByLibrary.simpleMessage("Actions rapides"),
+     "quickEdit": MessageLookupByLibrary.simpleMessage("Modification rapide"),
++    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
++      "Ajoutez Portal",
++    ),
++    "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
++      "Les étapes varient selon le téléphone.",
++    ),
++    "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage(
++      "Touchez le crayon",
++    ),
++    "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage(
++      "Ouvrez le volet",
++    ),
+     "recentRequests": MessageLookupByLibrary.simpleMessage("Requêtes récentes"),
+     "recommendedIcons": MessageLookupByLibrary.simpleMessage("Suggestions"),
+     "recordType": MessageLookupByLibrary.simpleMessage("Type d’enregistrement"),
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index f6070d1ea7b228754f354c665ad53f23aa3cfe2a..5080bbaa1c79bae96b6d3adbc52f609ec7a7dd69 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -1386,6 +1386,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "quickActions": MessageLookupByLibrary.simpleMessage("クイック操作"),
+     "quickEdit": MessageLookupByLibrary.simpleMessage("クイック編集"),
++    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("Portal を追加"),
++    "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
++      "手順は機種によって異なります。",
++    ),
++    "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage("鉛筆をタップ"),
++    "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage("シェードを開く"),
+     "recentRequests": MessageLookupByLibrary.simpleMessage("最近のリクエスト"),
+     "recommendedIcons": MessageLookupByLibrary.simpleMessage("おすすめ"),
+     "recordType": MessageLookupByLibrary.simpleMessage("レコードタイプ"),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index d47e7b40f2bf10700ac281c739aaf338189e475a..2459ba5e0ecf3bf09666dde5eaaac5d33dd058ae 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -1361,6 +1361,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "quickActions": MessageLookupByLibrary.simpleMessage("빠른 작업"),
+     "quickEdit": MessageLookupByLibrary.simpleMessage("빠른 편집"),
++    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("Portal 추가"),
++    "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
++      "정확한 단계는 휴대폰마다 다릅니다.",
++    ),
++    "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage("연필 누르기"),
++    "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage("알림창 내리기"),
+     "recentRequests": MessageLookupByLibrary.simpleMessage("최근 요청"),
+     "recommendedIcons": MessageLookupByLibrary.simpleMessage("추천"),
+     "recordType": MessageLookupByLibrary.simpleMessage("레코드 유형"),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 27847de93a9344c6ea020526f74b7aa04906e019..08adb28e668cd784d721da3a828fe74d85fb5cd0 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -1694,6 +1694,18 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "quickActions": MessageLookupByLibrary.simpleMessage("Быстрые действия"),
+     "quickEdit": MessageLookupByLibrary.simpleMessage("Быстрое редактирование"),
++    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
++      "Добавьте Portal",
++    ),
++    "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
++      "Точные шаги зависят от модели телефона.",
++    ),
++    "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage(
++      "Нажмите карандаш",
++    ),
++    "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage(
++      "Откройте шторку",
++    ),
+     "recentRequests": MessageLookupByLibrary.simpleMessage("Последние запросы"),
+     "recommendedIcons": MessageLookupByLibrary.simpleMessage("Рекомендуемые"),
+     "recordType": MessageLookupByLibrary.simpleMessage("Тип записи"),
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index c0f6ca33ea6ace55cb9836092752b98b83c3d6a6..bfd16c05a6d723d3f6f7423be4a9edbd63e3e4fb 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -1280,6 +1280,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "quickActions": MessageLookupByLibrary.simpleMessage("快捷操作"),
+     "quickEdit": MessageLookupByLibrary.simpleMessage("快速编辑"),
++    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("添加 Portal"),
++    "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
++      "具体步骤因手机而异。",
++    ),
++    "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage("点击铅笔"),
++    "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage("下拉通知栏"),
+     "recentRequests": MessageLookupByLibrary.simpleMessage("最近请求"),
+     "recommendedIcons": MessageLookupByLibrary.simpleMessage("推荐"),
+     "recordType": MessageLookupByLibrary.simpleMessage("记录类型"),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index d8655865fe59d94bd9c954aa9b9e9fa18e5fa11d..d930f4a22c9c22f720782061b4c7659e1e175638 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -10055,6 +10055,46 @@ class AppLocalizations {
+   String get presetRegionUs {
+     return Intl.message('US', name: 'presetRegionUs', desc: '', args: []);
+   }
++
++  /// `Pull down the shade`
++  String get quickSettingsGuidePull {
++    return Intl.message(
++      'Pull down the shade',
++      name: 'quickSettingsGuidePull',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Tap the pencil`
++  String get quickSettingsGuidePencil {
++    return Intl.message(
++      'Tap the pencil',
++      name: 'quickSettingsGuidePencil',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Add Portal`
++  String get quickSettingsGuideAdd {
++    return Intl.message(
++      'Add Portal',
++      name: 'quickSettingsGuideAdd',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `The exact steps vary by phone.`
++  String get quickSettingsGuideDeviceNote {
++    return Intl.message(
++      'The exact steps vary by phone.',
++      name: 'quickSettingsGuideDeviceNote',
++      desc: '',
++      args: [],
++    );
++  }
+ }
+ 
+ class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index 0c18cd5e423692801592fdeddac600c28b13ad42..124eadc1a76f027cfe36e83d6c6b8623b04cc76b 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -10,6 +10,7 @@ import 'package:fl_clash/views/access.dart';
+ import 'package:fl_clash/views/navigation.dart';
+ 
+ import 'tutorial_bus.dart';
++import 'quick_settings_guide.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/ui/haptics.dart';
+ import 'package:fl_clash/ui/metrics.dart' show pageToolbarHeight;
+@@ -1520,6 +1521,10 @@ class _TutorialCard extends StatelessWidget {
+             style: theme.textTheme.titleMedium,
+           ),
+           const SizedBox(height: 8),
++          if (step.number == 8) ...[
++            const QuickSettingsGuide(),
++            const SizedBox(height: 8),
++          ],
+           Text(
+             bodyOverride ?? step.body(context.appLocalizations),
+             style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+diff --git a/lib/views/tutorial/quick_settings_guide.dart b/lib/views/tutorial/quick_settings_guide.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..b95eac535517545f4737462a44113b56d6eddccf
+--- /dev/null
++++ b/lib/views/tutorial/quick_settings_guide.dart
+@@ -0,0 +1,959 @@
++import 'dart:math' as math;
++
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/l10n/l10n.dart';
++import 'package:fl_clash/ui/shape.dart';
++import 'package:fl_clash/ui/typography.dart';
++import 'package:material_ui/material_ui.dart';
++
++/// A compact line-art mini-infographic for the final Android tour step: pull down the
++/// Quick Settings shade, tap the pencil, add the Portal tile.
++///
++/// It is a generic Android schematic, not a screenshot of any vendor's shade. The widget is
++/// self-contained: it never calls app or system settings, asks for no tap, and localizes every
++/// word it shows. A light looping gesture animation stops its controller whenever the app is
++/// not resumed, its [TickerMode] is disabled, or reduced motion is requested; reduced motion
++/// draws every step at once as a readable static guide.
++class QuickSettingsGuide extends StatefulWidget {
++  const QuickSettingsGuide({super.key});
++
++  /// Length of one full pass through the three steps.
++  static const Duration period = Duration(milliseconds: 7200);
++
++  /// Number of steps drawn by the guide.
++  static const int stepCount = 3;
++
++  static const Key animatedKey = ValueKey('quick-settings-guide-animated');
++  static const Key staticKey = ValueKey('quick-settings-guide-static');
++  static const Key illustrationKey = ValueKey(
++    'quick-settings-guide-illustration',
++  );
++  static const Key noteKey = ValueKey('quick-settings-guide-note');
++  static const Key semanticsKey = ValueKey('quick-settings-guide-semantics');
++
++  static Key labelKey(int step) => ValueKey('quick-settings-guide-label-$step');
++
++  @override
++  State<QuickSettingsGuide> createState() => _QuickSettingsGuideState();
++}
++
++class _QuickSettingsGuideState extends State<QuickSettingsGuide>
++    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
++  late final AnimationController _controller;
++  final ValueNotifier<int> _activeStep = ValueNotifier<int>(0);
++  bool _reducedMotion = false;
++  bool _tickerEnabled = true;
++  bool _lifecycleResumed = true;
++
++  @override
++  void initState() {
++    super.initState();
++    final lifecycleState = WidgetsBinding.instance.lifecycleState;
++    _lifecycleResumed =
++        lifecycleState == null || lifecycleState == AppLifecycleState.resumed;
++    _controller = AnimationController(
++      vsync: this,
++      duration: QuickSettingsGuide.period,
++    )..addListener(_onFrame);
++    WidgetsBinding.instance.addObserver(this);
++  }
++
++  @override
++  void didChangeDependencies() {
++    super.didChangeDependencies();
++    _reducedMotion = MediaQuery.disableAnimationsOf(context);
++    _tickerEnabled = TickerMode.valuesOf(context).enabled;
++    _syncTicker();
++  }
++
++  @override
++  void didChangeAppLifecycleState(AppLifecycleState state) {
++    _lifecycleResumed = state == AppLifecycleState.resumed;
++    _syncTicker();
++  }
++
++  /// Runs the controller only when every condition allows motion; otherwise the ticker is
++  /// genuinely stopped, not muted, so a backgrounded or hidden card schedules no frames.
++  void _syncTicker() {
++    if (!mounted) {
++      return;
++    }
++    final shouldRun = !_reducedMotion && _tickerEnabled && _lifecycleResumed;
++    if (shouldRun) {
++      if (!_controller.isAnimating) {
++        _controller.repeat();
++        _onFrame();
++      }
++    } else if (_controller.isAnimating) {
++      _controller.stop();
++    }
++  }
++
++  void _onFrame() {
++    if (_reducedMotion) {
++      return;
++    }
++    final phase = _controller.value * QuickSettingsGuide.stepCount;
++    final step = math.min(
++      QuickSettingsGuide.stepCount - 1,
++      math.max(0, phase.floor()),
++    );
++    if (_activeStep.value != step) {
++      _activeStep.value = step;
++    }
++  }
++
++  @override
++  void dispose() {
++    WidgetsBinding.instance.removeObserver(this);
++    _controller.removeListener(_onFrame);
++    _controller.dispose();
++    _activeStep.dispose();
++    super.dispose();
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = context.appLocalizations;
++    final theme = Theme.of(context);
++    final transcript = [
++      l10n.quickSettingsGuidePull,
++      l10n.quickSettingsGuidePencil,
++      l10n.quickSettingsGuideAdd,
++      l10n.quickSettingsGuideDeviceNote,
++    ].join('\n');
++    // One stable, complete transcript: no live region and no per-step semantics updates, so a
++    // screen reader hears the whole lesson once instead of a new node every tick.
++    return Semantics(
++      key: QuickSettingsGuide.semanticsKey,
++      container: true,
++      label: transcript,
++      child: ExcludeSemantics(
++        child: _buildGuide(
++          context: context,
++          theme: theme,
++          l10n: l10n,
++          staticAllSteps: _reducedMotion,
++        ),
++      ),
++    );
++  }
++
++  Widget _buildGuide({
++    required BuildContext context,
++    required ThemeData theme,
++    required AppLocalizations l10n,
++    required bool staticAllSteps,
++  }) {
++    final colors = theme.colorScheme;
++    final labels = [
++      l10n.quickSettingsGuidePull,
++      l10n.quickSettingsGuidePencil,
++      l10n.quickSettingsGuideAdd,
++    ];
++    return Container(
++      key: staticAllSteps
++          ? QuickSettingsGuide.staticKey
++          : QuickSettingsGuide.animatedKey,
++      decoration: ShapeDecoration(
++        color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
++        shape: AppShape.md,
++      ),
++      padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
++      child: LayoutBuilder(
++        builder: (context, constraints) {
++          final textScale = MediaQuery.textScalerOf(context).scale(12) / 12;
++          final useColumns = constraints.maxWidth >= 220 && textScale <= 1.6;
++          final painter = QuickSettingsGuidePainter(
++            progress: 0,
++            staticAllSteps: staticAllSteps,
++            lineColor: colors.onSurfaceVariant,
++            accentColor: colors.primary,
++            onAccentColor: colors.onPrimary,
++            screenColor: colors.surface,
++            tileColor: colors.onSurfaceVariant.withValues(alpha: 0.12),
++          );
++
++          Widget buildLabels(int activeStep, bool allActive) {
++            Widget labelAt(int index) => _StepLabel(
++              index: index,
++              text: labels[index],
++              emphasized: allActive || index == activeStep,
++              column: useColumns,
++            );
++            if (useColumns) {
++              return Row(
++                crossAxisAlignment: CrossAxisAlignment.start,
++                children: [
++                  for (var i = 0; i < QuickSettingsGuide.stepCount; i++) ...[
++                    if (i > 0) const SizedBox(width: 4),
++                    Expanded(child: labelAt(i)),
++                  ],
++                ],
++              );
++            }
++            return Column(
++              mainAxisSize: MainAxisSize.min,
++              children: [
++                for (var i = 0; i < QuickSettingsGuide.stepCount; i++) ...[
++                  if (i > 0) const SizedBox(height: 8),
++                  labelAt(i),
++                ],
++              ],
++            );
++          }
++
++          final Widget artwork;
++          if (staticAllSteps) {
++            artwork = RepaintBoundary(
++              child: SizedBox(
++                height: 92,
++                width: double.infinity,
++                child: CustomPaint(
++                  key: QuickSettingsGuide.illustrationKey,
++                  painter: painter,
++                ),
++              ),
++            );
++          } else {
++            artwork = RepaintBoundary(
++              child: AnimatedBuilder(
++                animation: _controller,
++                builder: (context, _) => SizedBox(
++                  height: 92,
++                  width: double.infinity,
++                  child: CustomPaint(
++                    key: QuickSettingsGuide.illustrationKey,
++                    painter: QuickSettingsGuidePainter(
++                      progress: _controller.value,
++                      staticAllSteps: false,
++                      lineColor: colors.onSurfaceVariant,
++                      accentColor: colors.primary,
++                      onAccentColor: colors.onPrimary,
++                      screenColor: colors.surface,
++                      tileColor: colors.onSurfaceVariant.withValues(
++                        alpha: 0.12,
++                      ),
++                    ),
++                  ),
++                ),
++              ),
++            );
++          }
++
++          final Widget labelArea = staticAllSteps
++              ? buildLabels(0, true)
++              : ValueListenableBuilder<int>(
++                  valueListenable: _activeStep,
++                  builder: (context, activeStep, _) =>
++                      buildLabels(activeStep, false),
++                );
++
++          return Column(
++            mainAxisSize: MainAxisSize.min,
++            children: [
++              artwork,
++              const SizedBox(height: 4),
++              labelArea,
++              const SizedBox(height: 4),
++              Text(
++                l10n.quickSettingsGuideDeviceNote,
++                key: QuickSettingsGuide.noteKey,
++                textAlign: TextAlign.center,
++                style: AppTextStyle.custom(context, size: 10, leading: 11.5)
++                    .copyWith(
++                      color: colors.onSurfaceVariant.withValues(alpha: 0.88),
++                    ),
++              ),
++            ],
++          );
++        },
++      ),
++    );
++  }
++}
++
++class _StepLabel extends StatelessWidget {
++  const _StepLabel({
++    required this.index,
++    required this.text,
++    required this.emphasized,
++    required this.column,
++  });
++
++  final int index;
++  final String text;
++  final bool emphasized;
++  final bool column;
++
++  @override
++  Widget build(BuildContext context) {
++    final colors = Theme.of(context).colorScheme;
++    final textScaler = MediaQuery.textScalerOf(context);
++    final badgeScale = (textScaler.scale(10.5) / 10.5).clamp(1.0, 2.4);
++    final badgeDiameter = 18.0 * badgeScale;
++    final badge = Container(
++      width: badgeDiameter,
++      height: badgeDiameter,
++      alignment: Alignment.center,
++      decoration: BoxDecoration(
++        shape: BoxShape.circle,
++        color: emphasized ? colors.primary : Colors.transparent,
++        border: emphasized
++            ? null
++            : Border.all(
++                color: colors.onSurfaceVariant.withValues(alpha: 0.5),
++                width: 1.2,
++              ),
++      ),
++      child: Text(
++        '${index + 1}',
++        style:
++            AppTextStyle.custom(
++              context,
++              size: 10,
++              leading: 10,
++              weight: FontWeight.w700,
++            ).copyWith(
++              color: emphasized ? colors.onPrimary : colors.onSurfaceVariant,
++            ),
++      ),
++    );
++    final labelStyle =
++        (column
++                ? AppTextStyle.caption2.of(context, emphasized: emphasized)
++                : AppTextStyle.caption1.of(context, emphasized: emphasized))
++            .copyWith(
++              color: emphasized ? colors.onSurface : colors.onSurfaceVariant,
++            );
++    if (column) {
++      return Column(
++        mainAxisSize: MainAxisSize.min,
++        children: [
++          badge,
++          const SizedBox(height: 3),
++          Text(
++            text,
++            key: QuickSettingsGuide.labelKey(index),
++            textAlign: TextAlign.center,
++            style: labelStyle,
++          ),
++        ],
++      );
++    }
++    return Row(
++      crossAxisAlignment: CrossAxisAlignment.start,
++      children: [
++        Padding(padding: const EdgeInsets.only(top: 2), child: badge),
++        const SizedBox(width: 8),
++        Expanded(
++          child: Text(
++            text,
++            key: QuickSettingsGuide.labelKey(index),
++            style: labelStyle,
++          ),
++        ),
++      ],
++    );
++  }
++}
++
++/// Paints the generic phone, its shade gesture, and the three-symbol sequence
++/// (pull down, pencil, add tile). Every coordinate is in a 168 x 106 logical canvas that is
++/// scaled to fit the available slot, so the drawing stays sharp at any card width.
++@visibleForTesting
++class QuickSettingsGuidePainter extends CustomPainter {
++  const QuickSettingsGuidePainter({
++    required this.progress,
++    required this.staticAllSteps,
++    required this.lineColor,
++    required this.accentColor,
++    required this.onAccentColor,
++    required this.screenColor,
++    required this.tileColor,
++  });
++
++  /// Loop position in `[0, 1)`. Ignored when [staticAllSteps] is true.
++  final double progress;
++
++  /// Draws the complete lesson with every step highlighted and no gesture at all.
++  final bool staticAllSteps;
++
++  final Color lineColor;
++  final Color accentColor;
++  final Color onAccentColor;
++  final Color screenColor;
++  final Color tileColor;
++
++  static const Size logicalSize = Size(168, 106);
++
++  @visibleForTesting
++  int get activeStep {
++    if (staticAllSteps) {
++      return -1;
++    }
++    return math.min(
++      QuickSettingsGuide.stepCount - 1,
++      math.max(
++        0,
++        (progress.clamp(0.0, 0.999999) * QuickSettingsGuide.stepCount).floor(),
++      ),
++    );
++  }
++
++  @override
++  void paint(Canvas canvas, Size size) {
++    final scale = math.min(
++      size.width / logicalSize.width,
++      size.height / logicalSize.height,
++    );
++    if (scale <= 0) {
++      return;
++    }
++    canvas.save();
++    canvas.translate(
++      (size.width - logicalSize.width * scale) / 2,
++      (size.height - logicalSize.height * scale) / 2,
++    );
++    canvas.scale(scale);
++
++    final rawPhase = staticAllSteps
++        ? 2.0
++        : progress.clamp(0.0, 0.999999) * QuickSettingsGuide.stepCount;
++    final active = math.min(
++      QuickSettingsGuide.stepCount - 1,
++      math.max(0, rawPhase.floor()),
++    );
++    final local = staticAllSteps ? 1.0 : rawPhase - rawPhase.floor();
++
++    _paintPhone(canvas, active: active, local: local);
++    _paintLegend(canvas, active: active, local: local);
++    canvas.restore();
++  }
++
++  Paint _stroke(Color color, double width) => Paint()
++    ..style = PaintingStyle.stroke
++    ..strokeWidth = width
++    ..strokeCap = StrokeCap.round
++    ..strokeJoin = StrokeJoin.round
++    ..color = color;
++
++  Paint _fill(Color color) => Paint()
++    ..style = PaintingStyle.fill
++    ..color = color;
++
++  void _paintPhone(
++    Canvas canvas, {
++    required int active,
++    required double local,
++  }) {
++    const phoneRect = Rect.fromLTWH(26, 2, 58, 102);
++    final phoneShape = RSuperellipse.fromRectAndRadius(
++      phoneRect,
++      const Radius.circular(13),
++    );
++    canvas.drawRSuperellipse(phoneShape, _fill(screenColor));
++    canvas.drawRSuperellipse(phoneShape, _stroke(lineColor, 1.7));
++
++    final screenRect = phoneRect.deflate(4.5);
++    final screenShape = RSuperellipse.fromRectAndRadius(
++      screenRect,
++      const Radius.circular(8.5),
++    );
++    canvas.save();
++    canvas.clipRSuperellipse(screenShape);
++
++    double shadeFactor;
++    if (staticAllSteps) {
++      shadeFactor = 0.74;
++    } else if (active == 0) {
++      final pull = Curves.easeOutCubic.transform((local / 0.6).clamp(0.0, 1.0));
++      shadeFactor = 0.04 + 0.66 * pull;
++    } else if (active == 1) {
++      shadeFactor = 0.70;
++    } else {
++      final close = Curves.easeInCubic.transform(
++        ((local - 0.88) / 0.12).clamp(0.0, 1.0),
++      );
++      shadeFactor = 0.74 * (1 - close);
++    }
++
++    final shadeHeight = screenRect.height * shadeFactor;
++    final shadeRect = Rect.fromLTWH(
++      screenRect.left + 2,
++      screenRect.top,
++      screenRect.width - 4,
++      shadeHeight,
++    );
++    final pencilCenter = Offset(shadeRect.right - 8.5, shadeRect.top + 8.4);
++    const gap = 2.5;
++    final gridLeft = shadeRect.left + 4.5;
++    final gridTop = shadeRect.top + 14.2;
++    final tileWidth = (shadeRect.width - 9 - gap) / 2;
++    final portalCenter = Offset(
++      gridLeft + tileWidth + gap + tileWidth / 2,
++      gridTop + 4,
++    );
++
++    if (shadeHeight > 0.5) {
++      final shadeShape = RSuperellipse.fromRectAndCorners(
++        shadeRect,
++        bottomLeft: const Radius.circular(6),
++        bottomRight: const Radius.circular(6),
++      );
++      canvas.drawRSuperellipse(
++        shadeShape,
++        _fill(accentColor.withValues(alpha: 0.10)),
++      );
++      canvas.drawRSuperellipse(
++        shadeShape,
++        _stroke(lineColor.withValues(alpha: 0.35), 1.0),
++      );
++      canvas.save();
++      canvas.clipRSuperellipse(shadeShape);
++      _paintShadeContents(
++        canvas,
++        shadeRect: shadeRect,
++        pencilCenter: pencilCenter,
++        gridLeft: gridLeft,
++        gridTop: gridTop,
++        tileWidth: tileWidth,
++        portalCenter: portalCenter,
++        active: active,
++        local: local,
++      );
++      canvas.restore();
++    }
++
++    // The phone's small gesture bar stays visible under the shade.
++    final barRect = Rect.fromCenter(
++      center: Offset(screenRect.center.dx, screenRect.bottom - 4.2),
++      width: 12,
++      height: 2.2,
++    );
++    canvas.drawRSuperellipse(
++      RSuperellipse.fromRectAndRadius(barRect, const Radius.circular(1.1)),
++      _fill(lineColor.withValues(alpha: 0.4)),
++    );
++
++    if (!staticAllSteps) {
++      _paintFinger(
++        canvas,
++        active: active,
++        local: local,
++        screenRect: screenRect,
++        shadeHeight: shadeHeight,
++        pencilCenter: pencilCenter,
++        portalCenter: portalCenter,
++      );
++    }
++    canvas.restore();
++
++    // Bezel notch, drawn over the clipped screen so it never fights the shade handle.
++    final notchRect = Rect.fromCenter(
++      center: Offset(phoneRect.center.dx, phoneRect.top + 3.4),
++      width: 10,
++      height: 2.0,
++    );
++    canvas.drawRSuperellipse(
++      RSuperellipse.fromRectAndRadius(notchRect, const Radius.circular(1)),
++      _fill(lineColor.withValues(alpha: 0.45)),
++    );
++  }
++
++  void _paintShadeContents(
++    Canvas canvas, {
++    required Rect shadeRect,
++    required Offset pencilCenter,
++    required double gridLeft,
++    required double gridTop,
++    required double tileWidth,
++    required Offset portalCenter,
++    required int active,
++    required double local,
++  }) {
++    const gap = 2.5;
++    const tileHeight = 8.0;
++    final shadeTop = shadeRect.top;
++
++    final handleRect = Rect.fromCenter(
++      center: Offset(shadeRect.center.dx, shadeTop + 4.6),
++      width: 9,
++      height: 2.2,
++    );
++    canvas.drawRSuperellipse(
++      RSuperellipse.fromRectAndRadius(handleRect, const Radius.circular(1.1)),
++      _fill(lineColor.withValues(alpha: 0.55)),
++    );
++
++    final pencilActive = staticAllSteps || active == 1;
++    const pencilRadius = 4.4;
++    if (!staticAllSteps && active == 1) {
++      final pulse = 0.5 + 0.5 * math.sin(local * math.pi * 4);
++      canvas.drawCircle(
++        pencilCenter,
++        pencilRadius + 2.0 + 2.4 * pulse,
++        _fill(accentColor.withValues(alpha: 0.10 + 0.08 * pulse)),
++      );
++    }
++    if (pencilActive) {
++      canvas.drawCircle(pencilCenter, pencilRadius, _fill(accentColor));
++      _paintPencil(canvas, pencilCenter, 6.6, onAccentColor, 1.3);
++    } else {
++      canvas.drawCircle(
++        pencilCenter,
++        pencilRadius,
++        _stroke(lineColor.withValues(alpha: 0.45), 1.0),
++      );
++      _paintPencil(
++        canvas,
++        pencilCenter,
++        6.2,
++        lineColor.withValues(alpha: 0.7),
++        1.2,
++      );
++    }
++
++    for (var row = 0; row < 3; row++) {
++      for (var col = 0; col < 2; col++) {
++        if (row == 0 && col == 1) {
++          continue;
++        }
++        final rect = Rect.fromLTWH(
++          gridLeft + col * (tileWidth + gap),
++          gridTop + row * (tileHeight + gap),
++          tileWidth,
++          tileHeight,
++        );
++        canvas.drawRSuperellipse(
++          RSuperellipse.fromRectAndRadius(rect, const Radius.circular(2.4)),
++          _fill(tileColor),
++        );
++      }
++    }
++
++    final portalRect = Rect.fromLTWH(
++      portalCenter.dx - tileWidth / 2,
++      gridTop,
++      tileWidth,
++      tileHeight,
++    );
++    final portalHighlight = staticAllSteps || active == 2;
++    var pop = 1.0;
++    if (!staticAllSteps && active == 2) {
++      pop = Curves.easeOutBack.transform(
++        ((local - 0.16) / 0.34).clamp(0.0, 1.0),
++      );
++    }
++    final portalScale = (!staticAllSteps && active == 2)
++        ? 0.72 + 0.28 * pop
++        : 1.0;
++    final scaledPortal = Rect.fromCenter(
++      center: portalRect.center,
++      width: portalRect.width * portalScale,
++      height: portalRect.height * portalScale,
++    );
++    final portalShape = RSuperellipse.fromRectAndRadius(
++      scaledPortal,
++      const Radius.circular(2.6),
++    );
++    final ringRadius = math.min(scaledPortal.width, scaledPortal.height) * 0.22;
++    if (portalHighlight) {
++      canvas.drawRSuperellipse(portalShape, _fill(accentColor));
++      canvas.drawCircle(
++        scaledPortal.center,
++        ringRadius,
++        _stroke(onAccentColor, 1.4),
++      );
++    } else {
++      canvas.drawRSuperellipse(
++        portalShape,
++        _fill(accentColor.withValues(alpha: 0.14)),
++      );
++      canvas.drawRSuperellipse(
++        portalShape,
++        _stroke(accentColor.withValues(alpha: 0.75), 1.1),
++      );
++      canvas.drawCircle(
++        scaledPortal.center,
++        ringRadius,
++        _stroke(accentColor.withValues(alpha: 0.85), 1.3),
++      );
++    }
++
++    if (portalHighlight) {
++      final badgeAlpha = (!staticAllSteps && active == 2)
++          ? ((local - 0.42) / 0.16).clamp(0.0, 1.0)
++          : 1.0;
++      if (badgeAlpha > 0.01) {
++        final badgeCenter = Offset(
++          scaledPortal.right - 0.5,
++          scaledPortal.top + 0.5,
++        );
++        canvas.drawCircle(
++          badgeCenter,
++          3.6,
++          _fill(screenColor.withValues(alpha: badgeAlpha)),
++        );
++        canvas.drawCircle(
++          badgeCenter,
++          3.6,
++          _stroke(accentColor.withValues(alpha: badgeAlpha), 1.1),
++        );
++        _paintPlus(
++          canvas,
++          badgeCenter,
++          3.2,
++          accentColor.withValues(alpha: badgeAlpha),
++          1.3,
++        );
++      }
++    }
++  }
++
++  void _paintFinger(
++    Canvas canvas, {
++    required int active,
++    required double local,
++    required Rect screenRect,
++    required double shadeHeight,
++    required Offset pencilCenter,
++    required Offset portalCenter,
++  }) {
++    Offset finger;
++    var alpha = 0.0;
++    var rippleCenter = Offset.zero;
++    var rippleT = -1.0;
++    var pull = 0.0;
++
++    if (active == 0) {
++      pull = Curves.easeOutCubic.transform((local / 0.6).clamp(0.0, 1.0));
++      finger = Offset(
++        screenRect.center.dx,
++        screenRect.top + 11 + (shadeHeight - 6) * pull,
++      );
++      alpha =
++          (local / 0.08).clamp(0.0, 1.0) *
++          (1 - ((local - 0.82) / 0.18).clamp(0.0, 1.0));
++    } else if (active == 1) {
++      finger = pencilCenter + const Offset(3.2, 4.6);
++      alpha =
++          ((local - 0.12) / 0.10).clamp(0.0, 1.0) *
++          (1 - ((local - 0.72) / 0.16).clamp(0.0, 1.0));
++      rippleCenter = pencilCenter;
++      rippleT = ((local - 0.34) / 0.36).clamp(-1.0, 1.0);
++    } else {
++      finger = portalCenter + const Offset(2.8, 5.0);
++      alpha =
++          ((local - 0.12) / 0.10).clamp(0.0, 1.0) *
++          (1 - ((local - 0.68) / 0.16).clamp(0.0, 1.0));
++      rippleCenter = portalCenter;
++      rippleT = ((local - 0.28) / 0.36).clamp(-1.0, 1.0);
++    }
++
++    if (alpha <= 0.01) {
++      return;
++    }
++
++    if (active == 0) {
++      // Two small chevrons above the fingertip read as "drag down".
++      for (var i = 0; i < 2; i++) {
++        final cy = finger.dy - 10.5 - i * 4.4;
++        final breathe = 0.65 + 0.35 * math.sin(local * math.pi * 6 + i);
++        final chevronPaint = _stroke(
++          accentColor.withValues(alpha: alpha * (0.55 - i * 0.2) * breathe),
++          1.4,
++        );
++        final path = Path()
++          ..moveTo(finger.dx - 3.4, cy)
++          ..lineTo(finger.dx, cy + 2.6)
++          ..lineTo(finger.dx + 3.4, cy);
++        canvas.drawPath(path, chevronPaint);
++      }
++    } else if (rippleT >= 0) {
++      canvas.drawCircle(
++        rippleCenter,
++        4.5 + 7.0 * rippleT,
++        _stroke(
++          accentColor.withValues(alpha: (1 - rippleT) * 0.45 * alpha),
++          1.3,
++        ),
++      );
++    }
++
++    canvas.drawCircle(
++      finger,
++      8.2,
++      _fill(accentColor.withValues(alpha: 0.16 * alpha)),
++    );
++    canvas.drawCircle(finger, 3.9, _fill(accentColor.withValues(alpha: alpha)));
++    canvas.drawCircle(
++      finger,
++      3.9,
++      _stroke(screenColor.withValues(alpha: alpha), 1.3),
++    );
++  }
++
++  void _paintLegend(
++    Canvas canvas, {
++    required int active,
++    required double local,
++  }) {
++    const cx = 128.0;
++    const ys = [20.0, 53.0, 86.0];
++    const radius = 14.0;
++    final dashPaint = _stroke(lineColor.withValues(alpha: 0.3), 1.2);
++    _drawDashedLine(
++      canvas,
++      Offset(cx, ys[0] + radius + 1),
++      Offset(cx, ys[1] - radius - 1),
++      dashPaint,
++    );
++    _drawDashedLine(
++      canvas,
++      Offset(cx, ys[1] + radius + 1),
++      Offset(cx, ys[2] - radius - 1),
++      dashPaint,
++    );
++    for (var i = 0; i < QuickSettingsGuide.stepCount; i++) {
++      final center = Offset(cx, ys[i]);
++      final highlighted = staticAllSteps || i == active;
++      if (highlighted) {
++        if (!staticAllSteps && i == active) {
++          final pulse = 0.5 + 0.5 * math.sin(local * math.pi * 2);
++          canvas.drawCircle(
++            center,
++            radius + 2.0 + 1.8 * pulse,
++            _stroke(accentColor.withValues(alpha: 0.16 + 0.10 * pulse), 1.4),
++          );
++        }
++        canvas.drawCircle(center, radius, _fill(accentColor));
++        canvas.drawCircle(center, radius, _stroke(accentColor, 1.2));
++      } else {
++        canvas.drawCircle(
++          center,
++          radius,
++          _fill(screenColor.withValues(alpha: 0.55)),
++        );
++        canvas.drawCircle(
++          center,
++          radius,
++          _stroke(lineColor.withValues(alpha: 0.45), 1.4),
++        );
++      }
++      final glyphColor = highlighted
++          ? onAccentColor
++          : lineColor.withValues(alpha: 0.8);
++      if (i == 0) {
++        _paintDownArrow(canvas, center, glyphColor);
++      } else if (i == 1) {
++        _paintPencil(canvas, center, 15.0, glyphColor, 1.7);
++      } else {
++        _paintAddTile(canvas, center, glyphColor);
++      }
++    }
++  }
++
++  void _paintDownArrow(Canvas canvas, Offset center, Color color) {
++    final path = Path()
++      ..moveTo(center.dx, center.dy - 6.0)
++      ..lineTo(center.dx, center.dy + 4.4)
++      ..moveTo(center.dx - 4.3, center.dy + 0.2)
++      ..lineTo(center.dx, center.dy + 4.7)
++      ..lineTo(center.dx + 4.3, center.dy + 0.2);
++    canvas.drawPath(path, _stroke(color, 2.0));
++  }
++
++  void _paintPencil(
++    Canvas canvas,
++    Offset center,
++    double size,
++    Color color,
++    double strokeWidth,
++  ) {
++    canvas.save();
++    canvas.translate(center.dx, center.dy);
++    canvas.rotate(-math.pi / 4);
++    final half = size * 0.2;
++    final top = -size * 0.5;
++    final tipBase = size * 0.22;
++    final tip = size * 0.5;
++    final paint = _stroke(color, strokeWidth);
++    final body = Path()
++      ..moveTo(-half, tipBase)
++      ..lineTo(-half, top)
++      ..lineTo(half, top)
++      ..lineTo(half, tipBase)
++      ..moveTo(-half, tipBase)
++      ..lineTo(0, tip)
++      ..lineTo(half, tipBase);
++    canvas.drawPath(body, paint);
++    canvas.drawLine(
++      Offset(-half, top + size * 0.17),
++      Offset(half, top + size * 0.17),
++      paint,
++    );
++    canvas.restore();
++  }
++
++  void _paintAddTile(Canvas canvas, Offset center, Color color) {
++    final rect = Rect.fromCenter(center: center, width: 16, height: 16);
++    canvas.drawRSuperellipse(
++      RSuperellipse.fromRectAndRadius(rect, const Radius.circular(4)),
++      _stroke(color, 1.8),
++    );
++    _paintPlus(canvas, center, 5.6, color, 1.8);
++  }
++
++  void _paintPlus(
++    Canvas canvas,
++    Offset center,
++    double size,
++    Color color,
++    double strokeWidth,
++  ) {
++    final paint = _stroke(color, strokeWidth);
++    final half = size / 2;
++    canvas.drawLine(
++      Offset(center.dx - half, center.dy),
++      Offset(center.dx + half, center.dy),
++      paint,
++    );
++    canvas.drawLine(
++      Offset(center.dx, center.dy - half),
++      Offset(center.dx, center.dy + half),
++      paint,
++    );
++  }
++
++  void _drawDashedLine(Canvas canvas, Offset from, Offset to, Paint paint) {
++    const dash = 1.6;
++    const gap = 1.6;
++    final total = (to - from).distance;
++    if (total <= 0) {
++      return;
++    }
++    final direction = (to - from) / total;
++    var distance = 0.0;
++    while (distance < total) {
++      final end = math.min(distance + dash, total);
++      canvas.drawLine(
++        from + direction * distance,
++        from + direction * end,
++        paint,
++      );
++      distance += dash + gap;
++    }
++  }
++
++  @override
++  bool shouldRepaint(covariant QuickSettingsGuidePainter oldDelegate) {
++    return oldDelegate.progress != progress ||
++        oldDelegate.staticAllSteps != staticAllSteps ||
++        oldDelegate.lineColor != lineColor ||
++        oldDelegate.accentColor != accentColor ||
++        oldDelegate.onAccentColor != onAccentColor ||
++        oldDelegate.screenColor != screenColor ||
++        oldDelegate.tileColor != tileColor;
++  }
++}
+diff --git a/test/views/quick_settings_guide_test.dart b/test/views/quick_settings_guide_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..8f0166985c7e3df911d8036eb815d30ed43b8b83
+--- /dev/null
++++ b/test/views/quick_settings_guide_test.dart
+@@ -0,0 +1,420 @@
++// The Quick-Settings mini-infographic is the last lesson of the Android tour: it has to show
++// the three steps, never keep a ticker alive for a screen nobody sees, and stay readable in a
++// narrow card at any text size.
++//
++//   flutter test --no-pub test/views/quick_settings_guide_test.dart
++
++import 'package:fl_clash/l10n/l10n.dart';
++import 'package:fl_clash/views/tutorial/quick_settings_guide.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../helpers/test_app.dart';
++
++const _expected = <String, List<String>>{
++  'en': [
++    'Pull down the shade',
++    'Tap the pencil',
++    'Add Portal',
++    'The exact steps vary by phone.',
++  ],
++  'ru': [
++    'Откройте шторку',
++    'Нажмите карандаш',
++    'Добавьте Portal',
++    'Точные шаги зависят от модели телефона.',
++  ],
++  'zh_CN': ['下拉通知栏', '点击铅笔', '添加 Portal', '具体步骤因手机而异。'],
++  'es': [
++    'Baja la cortina',
++    'Toca el lápiz',
++    'Añade Portal',
++    'Los pasos varían según el teléfono.',
++  ],
++  'fr': [
++    'Ouvrez le volet',
++    'Touchez le crayon',
++    'Ajoutez Portal',
++    'Les étapes varient selon le téléphone.',
++  ],
++  'ja': ['シェードを開く', '鉛筆をタップ', 'Portal を追加', '手順は機種によって異なります。'],
++  'ko': ['알림창 내리기', '연필 누르기', 'Portal 추가', '정확한 단계는 휴대폰마다 다릅니다.'],
++};
++
++Locale _localeOf(String tag) =>
++    tag == 'zh_CN' ? const Locale('zh', 'CN') : Locale(tag);
++
++Future<void> _pumpGuide(
++  WidgetTester tester, {
++  Locale locale = const Locale('en'),
++  double width = 320,
++  double textScale = 1.0,
++  bool disableAnimations = false,
++  bool tickerEnabled = true,
++}) async {
++  tester.view.physicalSize = const Size(900, 1400);
++  tester.view.devicePixelRatio = 1.0;
++  addTearDown(tester.view.reset);
++  await tester.pumpWidget(
++    TestApp(
++      locale: locale,
++      homeBuilder: (home) => MediaQuery(
++        data: MediaQueryData(
++          size: const Size(900, 1400),
++          textScaler: TextScaler.linear(textScale),
++          disableAnimations: disableAnimations,
++        ),
++        child: Material(
++          color: Colors.transparent,
++          child: Align(
++            alignment: Alignment.topLeft,
++            child: SizedBox(
++              width: width,
++              child: TickerMode(enabled: tickerEnabled, child: home),
++            ),
++          ),
++        ),
++      ),
++      child: const QuickSettingsGuide(),
++    ),
++  );
++  // Localizations load synchronously from the bundled messages; one more frame makes sure the
++  // first painted frame exists before a test reads it.
++  await tester.pump();
++}
++
++Future<void> _stopGuide(WidgetTester tester) async {
++  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++  await tester.pumpWidget(const SizedBox.shrink());
++  await tester.pump();
++}
++
++QuickSettingsGuidePainter _painter(WidgetTester tester) {
++  final paint = tester.widget<CustomPaint>(
++    find.byKey(QuickSettingsGuide.illustrationKey),
++  );
++  return paint.painter! as QuickSettingsGuidePainter;
++}
++
++FontWeight? _weight(WidgetTester tester, int step) {
++  final text = tester.widget<Text>(
++    find.byKey(QuickSettingsGuide.labelKey(step)),
++  );
++  return text.style?.fontWeight;
++}
++
++bool _allLabelsPresent(WidgetTester tester, List<String> labels) {
++  for (final label in labels) {
++    if (find.text(label).evaluate().isEmpty) {
++      return false;
++    }
++  }
++  return true;
++}
++
++void main() {
++  testWidgets('fake clock advances the illustration through all three steps', (
++    tester,
++  ) async {
++    await _pumpGuide(tester);
++    try {
++      expect(find.byKey(QuickSettingsGuide.animatedKey), findsOneWidget);
++      expect(find.byKey(QuickSettingsGuide.staticKey), findsNothing);
++      expect(_allLabelsPresent(tester, _expected['en']!), isTrue);
++
++      final start = _painter(tester);
++      expect(start.progress, closeTo(0, 0.001));
++      expect(start.activeStep, 0);
++      expect(_weight(tester, 0), FontWeight.w600);
++      expect(_weight(tester, 1), FontWeight.w400);
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++
++      await tester.pump(const Duration(milliseconds: 600));
++      final early = _painter(tester);
++      expect(early.progress, greaterThan(start.progress));
++      expect(early.progress, closeTo(600 / 7200, 0.01));
++      expect(early.activeStep, 0);
++
++      // 2.6 s in: the second step (pencil) is highlighted in both the drawing and the labels.
++      await tester.pump(const Duration(milliseconds: 2000));
++      final second = _painter(tester);
++      expect(second.progress, closeTo(2600 / 7200, 0.01));
++      expect(second.activeStep, 1);
++      expect(_weight(tester, 0), FontWeight.w400);
++      expect(_weight(tester, 1), FontWeight.w600);
++      expect(_weight(tester, 2), FontWeight.w400);
++
++      // 5.0 s in: the third step (add the tile).
++      await tester.pump(const Duration(milliseconds: 2400));
++      final third = _painter(tester);
++      expect(third.progress, closeTo(5000 / 7200, 0.01));
++      expect(third.activeStep, 2);
++      expect(_weight(tester, 1), FontWeight.w400);
++      expect(_weight(tester, 2), FontWeight.w600);
++
++      // 7.4 s in: the loop starts over on the first step.
++      await tester.pump(const Duration(milliseconds: 2400));
++      final looped = _painter(tester);
++      expect(looped.progress, lessThan(0.1));
++      expect(looped.activeStep, 0);
++      expect(_weight(tester, 0), FontWeight.w600);
++    } finally {
++      await _stopGuide(tester);
++    }
++  });
++
++  testWidgets('reduced motion renders the static all-steps guide without ticks', (
++    tester,
++  ) async {
++    await _pumpGuide(tester, disableAnimations: true);
++    try {
++      expect(find.byKey(QuickSettingsGuide.staticKey), findsOneWidget);
++      expect(find.byKey(QuickSettingsGuide.animatedKey), findsNothing);
++      expect(find.byKey(QuickSettingsGuide.illustrationKey), findsOneWidget);
++      expect(find.byKey(QuickSettingsGuide.noteKey), findsOneWidget);
++      expect(_allLabelsPresent(tester, _expected['en']!), isTrue);
++
++      final painter = _painter(tester);
++      expect(painter.staticAllSteps, isTrue);
++      expect(painter.progress, 0);
++
++      // Every step reads as active in static mode: no step is hidden behind the loop.
++      for (var step = 0; step < 3; step++) {
++        expect(_weight(tester, step), FontWeight.w600, reason: 'step $step');
++      }
++      expect(tester.binding.transientCallbackCount, 0);
++      expect(tester.binding.hasScheduledFrame, isFalse);
++
++      await tester.pump(const Duration(seconds: 2));
++      expect(_painter(tester).progress, 0);
++      expect(_painter(tester).staticAllSteps, isTrue);
++      expect(tester.binding.transientCallbackCount, 0);
++
++      // Turning motion back on starts the animation again.
++      await _pumpGuide(tester, disableAnimations: false);
++      expect(find.byKey(QuickSettingsGuide.animatedKey), findsOneWidget);
++      await tester.pump(const Duration(milliseconds: 300));
++      expect(_painter(tester).progress, greaterThan(0));
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++    } finally {
++      await _stopGuide(tester);
++    }
++  });
++
++  testWidgets(
++    'paused, hidden, inactive and detached app states stop the controller',
++    (tester) async {
++      await _pumpGuide(tester);
++      try {
++        await tester.pump(const Duration(milliseconds: 300));
++        expect(_painter(tester).progress, greaterThan(0));
++
++        for (final state in [
++          AppLifecycleState.inactive,
++          AppLifecycleState.hidden,
++          AppLifecycleState.paused,
++          AppLifecycleState.detached,
++        ]) {
++          tester.binding.handleAppLifecycleStateChanged(state);
++          await tester.pump();
++          final frozen = _painter(tester).progress;
++          await tester.pump(const Duration(seconds: 1));
++          expect(
++            _painter(tester).progress,
++            frozen,
++            reason: 'no progress while $state',
++          );
++          expect(
++            tester.binding.transientCallbackCount,
++            0,
++            reason: 'no live ticker while $state',
++          );
++
++          tester.binding.handleAppLifecycleStateChanged(
++            AppLifecycleState.resumed,
++          );
++          await tester.pump();
++          await tester.pump(const Duration(milliseconds: 120));
++          expect(
++            _painter(tester).progress,
++            greaterThan(frozen),
++            reason: 'animation resumes after $state',
++          );
++          expect(tester.binding.transientCallbackCount, greaterThan(0));
++        }
++      } finally {
++        await _stopGuide(tester);
++      }
++    },
++  );
++
++  testWidgets('TickerMode hidden stops the controller and showing it resumes', (
++    tester,
++  ) async {
++    await _pumpGuide(tester);
++    try {
++      await tester.pump(const Duration(milliseconds: 300));
++      expect(_painter(tester).progress, greaterThan(0));
++
++      await _pumpGuide(tester, tickerEnabled: false);
++      await tester.pump();
++      final frozen = _painter(tester).progress;
++      expect(tester.binding.transientCallbackCount, 0);
++      await tester.pump(const Duration(seconds: 1));
++      expect(_painter(tester).progress, frozen);
++      expect(tester.binding.transientCallbackCount, 0);
++
++      await _pumpGuide(tester, tickerEnabled: true);
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 200));
++      expect(_painter(tester).progress, greaterThan(frozen));
++      expect(tester.binding.transientCallbackCount, greaterThan(0));
++    } finally {
++      await _stopGuide(tester);
++    }
++  });
++
++  testWidgets('disposing the guide leaves no ticker or listener behind', (
++    tester,
++  ) async {
++    await _pumpGuide(tester);
++    await tester.pump(const Duration(milliseconds: 300));
++    expect(_painter(tester).progress, greaterThan(0));
++    expect(tester.binding.transientCallbackCount, greaterThan(0));
++
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump();
++    expect(tester.binding.transientCallbackCount, 0);
++    await tester.pump(const Duration(seconds: 1));
++    expect(tester.binding.transientCallbackCount, 0);
++    expect(tester.takeException(), isNull);
++  });
++
++  testWidgets(
++    'every shipped locale has its three labels and a stable transcript',
++    (tester) async {
++      final semantics = tester.ensureSemantics();
++      try {
++        for (final entry in _expected.entries) {
++          final locale = _localeOf(entry.key);
++          final l10n = await AppLocalizations.load(locale);
++          await _pumpGuide(tester, locale: locale);
++          await tester.pump();
++
++          final labels = entry.value;
++          expect(
++            _allLabelsPresent(tester, labels),
++            isTrue,
++            reason: '${entry.key} labels',
++          );
++          expect(
++            l10n.quickSettingsGuidePull,
++            labels[0],
++            reason: '${entry.key} pull getter',
++          );
++          expect(
++            l10n.quickSettingsGuidePencil,
++            labels[1],
++            reason: '${entry.key} pencil getter',
++          );
++          expect(
++            l10n.quickSettingsGuideAdd,
++            labels[2],
++            reason: '${entry.key} add getter',
++          );
++          expect(
++            l10n.quickSettingsGuideDeviceNote,
++            labels[3],
++            reason: '${entry.key} device note getter',
++          );
++
++          final node = tester.getSemantics(
++            find.byKey(QuickSettingsGuide.semanticsKey),
++          );
++          final data = node.getSemanticsData();
++          expect(
++            data.label,
++            labels.join('\n'),
++            reason: '${entry.key} transcript',
++          );
++          expect(
++            data.flagsCollection.isLiveRegion,
++            isFalse,
++            reason: '${entry.key} must not announce every frame',
++          );
++
++          // A tick must not rewrite the spoken transcript.
++          await tester.pump(const Duration(milliseconds: 2500));
++          final later = tester
++              .getSemantics(find.byKey(QuickSettingsGuide.semanticsKey))
++              .getSemanticsData()
++              .label;
++          expect(
++            later,
++            data.label,
++            reason: '${entry.key} transcript is stable',
++          );
++        }
++      } finally {
++        await _stopGuide(tester);
++        semantics.dispose();
++      }
++    },
++  );
++
++  testWidgets('compact card width fits about 160-200 dp at normal text size', (
++    tester,
++  ) async {
++    try {
++      for (final width in [280.0, 340.0, 400.0]) {
++        await _pumpGuide(tester, width: width, locale: const Locale('ru'));
++        await tester.pump();
++        expect(tester.takeException(), isNull, reason: 'width $width');
++        final size = tester.getSize(find.byType(QuickSettingsGuide));
++        expect(size.width, lessThanOrEqualTo(width));
++        expect(
++          size.height,
++          inInclusiveRange(150, 200),
++          reason: 'width $width renders at ${size.height}',
++        );
++        expect(_allLabelsPresent(tester, _expected['ru']!), isTrue);
++      }
++    } finally {
++      await _stopGuide(tester);
++    }
++  });
++
++  testWidgets(
++    'narrow width at 3x text scale wraps without overflow, animated and static',
++    (tester) async {
++      for (final disableAnimations in [false, true]) {
++        await _pumpGuide(
++          tester,
++          width: 280,
++          textScale: 3.0,
++          locale: const Locale('ru'),
++          disableAnimations: disableAnimations,
++        );
++        await tester.pump();
++        expect(
++          tester.takeException(),
++          isNull,
++          reason: 'initial layout, disableAnimations=$disableAnimations',
++        );
++        expect(_allLabelsPresent(tester, _expected['ru']!), isTrue);
++        expect(find.byKey(QuickSettingsGuide.noteKey), findsOneWidget);
++        final size = tester.getSize(find.byType(QuickSettingsGuide));
++        expect(size.width, lessThanOrEqualTo(280));
++
++        // Advancing through a full step must not overflow when labels change emphasis.
++        await tester.pump(const Duration(milliseconds: 2600));
++        expect(
++          tester.takeException(),
++          isNull,
++          reason: 'after step change, disableAnimations=$disableAnimations',
++        );
++        await _stopGuide(tester);
++      }
++    },
++  );
++}
+diff --git a/test/views/tutorial_final_guide_integration_test.dart b/test/views/tutorial_final_guide_integration_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..56adf36200e21ee8bbaffe2ee813f32a56686fb0
+--- /dev/null
++++ b/test/views/tutorial_final_guide_integration_test.dart
+@@ -0,0 +1,76 @@
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/state.dart';
++import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart' show portalAvailabilityProvider;
++import 'package:fl_clash/views/tutorial/quick_settings_guide.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../helpers/test_app.dart';
++
++void main() {
++  for (final scale in [1.0, 3.0]) {
++    testWidgets('final tile guide keeps immediate completion available at scale $scale',
++        (tester) async {
++      final originalAndroid = system.isAndroid;
++      system.setAndroidForTesting(true);
++      tester.view.physicalSize = const Size(360, 740);
++      tester.view.devicePixelRatio = 1;
++      final container = ProviderContainer(overrides: [
++        portalAvailabilityProvider.overrideWith((ref) => (
++              engine: (available: true, strikes: const FeedStrikes(), reason: ''),
++              xray: (available: true, strikes: const FeedStrikes(), reason: ''),
++            )),
++      ]);
++      globalState.container = container;
++      // Keep the settings provider alive as the application shell does.
++      container.listen(appSettingProvider, (_, _) {});
++      var done = 0;
++      try {
++        final steps = tutorialStepsFor(isAndroid: true, engineAvailable: true);
++        await tester.pumpWidget(UncontrolledProviderScope(
++          container: container,
++          child: TestApp(
++            locale: const Locale('en'),
++            homeBuilder: (child) => MediaQuery(
++              data: MediaQueryData(
++                size: const Size(360, 740),
++                padding: const EdgeInsets.only(top: 24, bottom: 24),
++                textScaler: TextScaler.linear(scale),
++              ),
++              child: child,
++            ),
++            child: Stack(children: [
++              const Scaffold(body: SizedBox.expand()),
++              PortalTutorial(fromStep: steps.length - 1, onDone: () => done++),
++            ]),
++          ),
++        ));
++        await tester.pump(const Duration(milliseconds: 100));
++        expect(find.byType(QuickSettingsGuide), findsOneWidget);
++        final ok = find.widgetWithText(FilledButton, 'OK');
++        expect(ok.hitTestable(), findsOneWidget);
++        expect(tester.takeException(), isNull);
++        if (scale == 1) {
++          final art = tester.getRect(find.byKey(QuickSettingsGuide.illustrationKey));
++          final card = tester.getRect(find.byKey(tutorialCardKey));
++          expect(art.top, greaterThanOrEqualTo(card.top));
++          expect(art.bottom, lessThanOrEqualTo(tester.getRect(ok).top));
++        }
++        // Completion must not wait for a full animation or actual tile addition.
++        await tester.tap(ok);
++        await tester.pump();
++        expect(done, 1);
++        expect(container.read(appSettingProvider).tutorialSeen, isTrue);
++      } finally {
++        await tester.pumpWidget(const SizedBox.shrink());
++        container.dispose();
++        system.setAndroidForTesting(originalAndroid);
++        tester.view.reset();
++      }
++    });
++  }
++}

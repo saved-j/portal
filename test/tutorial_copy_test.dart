@@ -98,8 +98,8 @@ void main() {
     expect(gate.stage7Ok, isFalse);
   });
 
-  test('the last page teaches the Quick-Settings shade, not a repeat of the hold', () async {
-    final shade = tutorialSteps.last;
+  test('the shade page teaches the Quick-Settings shade, not a repeat of the hold', () async {
+    final shade = tutorialSteps.firstWhere((s) => s.number == 8);
     expect(shade.number, 8);
     expect(shade.androidOnly, isTrue);
     final en = await AppLocalizations.load(const Locale('en'));
@@ -128,7 +128,7 @@ void main() {
       const Locale('ko'): (bolt: '번개', hold: '길게', shade: '알림창'),
       const Locale('zh', 'CN'): (bolt: '闪电', hold: '长按', shade: '通知栏'),
     };
-    final shadeStep = tutorialSteps.last;
+    final shadeStep = tutorialSteps.firstWhere((s) => s.number == 8);
     expect(shadeStep.number, 8);
     for (final entry in markers.entries) {
       final l = await AppLocalizations.load(entry.key);
@@ -173,8 +173,32 @@ void main() {
     }
   });
 
+  test('the access lesson guidance is localized with accurate Allow wording', () async {
+    final en = await AppLocalizations.load(const Locale('en'));
+    expect(en.tutorialAccessHint, contains('Smart selection'));
+    expect(en.tutorialAccessHint, contains('ONLY for the selected apps'));
+    expect(en.tutorialAccessHint.split('\n'), hasLength(3));
+    expect(en.tutorialBody10, contains('ONLY the selected apps'));
+    expect(en.tutorialBody10, isNot(contains('Tick the regions')));
+
+    final ru = await AppLocalizations.load(const Locale('ru'));
+    expect(ru.tutorialAccessHint, contains('Умный выбор'));
+    expect(ru.tutorialAccessHint, contains('ТОЛЬКО выбранные приложения'));
+    expect(ru.tutorialAccessHint, contains('Разрешить'));
+    expect(ru.tutorialAccessHint, contains('Запретить'));
+    expect(ru.tutorialAccessHint.split('\n'), hasLength(3));
+    expect(ru.tutorialBody10, contains('ТОЛЬКО выбранные приложения'));
+
+    final zh = await AppLocalizations.load(const Locale('zh', 'CN'));
+    expect(zh.tutorialAccessHint, contains('智能选择'));
+    expect(zh.tutorialAccessHint, contains('Allow'));
+    expect(zh.tutorialAccessHint, contains('Deny'));
+    expect(zh.tutorialAccessHint.split('\n'), hasLength(3));
+    expect(zh.tutorialBody10, contains('Allow'));
+  });
+
   test('stage 6 reads the phone copy on mobile and the desktop copy on desktop', () async {
-    expect(tutorialVersion, 62);
+    expect(tutorialVersion, 64);
     final step = tutorialSteps.firstWhere((s) => s.number == 6);
     expect(step.number, 6);
 

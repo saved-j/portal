@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/metacubex/mihomo/common/callback"
@@ -27,6 +28,8 @@ type URLTest struct {
 	disableUDP     bool
 	fastNode       C.Proxy
 	fastSingle     *singledo.Single[C.Proxy]
+	selectionMu    sync.Mutex
+	reportedLeaf   string
 }
 
 func (u *URLTest) Now() string {
@@ -145,6 +148,18 @@ func (u *URLTest) fast(touch bool) C.Proxy {
 		u.Touch()
 	}
 
+	if elm != nil {
+		leaf := elm.Name()
+		u.selectionMu.Lock()
+		changed := u.reportedLeaf != leaf
+		if changed {
+			u.reportedLeaf = leaf
+		}
+		u.selectionMu.Unlock()
+		if changed {
+			notifyURLTestSelection(u.Name(), leaf)
+		}
+	}
 	return elm
 }
 

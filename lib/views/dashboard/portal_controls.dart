@@ -7,6 +7,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
+import 'package:fl_clash/views/profiles/profiles.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
@@ -498,6 +499,10 @@ class PortalBypassNotifier extends Notifier<Map<String, String?>> {
   /// A single tap: bring the filter into the portal, undoing a bypass. A filter already
   /// on is left as it is — the tap never switches it off.
   void activate(WidgetRef ref, Group group) {
+    // Use the same resolved selection as the list power action and its display.
+    // The raw core snapshot can lag behind a saved DIRECT choice.
+    final selected =
+        ref.read(selectedProxyNameProvider(group.name)) ?? group.now ?? '';
     String? effective;
     if (state.containsKey(group.name)) {
       // The remembered server, unless it is gone or built-in: then the same rule as a fresh
@@ -506,7 +511,7 @@ class PortalBypassNotifier extends Notifier<Map<String, String?>> {
       effective = _usableIn(restore, group)
           ? restore
           : _priorOrFallbackFor(ref, group);
-    } else if (_isBuiltinOutbound(group.now ?? '')) {
+    } else if (_isBuiltinOutbound(selected)) {
       effective = _priorOrFallbackFor(ref, group);
     }
     // The bypass ends either way: the tap brings the filter back into the portal.
@@ -536,6 +541,9 @@ class PortalBypassNotifier extends Notifier<Map<String, String?>> {
             .map((proxy) => proxy.name)
             .firstOrNull ??
         'DIRECT';
+    // A prior optimistic activation no longer owns this filter once the user
+    // chooses DIRECT. Leaving it pending makes the next screen read OFF as ON.
+    ref.read(portalPendingProvider.notifier).clear(group.name);
     state = {...state, group.name: group.now};
     commonPrint.log(
       'bypass deactivate: ${group.name} now=${group.now} target=$target',
@@ -1378,6 +1386,34 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
                       value: mode == Mode.rule,
                       onChanged: (network) {
                         if (network == (mode == Mode.rule)) return;
+                        final slots = ref.read(portalProfileSlotsProvider);
+                        final missingProfile = network
+                            ? slots.networkProfileId == null
+                            : slots.simpleProfileId == null;
+                        if (missingProfile &&
+                            !(tourSimulatesSimple.value && !network)) {
+                          final l10n = context.appLocalizations;
+                          unawaited(() async {
+                            final accepted = await dialogs.showMessage(
+                              context: context,
+                              message: TextSpan(
+                                text: l10n.portalModeProfileMissing,
+                              ),
+                              cancelText: l10n.portalModeProfileMissingCancel,
+                              confirmText: l10n.portalModeProfileMissingAssign,
+                            );
+                            if (accepted != true || !context.mounted) return;
+                            unawaited(
+                              openRootDestination(
+                                context,
+                                ref,
+                                PageLabel.profiles,
+                                (_) => const ProfilesView(),
+                              ),
+                            );
+                          }());
+                          return;
+                        }
                         // Neither side can be entered: the control still shows the
                         // current mode, and its tooltip carries both reasons.
                         if (bothUnavailable) return;
@@ -2015,9 +2051,9 @@ Future<PortalRuntimeAnswer> _restartChildOn(
               : null,
         )
       : jsonEncode(server.config);
-  final started = system.isAndroid
-      ? await portalRuntime.startChild(document)
-      : await _startDesktopChild(document);
+  final started = await ref
+      .read(setupActionProvider.notifier)
+      .startPortalChild(document);
   if (started.ok) {
     commonPrint.log('xray is reading the tunnel on ${server.name}');
     return started;
@@ -2027,17 +2063,6 @@ Future<PortalRuntimeAnswer> _restartChildOn(
     logLevel: LogLevel.warning,
   );
   return started;
-}
-
-/// Starts the desktop's child process for a switch. The phone runs the child inside the app;
-/// a desktop runs it as the xray binary, exactly as the first open does.
-Future<PortalRuntimeAnswer> _startDesktopChild(String document) async {
-  final ok = await DesktopXrayChild.start(document);
-  return PortalRuntimeAnswer(
-    ok: ok,
-    status: portalRuntime.status.value,
-    reason: ok ? '' : 'the portal core could not start',
-  );
 }
 
 /// Starts the child for a row the owner tapped, and says what happened when it refuses.
@@ -2067,6 +2092,9 @@ Future<void> _startFromList(WidgetRef ref, XrayServerConfig server) async {
     return;
   }
   final restored = await _restoreXrayNode(ref, previous);
+  if (!restored && system.isDesktop && ref.read(isStartProvider)) {
+    await ref.read(setupActionProvider.notifier).setRunning(false);
+  }
   _reportPortalFailure(
     restored
         ? started.reason
@@ -4141,7 +4169,8 @@ class _FilterEditorSheet extends ConsumerWidget {
                           opacity: filters.hidden.contains(name) ? 0.45 : 1,
                           child: Text(name),
                         ),
-                        trailing: Switch(
+                        trailing: _TutorialFilterVisibilitySwitch(
+                          name: name,
                           // Stage three teaches the tile list: this candle removes a tile from
                           // the list, or puts it back. It deals in visibility, not tunnelling —
                           // the power button that (de)activates tunnelling lives on stage four.
@@ -4161,6 +4190,89 @@ class _FilterEditorSheet extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Registers the real visibility switch with the tour's spotlight registry.
+///
+/// The key sits on the production [Switch], not on a painted copy, so the
+/// cutout measures its live hitbox and a tap inside the hole flips the filter's
+/// visibility through the same handler as ordinary use.
+class _TutorialFilterVisibilitySwitch extends StatefulWidget {
+  const _TutorialFilterVisibilitySwitch({
+    required this.name,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String name;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  State<_TutorialFilterVisibilitySwitch> createState() =>
+      _TutorialFilterVisibilitySwitchState();
+}
+
+class _TutorialFilterVisibilitySwitchState
+    extends State<_TutorialFilterVisibilitySwitch> {
+  final GlobalKey _key = GlobalKey(debugLabel: 'tutorial-filter-visibility');
+  bool _registered = false;
+  String? _registeredName;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncRegistration();
+  }
+
+  @override
+  void didUpdateWidget(_TutorialFilterVisibilitySwitch oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncRegistration();
+  }
+
+  void _syncRegistration() {
+    final shouldRegister = widget.name.isNotEmpty;
+    if (_registered && (!shouldRegister || _registeredName != widget.name)) {
+      tutorialSpotlightRegistry.unregister(
+        TutorialScreenTarget.filterVisibilitySwitch,
+        _registeredName ?? widget.name,
+        _key,
+      );
+      _registered = false;
+      _registeredName = null;
+    }
+    if (shouldRegister && (!_registered || _registeredName != widget.name)) {
+      tutorialSpotlightRegistry.register(
+        TutorialScreenTarget.filterVisibilitySwitch,
+        widget.name,
+        _key,
+      );
+      _registered = true;
+      _registeredName = widget.name;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_registered) {
+      tutorialSpotlightRegistry.unregister(
+        TutorialScreenTarget.filterVisibilitySwitch,
+        _registeredName ?? widget.name,
+        _key,
+      );
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Switch(
+      key: _key,
+      value: widget.value,
+      onChanged: widget.onChanged,
     );
   }
 }
@@ -4256,11 +4368,8 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
         );
       }
     } else {
-      // The simple portal runs no engine and pushes it no config — that is exactly what "only
-      // Xray" means — so on the way back the engine exists only after the start below. A push
-      // before it exists answers "config is not applied", and waiting for the mode before the
-      // start it belongs to can only time out. The mode is the setting; the start applies the
-      // profile (its own forced push), and the wait after it is what proves the engine took it.
+      // Restore the Network profile before opening any listeners. The last
+      // applied config may still point to the stopped Simple child.
       final mode = await setup.pickMode(Mode.rule);
       if (!mode.ok) {
         throw _PortalSwitchFailure(
@@ -4269,11 +4378,6 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
               : mode.reason,
         );
       }
-      // While the simple portal was open the engine carried no configuration at all — the
-      // child read the tunnel and nothing built the engine's document. A listener started on a
-      // core with no config answers nothing ("Core did not answer startListener"), which is what
-      // the switch hit the moment it stopped being the only path. Push the profile first; the
-      // start that follows then has something to open.
       final applied = await setup.applyProfile(force: true, silence: true);
       if (!applied) {
         throw const _PortalSwitchFailure('the engine refused the profile');

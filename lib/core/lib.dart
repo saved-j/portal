@@ -56,11 +56,12 @@ class CoreLib extends CoreHandlerInterface {
     }
     await globalState.container.read(vpnOptionsProvider.future);
     _connectedCompleter.complete(true);
-    final syncError =
-        await _service?.syncState(
-          globalState.container.read(sharedStateProvider),
-        ) ??
-        '';
+    final state = globalState.container.read(sharedStateProvider);
+    SharedStateSyncTracker.record(
+      state,
+      profileId: globalState.container.read(currentProfileIdProvider),
+    );
+    final syncError = await _service?.syncState(state) ?? '';
     if (syncError.isNotEmpty) {
       _connectedCompleter = Completer<bool>();
       await _service?.shutdown();

@@ -335,6 +335,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
       "Выбранные приложения исключаются из VPN",
     ),
+    "accessControlProxyOnly": MessageLookupByLibrary.simpleMessage(
+      "Без TUN списки действуют только для соединений через системный прокси.",
+    ),
     "accessControlSelectedCount": m0,
     "accessControlSettings": MessageLookupByLibrary.simpleMessage(
       "Настройки контроля доступа",
@@ -1535,6 +1538,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
       "Напрямую, мимо портала",
     ),
+    "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
+      "Для этого режима не назначен профиль. Перейти к списку подписок?",
+    ),
+    "portalModeProfileMissingAssign": MessageLookupByLibrary.simpleMessage(
+      "назначить",
+    ),
+    "portalModeProfileMissingCancel": MessageLookupByLibrary.simpleMessage(
+      "отмена",
+    ),
     "portalModeUnavailable": m65,
     "portalModesUnavailable": m66,
     "portalNoNodes": MessageLookupByLibrary.simpleMessage(
@@ -1560,6 +1572,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "prerequisites": MessageLookupByLibrary.simpleMessage(
       "Предварительные условия",
     ),
+    "presetRegionChina": MessageLookupByLibrary.simpleMessage("Китай"),
+    "presetRegionEu": MessageLookupByLibrary.simpleMessage("ЕС"),
+    "presetRegionRussia": MessageLookupByLibrary.simpleMessage("Россия"),
+    "presetRegionUs": MessageLookupByLibrary.simpleMessage("США"),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage(
       "Нажмите сочетание клавиш",
     ),
@@ -1678,6 +1694,18 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "quickActions": MessageLookupByLibrary.simpleMessage("Быстрые действия"),
     "quickEdit": MessageLookupByLibrary.simpleMessage("Быстрое редактирование"),
+    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
+      "Перетащите П наверх",
+    ),
+    "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
+      "Точные шаги зависят от модели телефона.",
+    ),
+    "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage(
+      "Нажмите карандаш",
+    ),
+    "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage(
+      "Откройте шторку",
+    ),
     "recentRequests": MessageLookupByLibrary.simpleMessage("Последние запросы"),
     "recommendedIcons": MessageLookupByLibrary.simpleMessage("Рекомендуемые"),
     "recordType": MessageLookupByLibrary.simpleMessage("Тип записи"),
@@ -2284,8 +2312,14 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "turnOff": MessageLookupByLibrary.simpleMessage("Выключить"),
     "turnOn": MessageLookupByLibrary.simpleMessage("Включить"),
+    "tutorialAccessHint": MessageLookupByLibrary.simpleMessage(
+      "При необходимости добавьте исключения: сервисы Китая и России можно отметить ниже через «Умный выбор» или выбрать приложения в списке.\nЗапретить — выбранные приложения НЕ идут через VPN.\nРазрешить — через VPN идут ТОЛЬКО выбранные приложения.",
+    ),
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "Сеть порталов позволяет делить трафик, подключая разные приложения через разные страны. Это называется динамическое сплит-туннелирование.\n\nЕсли вам оно не нужно, приложением можно пользоваться в «простом режиме», когда почти весь трафик заворачивается через одну страну.\n\nПереключите режим здесь.",
+    ),
+    "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+      "Некоторые приложения не работают через туннель. Откройте список приложений: там можно добавить исключения, отметить сервисы Китая или России через «Умный выбор» или выбрать приложения вручную. Внизу «Разрешить» отправляет через VPN ТОЛЬКО выбранные приложения.",
     ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "Это фильтры, которые делят трафик разных приложений. Каждому фильтру можно задать свой сервер или оставить «авто». Листайте влево-вправо и посмотрите на список фильтров.",
@@ -2335,6 +2369,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialStart": MessageLookupByLibrary.simpleMessage("Туториал"),
     "tutorialStepOf": m107,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Сеть порталов"),
+    "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
+      "Добавление исключений",
+    ),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("Список фильтров"),
     "tutorialTitle3": MessageLookupByLibrary.simpleMessage(
       "Нажмите, чтобы включить фильтр",

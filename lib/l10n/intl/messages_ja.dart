@@ -1246,6 +1246,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "portTip": m63,
     "portValue": m64,
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage("ポータルを通さず直接接続"),
+    "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
+      "このモードにはプロフィールが割り当てられていません。サブスクリプション一覧へ移動しますか？",
+    ),
+    "portalModeProfileMissingAssign": MessageLookupByLibrary.simpleMessage(
+      "割り当て",
+    ),
+    "portalModeProfileMissingCancel": MessageLookupByLibrary.simpleMessage(
+      "キャンセル",
+    ),
     "portalModeUnavailable": m65,
     "portalModesUnavailable": m66,
     "portalNoNodes": MessageLookupByLibrary.simpleMessage(
@@ -1377,6 +1386,14 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "quickActions": MessageLookupByLibrary.simpleMessage("クイック操作"),
     "quickEdit": MessageLookupByLibrary.simpleMessage("クイック編集"),
+    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
+      "П タイルを上へドラッグ",
+    ),
+    "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
+      "手順は機種によって異なります。",
+    ),
+    "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage("鉛筆をタップ"),
+    "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage("シェードを開く"),
     "recentRequests": MessageLookupByLibrary.simpleMessage("最近のリクエスト"),
     "recommendedIcons": MessageLookupByLibrary.simpleMessage("おすすめ"),
     "recordType": MessageLookupByLibrary.simpleMessage("レコードタイプ"),
@@ -1883,6 +1900,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "turnOff": MessageLookupByLibrary.simpleMessage("オフにする"),
     "turnOn": MessageLookupByLibrary.simpleMessage("オンにする"),
+    "tutorialAccessHint": MessageLookupByLibrary.simpleMessage(
+      "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+    ),
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "ポータルネットワークは通信を分割し、アプリごとに別の国を通します。これを動的スプリットトンネリングと呼びます。\n\n必要なければ「シンプルモード」で使えます。ほぼすべての通信が 1 つの国を通ります。\n\nここでモードを切り替えます。",
     ),

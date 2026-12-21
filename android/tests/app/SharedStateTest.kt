@@ -99,6 +99,18 @@ class SharedStateTest {
     }
 
     @Test
+    fun `explicit native notification identity round-trips through gson`() {
+        val state = gson.fromJson(
+            """{"currentServer":"VPN · Auto - node-a","profileId":7,"routeRevision":11,"stateRevision":102}""",
+            SharedState::class.java,
+        )
+
+        assertEquals(7L, state.profileId)
+        assertEquals(11L, state.routeRevision)
+        assertEquals(102L, state.stateRevision)
+    }
+
+    @Test
     fun `an empty document still yields the declared defaults`() {
         // Every SharedState parameter has a default, so Kotlin emits a no-arg constructor
         // that Gson uses instead of its Unsafe fallback. Losing a default on any one

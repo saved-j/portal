@@ -149,6 +149,7 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
     var duringSetup: (suspend () -> Unit)? = null
     var beforeStartService: (() -> Unit)? = null
     var lastStartOptions: VpnOptions? = null
+    var startTimeMillis = STARTED_AT
 
     override var runtime: ServiceRuntime? = null
     override val homeDirPath = "/data/user/0/com.follow.clashx/files"
@@ -213,7 +214,7 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
         if (!startSucceeds) {
             return false
         }
-        runtime = ServiceRuntime(vpn = runsAsVpn ?: options.enable, startedAtMillis = STARTED_AT)
+        runtime = ServiceRuntime(vpn = runsAsVpn ?: options.enable, startedAtMillis = startTimeMillis)
         return true
     }
 
@@ -350,14 +351,19 @@ class ServiceStateMachineTest {
     }
 
     @Test
-    fun `a timed-out shade test leaves the latency alone`() = runTest {
+    fun `a timed-out shade test surfaces the failure instead of stale milliseconds`() = runTest {
         val host = FakeHost(backgroundScope)
+        host.storedSharedState = configuredState().copy(
+            latency = "⚡ 214 ms",
+            pingFailedText = "Сбой",
+        )
         val machine = ServiceStateMachine(host)
-        machine.syncSharedState(configuredState().copy(latency = "⚡ 214 ms"))
+        machine.syncSharedState(host.storedSharedState)
 
         machine.reportPingResult(ok = true, latency = -1)
 
-        assertEquals("⚡ 214 ms", host.notificationParams.last().latency)
+        assertEquals("Сбой", host.notificationParams.last().pingError)
+        assertEquals("", host.notificationParams.last().latency)
     }
 
     @Test
@@ -400,6 +406,66 @@ class ServiceStateMachineTest {
 
         machine.requestStop().await()
         assertEquals(0L, machine.awaitRunTime())
+    }
+
+    @Test
+    fun `the notification carries the service start time across UI attach`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        machine.requestStart().await()
+
+        assertEquals(STARTED_AT, host.notificationParams.last().startedAtMillis)
+
+        machine.syncSharedState(configuredState().copy(stats = "↓ 1 MB · ↑ 2 MB"))
+
+        assertEquals(STARTED_AT, host.notificationParams.last().startedAtMillis)
+    }
+
+    @Test
+    fun `a cold native start updates the notification once the runtime exists`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+
+        machine.handleStartAction()
+
+        assertEquals(RunState.STARTED, machine.runState.value)
+        assertEquals(STARTED_AT, host.notificationParams.last().startedAtMillis)
+    }
+
+    @Test
+    fun `stop clears the notification start and restart publishes the new one`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        machine.requestStart().await()
+        assertEquals(STARTED_AT, host.notificationParams.last().startedAtMillis)
+
+        machine.requestStop().await()
+        assertEquals(0L, host.notificationParams.last().startedAtMillis)
+
+        host.startTimeMillis = STARTED_AT + 5_000
+        machine.requestStart().await()
+        assertEquals(STARTED_AT + 5_000, host.notificationParams.last().startedAtMillis)
+
+        host.startTimeMillis = STARTED_AT + 9_000
+        assertTrue(machine.requestRestart().await())
+        assertEquals(STARTED_AT + 9_000, host.notificationParams.last().startedAtMillis)
+    }
+
+    @Test
+    fun `a stop request hides the notification timer before the service is down`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        machine.requestStart().await()
+
+        host.beforeStartService = null
+        val stop = machine.requestStop()
+        testScheduler.runCurrent()
+
+        assertEquals(0L, host.notificationParams.last().startedAtMillis)
+        assertTrue(stop.await())
     }
 
     @Test

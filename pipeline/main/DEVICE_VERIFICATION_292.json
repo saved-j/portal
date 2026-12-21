@@ -1,0 +1,43 @@
+{
+  "candidate": "Combined RC plus 0.7.86, tutorial lifecycle, native freshness and lock-order correction",
+  "source_head": "36d9273c",
+  "product_tree": "503d1f7be848340e855669d2ad486bdbfe5bdaeb",
+  "pipeline": {"patches": 29, "replay": "PASS", "reverse": "PASS", "differing_paths": 0},
+  "apk": {
+    "version_name": "0.7.86_292a-portal-duo",
+    "version_code": 2026127292,
+    "bytes": 78164495,
+    "sha256": "7ba17e04e0091a91ef9ea1d26b5bb17e5d61dcfd5daecdddfa3fb8e1b48ba4aa",
+    "certificate_sha256": "1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb",
+    "dist_matches": true
+  },
+  "device": {
+    "serial": "ZY22BFXN4N",
+    "installed_version_name": "0.7.86_292a-portal-duo",
+    "installed_version_code": 2026127292,
+    "last_update_time": "2026-12-21 19:02:10",
+    "data_cleared": false,
+    "cold_tile": {"active_owner": "Mihomo", "flutter_threads": [], "automatic_notification_ping_ms": 529, "manual_test_taps": 0},
+    "regression_sequence": {
+      "shade_stop": "VPN service absent, Off generation 2",
+      "activity_start_then_connect": "Active Mihomo generation 3 fdEpoch 2, portal open ok=true, VPN service present",
+      "same_process_pid": 27296
+    },
+    "additional_ui_stop_start_cycles": [
+      {"cycle": 1, "stop": true, "start": true},
+      {"cycle": 2, "stop": true, "start": true},
+      {"cycle": 3, "stop": true, "start": true}
+    ],
+    "ui_then_home_window": {"start_epoch": 1797851097, "end_epoch": 1797851127, "seconds": 30, "notification_enqueues": 0, "vpn_service_present": true},
+    "https_smoke_with_vpn_active": {"http": 204, "curl_exit": 0},
+    "final_state": "VPN service absent after UI Stop; application backgrounded"
+  },
+  "assessment": "Observed build 291 restart regression no longer reproduced in the same scenario on build 292; targeted Motorola smoke accepted, not a public release sign-off.",
+  "remaining": [
+    "Opt-in diagnostic telemetry and screen-off notification rendering optimization are not implemented.",
+    "Long-duration temperature and battery-drain comparisons are not completed; USB and screen conditions remain confounds.",
+    "Automatic Xray notification freshness is not claimed.",
+    "Full RC UI/tutorial, profile rollback, Windows and macOS acceptance remain separate.",
+    "Vivo untouched; no public publication."
+  ]
+}

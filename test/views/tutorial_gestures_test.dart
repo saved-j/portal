@@ -5,6 +5,8 @@
 //
 //   flutter test test/views/tutorial_gestures_test.dart
 
+import 'dart:async';
+
 import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -106,29 +108,71 @@ void main() {
     tutorialTilePicked.value = null;
   });
 
+  testWidgets('tour frame timer stops outside resumed lifecycle and on dispose',
+      (tester) async {
+    final container = _container();
+    var frameTicks = 0;
+    await runZoned(() async {
+      try {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await _pumpTour(tester, container, fromStep: 2);
+        expect(frameTicks, greaterThan(0));
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.detached,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+          final stoppedAt = frameTicks;
+          await tester.pump(const Duration(seconds: 1));
+          expect(frameTicks, stoppedAt, reason: 'No timer wakeups while $state');
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+          await tester.pump(const Duration(milliseconds: 64));
+          expect(frameTicks, greaterThan(stoppedAt));
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        final disposedAt = frameTicks;
+        await tester.pump(const Duration(seconds: 1));
+        expect(frameTicks, disposedAt);
+      } finally {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+      }
+    }, zoneSpecification: ZoneSpecification(
+      createPeriodicTimer: (self, parent, zone, duration, callback) {
+        return parent.createPeriodicTimer(zone, duration, (timer) {
+          if (duration == const Duration(milliseconds: 16)) frameTicks++;
+          callback(timer);
+        });
+      },
+    ));
+  });
+
   testWidgets('stage 3 advances only after three double taps', (tester) async {
     final container = _container();
     addTearDown(container.dispose);
     // Index 2 is the appearance page (number 4) in the desktop walk order.
     await _pumpTour(tester, container, fromStep: 2);
-    expect(find.text('3 of 7'), findsOneWidget);
+    expect(find.text('3 of 8'), findsOneWidget);
 
     // Two double taps cycle the appearance twice and keep the page put.
     TutorialBus.fire(TutorialEvent.chipDoubleTapped);
     await tester.pump();
     TutorialBus.fire(TutorialEvent.chipDoubleTapped);
     await tester.pump();
-    expect(find.text('3 of 7'), findsOneWidget);
+    expect(find.text('3 of 8'), findsOneWidget);
 
     // A single tap is the enable gesture, not a double tap: it never advances this page.
     TutorialBus.fire(TutorialEvent.chipActivated);
     await tester.pump();
-    expect(find.text('3 of 7'), findsOneWidget);
+    expect(find.text('3 of 8'), findsOneWidget);
 
     // The third real double tap moves the page on.
     TutorialBus.fire(TutorialEvent.chipDoubleTapped);
     await tester.pump();
-    expect(find.text('4 of 7'), findsOneWidget);
+    expect(find.text('4 of 8'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
@@ -199,19 +243,19 @@ void main() {
     addTearDown(container.dispose);
     // Index 1 is the tap/hold page (number 3) in the desktop walk order.
     await _pumpTour(tester, container, fromStep: 1);
-    expect(find.text('2 of 7'), findsOneWidget);
+    expect(find.text('2 of 8'), findsOneWidget);
 
     // A hold and a tap are two state changes: the page stays put.
     TutorialBus.fire(TutorialEvent.chipHeld);
     await tester.pump();
     TutorialBus.fire(TutorialEvent.chipActivated);
     await tester.pump();
-    expect(find.text('2 of 7'), findsOneWidget);
+    expect(find.text('2 of 8'), findsOneWidget);
 
     // The third real state change moves the page on.
     TutorialBus.fire(TutorialEvent.chipHeld);
     await tester.pump();
-    expect(find.text('3 of 7'), findsOneWidget);
+    expect(find.text('3 of 8'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
@@ -414,11 +458,11 @@ void main() {
   ) async {
     final container = _container();
     addTearDown(container.dispose);
-    // The quick-settings step is Android-only, so a desktop has seven pages (indices 0-6).
+    // The quick-settings step is Android-only, so a desktop has eight pages (indices 0-7).
     // fromStep: 8 must clamp to the last page instead of indexing past the filtered list.
     await _pumpTour(tester, container, fromStep: 8);
     expect(tester.takeException(), isNull);
-    expect(find.text('7 of 7'), findsOneWidget);
+    expect(find.text('8 of 8'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
@@ -482,7 +526,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     // Let the strip's own arrival finish, so the tiles sit under the finger.
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('2 of 7'), findsOneWidget);
+    expect(find.text('2 of 8'), findsOneWidget);
     expect(
       tutorialTilePicked.value,
       isNull,
@@ -525,7 +569,7 @@ void main() {
       reason: 'the card now asks for the gesture the off tile needs',
     );
     expect(
-      find.text('2 of 7'),
+      find.text('2 of 8'),
       findsOneWidget,
       reason: 'a selection is not a state change and must not advance the page',
     );
@@ -539,7 +583,7 @@ void main() {
       findsOneWidget,
       reason: 'an activated tile now shows the hold gesture',
     );
-    expect(find.text('2 of 7'), findsOneWidget);
+    expect(find.text('2 of 8'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
@@ -577,7 +621,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     // Let the strip's own arrival finish, so the tiles sit under the finger.
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('2 of 7'), findsOneWidget);
+    expect(find.text('2 of 8'), findsOneWidget);
     expect(tutorialTilePicked.value, isNull);
     final stepBefore = container.read(appSettingProvider).tutorialStep;
 
@@ -611,7 +655,7 @@ void main() {
       reason: 'an on tile is taught the hold gesture',
     );
     expect(
-      find.text('2 of 7'),
+      find.text('2 of 8'),
       findsOneWidget,
       reason: 'a selection is not a state change and must not advance the page',
     );
@@ -625,7 +669,7 @@ void main() {
       findsOneWidget,
       reason: 'a disabled tile now shows the tap gesture',
     );
-    expect(find.text('2 of 7'), findsOneWidget);
+    expect(find.text('2 of 8'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();

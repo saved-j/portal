@@ -7,6 +7,8 @@ import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/navigation.dart';
+import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -42,7 +44,6 @@ class _AccessViewState extends ConsumerState<AccessView>
       ref.read(accessControlStateProvider.notifier).value = accessControl;
       _isInit = true;
       _pinList();
-      unawaited(_offerRussiaPreset());
     });
     ref.listenManual(
       accessControlStateProvider.select((state) => state.mode),
@@ -97,37 +98,6 @@ class _AccessViewState extends ConsumerState<AccessView>
     setState(() {
       _pinedList = ref.read(accessControlStateProvider).currentList;
     });
-  }
-
-  /// The one-time first-run offer, on Android and desktops alike: add the
-  /// Russian services to the exclusion list. Accepted adds the preset and
-  /// turns the access control on; declined changes nothing — the smart
-  /// selection and the editor can do it by hand later.
-  Future<void> _offerRussiaPreset() async {
-    if (await preferences.getAccessPresetOffered()) {
-      return;
-    }
-    await preferences.setAccessPresetOffered();
-    final platform = accessPlatformFromFlags(
-      isAndroid: system.isAndroid,
-      isWindows: system.isWindows,
-      isMacOS: system.isMacOS,
-    );
-    if (russiaPresetNames(platform).isEmpty || !mounted) {
-      return;
-    }
-    final res = await dialogs.showMessage(
-      message: TextSpan(
-        text: context.appLocalizations.accessPresetOfferMessage,
-      ),
-      confirmText: context.appLocalizations.add,
-    );
-    if (res != true || !mounted) {
-      return;
-    }
-    ref
-        .read(accessControlStateProvider.notifier)
-        .update((state) => withRussiaPresetAccepted(state, platform));
   }
 
   @override
@@ -200,17 +170,23 @@ class _AccessViewState extends ConsumerState<AccessView>
     });
   }
 
-  Future<void> _handleBack() async {
-    final res = await dialogs.showSaveChanges();
-    if (res == null) {
+  Future<void> _handleBack(bool hasChanges) async {
+    if (hasChanges) {
+      final res = await dialogs.showSaveChanges();
+      if (res == null) {
+        return;
+      }
+      if (res) {
+        _handleSave();
+      }
+    }
+    if (!mounted) {
       return;
     }
-    if (res) {
-      _handleSave();
-    }
-    if (mounted) {
-      Navigator.of(context).pop();
-    }
+    // The page can be the window's own destination with nothing above it in the
+    // navigator: a bare pop would take the root route down to a black window, so
+    // leave the way the destination was entered — back to the dashboard.
+    closeRootDestination(context, ref, PageLabel.access)();
   }
 
   AccessControlProps _getRealAccessControlProps(
@@ -263,39 +239,36 @@ class _AccessViewState extends ConsumerState<AccessView>
     });
   }
 
-  void _smartSelect() {
-    final names = ref.read(packagesProvider).map((item) => item.packageName);
-    if (names.isEmpty) {
-      return;
-    }
-    // The platform's bypass preset (Chinese and Russian services) — on
-    // Android that is the package-name table, on desktops the process names.
-    final platform = accessPlatformFromFlags(
-      isAndroid: system.isAndroid,
-      isWindows: system.isWindows,
-      isMacOS: system.isMacOS,
-    );
+  AccessPlatform get _accessPlatform => accessPlatformFromFlags(
+    isAndroid: system.isAndroid,
+    isWindows: system.isWindows,
+    isMacOS: system.isMacOS,
+  );
+
+  /// Toggles one region of the smart selection: its services go into the
+  /// exclusion list (bypass the tunnel) or come back out of it.
+  void _toggleSmartRegion(AccessPresetRegion region) {
     ref
         .read(accessControlStateProvider.notifier)
-        .update(
-          (state) => state.copyWith(
-            acceptList: [
-              for (final name in names)
-                if (!isPresetBypass(platform, name)) name,
-            ],
-            rejectList: [
-              for (final name in names)
-                if (isPresetBypass(platform, name)) name,
-            ],
-          ),
-        );
+        .update((state) => togglePresetRegion(state, _accessPlatform, region));
+  }
+
+  String _regionLabel(BuildContext context, AccessPresetRegion region) {
+    final l = context.appLocalizations;
+    return switch (region) {
+      AccessPresetRegion.russia => l.presetRegionRussia,
+      AccessPresetRegion.china => l.presetRegionChina,
+      AccessPresetRegion.eu => l.presetRegionEu,
+      AccessPresetRegion.us => l.presetRegionUs,
+    };
   }
 
   List<CommonPopupMenuItem> _buildMenuItems(
     BuildContext context, {
-    required bool enable,
+    required AccessControlProps accessControl,
   }) {
     final appLocalizations = context.appLocalizations;
+    final platform = _accessPlatform;
     return [
       CommonPopupMenuItem(
         glyph: AppGlyphs.toggle,
@@ -303,12 +276,12 @@ class _AccessViewState extends ConsumerState<AccessView>
         subItems: [
           CommonPopupMenuItem(
             label: appLocalizations.turnOn,
-            checked: enable,
+            checked: accessControl.enable,
             onPressed: () => _handleEnable(true),
           ),
           CommonPopupMenuItem(
             label: appLocalizations.turnOff,
-            checked: !enable,
+            checked: !accessControl.enable,
             onPressed: () => _handleEnable(false),
           ),
         ],
@@ -319,25 +292,31 @@ class _AccessViewState extends ConsumerState<AccessView>
         onPressed: _handleToSetting,
       ),
       CommonPopupMenuItem(
-        glyph: AppGlyphs.moreCircle,
-        label: appLocalizations.action,
+        glyph: AppGlyphs.sparkle,
+        label: appLocalizations.intelligentSelected,
         subItems: [
-          CommonPopupMenuItem(
-            glyph: AppGlyphs.sparkle,
-            label: appLocalizations.intelligentSelected,
-            onPressed: _smartSelect,
-          ),
-          CommonPopupMenuItem(
-            glyph: AppGlyphs.copy,
-            label: appLocalizations.clipboardExport,
-            onPressed: _exportToClipboard,
-          ),
-          CommonPopupMenuItem(
-            glyph: AppGlyphs.paste,
-            label: appLocalizations.clipboardImport,
-            onPressed: _importFormClipboard,
-          ),
+          for (final region in const [
+            AccessPresetRegion.russia,
+            AccessPresetRegion.china,
+            AccessPresetRegion.eu,
+            AccessPresetRegion.us,
+          ])
+            CommonPopupMenuItem(
+              label: _regionLabel(context, region),
+              checked: regionPresetSelected(accessControl, platform, region),
+              onPressed: () => _toggleSmartRegion(region),
+            ),
         ],
+      ),
+      CommonPopupMenuItem(
+        glyph: AppGlyphs.copy,
+        label: appLocalizations.clipboardExport,
+        onPressed: _exportToClipboard,
+      ),
+      CommonPopupMenuItem(
+        glyph: AppGlyphs.paste,
+        label: appLocalizations.clipboardImport,
+        onPressed: _importFormClipboard,
       ),
     ];
   }
@@ -427,12 +406,18 @@ class _AccessViewState extends ConsumerState<AccessView>
     final query = SearchQuery(ref.watch(queryProvider(QueryTag.access)));
     final packages = ref.watch(packagesProvider);
     final accessControl = ref.watch(accessControlStateProvider);
-    // The simple portal routes through the system proxy, which cannot split
-    // per app: the picker keeps working for the network portal but the page
-    // says so instead of pretending it applies to both.
-    final networkOnlyNotice = system.isDesktop &&
-        ref.watch(patchClashConfigProvider.select((state) => state.mode)) ==
-            Mode.global;
+    String? notice;
+    if (system.isDesktop &&
+        !system.isAndroid &&
+        ref.watch(patchClashConfigProvider.select((s) => s.mode)) ==
+            Mode.global) {
+      if (system.isLinux) {
+        notice = context.appLocalizations.accessControlNetworkOnly;
+      } else if (accessControl.enable &&
+          !ref.watch(patchClashConfigProvider.select((s) => s.tun.enable))) {
+        notice = context.appLocalizations.accessControlProxyOnly;
+      }
+    }
     final viewPackages = packages
         .getViewList(
           pinedList: _pinedList ?? [],
@@ -463,10 +448,11 @@ class _AccessViewState extends ConsumerState<AccessView>
             _getRealAccessControlProps(accessControl),
       ),
     );
+    final rootDestination = isRootDestination(ref, PageLabel.access);
     return CommonPopScope(
-      onPop: hasChanges
+      onPop: hasChanges || rootDestination
           ? (_) {
-              _handleBack();
+              _handleBack(hasChanges);
               return false;
             }
           : null,
@@ -484,34 +470,55 @@ class _AccessViewState extends ConsumerState<AccessView>
               )
             : null,
         iconActions: [?selectAllAction],
-        menuItems: _buildMenuItems(context, enable: accessControl.enable),
+        menuItems: _buildMenuItems(context, accessControl: accessControl),
         body: AppBarClearance(
-          child: needsInstalledAppsPermission
-              ? _buildInstalledAppsPermissionStatus()
-              : FloatingFootBar(
-                  bar: _AccessStatus(
+          child: Column(
+            children: [
+              // The tour's exceptions lesson is taught on this real page: a
+              // non-dimming banner explains the bottom Allow selector and offers
+              // the country presets through the same draft this page saves.
+              ValueListenableBuilder<bool>(
+                valueListenable: tutorialAccessLessonActive,
+                builder: (context, lessonActive, _) {
+                  if (!lessonActive) return const SizedBox.shrink();
+                  return _AccessTutorialGuidance(
                     accessControl: accessControl,
-                    onEnable: () => _handleEnable(true),
-                    onModeChanged: _handleModeChanged,
-                  ),
-                  body: Column(
-                    children: [
-                      if (networkOnlyNotice) const _NetworkOnlyNotice(),
-                      Expanded(
-                        child: DisabledMask(
-                          status: !accessControl.enable,
-                          child: _buildContent(
-                            packages: viewPackages,
-                            selected: valueList.toSet(),
-                            isSearching: query.isNotEmpty,
-                            enabled: accessControl.enable,
-                            mode: accessControl.mode,
-                          ),
+                    platform: _accessPlatform,
+                    onToggleRegion: _toggleSmartRegion,
+                    onDone: () => unawaited(_handleBack(hasChanges)),
+                  );
+                },
+              ),
+              Expanded(
+                child: needsInstalledAppsPermission
+                    ? _buildInstalledAppsPermissionStatus()
+                    : FloatingFootBar(
+                        bar: _AccessStatus(
+                          accessControl: accessControl,
+                          onEnable: () => _handleEnable(true),
+                          onModeChanged: _handleModeChanged,
+                        ),
+                        body: Column(
+                          children: [
+                            if (notice != null) _AccessNotice(notice),
+                            Expanded(
+                              child: DisabledMask(
+                                status: !accessControl.enable,
+                                child: _buildContent(
+                                  packages: viewPackages,
+                                  selected: valueList.toSet(),
+                                  isSearching: query.isNotEmpty,
+                                  enabled: accessControl.enable,
+                                  mode: accessControl.mode,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -584,12 +591,139 @@ class _AccessStatus extends StatelessWidget {
   }
 }
 
-class _NetworkOnlyNotice extends StatelessWidget {
-  const _NetworkOnlyNotice();
+/// The tour's exceptions lesson, shown on the real apps screen without a mask.
+///
+/// It offers the Chinese and Russian services through the same smart-selection
+/// draft toggle the page menu uses; nothing is persisted until the owner saves.
+class _AccessTutorialGuidance extends StatelessWidget {
+  const _AccessTutorialGuidance({
+    required this.accessControl,
+    required this.platform,
+    required this.onToggleRegion,
+    required this.onDone,
+  });
+
+  final AccessControlProps accessControl;
+  final AccessPlatform platform;
+  final ValueChanged<AccessPresetRegion> onToggleRegion;
+  final VoidCallback onDone;
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final l = context.appLocalizations;
+    final colorScheme = context.colorScheme;
+    return Container(
+      key: const Key('tutorial-access-guidance'),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: colorScheme.primary.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            l.tutorialTitle10,
+            style: AppTextStyle.subheadline
+                .of(context)
+                .copyWith(color: colorScheme.onSurface, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l.tutorialAccessHint,
+            style: AppTextStyle.footnote
+                .of(context)
+                .copyWith(color: colorScheme.onSurfaceVariant, height: 1.3),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 16,
+            runSpacing: 4,
+            children: [
+              for (final region in const [
+                AccessPresetRegion.china,
+                AccessPresetRegion.russia,
+              ])
+                _AccessTutorialRegionRow(
+                  label: switch (region) {
+                    AccessPresetRegion.china => l.presetRegionChina,
+                    AccessPresetRegion.russia => l.presetRegionRussia,
+                    AccessPresetRegion.eu => l.presetRegionEu,
+                    AccessPresetRegion.us => l.presetRegionUs,
+                  },
+                  checked: regionPresetSelected(
+                    accessControl,
+                    platform,
+                    region,
+                  ),
+                  onTap: () => onToggleRegion(region),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              onPressed: onDone,
+              child: Text(l.tutorialOk),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccessTutorialRegionRow extends StatelessWidget {
+  const _AccessTutorialRegionRow({
+    required this.label,
+    required this.checked,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool checked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              checked ? Icons.check_box : Icons.check_box_outline_blank,
+              size: 22,
+              color: checked
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Text(label, style: theme.textTheme.bodyMedium),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AccessNotice extends StatelessWidget {
+  const _AccessNotice(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
@@ -603,7 +737,7 @@ class _NetworkOnlyNotice extends StatelessWidget {
           ),
           Expanded(
             child: Text(
-              appLocalizations.accessControlNetworkOnly,
+              message,
               style: AppTextStyle.footnote
                   .of(context)
                   .copyWith(color: colorScheme.onSurfaceVariant),

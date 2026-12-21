@@ -291,6 +291,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
       "选中应用将会被排除在VPN之外",
     ),
+    "accessControlProxyOnly": MessageLookupByLibrary.simpleMessage(
+      "未开启 TUN 时，应用名单仅对使用系统代理的连接生效。",
+    ),
     "accessControlSelectedCount": m0,
     "accessControlSettings": MessageLookupByLibrary.simpleMessage("访问控制设置"),
     "accessPresetOfferMessage": MessageLookupByLibrary.simpleMessage(
@@ -1143,6 +1146,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "portTip": m63,
     "portValue": m64,
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage("直接连接，不经门户"),
+    "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
+      "此模式未分配配置。要前往订阅列表吗？",
+    ),
+    "portalModeProfileMissingAssign": MessageLookupByLibrary.simpleMessage(
+      "分配",
+    ),
+    "portalModeProfileMissingCancel": MessageLookupByLibrary.simpleMessage(
+      "取消",
+    ),
     "portalModeUnavailable": m65,
     "portalModesUnavailable": m66,
     "portalNoNodes": MessageLookupByLibrary.simpleMessage("此订阅不包含简单门户的服务器"),
@@ -1160,6 +1172,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "preSharedKey": MessageLookupByLibrary.simpleMessage("预共享密钥"),
     "preferred": MessageLookupByLibrary.simpleMessage("首选"),
     "prerequisites": MessageLookupByLibrary.simpleMessage("前置条件"),
+    "presetRegionChina": MessageLookupByLibrary.simpleMessage("中国"),
+    "presetRegionEu": MessageLookupByLibrary.simpleMessage("欧盟"),
+    "presetRegionRussia": MessageLookupByLibrary.simpleMessage("俄罗斯"),
+    "presetRegionUs": MessageLookupByLibrary.simpleMessage("美国"),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage("请按下组合键"),
     "preview": MessageLookupByLibrary.simpleMessage("预览"),
     "previousMatch": MessageLookupByLibrary.simpleMessage("上一个匹配"),
@@ -1264,6 +1280,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "quickActions": MessageLookupByLibrary.simpleMessage("快捷操作"),
     "quickEdit": MessageLookupByLibrary.simpleMessage("快速编辑"),
+    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("将 П 磁贴拖到上方"),
+    "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
+      "具体步骤因手机而异。",
+    ),
+    "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage("点击铅笔"),
+    "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage("下拉通知栏"),
     "recentRequests": MessageLookupByLibrary.simpleMessage("最近请求"),
     "recommendedIcons": MessageLookupByLibrary.simpleMessage("推荐"),
     "recordType": MessageLookupByLibrary.simpleMessage("记录类型"),
@@ -1714,8 +1736,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "tunStartFailed": MessageLookupByLibrary.simpleMessage("虚拟网卡启动失败，已关闭。"),
     "turnOff": MessageLookupByLibrary.simpleMessage("关闭"),
     "turnOn": MessageLookupByLibrary.simpleMessage("开启"),
+    "tutorialAccessHint": MessageLookupByLibrary.simpleMessage(
+      "如有需要请添加例外：可在下方通过「智能选择」标记中国和俄罗斯服务，也可在列表中选择应用。\nDeny — 选中的应用不走 VPN。\nAllow — VPN 仅用于选中的应用。",
+    ),
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "门户网络可以拆分流量，让不同应用走不同国家。这就是动态分流（split tunnelling）。\n\n如果不需要，可以使用「简单模式」：几乎所有流量都经由一个国家。\n\n在此切换模式。",
+    ),
+    "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+      "部分应用无法通过隧道工作。打开应用列表：可以在其中添加例外，通过「智能选择」标记中国或俄罗斯服务，或手动选择应用。底部的 Allow 仅将选中的应用送入 VPN。",
     ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",
@@ -1759,6 +1787,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialStart": MessageLookupByLibrary.simpleMessage("教程"),
     "tutorialStepOf": m107,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("门户网络"),
+    "tutorialTitle10": MessageLookupByLibrary.simpleMessage("添加例外"),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("筛选器列表"),
     "tutorialTitle3": MessageLookupByLibrary.simpleMessage("点击开启筛选器"),
     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("磁贴样式"),

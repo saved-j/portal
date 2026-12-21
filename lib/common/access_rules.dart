@@ -3,24 +3,14 @@ import 'package:fl_clash/models/models.dart';
 
 /// Engine-side process rules that make the desktop access control real.
 ///
-/// The network portal's engine (Prizrak-Core) resolves the owning process of
-/// every connection (`find-process-mode`) and matches `PROCESS-NAME` rules
-/// against it, so the picked apps become routing rules — no native filter is
-/// needed. The rules are prepended ahead of the profile's own, and a rule
-/// that matches wins:
-///
-/// * Blacklist: one `PROCESS-NAME,<app>,DIRECT` per excluded app, so those
-///   apps bypass the tunnel while everything else follows the profile.
-/// * Whitelist: a single negative-lookahead `PROCESS-NAME-REGEX` that sends
-///   every process NOT in the allow list DIRECT; the allowed apps fall
-///   through to the profile's rules, and its final MATCH routes them.
-///
-/// Connections whose process cannot be identified (empty name — notably DNS,
-/// which carries none) never match these rules and keep the profile's
-/// routing, so the allowed apps can still resolve names through the tunnel.
-/// That is the honest limit of the mechanism: it splits connections, not
-/// packets.
-List<Rule> buildDesktopAccessRules(AccessControlProps props) {
+/// Prizrak-Core applies these before the profile's routing rules. A blacklist
+/// bypasses the portal for selected processes. A whitelist bypasses it for
+/// everyone else. Network keeps unidentified connections (including DNS) on
+/// the profile's route. Simple only admits known apps on a whitelist.
+List<Rule> buildDesktopAccessRules(
+  AccessControlProps props, {
+  bool strictWhitelist = false,
+}) {
   if (!props.enable) return const [];
   final names = props.currentList;
   return switch (props.mode) {
@@ -34,7 +24,7 @@ List<Rule> buildDesktopAccessRules(AccessControlProps props) {
           ),
     ],
     AccessControlMode.acceptSelected => [
-      if (_whitelistExcludePattern(names) case final pattern?)
+      if (_whitelistExcludePattern(names, strictWhitelist) case final pattern?)
         Rule(
           ruleAction: RuleAction.PROCESS_NAME_REGEX,
           content: pattern,
@@ -43,10 +33,7 @@ List<Rule> buildDesktopAccessRules(AccessControlProps props) {
       else
         // An empty (or all-malformed) allow list means nothing may use the
         // tunnel: a leading catch-all DIRECT, exactly Android's semantics.
-        Rule(
-          ruleAction: RuleAction.MATCH,
-          ruleTarget: RuleTarget.DIRECT.value,
-        ),
+        Rule(ruleAction: RuleAction.MATCH, ruleTarget: RuleTarget.DIRECT.value),
     ],
   };
 }
@@ -63,18 +50,16 @@ String? _usableName(String name) {
   return clean;
 }
 
-/// `^(?!a$|b$).+$` over the sanitized allow list: matches any non-empty
-/// process name that is NOT allowed, so the rule before the profile's rules
-/// sends everything else DIRECT. Null when the allow list holds no usable
-/// name — a negative lookahead of an empty pattern matches nothing in the
-/// engine's regex engine, so the caller emits a leading MATCH instead.
-String? _whitelistExcludePattern(List<String> names) {
+/// A negative lookahead for all allowed names. With a strict whitelist the
+/// empty process name must match DIRECT too. An empty list becomes MATCH,DIRECT.
+String? _whitelistExcludePattern(List<String> names, bool strict) {
   final excluded = [
     for (final name in names)
       if (_usableName(name) case final clean?) '${_regexEscape(clean)}\$',
   ];
   if (excluded.isEmpty) return null;
-  return '^(?!${excluded.join('|')}).+\$';
+  final anyName = strict ? '.*' : '.+';
+  return '^(?!${excluded.join('|')})$anyName\$';
 }
 
 String _regexEscape(String value) => value.replaceAllMapped(

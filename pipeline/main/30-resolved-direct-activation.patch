@@ -1,0 +1,88 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 4b1c2a78ef8b1fb74542575717d4a979e91e1f95..808df20bce2239704d8ed0690fb79521890351ad 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -498,6 +498,10 @@ class PortalBypassNotifier extends Notifier<Map<String, String?>> {
+   /// A single tap: bring the filter into the portal, undoing a bypass. A filter already
+   /// on is left as it is — the tap never switches it off.
+   void activate(WidgetRef ref, Group group) {
++    // Use the same resolved selection as the list power action and its display.
++    // The raw core snapshot can lag behind a saved DIRECT choice.
++    final selected =
++        ref.read(selectedProxyNameProvider(group.name)) ?? group.now ?? '';
+     String? effective;
+     if (state.containsKey(group.name)) {
+       // The remembered server, unless it is gone or built-in: then the same rule as a fresh
+@@ -506,7 +510,7 @@ class PortalBypassNotifier extends Notifier<Map<String, String?>> {
+       effective = _usableIn(restore, group)
+           ? restore
+           : _priorOrFallbackFor(ref, group);
+-    } else if (_isBuiltinOutbound(group.now ?? '')) {
++    } else if (_isBuiltinOutbound(selected)) {
+       effective = _priorOrFallbackFor(ref, group);
+     }
+     // The bypass ends either way: the tap brings the filter back into the portal.
+diff --git a/test/views/default_direct_activation_test.dart b/test/views/default_direct_activation_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..f390a936e6d5e6bb73f395e8cdb7f6376544c823
+--- /dev/null
++++ b/test/views/default_direct_activation_test.dart
+@@ -0,0 +1,58 @@
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/state.dart';
++import 'package:fl_clash/views/views.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../helpers/test_app.dart';
++import '../helpers/test_profiles.dart';
++
++void main() {
++  for (final name in ['RU filter', 'Video filter', 'Custom filter']) {
++    testWidgets('list power activates saved DIRECT for $name despite old core pick',
++        (tester) async {
++      final profile = Profile.normal().copyWith(
++        currentGroupName: name,
++        selectedMap: {name: 'DIRECT'},
++      );
++      final group = Group(
++        name: name,
++        type: GroupType.Selector,
++        hidden: false,
++        now: 'Server A',
++        all: const [
++          Proxy(name: 'Auto pool', type: 'URLTest'),
++          Proxy(name: 'Server A', type: 'ss'),
++          Proxy(name: 'DIRECT', type: 'Direct'),
++        ],
++      );
++      final container = ProviderContainer(overrides: [
++        profilesProvider.overrideWith(() => TestProfiles([profile])),
++        currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++        currentGroupsStateProvider.overrideWithValue(GroupsState(value: [group])),
++        groupsProvider.overrideWithValue([group]),
++      ]);
++      globalState.container = container;
++      try {
++        await tester.pumpWidget(UncontrolledProviderScope(
++          container: container,
++          child: const TestApp(locale: Locale('en'), child: ProxiesView()),
++        ));
++        container.read(proxiesStyleSettingProvider.notifier).update(
++              (state) => state.copyWith(type: ProxiesType.list),
++            );
++        await tester.pumpAndSettle();
++        expect(container.read(selectedProxyNameProvider(name)), 'DIRECT');
++        await tester.tap(find.byTooltip('Back into the portal'));
++        await tester.pump();
++        expect(container.read(currentProfileProvider)?.selectedMap[name], 'Auto pool');
++      } finally {
++        await tester.pumpWidget(const SizedBox.shrink());
++        container.dispose();
++      }
++    });
++  }
++}

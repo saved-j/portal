@@ -1,0 +1,2244 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 987bdd4bc674a0cced1a87577f0c189b0721924a..5321e9b87e9c87f681b09a8e704351762fe79eb2 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -4169,7 +4169,8 @@ class _FilterEditorSheet extends ConsumerWidget {
+                           opacity: filters.hidden.contains(name) ? 0.45 : 1,
+                           child: Text(name),
+                         ),
+-                        trailing: Switch(
++                        trailing: _TutorialFilterVisibilitySwitch(
++                          name: name,
+                           // Stage three teaches the tile list: this candle removes a tile from
+                           // the list, or puts it back. It deals in visibility, not tunnelling —
+                           // the power button that (de)activates tunnelling lives on stage four.
+@@ -4193,6 +4194,89 @@ class _FilterEditorSheet extends ConsumerWidget {
+   }
+ }
+ 
++/// Registers the real visibility switch with the tour's spotlight registry.
++///
++/// The key sits on the production [Switch], not on a painted copy, so the
++/// cutout measures its live hitbox and a tap inside the hole flips the filter's
++/// visibility through the same handler as ordinary use.
++class _TutorialFilterVisibilitySwitch extends StatefulWidget {
++  const _TutorialFilterVisibilitySwitch({
++    required this.name,
++    required this.value,
++    required this.onChanged,
++  });
++
++  final String name;
++  final bool value;
++  final ValueChanged<bool> onChanged;
++
++  @override
++  State<_TutorialFilterVisibilitySwitch> createState() =>
++      _TutorialFilterVisibilitySwitchState();
++}
++
++class _TutorialFilterVisibilitySwitchState
++    extends State<_TutorialFilterVisibilitySwitch> {
++  final GlobalKey _key = GlobalKey(debugLabel: 'tutorial-filter-visibility');
++  bool _registered = false;
++  String? _registeredName;
++
++  @override
++  void initState() {
++    super.initState();
++    _syncRegistration();
++  }
++
++  @override
++  void didUpdateWidget(_TutorialFilterVisibilitySwitch oldWidget) {
++    super.didUpdateWidget(oldWidget);
++    _syncRegistration();
++  }
++
++  void _syncRegistration() {
++    final shouldRegister = widget.name.isNotEmpty;
++    if (_registered && (!shouldRegister || _registeredName != widget.name)) {
++      tutorialSpotlightRegistry.unregister(
++        TutorialScreenTarget.filterVisibilitySwitch,
++        _registeredName ?? widget.name,
++        _key,
++      );
++      _registered = false;
++      _registeredName = null;
++    }
++    if (shouldRegister && (!_registered || _registeredName != widget.name)) {
++      tutorialSpotlightRegistry.register(
++        TutorialScreenTarget.filterVisibilitySwitch,
++        widget.name,
++        _key,
++      );
++      _registered = true;
++      _registeredName = widget.name;
++    }
++  }
++
++  @override
++  void dispose() {
++    if (_registered) {
++      tutorialSpotlightRegistry.unregister(
++        TutorialScreenTarget.filterVisibilitySwitch,
++        _registeredName ?? widget.name,
++        _key,
++      );
++    }
++    super.dispose();
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    return Switch(
++      key: _key,
++      value: widget.value,
++      onChanged: widget.onChanged,
++    );
++  }
++}
++
+ /// A reason the portal could not move, carried as a sentence the owner can read.
+ class _PortalSwitchFailure implements Exception {
+   const _PortalSwitchFailure(this.reason);
+diff --git a/lib/views/proxies/list.dart b/lib/views/proxies/list.dart
+index 55e68caef6b1590c4a087f5a3b1d20835337e621..84d3fcb5f9b105fa77636a2994e6d1c76bf7add0 100644
+--- a/lib/views/proxies/list.dart
++++ b/lib/views/proxies/list.dart
+@@ -900,13 +900,19 @@ class _GroupActions extends ConsumerWidget {
+         ref.watch(selectedProxyNameProvider(group.name)) ?? group.now ?? '';
+     final bypassed =
+         inMemoryBypassed || (isBuiltinOutboundName(selectedName) && !picked);
++    final canTogglePower =
++        !bypassed ||
++        portalFallbackFor(group) != null ||
++        ref.read(portalBypassProvider)[group.name] != null;
+     return TonalButtonTheme(
+       size: TonalButtonSize.compact,
+       child: Row(
+         children: [
+           // Power: this filter out of the portal for a while, and back. The same switch the
+           // portal theme has on its chips, in the place the list already keeps its controls.
+-          IconButton(
++          _TutorialProxyPowerButton(
++            id: group.name,
++            eligible: canTogglePower,
+             tooltip: bypassed
+                 ? context.appLocalizations.portalRestoreFilter
+                 : context.appLocalizations.portalBypassFilter,
+@@ -949,3 +955,90 @@ class _GroupActions extends ConsumerWidget {
+     );
+   }
+ }
++
++/// Registers the filter's real power control with the tour's spotlight registry.
++///
++/// The key sits on the production [IconButton], so the cutout frames the live
++/// hitbox and a tap inside the hole presses this same power handler.
++class _TutorialProxyPowerButton extends StatefulWidget {
++  const _TutorialProxyPowerButton({
++    required this.id,
++    required this.eligible,
++    required this.tooltip,
++    required this.onPressed,
++    required this.icon,
++  });
++
++  final String id;
++  final bool eligible;
++  final String tooltip;
++  final VoidCallback onPressed;
++  final Widget icon;
++
++  @override
++  State<_TutorialProxyPowerButton> createState() =>
++      _TutorialProxyPowerButtonState();
++}
++
++class _TutorialProxyPowerButtonState
++    extends State<_TutorialProxyPowerButton> {
++  final GlobalKey _key = GlobalKey(debugLabel: 'tutorial-proxy-power');
++  bool _registered = false;
++  String? _registeredId;
++
++  @override
++  void initState() {
++    super.initState();
++    _syncRegistration();
++  }
++
++  @override
++  void didUpdateWidget(_TutorialProxyPowerButton oldWidget) {
++    super.didUpdateWidget(oldWidget);
++    _syncRegistration();
++  }
++
++  void _syncRegistration() {
++    final shouldRegister = widget.eligible && widget.id.isNotEmpty;
++    if (_registered && (!shouldRegister || _registeredId != widget.id)) {
++      tutorialSpotlightRegistry.unregister(
++        TutorialScreenTarget.portalPowerButton,
++        _registeredId ?? widget.id,
++        _key,
++      );
++      _registered = false;
++      _registeredId = null;
++    }
++    if (shouldRegister && (!_registered || _registeredId != widget.id)) {
++      tutorialSpotlightRegistry.register(
++        TutorialScreenTarget.portalPowerButton,
++        widget.id,
++        _key,
++      );
++      _registered = true;
++      _registeredId = widget.id;
++    }
++  }
++
++  @override
++  void dispose() {
++    if (_registered) {
++      tutorialSpotlightRegistry.unregister(
++        TutorialScreenTarget.portalPowerButton,
++        _registeredId ?? widget.id,
++        _key,
++      );
++    }
++    super.dispose();
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    return IconButton(
++      key: _key,
++      tooltip: widget.tooltip,
++      onPressed: widget.onPressed,
++      icon: widget.icon,
++    );
++  }
++}
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index b834b7990a78909284498e0ae14df2061fc8f6e6..0c18cd5e423692801592fdeddac600c28b13ad42 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -12,6 +12,7 @@ import 'package:fl_clash/views/navigation.dart';
+ import 'tutorial_bus.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/ui/haptics.dart';
++import 'package:fl_clash/ui/metrics.dart' show pageToolbarHeight;
+ import 'package:fl_clash/ui/segmented_control.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -35,6 +36,25 @@ final tutorialKeys = {
+   TutorialTarget.accessControl: GlobalKey(debugLabel: 'tutorial-access-control'),
+ };
+ 
++/// Safe live RenderBox lookup for a tutorial target key.
++///
++/// During a rebuild/reparent the key's currentContext can point at an inactive
++/// element for a frame; asking it for a render object throws in debug mode.
++/// Treating that frame as "not measured yet" keeps the tour from crashing and
++/// lets the next bounded check measure the active widget.
++RenderBox? _tutorialRenderBox(GlobalKey? key) {
++  final context = key?.currentContext;
++  if (context == null) return null;
++  RenderObject? box;
++  try {
++    box = context.findRenderObject();
++  } catch (_) {
++    return null;
++  }
++  if (box is! RenderBox || !box.hasSize || !box.attached) return null;
++  return box;
++}
++
+ /// True while the tap/hold page is up.
+ ///
+ /// The tile reads this so its first tap on that page only selects the filter; the card then
+@@ -42,6 +62,9 @@ final tutorialKeys = {
+ /// outside the tour, a tap is the enable it has always been.
+ final tutorialTileLesson = ValueNotifier<bool>(false);
+ 
++/// Key on the spotlight mask so tests can find the dim/cutout layer.
++const tutorialSpotlightKey = Key('tutorial-spotlight');
++
+ /// The tile selected on the tap/hold page, and whether its filter was on when it was picked.
+ ///
+ /// The card follows this: a filter that was already on is taught the hold, one that was off
+@@ -371,11 +394,35 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+   /// tour must not keep waking the Dart isolate for invisible mask updates.
+   Timer? _follow;
+ 
++  /// The chosen registered control for each screen spotlight stage. Kept across
++  /// frames so scrolling moves the frame with the same real hitbox until it
++  /// leaves the visible area, at which point a visible registered control wins.
++  final Map<TutorialScreenTarget, GlobalKey> _screenTargetKeys = {};
++
++  /// Whether the Access step's target has been brought on screen and the
++  /// lesson may draw its card/arrow. While pending the overlay draws nothing
++  /// between scroll frames, so an offscreen target never gets a stray frame.
++  bool _accessRevealDone = false;
++  bool _accessRevealScrolling = false;
++  bool _accessRevealCheckScheduled = false;
++  int _accessRevealChecks = 0;
++  bool _spotlightSyncScheduled = false;
++  static const _accessRevealMaxChecks = 60;
++
+   @override
+   void didChangeAppLifecycleState(AppLifecycleState state) {
+     _syncFollowTimer(state);
+   }
+ 
++  void _onSpotlightRegistryChanged() {
++    if (!mounted || _spotlightSyncScheduled) return;
++    _spotlightSyncScheduled = true;
++    WidgetsBinding.instance.addPostFrameCallback((_) {
++      _spotlightSyncScheduled = false;
++      if (mounted) setState(() {});
++    });
++  }
++
+   void _syncFollowTimer(AppLifecycleState? state) {
+     if (state != null && state != AppLifecycleState.resumed) {
+       _follow?.cancel();
+@@ -410,6 +457,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     // the way out: a card over a list the owner must read is in the way of the thing it teaches.
+     tutorialScreenOpened.addListener(_onScreenChanged);
+     tutorialScreenClosed.addListener(_onScreenChanged);
++    tutorialSpotlightRegistry.addListener(_onSpotlightRegistryChanged);
+     // A subscription with no runnable engine leaves no page to teach; the tour renders nothing
+     // instead of indexing past the empty list.
+     if (_steps.isNotEmpty) {
+@@ -438,6 +486,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+       if (_steps[_index].opensScreen && !_served) {
+         _served = true;
+         _screenBase = previousScreens;
++        _screenTargetKeys.clear();
+         // The filter list is a screen the owner works in, and the page after it points at the
+         // first tile: sweep the strip back to its start while the list hides it, and put up the
+         // hint that says what to do there.
+@@ -570,6 +619,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     tutorialTilePicked.value = null;
+     tutorialScreenOpened.removeListener(_onScreenChanged);
+     tutorialScreenClosed.removeListener(_onScreenChanged);
++    tutorialSpotlightRegistry.removeListener(_onSpotlightRegistryChanged);
+     tutorialAccessLessonActive.value = false;
+     _follow?.cancel();
+     _waitTimer?.cancel();
+@@ -595,6 +645,230 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     );
+   }
+ 
++  /// The real control a screen lesson frames: stage 4's visibility switches
++  /// (internal step 2) and stage 5's power buttons (internal step 5). The
++  /// Access lesson (step 10) is deliberately not here: it stays non-dimming.
++  TutorialScreenTarget? _screenSpotlightTargetFor(int number) => switch (number) {
++    2 => TutorialScreenTarget.filterVisibilitySwitch,
++    5 => TutorialScreenTarget.portalPowerButton,
++    _ => null,
++  };
++
++  /// Measures the visible registered controls and chooses one by geometry, not
++  /// by filter name. Keeping the chosen key while it stays visible makes the
++  /// hole travel with the real hitbox during a scroll; once it leaves, the
++  /// topmost visible registered control replaces it safely.
++  Rect? _screenSpotlightRect(
++    TutorialScreenTarget target,
++    Size screen,
++    EdgeInsets padding,
++  ) {
++    final topBound = padding.top + pageToolbarHeight;
++    final bottomBound = screen.height - padding.bottom;
++    final leftBound = padding.left;
++    final rightBound = screen.width - padding.right;
++    final candidates = <({GlobalKey key, Rect rect})>[];
++    for (final key in tutorialSpotlightRegistry.keysOf(target)) {
++      final box = _tutorialRenderBox(key);
++      if (box == null) continue;
++      final rect = box.localToGlobal(Offset.zero) & box.size;
++      if (rect.width <= 0 || rect.height <= 0) continue;
++      if (rect.left < leftBound - 0.5 ||
++          rect.top < topBound - 0.5 ||
++          rect.right > rightBound + 0.5 ||
++          rect.bottom > bottomBound + 0.5) {
++        continue;
++      }
++      candidates.add((key: key, rect: rect));
++    }
++    if (candidates.isEmpty) {
++      _screenTargetKeys.remove(target);
++      return null;
++    }
++    final chosen = _screenTargetKeys[target];
++    if (chosen != null) {
++      for (final candidate in candidates) {
++        if (identical(candidate.key, chosen)) return candidate.rect;
++      }
++    }
++    candidates.sort((a, b) {
++      final byTop = a.rect.top.compareTo(b.rect.top);
++      return byTop != 0 ? byTop : a.rect.left.compareTo(b.rect.left);
++    });
++    final next = candidates.first;
++    _screenTargetKeys[target] = next.key;
++    return next.rect;
++  }
++
++  /// Dims the opened screen with a cutout and arrow on the real control. The
++  /// mask is visual only (`IgnorePointer`): scrolling, Back and the hint stay
++  /// reachable, and a tap in the cutout lands on the registered control itself.
++  /// [resolveHole] measures the live hitbox during paint, after layout, so a
++  /// scroll frame never leaves the cutout a frame behind the control.
++  Widget _buildScreenSpotlight(
++    Rect rect, {
++    required Rect? Function() resolveHole,
++  }) {
++    return Material(
++      type: MaterialType.transparency,
++      child: Stack(
++        children: [
++          Positioned.fill(
++            child: IgnorePointer(
++              child: CustomPaint(
++                key: tutorialSpotlightKey,
++                painter: _HolePainter(
++                  hole: rect.inflate(6),
++                  color: Colors.black.withValues(alpha: 0.72),
++                  resolveHole: resolveHole,
++                ),
++              ),
++            ),
++          ),
++        ],
++      ),
++    );
++  }
++
++  Rect _safeViewport(Size screen, EdgeInsets padding) => Rect.fromLTRB(
++    padding.left,
++    padding.top,
++    screen.width - padding.right,
++    screen.height - padding.bottom,
++  );
++
++  bool _accessTargetVisible() {
++    final box = _tutorialRenderBox(
++      tutorialKeys[TutorialTarget.accessControl],
++    );
++    if (box == null) return false;
++    final rect = box.localToGlobal(Offset.zero) & box.size;
++    final safe = _safeViewport(
++      MediaQuery.sizeOf(context),
++      MediaQuery.paddingOf(context),
++    );
++    return rect.left >= safe.left - 0.5 &&
++        rect.top >= safe.top - 0.5 &&
++        rect.right <= safe.right + 0.5 &&
++        rect.bottom <= safe.bottom + 0.5;
++  }
++
++  void _scheduleAccessRevealCheck() {
++    if (_accessRevealCheckScheduled) return;
++    _accessRevealCheckScheduled = true;
++    WidgetsBinding.instance.addPostFrameCallback((_) {
++      _accessRevealCheckScheduled = false;
++      _performAccessRevealStep();
++    });
++  }
++
++  /// Brings the real Access control on screen before the exceptions card is
++  /// drawn. Uses the working screen's own scroll controller with bounded
++  /// scroll positions, then falls back to the target's ancestor scrollable.
++  /// Every step checks `mounted`, the current step and lifecycle-driven frame
++  /// builds, so absent targets, engine loss, disposal and backgrounding end in
++  /// a bounded no-op instead of a timer or probe loop.
++  void _performAccessRevealStep() {
++    if (!mounted ||
++        _accessRevealDone ||
++        _accessRevealScrolling ||
++        _steps.isEmpty ||
++        _steps[_index].number != tutorialExceptionsStep ||
++        _screens > 0 ||
++        _served) {
++      return;
++    }
++    _accessRevealChecks++;
++    if (_accessRevealChecks > _accessRevealMaxChecks) {
++      setState(() => _accessRevealDone = true);
++      return;
++    }
++    final targetContext =
++        tutorialKeys[TutorialTarget.accessControl]?.currentContext;
++    if (targetContext == null || !targetContext.mounted) {
++      setState(() => _accessRevealDone = true);
++      return;
++    }
++    final box = _tutorialRenderBox(
++      tutorialKeys[TutorialTarget.accessControl],
++    );
++    if (box == null) {
++      if (_accessRevealChecks >= _accessRevealMaxChecks) {
++        setState(() => _accessRevealDone = true);
++      }
++      return;
++    }
++    if (_accessTargetVisible()) {
++      setState(() => _accessRevealDone = true);
++      return;
++    }
++    final safe = _safeViewport(
++      MediaQuery.sizeOf(context),
++      MediaQuery.paddingOf(context),
++    );
++    final rect = box.localToGlobal(Offset.zero) & box.size;
++    double delta = 0;
++    if (rect.top < safe.top) {
++      delta = rect.top - (safe.top + 8);
++    } else if (rect.bottom > safe.bottom) {
++      delta = rect.bottom - (safe.bottom - 8);
++    }
++    final scrollable = Scrollable.maybeOf(targetContext);
++    ScrollPosition? heroPosition;
++    if (scrollable != null && heroScroll.positions.isNotEmpty) {
++      for (final position in heroScroll.positions) {
++        if (identical(position, scrollable.position)) {
++          heroPosition = position;
++          break;
++        }
++      }
++    }
++    if (heroPosition != null && delta.abs() >= 0.5) {
++      final desired = (heroPosition.pixels + delta).clamp(
++        heroPosition.minScrollExtent,
++        heroPosition.maxScrollExtent,
++      );
++      if ((desired - heroPosition.pixels).abs() >= 0.5) {
++        _accessRevealScrolling = true;
++        unawaited(
++          heroScroll
++              .animateTo(
++                desired,
++                duration: const Duration(milliseconds: 220),
++                curve: Curves.easeOutCubic,
++              )
++              .whenComplete(() {
++                if (!mounted) return;
++                _accessRevealScrolling = false;
++                setState(() {});
++              }),
++        );
++        return;
++      }
++    }
++    if (scrollable != null &&
++        (scrollable.axisDirection == AxisDirection.down ||
++            scrollable.axisDirection == AxisDirection.up)) {
++      _accessRevealScrolling = true;
++      unawaited(
++        Scrollable.ensureVisible(
++          targetContext,
++          alignment: 0.1,
++          duration: const Duration(milliseconds: 220),
++          curve: Curves.easeOutCubic,
++        ).whenComplete(() {
++          if (!mounted) return;
++          _accessRevealScrolling = false;
++          setState(() {});
++        }),
++      );
++      return;
++    }
++    if (_accessRevealChecks >= _accessRevealMaxChecks) {
++      setState(() => _accessRevealDone = true);
++    }
++  }
++
+   /// The owner has just done the thing this page asks for: the page closes itself.
+   void _onAction() {
+     commonPrint.log('_onAction: event=${TutorialBus.last.value} step=${_steps.isEmpty ? 'none' : _steps[_index].number} waiting=$_waiting mounted=$mounted');
+@@ -779,6 +1053,10 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     _confirmed = false;
+     _screenBase = null;
+     _closingScreen = false;
++    _screenTargetKeys.clear();
++    _accessRevealDone = false;
++    _accessRevealScrolling = false;
++    _accessRevealChecks = 0;
+     _chipToggles = 0;
+     _chipDoubleTaps = 0;
+     _interactionGate.reset();
+@@ -898,8 +1176,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     final effective = (_showingPings && target == TutorialTarget.autoPing)
+         ? TutorialTarget.autoPingColumn
+         : target;
+-    final box = tutorialKeys[effective]?.currentContext?.findRenderObject();
+-    if (box is! RenderBox || !box.hasSize) return null;
++    final box = _tutorialRenderBox(tutorialKeys[effective]);
++    if (box == null) return null;
+     final origin = box.localToGlobal(Offset.zero);
+     final full = origin & box.size;
+     // A Material switch answers in a 48 dp box and draws a 34×14 track inside it: the frame
+@@ -920,16 +1198,47 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+ 
+   @override
+   Widget build(BuildContext context) {
+-    // While a screen the tour opened is up, the tour is not drawn at all: the owner reads the
+-    // screen first, and the page that follows is the one that says how to use it.
+-    if (_screens > 0) return const SizedBox.shrink();
+     // No runnable engine means no page to teach; render nothing rather than index past the list.
+     if (_steps.isEmpty) return const SizedBox.shrink();
+-    if (_served && _steps[_index].opensScreen) return const SizedBox.shrink();
+     final step = _steps[_index];
++    final size = MediaQuery.sizeOf(context);
++    // A screen the tour opened hides the card: the owner reads the screen first.
++    // Stages 4/5 (internal steps 2/5) add a visual spotlight on a real control
++    // of that screen; the Access lesson (step 10) remains non-dimming.
++    if (_screens > 0 || (_served && step.opensScreen)) {
++      final target = _screenSpotlightTargetFor(step.number);
++      if (_screens > 0 && target != null) {
++        final padding = MediaQuery.paddingOf(context);
++        final rect = _screenSpotlightRect(target, size, padding);
++        if (rect == null) return const SizedBox.shrink();
++        return _buildScreenSpotlight(
++          rect,
++          resolveHole: () => _screenSpotlightRect(target, size, padding)
++              ?.inflate(6),
++        );
++      }
++      return const SizedBox.shrink();
++    }
++    // The Access introduction brings the real button on screen and waits for
++    // layout and any scroll to finish before drawing its arrow/card.
++    if (step.number == tutorialExceptionsStep &&
++        !_served &&
++        _screens == 0 &&
++        !_accessRevealDone) {
++      final targetContext =
++          tutorialKeys[TutorialTarget.accessControl]?.currentContext;
++      if (targetContext == null || !targetContext.mounted) {
++        // Nothing to reveal: fall back to the existing safe card placement.
++        _accessRevealDone = true;
++      } else if (!_accessRevealScrolling && _accessTargetVisible()) {
++        _accessRevealDone = true;
++      } else {
++        _scheduleAccessRevealCheck();
++        return const SizedBox.shrink();
++      }
++    }
+     // PortalModeSwitch hides the bolt along with the mode switch when there is
+     // only one mode. Keep a way forward without changing saved step indices.
+-    final size = MediaQuery.sizeOf(context);
+     final screen = size;
+     final padding = MediaQuery.paddingOf(context);
+     final rect = _targetRect(step.target);
+@@ -1064,6 +1373,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+             Positioned.fill(
+               child: IgnorePointer(
+                 child: CustomPaint(
++                  key: tutorialSpotlightKey,
+                   painter: _HolePainter(
+                     hole: rect?.inflate(6),
+                     color: Colors.black.withValues(alpha: 0.72),
+@@ -1411,32 +1721,52 @@ class _FilterHint extends StatelessWidget {
+ 
+ /// The dimmed screen with a rounded hole in it.
+ class _HolePainter extends CustomPainter {
+-  const _HolePainter({required this.hole, required this.color});
++  _HolePainter({
++    required Rect? hole,
++    required this.color,
++    this.resolveHole,
++  }) : _hole = hole;
+ 
+-  final Rect? hole;
+   final Color color;
+ 
++  /// Optional live measurement: when set, the hole is resolved at paint time
++  /// (after layout), so a scrolled target and its cutout agree in one frame.
++  final Rect? Function()? resolveHole;
++
++  Rect? _hole;
++
++  /// The rect the latest paint used; tests compare it with the real hitbox.
++  Rect? get hole => _hole;
++
+   @override
+   void paint(Canvas canvas, Size size) {
++    if (resolveHole != null) {
++      final resolved = resolveHole!();
++      _hole = resolved;
++      // A transient scroll frame with no visible registered control hides the
++      // mask until one is visible again instead of dimming the whole screen.
++      if (resolved == null) return;
++    }
++    final hole = _hole;
+     final outer = Path()..addRect(Offset.zero & size);
+     if (hole == null) {
+       canvas.drawPath(outer, Paint()..color = color);
+       return;
+     }
+     final inner = Path()
+-      ..addRRect(RRect.fromRectAndRadius(hole!, const Radius.circular(18)));
++      ..addRRect(RRect.fromRectAndRadius(hole, const Radius.circular(18)));
+     canvas.drawPath(
+       Path.combine(PathOperation.difference, outer, inner),
+       Paint()..color = color,
+     );
+     canvas.drawRRect(
+-      RRect.fromRectAndRadius(hole!, const Radius.circular(18)),
++      RRect.fromRectAndRadius(hole, const Radius.circular(18)),
+       Paint()
+         ..style = PaintingStyle.stroke
+         ..strokeWidth = 2
+         ..color = const Color(0xFF00F5A0),
+     );
+-    _arrow(canvas, size, hole!);
++    _arrow(canvas, size, hole);
+   }
+ 
+ 
+@@ -1481,7 +1811,10 @@ class _HolePainter extends CustomPainter {
+   }
+   @override
+   bool shouldRepaint(_HolePainter oldDelegate) =>
+-      oldDelegate.hole != hole || oldDelegate.color != color;
++      oldDelegate.hole != _hole ||
++      oldDelegate.color != color ||
++      oldDelegate.resolveHole != resolveHole ||
++      resolveHole != null;
+ }
+ 
+ /// Opens the tour over whatever is on screen and remembers where it stopped.
+diff --git a/lib/views/tutorial/tutorial_bus.dart b/lib/views/tutorial/tutorial_bus.dart
+index ceab237b5c4aeca4150dc0394ff78f7ec8149735..e5069371d85638ab2e58604c8ae9eeb5026872d4 100644
+--- a/lib/views/tutorial/tutorial_bus.dart
++++ b/lib/views/tutorial/tutorial_bus.dart
+@@ -1,4 +1,4 @@
+-import 'package:flutter/foundation.dart';
++import 'package:flutter/widgets.dart';
+ 
+ /// What the tour is waiting for, fired by the widget that actually does it.
+ ///
+@@ -83,3 +83,40 @@ final portalModeSwitching = ValueNotifier<bool>(false);
+ /// explanations and the China/Russia smart-selection offers live on the page,
+ /// not in an overlay that would cover the app list or the Allow selector.
+ final tutorialAccessLessonActive = ValueNotifier<bool>(false);
++
++/// A real control inside a screen the tour opened that it can spotlight.
++///
++/// The tour never paints a copy of a lesson control: it frames the actual widget
++/// registered here. The switch and power handlers stay the production handlers.
++enum TutorialScreenTarget { filterVisibilitySwitch, portalPowerButton }
++
++/// Registry of real screen controls the tour may point at.
++///
++/// Controls register the [GlobalKey] attached to their real hitbox and drop it
++/// when they are disposed or no longer eligible. The tour chooses among the
++/// currently visible entries by geometry, never by a filter name, and measures
++/// the live [RenderBox] every frame so scrolling moves or replaces the cutout.
++final class TutorialSpotlightRegistry extends ChangeNotifier {
++  final Map<TutorialScreenTarget, Map<Object, GlobalKey>> _keys = {
++    for (final target in TutorialScreenTarget.values) target: <Object, GlobalKey>{},
++  };
++
++  void register(TutorialScreenTarget target, Object id, GlobalKey key) {
++    final entries = _keys[target]!;
++    if (identical(entries[id], key)) return;
++    entries[id] = key;
++    notifyListeners();
++  }
++
++  void unregister(TutorialScreenTarget target, Object id, GlobalKey key) {
++    final entries = _keys[target]!;
++    if (!identical(entries[id], key)) return;
++    entries.remove(id);
++    notifyListeners();
++  }
++
++  List<GlobalKey> keysOf(TutorialScreenTarget target) =>
++      List<GlobalKey>.unmodifiable(_keys[target]!.values);
++}
++
++final tutorialSpotlightRegistry = TutorialSpotlightRegistry();
+diff --git a/test/views/tutorial_spotlight_access_scroll_test.dart b/test/views/tutorial_spotlight_access_scroll_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..abae0d6a44eac73439c32a4b160414ea7bcc02eb
+--- /dev/null
++++ b/test/views/tutorial_spotlight_access_scroll_test.dart
+@@ -0,0 +1,1475 @@
++// Behavioral tests for the stages 4/5 real-control spotlight and the
++// automatic reveal of the Access control before the exceptions lesson.
++//
++//   flutter test test/views/tutorial_spotlight_access_scroll_test.dart
++
++import 'dart:async';
++
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
++import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/l10n/l10n.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/ip_quality.dart';
++import 'package:fl_clash/providers/outbound_ip.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/providers/routed_probe.dart';
++import 'package:fl_clash/state.dart';
++import 'package:fl_clash/ui/icons/app_glyphs.dart';
++import 'package:fl_clash/ui/icons/glyph.dart';
++import 'package:fl_clash/views/access.dart';
++import 'package:fl_clash/views/dashboard/hero.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart'
++    show
++        PortalFilterStrip,
++        PortalModeSwitch,
++        portalAvailabilityProvider,
++        portalBypassProvider,
++        portalFiltersProvider,
++        portalGroupProvider;
++import 'package:fl_clash/views/proxies/list.dart' show ListHeader;
++import 'package:fl_clash/views/proxies/proxies.dart';
++import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
++import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../helpers/app_paths.dart';
++import '../helpers/scratch_temp.dart';
++import '../helpers/test_app.dart';
++import '../helpers/test_profiles.dart';
++
++Group _group(String name, List<String> servers, {String? now}) => Group(
++  type: GroupType.Selector,
++  name: name,
++  hidden: false,
++  now: now ?? servers.first,
++  all: [
++    for (final server in servers) Proxy(name: server, type: 'ss'),
++    const Proxy(name: 'DIRECT', type: 'Direct'),
++  ],
++);
++
++Profile _profile() => const Profile(
++  id: 1,
++  type: ProfileType.url,
++  url: 'https://sub.example.com/tour-spotlight',
++  label: 'P1',
++  autoUpdateDuration: Duration.zero,
++);
++
++class _Ips extends OutboundIpProbe {
++  @override
++  void refresh(Iterable<String> targets) {}
++
++  @override
++  RoutedProbeState<String, IpInfo> build() => const RoutedProbeState({
++    routedOutbound: ProbeEntry(
++      phase: ProbePhase.fresh,
++      value: IpInfo(ip: '203.0.113.9', countryCode: 'GB'),
++    ),
++  });
++}
++
++class _RecordingSetupAction extends SetupAction {
++  @override
++  Future<bool> setRunning(bool running, {bool initialize = false}) {
++    ref.read(runTimeProvider.notifier).value = running ? 1 : null;
++    return Future.value(true);
++  }
++}
++
++class _TestSystemAction extends SystemAction {
++  @override
++  Future<List<Package>> getPackages() async => ref.read(packagesProvider);
++
++  @override
++  Future<bool> isInstalledAppsPermissionGranted() async => true;
++
++  @override
++  Future<bool> requestInstalledAppsPermission() async => true;
++}
++
++class _PageSlot extends StatelessWidget {
++  const _PageSlot({required this.child});
++
++  final Widget child;
++
++  @override
++  Widget build(BuildContext context) {
++    return Navigator(
++      pages: [MaterialPage(child: child)],
++      onDidRemovePage: (_) {},
++    );
++  }
++}
++
++class _DashboardPage extends StatelessWidget {
++  const _DashboardPage();
++
++  @override
++  Widget build(BuildContext context) {
++    final chipHeight =
++        44 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
++    return Scaffold(
++      body: SafeArea(
++        child: Padding(
++          padding: const EdgeInsets.all(16),
++          child: Column(
++            crossAxisAlignment: CrossAxisAlignment.start,
++            children: [
++              const PortalModeSwitch(),
++              const SizedBox(height: 12),
++              SizedBox(height: chipHeight, child: const PortalFilterStrip()),
++            ],
++          ),
++        ),
++      ),
++    );
++  }
++}
++
++class _SpotlightShell extends ConsumerWidget {
++  const _SpotlightShell();
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    final label = ref.watch(currentPageLabelProvider);
++    return Stack(
++      children: [
++        Offstage(
++          offstage: label == PageLabel.proxies,
++          child: const _PageSlot(child: _DashboardPage()),
++        ),
++        Offstage(
++          offstage: label != PageLabel.proxies,
++          child: const _PageSlot(child: ProxiesView()),
++        ),
++      ],
++    );
++  }
++}
++
++NavigationItem _navItem(PageLabel label, Glyph glyph) => NavigationItem(
++  glyph: glyph,
++  label: label,
++  builder: (_) => const SizedBox.shrink(),
++);
++
++ProviderContainer _spotlightContainer(
++  List<Group> groups, {
++  ViewMode viewMode = ViewMode.desktop,
++}) {
++  final profile = _profile().copyWith(currentGroupName: groups.first.name);
++  final container = ProviderContainer(
++    overrides: [
++      profilesProvider.overrideWith(() => TestProfiles([profile])),
++      currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++      groupsProvider.overrideWithValue(groups),
++      currentGroupsStateProvider.overrideWithValue(GroupsState(value: groups)),
++      portalAvailabilityProvider.overrideWith(
++        (ref) => (
++          engine: (available: true, strikes: const FeedStrikes(), reason: ''),
++          xray: (available: true, strikes: const FeedStrikes(), reason: ''),
++        ),
++      ),
++      navigationStateProvider.overrideWithValue(
++        NavigationState(
++          pageLabel: PageLabel.dashboard,
++          navigationItems: [
++            _navItem(PageLabel.dashboard, AppGlyphs.dashboard),
++            _navItem(PageLabel.proxies, AppGlyphs.proxies),
++          ],
++          viewMode: viewMode,
++          locale: null,
++          currentIndex: 0,
++        ),
++      ),
++    ],
++  );
++  globalState.container = container;
++  container
++      .read(patchClashConfigProvider.notifier)
++      .update((state) => state.copyWith(mode: Mode.rule));
++  container
++      .read(appSettingProvider.notifier)
++      .update((state) => state.copyWith(portalPingRulesEnabled: false));
++  return container;
++}
++
++class _ScrollOnlyHost extends StatelessWidget {
++  const _ScrollOnlyHost({required this.controller});
++
++  final ScrollController controller;
++
++  @override
++  Widget build(BuildContext context) {
++    return Scaffold(
++      body: SingleChildScrollView(
++        controller: controller,
++        padding: EdgeInsets.zero,
++        child: Column(
++          crossAxisAlignment: CrossAxisAlignment.stretch,
++          children: [
++            const SizedBox(height: 220),
++            SizedBox(
++              height: 48,
++              child: Center(
++                child: SizedBox(
++                  width: 48,
++                  height: 48,
++                  child: IconButton(
++                    key: tutorialKeys[TutorialTarget.accessControl],
++                    onPressed: () {},
++                    icon: const Icon(Icons.apps),
++                  ),
++                ),
++              ),
++            ),
++            const SizedBox(height: 1600),
++          ],
++        ),
++      ),
++    );
++  }
++}
++
++ProviderContainer _accessShellContainer({
++  required Group portal,
++  required Size size,
++  required ViewMode viewMode,
++}) {
++  final profile = _profile();
++  final container = ProviderContainer(
++    overrides: [
++      initProvider.overrideWithBuild((_, _) => true),
++      panelLogoPathProvider.overrideWith((_, _) async => null),
++      profilesProvider.overrideWith(() => TestProfiles([profile])),
++      outboundIpProbeProvider.overrideWith(_Ips.new),
++      ipQualityProvider.overrideWith(
++        (_, ip) async => IpQuality(
++          ip: ip,
++          source: IpQualitySource.ipInfo,
++          type: IpType.residential,
++          organization: 'Example',
++          asn: 64500,
++        ),
++      ),
++      setupActionProvider.overrideWith(_RecordingSetupAction.new),
++      systemActionProvider.overrideWith(_TestSystemAction.new),
++      suspendProvider.overrideWithValue(false),
++      viewSizeProvider.overrideWithBuild((_, _) => size),
++      portalAvailabilityProvider.overrideWith(
++        (ref) => (
++          engine: (available: true, strikes: const FeedStrikes(), reason: ''),
++          xray: (available: true, strikes: const FeedStrikes(), reason: ''),
++        ),
++      ),
++      navigationStateProvider.overrideWithValue(
++        NavigationState(
++          pageLabel: PageLabel.dashboard,
++          navigationItems: [
++            _navItem(PageLabel.dashboard, AppGlyphs.dashboard),
++            _navItem(PageLabel.access, AppGlyphs.appsList),
++          ],
++          viewMode: viewMode,
++          locale: null,
++          currentIndex: 0,
++        ),
++      ),
++    ],
++  );
++  globalState.container = container;
++  container.listen(currentProfileIdProvider, (_, _) {});
++  container.read(currentProfileIdProvider.notifier).value = profile.id;
++  container.listen(groupsProvider, (_, _) {});
++  container.read(groupsProvider.notifier).value = indexGroupMembers([portal]);
++  container.read(portalEngineRowsProvider.notifier).remember(
++    profileId: '${profile.id}',
++    group: portal,
++  );
++  container.read(packagesProvider.notifier).value = const [
++    Package(
++      packageName: 'com.example.browser',
++      label: 'Browser',
++      system: false,
++      internet: true,
++      lastUpdateTime: 0,
++    ),
++  ];
++  container
++      .read(patchClashConfigProvider.notifier)
++      .update((state) => state.copyWith(mode: Mode.rule));
++  container.read(portalGroupProvider.notifier).pick(portal.name);
++  container
++      .read(appSettingProvider.notifier)
++      .update(
++        (state) => state.copyWith(
++          portalPingRulesEnabled: false,
++          portalPingXrayEnabled: false,
++        ),
++      );
++  return container;
++}
++
++Future<void> _pumpSpotlightApp(
++  WidgetTester tester,
++  ProviderContainer container, {
++  Size size = const Size(1100, 800),
++  double textScale = 1.0,
++}) async {
++  tester.view.physicalSize = size;
++  tester.view.devicePixelRatio = 1;
++  addTearDown(tester.view.reset);
++  await tester.pumpWidget(
++    UncontrolledProviderScope(
++      container: container,
++      child: TestApp(
++        locale: const Locale('en'),
++        homeBuilder: (child) => textScale == 1.0
++            ? child
++            : MediaQuery(
++                data: MediaQueryData(
++                  size: size,
++                  devicePixelRatio: 1.0,
++                  textScaler: TextScaler.linear(textScale),
++                ),
++                child: child,
++              ),
++        child: const _SpotlightShell(),
++      ),
++    ),
++  );
++  await tester.pumpAndSettle();
++}
++
++Future<void> _startTour(WidgetTester tester, {required int fromStep}) async {
++  final origin = tester.element(
++    find.byKey(tutorialKeys[TutorialTarget.filters]!),
++  );
++  unawaited(showPortalTutorial(origin, fromStep: fromStep));
++  await tester.pump();
++  await tester.pump(const Duration(milliseconds: 50));
++}
++
++Future<void> _disposeSpotlight(
++  WidgetTester tester,
++  ProviderContainer container,
++) async {
++  await tester.pumpWidget(const SizedBox.shrink());
++  await tester.pump(const Duration(milliseconds: 1));
++  container.dispose();
++  tourIsShowing = false;
++  tourSimulatesSimple.value = false;
++  tourScrollLocked.value = false;
++  tutorialScreenOpened.value = 0;
++  tutorialScreenClosed.value = 0;
++  tutorialScreenCloser = null;
++  tutorialAccessLessonActive.value = false;
++  tourResetTiles.value = 0;
++  TutorialBus.last.value = null;
++  await tester.pump(const Duration(milliseconds: 1));
++}
++
++Finder _spotlightPaint() => find.byWidgetPredicate((widget) {
++  if (widget is! CustomPaint) return false;
++  final painter = widget.painter;
++  if (painter == null) return false;
++  return painter.runtimeType.toString() == '_HolePainter' &&
++      (painter as dynamic).hole != null;
++});
++
++Rect _spotlightHole(WidgetTester tester) {
++  final paint = tester.widget<CustomPaint>(_spotlightPaint());
++  final dynamic painter = paint.painter;
++  return painter.hole as Rect;
++}
++
++Rect _rectOfKey(WidgetTester tester, GlobalKey key) {
++  final box = key.currentContext?.findRenderObject();
++  expect(box, isA<RenderBox>(), reason: 'target must be mounted');
++  final renderBox = box! as RenderBox;
++  expect(renderBox.hasSize, isTrue);
++  return renderBox.localToGlobal(Offset.zero) & renderBox.size;
++}
++
++({Finder finder, Rect rect, String name}) _filterSwitchAtHole(
++  WidgetTester tester,
++  Rect hole,
++) {
++  final seen = <String>[];
++  for (final element in find.byType(Switch).evaluate()) {
++    final box = element.renderObject;
++    if (box is! RenderBox || !box.hasSize) continue;
++    final rect = box.localToGlobal(Offset.zero) & box.size;
++    seen.add('$rect');
++    if ((rect.center - hole.center).distance > 1.0) continue;
++    final finder = find.byElementPredicate((candidate) => candidate == element);
++    final tileFinder = find.ancestor(
++      of: finder,
++      matching: find.byType(ListTile),
++    );
++    final tile = tester.widget<ListTile>(tileFinder);
++    final title = tile.title;
++    var name = '';
++    if (title is Opacity && title.child is Text) {
++      name = (title.child as Text).data ?? '';
++    }
++    return (finder: finder, rect: rect, name: name);
++  }
++  fail('no visible Switch matches the spotlight hole $hole; switches=$seen');
++}
++
++({Finder finder, Rect rect, String groupName}) _powerButtonAtHole(
++  WidgetTester tester,
++  Rect hole,
++) {
++  for (final iconElement in find.byIcon(Icons.power_settings_new).evaluate()) {
++    final iconFinder = find.byElementPredicate(
++      (candidate) => candidate == iconElement,
++    );
++    final buttonFinder = find.ancestor(
++      of: iconFinder,
++      matching: find.byType(IconButton),
++    );
++    final buttonElements = buttonFinder.evaluate();
++    if (buttonElements.isEmpty) continue;
++    final box = buttonElements.first.renderObject;
++    if (box is! RenderBox || !box.hasSize) continue;
++    final rect = box.localToGlobal(Offset.zero) & box.size;
++    if ((rect.center - hole.center).distance > 1.0) continue;
++    final headerFinder = find.ancestor(
++      of: buttonFinder,
++      matching: find.byType(ListHeader),
++    );
++    final header = tester.widget<ListHeader>(headerFinder);
++    return (finder: buttonFinder, rect: rect, groupName: header.group.name);
++  }
++  fail('no visible power button matches the spotlight hole $hole');
++}
++
++bool _rectInsideHole(Rect rect, Rect hole) {
++  const tolerance = 0.5;
++  return rect.left >= hole.left - tolerance &&
++      rect.top >= hole.top - tolerance &&
++      rect.right <= hole.right + tolerance &&
++      rect.bottom <= hole.bottom + tolerance;
++}
++
++void main() {
++  setUp(() {
++    tourIsShowing = false;
++    tourSimulatesSimple.value = false;
++    tourScrollLocked.value = false;
++    tutorialScreenOpened.value = 0;
++    tutorialScreenClosed.value = 0;
++    tutorialScreenCloser = null;
++    tutorialAccessLessonActive.value = false;
++    tourResetTiles.value = 0;
++    TutorialBus.last.value = null;
++    tutorialTileLesson.value = false;
++    tutorialTilePicked.value = null;
++  });
++
++  tearDown(() {
++    tourIsShowing = false;
++    tourSimulatesSimple.value = false;
++    tourScrollLocked.value = false;
++    tutorialScreenOpened.value = 0;
++    tutorialScreenClosed.value = 0;
++    tutorialScreenCloser = null;
++    tutorialAccessLessonActive.value = false;
++    tourResetTiles.value = 0;
++    TutorialBus.last.value = null;
++    tutorialTileLesson.value = false;
++    tutorialTilePicked.value = null;
++    system.setAndroidForTesting(null);
++  });
++
++  testWidgets(
++    'stage 4 frames a real visibility switch with arbitrary names and a tap through the hole toggles only visibility',
++    (tester) async {
++      // Names deliberately unrelated to any country/panel convention: selection
++      // must come from a visible registered control, never a hardcoded name.
++      final groups = [
++        _group('Zeta', ['Zeta Node']),
++        _group('Omega', ['Omega Node']),
++        _group('Kappa', ['Kappa Node']),
++      ];
++      final container = _spotlightContainer(groups);
++      addTearDown(container.dispose);
++
++      await _pumpSpotlightApp(tester, container);
++      await _startTour(tester, fromStep: 3);
++      expect(find.byKey(tutorialCardKey), findsOneWidget);
++
++      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.filters]!));
++      await tester.pumpAndSettle();
++      await tester.pump(const Duration(milliseconds: 100));
++
++      expect(tester.takeException(), isNull);
++      expect(_spotlightPaint(), findsOneWidget);
++      final hole = _spotlightHole(tester);
++      final hit = _filterSwitchAtHole(tester, hole);
++      expect(groups.map((g) => g.name), contains(hit.name));
++      expect(
++        _rectInsideHole(hit.rect, hole),
++        isTrue,
++        reason: 'the cutout must match the real switch hitbox',
++      );
++      expect(hole.center.dx, closeTo(hit.rect.center.dx, 0.5));
++      expect(hole.center.dy, closeTo(hit.rect.center.dy, 0.5));
++
++      // No shadow state yet; one real tap at the hole centre must reach the
++      // actual Switch and change only that filter's hidden flag.
++      expect(container.read(portalFiltersProvider).hidden, isEmpty);
++      final stepBefore = container.read(appSettingProvider).tutorialStep;
++      await tester.tapAt(hole.center);
++      await tester.pump(const Duration(milliseconds: 100));
++
++      final hidden = container.read(portalFiltersProvider).hidden;
++      expect(hidden, {hit.name});
++      expect(find.byType(Switch), findsWidgets,
++          reason: 'the filter sheet stays open after the visibility toggle');
++      expect(container.read(appSettingProvider).tutorialStep, stepBefore);
++      expect(find.widgetWithText(FilledButton, 'OK'), findsOneWidget,
++          reason: 'one toggle still unlocks the hint OK');
++      expect(
++        container.read(portalBypassProvider).containsKey(hit.name),
++        isFalse,
++        reason: 'stage 4 teaches visibility, not the tunnel bypass',
++      );
++
++      await _disposeSpotlight(tester, container);
++    },
++  );
++
++  testWidgets(
++    'stage 4 follows a scrolled switch or picks another visible one without trapping scrolling',
++    (tester) async {
++      final names = [
++        'Zeta',
++        'Omega',
++        'Kappa',
++        'Theta',
++        'Lambda',
++        'Sigma',
++        'Delta',
++        'Gamma',
++      ];
++      final groups = [
++        for (final name in names) _group(name, ['$name Node']),
++      ];
++      final container = _spotlightContainer(groups);
++      addTearDown(container.dispose);
++      await _pumpSpotlightApp(tester, container, size: const Size(450, 560));
++      await _startTour(tester, fromStep: 3);
++      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.filters]!));
++      await tester.pumpAndSettle();
++      await tester.pump(const Duration(milliseconds: 100));
++
++      final beforeHole = _spotlightHole(tester);
++      final firstHit = _filterSwitchAtHole(tester, beforeHole);
++
++      // Scroll the real sheet: the spotlight must not block the drag.
++      await tester.drag(
++        find.byType(ReorderableListView),
++        const Offset(0, -180),
++      );
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 50));
++      expect(tester.takeException(), isNull);
++      expect(_spotlightPaint(), findsOneWidget);
++
++      final afterHole = _spotlightHole(tester);
++      final secondHit = _filterSwitchAtHole(tester, afterHole);
++      expect(_rectInsideHole(secondHit.rect, afterHole), isTrue);
++      // Either the first switch moved and the cutout followed it, or the
++      // cutout selected another visible switch; both are safe.
++      if (secondHit.name == firstHit.name) {
++        expect(
++          secondHit.rect.center.dy,
++          lessThan(firstHit.rect.center.dy - 20),
++          reason: 'the cutout must follow the scrolled real hitbox',
++        );
++      } else {
++        expect(names, contains(secondHit.name));
++      }
++      expect(
++        (secondHit.rect.center - afterHole.center).distance,
++        lessThan(0.5),
++      );
++
++      // The switch under the moved cutout still answers a real tap.
++      await tester.tapAt(afterHole.center);
++      await tester.pump(const Duration(milliseconds: 100));
++      expect(
++        container.read(portalFiltersProvider).hidden,
++        contains(secondHit.name),
++      );
++
++      await _disposeSpotlight(tester, container);
++    },
++  );
++
++  testWidgets(
++    'stage 5 frames an eligible real power button and taps through the hole go DIRECT and back',
++    (tester) async {
++      const inert = Group(
++        type: GroupType.Selector,
++        name: 'Inert',
++        hidden: false,
++        now: 'DIRECT',
++        all: [Proxy(name: 'DIRECT', type: 'Direct')],
++      );
++      const omega = Group(
++        type: GroupType.Selector,
++        name: 'Omega',
++        hidden: false,
++        now: 'Node',
++        all: [
++          Proxy(name: 'Pool', type: 'URLTest'),
++          Proxy(name: 'Node', type: 'ss'),
++          Proxy(name: 'DIRECT', type: 'Direct'),
++        ],
++      );
++      const zeta = Group(
++        type: GroupType.Selector,
++        name: 'Zeta',
++        hidden: false,
++        now: 'Zeta Node',
++        all: [
++          Proxy(name: 'Zeta Node', type: 'ss'),
++          Proxy(name: 'DIRECT', type: 'Direct'),
++        ],
++      );
++      final container = _spotlightContainer([inert, omega, zeta]);
++      addTearDown(container.dispose);
++
++      await _pumpSpotlightApp(tester, container);
++      await _startTour(tester, fromStep: 4);
++      expect(find.byKey(tutorialCardKey), findsOneWidget);
++
++      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
++      await tester.pumpAndSettle();
++      await tester.pump(const Duration(milliseconds: 100));
++
++      expect(find.byType(ProxiesView), findsOneWidget);
++      expect(tester.takeException(), isNull);
++      expect(_spotlightPaint(), findsOneWidget);
++      final hole = _spotlightHole(tester);
++      final hit = _powerButtonAtHole(tester, hole);
++      expect(
++        hit.groupName,
++        isNot('Inert'),
++        reason: 'the ineligible DIRECT-only power control is not taught',
++      );
++      expect(_rectInsideHole(hit.rect, hole), isTrue);
++      expect(hole.center.dx, closeTo(hit.rect.center.dx, 0.5));
++      expect(hole.center.dy, closeTo(hit.rect.center.dy, 0.5));
++
++      final stepBefore = container.read(appSettingProvider).tutorialStep;
++      expect(
++        container.read(selectedProxyNameProvider(hit.groupName)),
++        'Node',
++      );
++      expect(container.read(portalBypassProvider), isEmpty);
++
++      // First tap through the cutout: the actual power button sends the filter
++      // to DIRECT; the screen and the lesson stay put.
++      await tester.tapAt(hole.center);
++      await tester.pump(const Duration(milliseconds: 100));
++      expect(
++        container.read(selectedProxyNameProvider(hit.groupName)),
++        'DIRECT',
++      );
++      expect(
++        container.read(portalBypassProvider).containsKey(hit.groupName),
++        isTrue,
++      );
++      expect(container.read(appSettingProvider).tutorialStep, stepBefore);
++      expect(find.byType(ProxiesView), findsOneWidget);
++      expect(find.widgetWithText(FilledButton, 'OK'), findsNothing,
++          reason: 'one interaction does not unlock the hint OK');
++
++      // Second tap: the same real control returns to the fallback server.
++      await tester.pump(const Duration(milliseconds: 50));
++      final holeAfter = _spotlightHole(tester);
++      final hitAfter = _powerButtonAtHole(tester, holeAfter);
++      expect(hitAfter.groupName, hit.groupName,
++          reason: 'the spotlight stays on the real control it teaches');
++      await tester.tapAt(holeAfter.center);
++      await tester.pump(const Duration(milliseconds: 100));
++      final restored = container.read(
++        selectedProxyNameProvider(hit.groupName),
++      );
++      expect(restored, isNot('DIRECT'));
++      expect(['Pool', 'Node'], contains(restored));
++      expect(
++        container.read(portalBypassProvider).containsKey(hit.groupName),
++        isFalse,
++      );
++      expect(find.widgetWithText(FilledButton, 'OK'), findsNothing,
++          reason: 'two interactions still do not unlock the hint OK');
++
++      await _disposeSpotlight(tester, container);
++    },
++  );
++
++  testWidgets(
++    'an arbitrary global page label change never advances or completes an opensScreen lesson',
++    (tester) async {
++      final groups = [
++        _group('Zeta', ['Zeta Node']),
++        _group('Omega', ['Omega Node']),
++        _group('Kappa', ['Kappa Node']),
++      ];
++      final container = _spotlightContainer(groups);
++      addTearDown(container.dispose);
++      await _pumpSpotlightApp(tester, container);
++      await _startTour(tester, fromStep: 3);
++      final stepBefore = container.read(appSettingProvider).tutorialStep;
++      expect(tutorialScreenOpened.value, 0);
++
++      // Changing the page label alone is not a screen the tour opened.
++      container
++          .read(currentPageLabelProvider.notifier)
++          .toPage(PageLabel.proxies);
++      await tester.pump(const Duration(milliseconds: 100));
++      container
++          .read(currentPageLabelProvider.notifier)
++          .toPage(PageLabel.dashboard);
++      await tester.pump(const Duration(milliseconds: 100));
++
++      expect(tutorialScreenOpened.value, 0);
++      expect(tutorialScreenClosed.value, 0);
++      expect(container.read(appSettingProvider).tutorialStep, stepBefore);
++
++      await _disposeSpotlight(tester, container);
++    },
++  );
++
++  testWidgets(
++    'stage 4 keeps its real-switch cutout aligned at narrow width with enlarged text',
++    (tester) async {
++      final groups = [
++        _group('Zeta', ['Zeta Node']),
++        _group('Omega', ['Omega Node']),
++        _group('Kappa', ['Kappa Node']),
++      ];
++      final container = _spotlightContainer(groups);
++      addTearDown(container.dispose);
++      await _pumpSpotlightApp(
++        tester,
++        container,
++        size: const Size(340, 620),
++        textScale: 1.5,
++      );
++      await _startTour(tester, fromStep: 3);
++      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.filters]!));
++      await tester.pumpAndSettle();
++      await tester.pump(const Duration(milliseconds: 100));
++
++      expect(tester.takeException(), isNull);
++      expect(_spotlightPaint(), findsOneWidget);
++      final hole = _spotlightHole(tester);
++      final hit = _filterSwitchAtHole(tester, hole);
++      expect(_rectInsideHole(hit.rect, hole), isTrue);
++      await tester.tapAt(hole.center);
++      await tester.pump(const Duration(milliseconds: 100));
++      expect(container.read(portalFiltersProvider).hidden, {hit.name});
++      expect(tester.takeException(), isNull);
++
++      await _disposeSpotlight(tester, container);
++    },
++  );
++
++  testWidgets(
++    'stage 5 keeps its real-power cutout aligned at narrow width with enlarged text',
++    (tester) async {
++      const inert = Group(
++        type: GroupType.Selector,
++        name: 'Inert',
++        hidden: false,
++        now: 'DIRECT',
++        all: [Proxy(name: 'DIRECT', type: 'Direct')],
++      );
++      const omega = Group(
++        type: GroupType.Selector,
++        name: 'Omega',
++        hidden: false,
++        now: 'Node',
++        all: [
++          Proxy(name: 'Pool', type: 'URLTest'),
++          Proxy(name: 'Node', type: 'ss'),
++          Proxy(name: 'DIRECT', type: 'Direct'),
++        ],
++      );
++      final zeta = _group('Zeta', ['Zeta Node']);
++      final container = _spotlightContainer([inert, omega, zeta]);
++      addTearDown(container.dispose);
++      await _pumpSpotlightApp(
++        tester,
++        container,
++        size: const Size(360, 720),
++        textScale: 1.4,
++      );
++      await _startTour(tester, fromStep: 4);
++      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
++      await tester.pumpAndSettle();
++      await tester.pump(const Duration(milliseconds: 100));
++
++      expect(tester.takeException(), isNull);
++      expect(_spotlightPaint(), findsOneWidget);
++      final hole = _spotlightHole(tester);
++      final hit = _powerButtonAtHole(tester, hole);
++      expect(hit.groupName, isNot('Inert'));
++      expect(_rectInsideHole(hit.rect, hole), isTrue);
++      await tester.tapAt(hole.center);
++      await tester.pump(const Duration(milliseconds: 100));
++      expect(
++        container.read(selectedProxyNameProvider(hit.groupName)),
++        'DIRECT',
++      );
++      expect(tester.takeException(), isNull);
++
++      await _disposeSpotlight(tester, container);
++    },
++  );
++
++  testWidgets(
++    'stage 4 spotlight leaves Back reachable and advances only after the real screen closes',
++    (tester) async {
++      final groups = [
++        _group('Zeta', ['Zeta Node']),
++        _group('Omega', ['Omega Node']),
++        _group('Kappa', ['Kappa Node']),
++      ];
++      final container = _spotlightContainer(groups);
++      addTearDown(container.dispose);
++      await _pumpSpotlightApp(tester, container);
++      await _startTour(tester, fromStep: 3);
++      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.filters]!));
++      await tester.pumpAndSettle();
++      await tester.pump(const Duration(milliseconds: 100));
++      expect(_spotlightPaint(), findsOneWidget);
++      final back = find.byTooltip('Back');
++      expect(back, findsOneWidget,
++          reason: 'the spotlight mask must not swallow the Back control');
++      await tester.tap(back);
++      await tester.pumpAndSettle();
++      expect(find.byType(ReorderableListView), findsNothing);
++      expect(find.byKey(tutorialCardKey), findsOneWidget);
++      expect(container.read(appSettingProvider).tutorialStep, 4);
++      expect(tester.takeException(), isNull);
++
++      await _disposeSpotlight(tester, container);
++    },
++  );
++
++  testWidgets(
++    'stage 5 follows a scrolled power button or picks another visible one safely',
++    (tester) async {
++      const inert = Group(
++        type: GroupType.Selector,
++        name: 'Inert',
++        hidden: false,
++        now: 'DIRECT',
++        all: [Proxy(name: 'DIRECT', type: 'Direct')],
++      );
++      final groups = [
++        for (final name in ['Zeta', 'Omega', 'Kappa', 'Theta', 'Lambda', 'Sigma'])
++          _group(name, ['$name Node']),
++      ];
++      final container = _spotlightContainer([inert, ...groups]);
++      addTearDown(container.dispose);
++      await _pumpSpotlightApp(tester, container, size: const Size(900, 520));
++      await _startTour(tester, fromStep: 4);
++      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
++      await tester.pumpAndSettle();
++      await tester.pump(const Duration(milliseconds: 100));
++
++      final beforeHole = _spotlightHole(tester);
++      final firstHit = _powerButtonAtHole(tester, beforeHole);
++      expect(_rectInsideHole(firstHit.rect, beforeHole), isTrue);
++
++      final scrollable = tester.state<ScrollableState>(
++        find
++            .descendant(
++              of: find.byKey(proxiesListStoreKey),
++              matching: find.byType(Scrollable),
++            )
++            .first,
++      );
++      expect(scrollable.position.pixels, 0);
++      await tester.drag(
++        find.byKey(proxiesListStoreKey),
++        const Offset(0, -180),
++      );
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 50));
++      expect(tester.takeException(), isNull);
++      expect(scrollable.position.pixels, greaterThan(0));
++      expect(_spotlightPaint(), findsOneWidget);
++      final afterHole = _spotlightHole(tester);
++      final secondHit = _powerButtonAtHole(tester, afterHole);
++      expect(_rectInsideHole(secondHit.rect, afterHole), isTrue);
++      if (secondHit.groupName == firstHit.groupName) {
++        expect(
++          secondHit.rect.center.dy,
++          lessThanOrEqualTo(firstHit.rect.center.dy + 0.5),
++          reason: 'the cutout follows the scrolled hitbox or a pinned header',
++        );
++      } else {
++        expect(
++          [inert, ...groups].map((g) => g.name),
++          contains(secondHit.groupName),
++        );
++      }
++
++      await tester.tapAt(afterHole.center);
++      await tester.pump(const Duration(milliseconds: 100));
++      expect(
++        container.read(selectedProxyNameProvider(secondHit.groupName)),
++        'DIRECT',
++      );
++      expect(tester.takeException(), isNull);
++
++      await _disposeSpotlight(tester, container);
++    },
++  );
++
++  testWidgets(
++    'step 10 wide layout keeps the pinned Access button visible without scrolling servers',
++    (tester) async {
++      system.setAndroidForTesting(false);
++      final servers = [for (var i = 0; i < 30; i++) 'Wide Node $i'];
++      final portal = Group(
++        type: GroupType.Selector,
++        name: 'Portal',
++        hidden: false,
++        now: 'Wide Node 0',
++        all: [for (final server in servers) Proxy(name: server, type: 'ss')],
++      );
++      const size = Size(1280, 800);
++      final container = _accessShellContainer(
++        portal: portal,
++        size: size,
++        viewMode: ViewMode.desktop,
++      );
++      addTearDown(container.dispose);
++      final settingsSub = container.listen(appSettingProvider, (_, _) {});
++      addTearDown(settingsSub.close);
++      final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
++      addTearDown(vpnSub.close);
++      final visible = tutorialStepsFor(
++        isAndroid: false,
++        engineAvailable: true,
++      );
++      final exceptionsIndex = visible.indexWhere(
++        (step) => step.number == tutorialExceptionsStep,
++      );
++      final l = await AppLocalizations.load(const Locale('en'));
++      tester.view.physicalSize = size;
++      tester.view.devicePixelRatio = 1;
++      addTearDown(tester.view.reset);
++      tourIsShowing = true;
++      tourScrollLocked.value = true;
++
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: const TestApp(
++            locale: Locale('en'),
++            child: Stack(children: [_LessonShell()]),
++          ),
++        ),
++      );
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 300));
++      expect(heroScroll.hasClients, isTrue);
++      heroScroll.jumpTo(heroScroll.position.maxScrollExtent);
++      await tester.pump(const Duration(milliseconds: 50));
++      final scrolledOffset = heroScroll.position.pixels;
++      expect(scrolledOffset, greaterThan(0));
++      final targetBefore = _rectOfKey(
++        tester,
++        tutorialKeys[TutorialTarget.accessControl]!,
++      );
++      expect(targetBefore.top, greaterThanOrEqualTo(0));
++      expect(targetBefore.bottom, lessThanOrEqualTo(size.height));
++
++      var done = 0;
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: TestApp(
++            locale: const Locale('en'),
++            child: Stack(
++              children: [
++                const _LessonShell(),
++                PortalTutorial(
++                  fromStep: exceptionsIndex,
++                  onDone: () => done++,
++                ),
++              ],
++            ),
++          ),
++        ),
++      );
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 100));
++
++      expect(tester.takeException(), isNull);
++      expect(find.byKey(tutorialCardKey), findsOneWidget);
++      expect(
++        heroScroll.position.pixels,
++        closeTo(scrolledOffset, 0.5),
++        reason: 'wide layout only scrolls servers; the pinned header reveals nothing',
++      );
++      final target = _rectOfKey(
++        tester,
++        tutorialKeys[TutorialTarget.accessControl]!,
++      );
++      final hole = _spotlightHole(tester);
++      expect(hole.center.dx, closeTo(target.center.dx, 0.5));
++      expect(hole.center.dy, closeTo(target.center.dy, 0.5));
++
++      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.accessControl]!));
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 350));
++      expect(find.byType(AccessView), findsOneWidget);
++      expect(find.textContaining(l.intelligentSelected), findsOneWidget);
++      expect(find.byKey(tutorialCardKey), findsNothing);
++      expect(_spotlightPaint(), findsNothing);
++      expect(done, 0);
++
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 1));
++      tourIsShowing = false;
++      tourSimulatesSimple.value = false;
++      tourScrollLocked.value = false;
++      tutorialScreenOpened.value = 0;
++      tutorialScreenClosed.value = 0;
++      tutorialScreenCloser = null;
++      tutorialAccessLessonActive.value = false;
++      TutorialBus.last.value = null;
++      system.setAndroidForTesting(null);
++      await tester.pump(const Duration(milliseconds: 1));
++    },
++  );
++
++  testWidgets(
++    'step 10 keeps a scroll-only target reachable and stays clean under pause, resume and dispose',
++    (tester) async {
++      system.setAndroidForTesting(false);
++      final groups = [
++        _group('Zeta', ['Zeta Node']),
++        _group('Omega', ['Omega Node']),
++        _group('Kappa', ['Kappa Node']),
++      ];
++      final visible = tutorialStepsFor(
++        isAndroid: false,
++        engineAvailable: true,
++      );
++      final exceptionsIndex = visible.indexWhere(
++        (step) => step.number == tutorialExceptionsStep,
++      );
++      var frameTicks = 0;
++      await runZoned(() async {
++        ProviderContainer? container;
++        try {
++          tester.binding.handleAppLifecycleStateChanged(
++            AppLifecycleState.resumed,
++          );
++          container = _spotlightContainer(groups);
++          final controller = ScrollController(initialScrollOffset: 520);
++          addTearDown(controller.dispose);
++          tester.view.physicalSize = const Size(430, 900);
++          tester.view.devicePixelRatio = 1;
++          addTearDown(tester.view.reset);
++          await tester.pumpWidget(
++            UncontrolledProviderScope(
++              container: container,
++              child: TestApp(
++                locale: const Locale('en'),
++                child: Stack(
++                  children: [
++                    _ScrollOnlyHost(controller: controller),
++                    PortalTutorial(
++                      fromStep: exceptionsIndex,
++                      onDone: () {},
++                    ),
++                  ],
++                ),
++              ),
++            ),
++          );
++          await tester.pump();
++          await tester.pump(const Duration(milliseconds: 60));
++          expect(find.byKey(tutorialCardKey), findsNothing);
++          expect(controller.offset, greaterThan(0));
++
++          for (final state in [
++            AppLifecycleState.inactive,
++            AppLifecycleState.hidden,
++            AppLifecycleState.paused,
++            AppLifecycleState.detached,
++          ]) {
++            tester.binding.handleAppLifecycleStateChanged(state);
++            final stoppedAt = frameTicks;
++            await tester.pump(const Duration(seconds: 1));
++            expect(
++              frameTicks,
++              stoppedAt,
++              reason: 'no timer wakeups while $state during Access reveal',
++            );
++            tester.binding.handleAppLifecycleStateChanged(
++              AppLifecycleState.resumed,
++            );
++            await tester.pump(const Duration(milliseconds: 60));
++          }
++
++          // The fallback scrollable brings the real Access button on screen;
++          // only then the card and highlight are drawn.
++          await tester.pump(const Duration(milliseconds: 500));
++          await tester.pump(const Duration(milliseconds: 60));
++          expect(tester.takeException(), isNull);
++          expect(find.byKey(tutorialCardKey), findsOneWidget);
++          final target = _rectOfKey(
++            tester,
++            tutorialKeys[TutorialTarget.accessControl]!,
++          );
++          expect(target.top, greaterThanOrEqualTo(0));
++          expect(target.bottom, lessThanOrEqualTo(900));
++          final hole = _spotlightHole(tester);
++          expect(hole.center.dx, closeTo(target.center.dx, 0.5));
++          expect(hole.center.dy, closeTo(target.center.dy, 0.5));
++          expect(controller.offset, lessThan(520));
++
++          await tester.pumpWidget(const SizedBox.shrink());
++          final disposedAt = frameTicks;
++          await tester.pump(const Duration(seconds: 1));
++          expect(frameTicks, disposedAt);
++        } finally {
++          tester.binding.handleAppLifecycleStateChanged(
++            AppLifecycleState.resumed,
++          );
++          await tester.pumpWidget(const SizedBox.shrink());
++          container?.dispose();
++          tourIsShowing = false;
++          tourSimulatesSimple.value = false;
++          tourScrollLocked.value = false;
++          tutorialScreenOpened.value = 0;
++          tutorialScreenClosed.value = 0;
++          tutorialScreenCloser = null;
++          tutorialAccessLessonActive.value = false;
++          TutorialBus.last.value = null;
++          system.setAndroidForTesting(null);
++          await tester.pump(const Duration(milliseconds: 1));
++        }
++      }, zoneSpecification: ZoneSpecification(
++        createPeriodicTimer: (self, parent, zone, duration, callback) {
++          return parent.createPeriodicTimer(zone, duration, (timer) {
++            if (duration == const Duration(milliseconds: 16)) frameTicks++;
++            callback(timer);
++          });
++        },
++      ));
++    },
++  );
++
++  testWidgets(
++    'step 10 with no Access target falls back to the safe card without looping or throwing',
++    (tester) async {
++      system.setAndroidForTesting(false);
++      final groups = [
++        _group('Zeta', ['Zeta Node']),
++        _group('Omega', ['Omega Node']),
++        _group('Kappa', ['Kappa Node']),
++      ];
++      final visible = tutorialStepsFor(
++        isAndroid: false,
++        engineAvailable: true,
++      );
++      final exceptionsIndex = visible.indexWhere(
++        (step) => step.number == tutorialExceptionsStep,
++      );
++      final container = _spotlightContainer(groups);
++      addTearDown(container.dispose);
++      tester.view.physicalSize = const Size(430, 900);
++      tester.view.devicePixelRatio = 1;
++      addTearDown(tester.view.reset);
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: TestApp(
++            locale: const Locale('en'),
++            child: Stack(
++              children: [
++                const Scaffold(body: SizedBox.expand()),
++                PortalTutorial(
++                  fromStep: exceptionsIndex,
++                  onDone: () {},
++                ),
++              ],
++            ),
++          ),
++        ),
++      );
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 60));
++      expect(tester.takeException(), isNull);
++      expect(find.byKey(tutorialCardKey), findsOneWidget);
++      for (var i = 0; i < 5; i++) {
++        await tester.pump(const Duration(milliseconds: 100));
++      }
++      expect(tester.takeException(), isNull);
++      expect(find.byKey(tutorialCardKey), findsOneWidget);
++
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 1));
++      await _disposeSpotlight(tester, container);
++    },
++  );
++
++  testWidgets(
++    'step 7 scrolled dashboard reveals the real Access button before guidance and opens the non-dim lesson',
++    (tester) async {
++      system.setAndroidForTesting(true);
++      final home = scratchTempDir('tutorial-access-scroll');
++      addTearDown(() => trashDir(home));
++      await useAppPaths(home);
++
++      final servers = [for (var i = 0; i < 11; i++) 'Node $i'];
++      final portal = Group(
++        type: GroupType.Selector,
++        name: 'Portal',
++        hidden: false,
++        now: 'Node 0',
++        all: [for (final server in servers) Proxy(name: server, type: 'ss')],
++      );
++      final profile = _profile();
++      final container = ProviderContainer(
++        overrides: [
++          initProvider.overrideWithBuild((_, _) => true),
++          panelLogoPathProvider.overrideWith((_, _) async => null),
++          profilesProvider.overrideWith(() => TestProfiles([profile])),
++          outboundIpProbeProvider.overrideWith(_Ips.new),
++          ipQualityProvider.overrideWith(
++            (_, ip) async => IpQuality(
++              ip: ip,
++              source: IpQualitySource.ipInfo,
++              type: IpType.residential,
++              organization: 'Example',
++              asn: 64500,
++            ),
++          ),
++          setupActionProvider.overrideWith(_RecordingSetupAction.new),
++          systemActionProvider.overrideWith(_TestSystemAction.new),
++          suspendProvider.overrideWithValue(false),
++          viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
++          portalAvailabilityProvider.overrideWith(
++            (ref) => (
++              engine: (available: true, strikes: const FeedStrikes(), reason: ''),
++              xray: (available: true, strikes: const FeedStrikes(), reason: ''),
++            ),
++          ),
++          navigationStateProvider.overrideWithValue(
++            NavigationState(
++              pageLabel: PageLabel.dashboard,
++              navigationItems: [
++                _navItem(PageLabel.dashboard, AppGlyphs.dashboard),
++                _navItem(PageLabel.access, AppGlyphs.appsList),
++              ],
++              viewMode: ViewMode.mobile,
++              locale: null,
++              currentIndex: 0,
++            ),
++          ),
++        ],
++      );
++      globalState.container = container;
++      addTearDown(container.dispose);
++      final settingsSub = container.listen(appSettingProvider, (_, _) {});
++      addTearDown(settingsSub.close);
++      final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
++      addTearDown(vpnSub.close);
++      container.listen(currentProfileIdProvider, (_, _) {});
++      container.read(currentProfileIdProvider.notifier).value = profile.id;
++      container.listen(groupsProvider, (_, _) {});
++      container.read(groupsProvider.notifier).value = indexGroupMembers([portal]);
++      container.read(portalEngineRowsProvider.notifier).remember(
++        profileId: '${profile.id}',
++        group: portal,
++      );
++      container.read(packagesProvider.notifier).value = const [
++        Package(
++          packageName: 'com.example.browser',
++          label: 'Browser',
++          system: false,
++          internet: true,
++          lastUpdateTime: 0,
++        ),
++      ];
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((state) => state.copyWith(mode: Mode.rule));
++      container.read(portalGroupProvider.notifier).pick('Portal');
++      container
++          .read(appSettingProvider.notifier)
++          .update(
++            (state) => state.copyWith(
++              portalPingRulesEnabled: false,
++              portalPingXrayEnabled: false,
++            ),
++          );
++
++      final visible = tutorialStepsFor(
++        isAndroid: true,
++        engineAvailable: true,
++      );
++      final step7Index = visible.indexWhere((step) => step.number == 7);
++      expect(step7Index, isNonNegative);
++      final exceptionsIndex = visible.indexWhere(
++        (step) => step.number == tutorialExceptionsStep,
++      );
++      var done = 0;
++      final l = await AppLocalizations.load(const Locale('en'));
++
++      tester.view.physicalSize = const Size(450, 900);
++      tester.view.devicePixelRatio = 1;
++      addTearDown(tester.view.reset);
++      tourIsShowing = true;
++      tourScrollLocked.value = true;
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: TestApp(
++            locale: const Locale('en'),
++            child: Stack(
++              children: [
++                const _LessonShell(),
++                PortalTutorial(
++                  fromStep: step7Index,
++                  onDone: () => done++,
++                ),
++              ],
++            ),
++          ),
++        ),
++      );
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 300));
++
++      // Move stage 7 to its OK through the existing gesture contract. The
++      // bolt's own reveal scrolls the narrow dashboard to the ping list, which
++      // leaves the Access button far above the screen.
++      TutorialBus.fire(TutorialEvent.pingAllStarted);
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 520));
++      final scrolledTarget = _rectOfKey(
++        tester,
++        tutorialKeys[TutorialTarget.accessControl]!,
++      );
++      expect(
++        scrolledTarget.bottom,
++        lessThan(0),
++        reason: 'fixture: Access must be offscreen after the stage 7 scroll',
++      );
++      TutorialBus.fire(TutorialEvent.pingRowHeld);
++      await tester.pump();
++      TutorialBus.fire(TutorialEvent.pingRowHeld);
++      await tester.pump();
++      final ok = find.widgetWithText(FilledButton, 'OK');
++      expect(ok, findsOneWidget);
++      await tester.tap(ok);
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 60));
++
++      // While the dashboard is still scrolling back, no arrow/card is drawn.
++      expect(find.byKey(tutorialCardKey), findsNothing);
++      expect(_spotlightPaint(), findsNothing);
++      expect(container.read(appSettingProvider).tutorialStep,
++          greaterThanOrEqualTo(step7Index + 1));
++
++      // The scroll settles and the real Access button is onscreen before the
++      // card and highlight appear.
++      await tester.pump(const Duration(milliseconds: 400));
++      await tester.pump(const Duration(milliseconds: 50));
++      expect(tester.takeException(), isNull);
++      expect(find.byKey(tutorialCardKey), findsOneWidget);
++      final target = _rectOfKey(
++        tester,
++        tutorialKeys[TutorialTarget.accessControl]!,
++      );
++      expect(target.top, greaterThanOrEqualTo(0));
++      expect(target.bottom, lessThanOrEqualTo(900));
++      expect(_spotlightPaint(), findsOneWidget);
++      final hole = _spotlightHole(tester);
++      expect(hole.center.dx, closeTo(target.center.dx, 0.5));
++      expect(hole.center.dy, closeTo(target.center.dy, 0.5));
++      final card = tester.getRect(find.byKey(tutorialCardKey));
++      expect(card.overlaps(target), isFalse);
++      expect(card.top, greaterThanOrEqualTo(0));
++      expect(card.bottom, lessThanOrEqualTo(900));
++      expect(
++        container.read(appSettingProvider).tutorialStep,
++        exceptionsIndex,
++      );
++
++      // Tapping the real Access button opens the real page with its own
++      // non-dimming guidance; the tour neither dims nor advances prematurely.
++      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.accessControl]!));
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 350));
++      expect(container.read(currentPageLabelProvider), PageLabel.access);
++      expect(find.byType(AccessView), findsOneWidget);
++      expect(find.textContaining(l.intelligentSelected), findsOneWidget);
++      expect(find.byKey(tutorialCardKey), findsNothing);
++      expect(_spotlightPaint(), findsNothing);
++      expect(find.text('Tile in the shade'), findsNothing);
++      expect(done, 0);
++      expect(
++        container.read(appSettingProvider).tutorialStep,
++        exceptionsIndex,
++      );
++
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 1));
++      tourIsShowing = false;
++      tourSimulatesSimple.value = false;
++      tourScrollLocked.value = false;
++      tutorialScreenOpened.value = 0;
++      tutorialScreenClosed.value = 0;
++      tutorialScreenCloser = null;
++      tutorialAccessLessonActive.value = false;
++      tutorialTileLesson.value = false;
++      tutorialTilePicked.value = null;
++      TutorialBus.last.value = null;
++      system.setAndroidForTesting(null);
++      await tester.pump(const Duration(milliseconds: 1));
++    },
++  );
++}
++
++class _LessonShell extends ConsumerWidget {
++  const _LessonShell();
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    final page = ref.watch(currentPageLabelProvider);
++    return Stack(
++      children: [
++        Offstage(
++          offstage: page != PageLabel.dashboard,
++          child: const Scaffold(body: SafeArea(child: HeroDashboard())),
++        ),
++        if (page == PageLabel.access)
++          const Scaffold(body: SafeArea(child: AccessView())),
++      ],
++    );
++  }
++}

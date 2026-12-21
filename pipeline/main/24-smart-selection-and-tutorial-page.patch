@@ -1,0 +1,840 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index b4778feba12c49e430e476f01161111c6e3a12d7..d12985d59df52afeaa3dc766295361f86a473bff 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1201,5 +1201,10 @@
+   "tutorialBody9": "The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.",
+   "accessControlNetworkOnly": "Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.",
+   "accessControlProxyOnly": "Without TUN, app lists only apply to connections that use the system proxy.",
+-  "accessPresetOfferMessage": "Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it."
++  "accessPresetOfferMessage": "Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it.",
++  "tutorialBody10": "Deny — the selected apps will NOT be tunneled.\nAllow — the tunnel will be ONLY FOR the selected apps.\n\nTick the regions whose services should bypass the VPN:",
++  "presetRegionRussia": "Russia",
++  "presetRegionChina": "China",
++  "presetRegionEu": "EU",
++  "presetRegionUs": "US"
+ }
+\ No newline at end of file
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index d2591156f864ec43af44c4ba6f9fe85a89296272..074f2204c37ffadebd796bc83f5549d7be707f62 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1229,5 +1229,10 @@
+   "tutorialBody9": "Плитка запускает портал из любого экрана: откройте шторку, нажмите карандаш, пролистайте до пользовательских приложений и добавьте «Портал».",
+   "accessControlNetworkOnly": "Контроль приложений действует в режиме «Сеть порталов». Простой портал работает через системный прокси и не умеет разделять трафик по приложениям.",
+   "accessControlProxyOnly": "Без TUN списки действуют только для соединений через системный прокси.",
+-  "accessPresetOfferMessage": "Добавить российские приложения в исключения? Банки, госуслуги и маркетплейсы часто не работают через VPN — они будут ходить в обход туннеля."
++  "accessPresetOfferMessage": "Добавить российские приложения в исключения? Банки, госуслуги и маркетплейсы часто не работают через VPN — они будут ходить в обход туннеля.",
++  "tutorialBody10": "Deny — выбранные приложения НЕ БУДУТ туннелироваться.\nAllow — туннель будет ТОЛЬКО ДЛЯ ВЫБРАННЫХ приложений.\n\nОтметьте регионы, чьи сервисы должны идти в обход VPN:",
++  "presetRegionRussia": "Россия",
++  "presetRegionChina": "Китай",
++  "presetRegionEu": "ЕС",
++  "presetRegionUs": "США"
+ }
+\ No newline at end of file
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 48cfa18a5a8aa4ada8310610bb47ad12896291c2..872fdb058bbe1dab32246fcb7192ca1b7ab88a8b 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1201,5 +1201,10 @@
+   "networkSubscriptionNeeded": "分隧道需要支持门户网络的订阅。您可以从我们这里获取。",
+   "accessControlNetworkOnly": "应用访问控制仅对「网络门户」生效。简单门户通过系统代理转发，无法按应用分流。",
+   "accessControlProxyOnly": "未开启 TUN 时，应用名单仅对使用系统代理的连接生效。",
+-  "accessPresetOfferMessage": "是否将俄罗斯应用加入例外？银行、政务和市场应用通常无法通过 VPN 工作，加入后它们将绕过 VPN。"
++  "accessPresetOfferMessage": "是否将俄罗斯应用加入例外？银行、政务和市场应用通常无法通过 VPN 工作，加入后它们将绕过 VPN。",
++  "tutorialBody10": "Deny — 选中的应用不经过隧道。\nAllow — 隧道仅用于选中的应用。\n\n勾选需要绕过 VPN 的地区服务：",
++  "presetRegionRussia": "俄罗斯",
++  "presetRegionChina": "中国",
++  "presetRegionEu": "欧盟",
++  "presetRegionUs": "美国"
+ }
+\ No newline at end of file
+diff --git a/lib/common/access_presets.dart b/lib/common/access_presets.dart
+index 1569fd3a79f7d8ac58ba524bd84f4ab66fa5ff8a..5982cc13395cacd3904080eb99119faaf363ba01 100644
+--- a/lib/common/access_presets.dart
++++ b/lib/common/access_presets.dart
+@@ -10,7 +10,7 @@ enum AccessPlatform { android, windows, macOS, linux }
+ 
+ /// Who a preset entry exists for: Chinese services are applied silently by
+ /// default, while the Russian services are offered to the user first.
+-enum AccessPresetRegion { china, russia }
++enum AccessPresetRegion { china, russia, eu, us }
+ 
+ AccessPlatform accessPlatformFromFlags({
+   required bool isAndroid,
+@@ -61,6 +61,24 @@ const accessPresetTable = <AccessPlatform, Map<AccessPresetRegion, Set<String>>>
+     },
+     // Russia: the curated package-name table already in the repo.
+     AccessPresetRegion.russia: russianPackageNames,
++    // EU: banks, brokers and the eID app that refuse a VPN exit.
++    AccessPresetRegion.eu: {
++      'com.revolut.revolut',
++      'de.number26.android',
++      'com.transferwise.android',
++      'de.traderepublic.app',
++      'com.governikus.ausweisapp2',
++    },
++    // US: banks, payment apps and brokerages.
++    AccessPresetRegion.us: {
++      'com.chase.sig.android',
++      'com.infonow.bofa',
++      'com.wf.wellsfargomobile',
++      'com.squareup.cash',
++      'com.venmo',
++      'com.paypal.android.p2pmobile',
++      'com.robinhood.android',
++    },
+   },
+   AccessPlatform.windows: {
+     // China, by executable name.
+@@ -102,6 +120,8 @@ const accessPresetTable = <AccessPlatform, Map<AccessPresetRegion, Set<String>>>
+       'Wildberries.exe',
+       'YandexMusic.exe',
+     },
++    AccessPresetRegion.eu: {'Revolut.exe', 'N26.exe', 'Wise.exe', 'TradeRepublic.exe', 'AusweisApp2.exe'},
++    AccessPresetRegion.us: {'Chase.exe', 'PayPal.exe', 'Venmo.exe', 'CashApp.exe', 'Robinhood.exe'},
+   },
+   AccessPlatform.macOS: {
+     // China, by process name.
+@@ -145,6 +165,8 @@ const accessPresetTable = <AccessPlatform, Map<AccessPresetRegion, Set<String>>>
+       'Yandex Music',
+       'YandexMusic',
+     },
++    AccessPresetRegion.eu: {'Revolut', 'N26', 'Wise', 'TradeRepublic', 'AusweisApp2'},
++    AccessPresetRegion.us: {'Chase', 'PayPal', 'Venmo', 'Cash App', 'Robinhood'},
+   },
+   AccessPlatform.linux: {
+     // China, by process name (same client binaries as the desktop builds).
+@@ -179,6 +201,8 @@ const accessPresetTable = <AccessPlatform, Map<AccessPresetRegion, Set<String>>>
+       'yandex',
+       'yandexmusic',
+     },
++    AccessPresetRegion.eu: {'revolut', 'n26', 'wise', 'traderepublic', 'ausweisapp2'},
++    AccessPresetRegion.us: {'chase', 'paypal', 'venmo', 'cashapp', 'robinhood'},
+   },
+ };
+ 
+@@ -215,8 +239,9 @@ List<String> presetExcludedNames(AccessPlatform platform) {
+ bool isPresetBypass(AccessPlatform platform, String name) {
+   final names = accessPresetTable[platform];
+   if (names == null || names.isEmpty) return false;
+-  final flat = {...names[AccessPresetRegion.china] ?? const <String>{},
+-      ...names[AccessPresetRegion.russia] ?? const <String>{}};
++  final flat = {
++    for (final set in names.values) ...set,
++  };
+   if (flat.contains(name)) return true;
+   if (platform == AccessPlatform.android) return false;
+   return flat.any((item) => item.toLowerCase() == name.toLowerCase());
+@@ -227,6 +252,67 @@ bool isPresetBypass(AccessPlatform platform, String name) {
+ bool accessControlUntouched(AccessControlProps props) =>
+     !props.enable && props.acceptList.isEmpty && props.rejectList.isEmpty;
+ 
++/// Every preset name of the given regions on a platform.
++Set<String> presetNamesForRegions(
++  AccessPlatform platform,
++  Iterable<AccessPresetRegion> regions,
++) => {
++  for (final region in regions) ...presetNamesFor(platform, region),
++};
++
++/// Whether every service of [region] is already in the exclusion list.
++bool regionPresetSelected(
++  AccessControlProps props,
++  AccessPlatform platform,
++  AccessPresetRegion region,
++) {
++  final names = presetNamesFor(platform, region);
++  return names.isNotEmpty && names.every(props.rejectList.contains);
++}
++
++/// Toggles one region in a preset-based list: adds its services when absent,
++/// removes them when all of them are already excluded.
++AccessControlProps togglePresetRegion(
++  AccessControlProps current,
++  AccessPlatform platform,
++  AccessPresetRegion region,
++) {
++  final names = presetNamesFor(platform, region).toSet();
++  final selected = names.isNotEmpty && names.every(current.rejectList.contains);
++  final reject = {...current.rejectList};
++  final accept = {...current.acceptList};
++  if (selected) {
++    reject.removeAll(names);
++  } else {
++    reject.addAll(names);
++    accept.removeAll(names);
++  }
++  return current.copyWith(
++    acceptList: accept.toList()..sort(),
++    rejectList: reject.toList()..sort(),
++  );
++}
++
++/// Accepts the chosen preset regions: access control on, deny mode, the region
++/// services in the exclusion list and out of the allow list.
++AccessControlProps withPresetRegionsAccepted(
++  AccessControlProps current,
++  AccessPlatform platform,
++  Iterable<AccessPresetRegion> regions,
++) {
++  final names = presetNamesForRegions(platform, regions);
++  final reject = {...current.rejectList, ...names}.toList()..sort();
++  final accept = current.acceptList
++      .where((name) => !names.contains(name))
++      .toList()..sort();
++  return AccessControlProps(
++    enable: true,
++    mode: AccessControlMode.rejectSelected,
++    acceptList: accept,
++    rejectList: reject,
++  );
++}
++
+ /// The out-of-the-box access control: enabled with the Chinese-services
+ /// preset, so those apps bypass the tunnel by default. The Russian preset is
+ /// not seeded — it is offered to the user instead.
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index d6365c94ac68e4c862c06120e66ded905813be9b..88e94d7dbcaf9c8a1d53c7c2cf681b85c60815a1 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -1495,6 +1495,10 @@ class MessageLookup extends MessageLookupByLibrary {
+     "preSharedKey": MessageLookupByLibrary.simpleMessage("Pre-shared key"),
+     "preferred": MessageLookupByLibrary.simpleMessage("Preferred"),
+     "prerequisites": MessageLookupByLibrary.simpleMessage("Prerequisites"),
++    "presetRegionChina": MessageLookupByLibrary.simpleMessage("China"),
++    "presetRegionEu": MessageLookupByLibrary.simpleMessage("EU"),
++    "presetRegionRussia": MessageLookupByLibrary.simpleMessage("Russia"),
++    "presetRegionUs": MessageLookupByLibrary.simpleMessage("US"),
+     "pressKeyboard": MessageLookupByLibrary.simpleMessage(
+       "Press a key combination",
+     ),
+@@ -2196,6 +2200,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+       "The portal network splits traffic, sending different apps through different countries. That is dynamic split tunnelling.\n\nIf you do not need it, the app works in the “simple mode”, where almost all traffic goes through one country.\n\nSwitch the mode here.",
+     ),
++    "tutorialBody10": MessageLookupByLibrary.simpleMessage(
++      "Deny — the selected apps will NOT be tunneled.\nAllow — the tunnel will be ONLY FOR the selected apps.\n\nTick the regions whose services should bypass the VPN:",
++    ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.",
+     ),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index f4c6b5f27583220270d975395531c1417075c629..772f5a4348f60736f9aab3d9531b306203267770 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -1563,6 +1563,10 @@ class MessageLookup extends MessageLookupByLibrary {
+     "prerequisites": MessageLookupByLibrary.simpleMessage(
+       "Предварительные условия",
+     ),
++    "presetRegionChina": MessageLookupByLibrary.simpleMessage("Китай"),
++    "presetRegionEu": MessageLookupByLibrary.simpleMessage("ЕС"),
++    "presetRegionRussia": MessageLookupByLibrary.simpleMessage("Россия"),
++    "presetRegionUs": MessageLookupByLibrary.simpleMessage("США"),
+     "pressKeyboard": MessageLookupByLibrary.simpleMessage(
+       "Нажмите сочетание клавиш",
+     ),
+@@ -2290,6 +2294,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+       "Сеть порталов позволяет делить трафик, подключая разные приложения через разные страны. Это называется динамическое сплит-туннелирование.\n\nЕсли вам оно не нужно, приложением можно пользоваться в «простом режиме», когда почти весь трафик заворачивается через одну страну.\n\nПереключите режим здесь.",
+     ),
++    "tutorialBody10": MessageLookupByLibrary.simpleMessage(
++      "Deny — выбранные приложения НЕ БУДУТ туннелироваться.\nAllow — туннель будет ТОЛЬКО ДЛЯ ВЫБРАННЫХ приложений.\n\nОтметьте регионы, чьи сервисы должны идти в обход VPN:",
++    ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "Это фильтры, которые делят трафик разных приложений. Каждому фильтру можно задать свой сервер или оставить «авто». Листайте влево-вправо и посмотрите на список фильтров.",
+     ),
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index 82d48a6b9a3a4403291b74b121da02bf0b459e2a..b0e0773a90f44845c74d32ea75691f7e5c8e2d74 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -1163,6 +1163,10 @@ class MessageLookup extends MessageLookupByLibrary {
+     "preSharedKey": MessageLookupByLibrary.simpleMessage("预共享密钥"),
+     "preferred": MessageLookupByLibrary.simpleMessage("首选"),
+     "prerequisites": MessageLookupByLibrary.simpleMessage("前置条件"),
++    "presetRegionChina": MessageLookupByLibrary.simpleMessage("中国"),
++    "presetRegionEu": MessageLookupByLibrary.simpleMessage("欧盟"),
++    "presetRegionRussia": MessageLookupByLibrary.simpleMessage("俄罗斯"),
++    "presetRegionUs": MessageLookupByLibrary.simpleMessage("美国"),
+     "pressKeyboard": MessageLookupByLibrary.simpleMessage("请按下组合键"),
+     "preview": MessageLookupByLibrary.simpleMessage("预览"),
+     "previousMatch": MessageLookupByLibrary.simpleMessage("上一个匹配"),
+@@ -1720,6 +1724,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+       "门户网络可以拆分流量，让不同应用走不同国家。这就是动态分流（split tunnelling）。\n\n如果不需要，可以使用「简单模式」：几乎所有流量都经由一个国家。\n\n在此切换模式。",
+     ),
++    "tutorialBody10": MessageLookupByLibrary.simpleMessage(
++      "Deny — 选中的应用不经过隧道。\nAllow — 隧道仅用于选中的应用。\n\n勾选需要绕过 VPN 的地区服务：",
++    ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",
+     ),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index fe40de429620516fe3e45758a206602acd8c06cc..53e50e3b152161503db1b1d82df867d42a65375a 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -9980,6 +9980,41 @@ class AppLocalizations {
+       args: [],
+     );
+   }
++
++  /// `Deny — the selected apps will NOT be tunneled.\nAllow — the tunnel will be ONLY FOR the selected apps.\n\nTick the regions whose services should bypass the VPN:`
++  String get tutorialBody10 {
++    return Intl.message(
++      'Deny — the selected apps will NOT be tunneled.\nAllow — the tunnel will be ONLY FOR the selected apps.\n\nTick the regions whose services should bypass the VPN:',
++      name: 'tutorialBody10',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Russia`
++  String get presetRegionRussia {
++    return Intl.message(
++      'Russia',
++      name: 'presetRegionRussia',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `China`
++  String get presetRegionChina {
++    return Intl.message('China', name: 'presetRegionChina', desc: '', args: []);
++  }
++
++  /// `EU`
++  String get presetRegionEu {
++    return Intl.message('EU', name: 'presetRegionEu', desc: '', args: []);
++  }
++
++  /// `US`
++  String get presetRegionUs {
++    return Intl.message('US', name: 'presetRegionUs', desc: '', args: []);
++  }
+ }
+ 
+ class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {
+diff --git a/lib/views/access.dart b/lib/views/access.dart
+index b40a241529fd0fe0cb84943c6d31f98a87f646d4..da975c1a1fa0c638667036fb4439ef37f7281474 100644
+--- a/lib/views/access.dart
++++ b/lib/views/access.dart
+@@ -231,39 +231,36 @@ class _AccessViewState extends ConsumerState<AccessView>
+     });
+   }
+ 
+-  void _smartSelect() {
+-    final names = ref.read(packagesProvider).map((item) => item.packageName);
+-    if (names.isEmpty) {
+-      return;
+-    }
+-    // The platform's bypass preset (Chinese and Russian services) — on
+-    // Android that is the package-name table, on desktops the process names.
+-    final platform = accessPlatformFromFlags(
+-      isAndroid: system.isAndroid,
+-      isWindows: system.isWindows,
+-      isMacOS: system.isMacOS,
+-    );
++  AccessPlatform get _accessPlatform => accessPlatformFromFlags(
++    isAndroid: system.isAndroid,
++    isWindows: system.isWindows,
++    isMacOS: system.isMacOS,
++  );
++
++  /// Toggles one region of the smart selection: its services go into the
++  /// exclusion list (bypass the tunnel) or come back out of it.
++  void _toggleSmartRegion(AccessPresetRegion region) {
+     ref
+         .read(accessControlStateProvider.notifier)
+-        .update(
+-          (state) => state.copyWith(
+-            acceptList: [
+-              for (final name in names)
+-                if (!isPresetBypass(platform, name)) name,
+-            ],
+-            rejectList: [
+-              for (final name in names)
+-                if (isPresetBypass(platform, name)) name,
+-            ],
+-          ),
+-        );
++        .update((state) => togglePresetRegion(state, _accessPlatform, region));
++  }
++
++  String _regionLabel(BuildContext context, AccessPresetRegion region) {
++    final l = context.appLocalizations;
++    return switch (region) {
++      AccessPresetRegion.russia => l.presetRegionRussia,
++      AccessPresetRegion.china => l.presetRegionChina,
++      AccessPresetRegion.eu => l.presetRegionEu,
++      AccessPresetRegion.us => l.presetRegionUs,
++    };
+   }
+ 
+   List<CommonPopupMenuItem> _buildMenuItems(
+     BuildContext context, {
+-    required bool enable,
++    required AccessControlProps accessControl,
+   }) {
+     final appLocalizations = context.appLocalizations;
++    final platform = _accessPlatform;
+     return [
+       CommonPopupMenuItem(
+         glyph: AppGlyphs.toggle,
+@@ -271,12 +268,12 @@ class _AccessViewState extends ConsumerState<AccessView>
+         subItems: [
+           CommonPopupMenuItem(
+             label: appLocalizations.turnOn,
+-            checked: enable,
++            checked: accessControl.enable,
+             onPressed: () => _handleEnable(true),
+           ),
+           CommonPopupMenuItem(
+             label: appLocalizations.turnOff,
+-            checked: !enable,
++            checked: !accessControl.enable,
+             onPressed: () => _handleEnable(false),
+           ),
+         ],
+@@ -287,26 +284,32 @@ class _AccessViewState extends ConsumerState<AccessView>
+         onPressed: _handleToSetting,
+       ),
+       CommonPopupMenuItem(
+-        glyph: AppGlyphs.moreCircle,
+-        label: appLocalizations.action,
++        glyph: AppGlyphs.sparkle,
++        label: appLocalizations.intelligentSelected,
+         subItems: [
+-          CommonPopupMenuItem(
+-            glyph: AppGlyphs.sparkle,
+-            label: appLocalizations.intelligentSelected,
+-            onPressed: _smartSelect,
+-          ),
+-          CommonPopupMenuItem(
+-            glyph: AppGlyphs.copy,
+-            label: appLocalizations.clipboardExport,
+-            onPressed: _exportToClipboard,
+-          ),
+-          CommonPopupMenuItem(
+-            glyph: AppGlyphs.paste,
+-            label: appLocalizations.clipboardImport,
+-            onPressed: _importFormClipboard,
+-          ),
++          for (final region in const [
++            AccessPresetRegion.russia,
++            AccessPresetRegion.china,
++            AccessPresetRegion.eu,
++            AccessPresetRegion.us,
++          ])
++            CommonPopupMenuItem(
++              label: _regionLabel(context, region),
++              checked: regionPresetSelected(accessControl, platform, region),
++              onPressed: () => _toggleSmartRegion(region),
++            ),
+         ],
+       ),
++      CommonPopupMenuItem(
++        glyph: AppGlyphs.copy,
++        label: appLocalizations.clipboardExport,
++        onPressed: _exportToClipboard,
++      ),
++      CommonPopupMenuItem(
++        glyph: AppGlyphs.paste,
++        label: appLocalizations.clipboardImport,
++        onPressed: _importFormClipboard,
++      ),
+     ];
+   }
+ 
+@@ -458,7 +461,7 @@ class _AccessViewState extends ConsumerState<AccessView>
+               )
+             : null,
+         iconActions: [?selectAllAction],
+-        menuItems: _buildMenuItems(context, enable: accessControl.enable),
++        menuItems: _buildMenuItems(context, accessControl: accessControl),
+         body: AppBarClearance(
+           child: needsInstalledAppsPermission
+               ? _buildInstalledAppsPermissionStatus()
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index e47cc3608fd06df8ae5ea7760dc6f90e51a71e56..04b25d6a822a3dff3a028b6b3b1f4269a39c45e8 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -250,6 +250,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+                     // Shortcut to the per-app bypass list: the one setting a
+                     // user reaches for while looking at the server list.
+                     tooltip: context.appLocalizations.accessControl,
++                    key: tutorialKeys[TutorialTarget.accessControl],
+                     onPressed: () => openRootDestination(
+                       context,
+                       ref,
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index 4dc41f117f608413f9b5c822cc1344b251b47bb8..affb56c6d710e3ae698a3b5a00bc4b7718195fb0 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -2,7 +2,7 @@ import 'dart:async';
+ 
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
+-import 'package:fl_clash/enum/enum.dart' show Mode, GroupName;
++import 'package:fl_clash/enum/enum.dart' show Mode, GroupName, PageLabel;
+ import 'package:fl_clash/views/dashboard/hero.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+     show portalAvailabilityProvider;
+@@ -19,7 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ /// The keys live here, not in the dashboard: a widget attaches its own key, so the tour can
+ /// find it wherever the layout put it — one column on a phone, two on a wide window — without
+ /// the dashboard knowing that a tour exists.
+-enum TutorialTarget { modeSwitch, modeLabel, filters, chip, chipStrip, start, autoPing, autoPingColumn }
++enum TutorialTarget { modeSwitch, modeLabel, filters, chip, chipStrip, start, autoPing, autoPingColumn, accessControl }
+ 
+ final tutorialKeys = {
+   TutorialTarget.modeSwitch: GlobalKey(debugLabel: 'tutorial-mode-switch'),
+@@ -30,6 +30,7 @@ final tutorialKeys = {
+   TutorialTarget.start: GlobalKey(debugLabel: 'tutorial-start'),
+   TutorialTarget.autoPing: GlobalKey(debugLabel: 'tutorial-autoping'),
+   TutorialTarget.autoPingColumn: GlobalKey(debugLabel: 'tutorial-autoping-column'),
++  TutorialTarget.accessControl: GlobalKey(debugLabel: 'tutorial-access-control'),
+ };
+ 
+ /// True while the tap/hold page is up.
+@@ -115,7 +116,7 @@ class TutorialStep {
+     6 => tutorialStage6IsMobile() ? l.tutorialBody6 : l.tutorialBody6Desktop,
+     7 => l.tutorialBody7,
+     8 => l.tutorialBody9,
+-    tutorialExceptionsStep => l.accessPresetOfferMessage,
++    tutorialExceptionsStep => l.tutorialBody10,
+     _ => l.tutorialBody8,
+   };
+ }
+@@ -199,10 +200,11 @@ const tutorialSteps = <TutorialStep>[
+     androidOnly: true,
+     needsMode: false,
+   ),
+-  // Some apps refuse to work through a tunnel; the owner can add the Russian
+-  // services preset to the exclusion list here. It needs no engine.
++  // Some apps refuse to work through a tunnel. The arrow points at the Access
++  // control button: the card explains Deny and Allow and offers the Russian
++  // and Chinese smart-selection regions.
+   TutorialStep(
+-    target: null,
++    target: TutorialTarget.accessControl,
+     number: tutorialExceptionsStep,
+     needsMode: false,
+   ),
+@@ -390,6 +392,22 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+     _follow = Timer.periodic(const Duration(milliseconds: 16), (_) {
+       if (mounted) setState(() {});
+     });
++    // The ticked regions start from what the exclusion list already holds.
++    final props = ref.read(vpnSettingProvider).accessControlProps;
++    for (final region in AccessPresetRegion.values) {
++      if (regionPresetSelected(props, _accessPlatform, region)) {
++        _exceptionRegions.add(region);
++      }
++    }
++    // The arrow on the last page points at the Access control button: once the
++    // owner opens that page the lesson is over and the tour must get out of the way.
++    _pageSub = ref.listenManual(currentPageLabelProvider, (previous, next) {
++      if (next == PageLabel.access &&
++          _steps.isNotEmpty &&
++          _steps[_index].number == tutorialExceptionsStep) {
++        _finish();
++      }
++    });
+     TutorialBus.last.addListener(_onAction);
+     tutorialTilePicked.addListener(_onTilePicked);
+     _syncTileLesson();
+@@ -412,6 +430,34 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+   /// drawn: the owner is reading the screen the tour told him to open.
+   int _screens = 0;
+ 
++  /// Regions ticked on the exceptions page before Add is pressed.
++  final Set<AccessPresetRegion> _exceptionRegions = <AccessPresetRegion>{};
++  ProviderSubscription<PageLabel>? _pageSub;
++
++  AccessPlatform get _accessPlatform => accessPlatformFromFlags(
++    isAndroid: system.isAndroid,
++    isWindows: system.isWindows,
++    isMacOS: system.isMacOS,
++  );
++
++  void _toggleExceptionRegion(AccessPresetRegion region) {
++    setState(() {
++      if (!_exceptionRegions.add(region)) {
++        _exceptionRegions.remove(region);
++      }
++    });
++  }
++
++  String _regionLabel(BuildContext context, AccessPresetRegion region) {
++    final l = context.appLocalizations;
++    return switch (region) {
++      AccessPresetRegion.russia => l.presetRegionRussia,
++      AccessPresetRegion.china => l.presetRegionChina,
++      AccessPresetRegion.eu => l.presetRegionEu,
++      AccessPresetRegion.us => l.presetRegionUs,
++    };
++  }
++
+   /// A page that opened a screen is done the moment the owner closes that screen himself: the
+   /// tour steps aside while it is up, and the page advances on the way out — never on a timer,
+   /// so a page cannot run past the owner.
+@@ -550,6 +596,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+     tutorialScreenClosed.removeListener(_onScreenChanged);
+     _follow?.cancel();
+     _waitTimer?.cancel();
++    _pageSub?.close();
+     super.dispose();
+   }
+ 
+@@ -778,19 +825,17 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+     _waitFor(_steps[_index]);
+   }
+ 
+-  /// Accepted the exceptions page: merge the Russian preset into the
+-  /// exclusion list and make sure access control is on, then leave the page.
++  /// Accepted the exceptions page: the ticked smart-selection regions go into
++  /// the exclusion list and access control is switched on, then leave the page.
+   void _acceptExceptions() {
+-    final platform = accessPlatformFromFlags(
+-      isAndroid: system.isAndroid,
+-      isWindows: system.isWindows,
+-      isMacOS: system.isMacOS,
+-    );
++    final platform = _accessPlatform;
++    final regions = _exceptionRegions.toSet();
+     ref.read(vpnSettingProvider.notifier).update(
+       (state) => state.copyWith(
+-        accessControlProps: withRussiaPresetAccepted(
++        accessControlProps: withPresetRegionsAccepted(
+           state.accessControlProps,
+           platform,
++          regions,
+         ),
+       ),
+     );
+@@ -1075,6 +1120,19 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+               onExceptionsAccepted: step.number == tutorialExceptionsStep
+                   ? _acceptExceptions
+                   : null,
++              options: step.number == tutorialExceptionsStep
++                  ? [
++                      for (final region in const [
++                        AccessPresetRegion.russia,
++                        AccessPresetRegion.china,
++                      ])
++                        _RegionCheckRow(
++                          label: _regionLabel(context, region),
++                          checked: _exceptionRegions.contains(region),
++                          onTap: () => _toggleExceptionRegion(region),
++                        ),
++                    ]
++                  : null,
+               onNext: _next,
+             ),
+             ),
+@@ -1124,6 +1182,7 @@ class _TutorialCard extends StatelessWidget {
+     this.isLast = false,
+     this.holdsMore = false,
+     this.onExceptionsAccepted,
++    this.options,
+   });
+ 
+   final TutorialStep step;
+@@ -1132,6 +1191,7 @@ class _TutorialCard extends StatelessWidget {
+   final bool isLast;
+   final bool holdsMore;
+   final VoidCallback? onExceptionsAccepted;
++  final List<Widget>? options;
+   final int index;
+   final int total;
+   final VoidCallback onNext;
+@@ -1178,6 +1238,10 @@ class _TutorialCard extends StatelessWidget {
+             bodyOverride ?? step.body(context.appLocalizations),
+             style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+           ),
++          if (options != null) ...[
++            const SizedBox(height: 8),
++            ...options!,
++          ],
+           if (step.pictures.isNotEmpty) ...[
+             const SizedBox(height: 12),
+             SizedBox(
+@@ -1522,3 +1586,43 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async
+ }
+ 
+ 
++
++
++/// A tappable checkbox row used by the exceptions page of the tour.
++class _RegionCheckRow extends StatelessWidget {
++  const _RegionCheckRow({
++    required this.label,
++    required this.checked,
++    required this.onTap,
++  });
++
++  final String label;
++  final bool checked;
++  final VoidCallback onTap;
++
++  @override
++  Widget build(BuildContext context) {
++    final theme = Theme.of(context);
++    return InkWell(
++      borderRadius: BorderRadius.circular(10),
++      onTap: onTap,
++      child: Padding(
++        padding: const EdgeInsets.symmetric(vertical: 4),
++        child: Row(
++          mainAxisSize: MainAxisSize.min,
++          children: [
++            Icon(
++              checked ? Icons.check_box : Icons.check_box_outline_blank,
++              size: 22,
++              color: checked
++                  ? theme.colorScheme.primary
++                  : theme.colorScheme.onSurfaceVariant,
++            ),
++            const SizedBox(width: 8),
++            Text(label, style: theme.textTheme.bodyMedium),
++          ],
++        ),
++      ),
++    );
++  }
++}
+diff --git a/test/views/access_test.dart b/test/views/access_test.dart
+index de35da27d5c0cce3ca451dd33b4b343f4062cdca..f3c74790750098f43d236a1ec1814ccd672417f8 100644
+--- a/test/views/access_test.dart
++++ b/test/views/access_test.dart
+@@ -416,7 +416,9 @@ void main() {
+       await teardownView(tester);
+     });
+ 
+-    testWidgets('smart selection picks out the Russian apps', (tester) async {
++    testWidgets('smart selection tick puts the Russian preset in the list', (
++      tester,
++    ) async {
+       system.setAndroidForTesting(true);
+       addTearDown(() => system.setAndroidForTesting(null));
+       container.read(packagesProvider.notifier).value = [
+@@ -428,28 +430,48 @@ void main() {
+       await pumpAccessView(tester);
+ 
+       await openBarMenu(tester);
+-      for (final label in ['Action', 'Smart selection']) {
+-        await tester.tap(
+-          find
+-              .descendant(
+-                of: find.byType(CommonPopupMenu),
+-                matching: find.text(label),
+-              )
+-              .last,
+-        );
+-        await tester.pumpAndSettle();
+-      }
++      await tester.tap(
++        find.descendant(
++          of: find.byType(CommonPopupMenu),
++          matching: find.text('Smart selection'),
++        ).last,
++      );
++      await tester.pumpAndSettle();
++      await tester.tap(
++        find.descendant(
++          of: find.byType(CommonPopupMenu),
++          matching: find.text('Russia'),
++        ).last,
++      );
++      await tester.pumpAndSettle();
+ 
+       final props = container.read(accessControlStateProvider);
+-      expect(props.rejectList, ['ru.sberbankmobile', 'com.vkontakte.android']);
+-      expect(props.acceptList, [
+-        for (final item in _packages) item.packageName,
+-      ]);
++      expect(props.rejectList, containsAll(['ru.sberbankmobile', 'com.vkontakte.android']));
++      expect(props.rejectList, [...props.rejectList]..sort());
++      expect(props.acceptList, isEmpty);
++
++      // Ticking the same region again takes its services back out.
++      await openBarMenu(tester);
++      await tester.tap(
++        find.descendant(
++          of: find.byType(CommonPopupMenu),
++          matching: find.text('Smart selection'),
++        ).last,
++      );
++      await tester.pumpAndSettle();
++      await tester.tap(
++        find.descendant(
++          of: find.byType(CommonPopupMenu),
++          matching: find.text('Russia'),
++        ).last,
++      );
++      await tester.pumpAndSettle();
++      expect(container.read(accessControlStateProvider).rejectList, isEmpty);
+ 
+       await teardownView(tester);
+     });
+ 
+-    testWidgets('smart selection keeps the lists without an app list', (
++    testWidgets('smart selection toggling a region leaves the other list alone', (
+       tester,
+     ) async {
+       container.read(packagesProvider.notifier).value = [];
+@@ -462,21 +484,25 @@ void main() {
+       await pumpAccessView(tester);
+ 
+       await openBarMenu(tester);
+-      for (final label in ['Action', 'Smart selection']) {
+-        await tester.tap(
+-          find
+-              .descendant(
+-                of: find.byType(CommonPopupMenu),
+-                matching: find.text(label),
+-              )
+-              .last,
+-        );
+-        await tester.pumpAndSettle();
+-      }
++      await tester.tap(
++        find.descendant(
++          of: find.byType(CommonPopupMenu),
++          matching: find.text('Smart selection'),
++        ).last,
++      );
++      await tester.pumpAndSettle();
++      await tester.tap(
++        find.descendant(
++          of: find.byType(CommonPopupMenu),
++          matching: find.text('China'),
++        ).last,
++      );
++      await tester.pumpAndSettle();
+ 
+       final props = container.read(accessControlStateProvider);
+       expect(props.acceptList, picked.acceptList);
+-      expect(props.rejectList, picked.rejectList);
++      expect(props.rejectList, contains('r.app'));
++      expect(props.rejectList.length, greaterThan(picked.rejectList.length));
+ 
+       await teardownView(tester);
+     });
+diff --git a/test/views/tutorial_exceptions_test.dart b/test/views/tutorial_exceptions_test.dart
+index 0b076ee9249e9f4fd2811cea4affa5e8449b117c..19a090dca28c8d845512dc8adb34c850e79be1ec 100644
+--- a/test/views/tutorial_exceptions_test.dart
++++ b/test/views/tutorial_exceptions_test.dart
+@@ -253,6 +253,11 @@ void main() {
+       onDone: () => done++,
+     );
+ 
++    // The regions are ticked by the owner; Russia is the one this test wants.
++    await tester.ensureVisible(find.text('Russia'));
++    await tester.pump();
++    await tester.tap(find.text('Russia'));
++    await tester.pump();
+     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+     await tester.pump();
+ 

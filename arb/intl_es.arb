@@ -1107,6 +1107,7 @@
   "tutorialTitle9": "Mosaico en la cortina",
   "tutorialBody8": "La cifra de un servidor es su latencia real a través del túnel. Mantén pulsada una fila para medir solo esa.",
   "tutorialBody9": "El mosaico inicia el portal desde cualquier pantalla: abre la cortina, toca el lápiz, desplázate hasta tus aplicaciones y añade «Portal».",
+  "tutorialAccessHint": "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
   "tutorialChipOff": "El filtro está apagado. Toca el mosaico para encenderlo.",
   "accessControlAllow": "Allow",
   "accessControlDeny": "Deny",
@@ -1167,6 +1168,9 @@
   "portalBypassFilter": "Directo, sin pasar por el portal",
   "portalModeUnavailable": "Este modo no está disponible: {reason}",
   "portalModesUnavailable": "Ambos modos no están disponibles: {reason}",
+  "portalModeProfileMissing": "No hay ningún perfil asignado a este modo. ¿Ir a la lista de suscripciones?",
+  "portalModeProfileMissingCancel": "cancelar",
+  "portalModeProfileMissingAssign": "asignar",
   "portalOff": "Portal apagado",
   "portalRestoreFilter": "De vuelta al portal",
   "portalStartFailed": "No se pudo abrir el portal: {reason}",
@@ -1192,5 +1196,9 @@
   "subscriptionFormatUnusable": "No hay servidores utilizables en este formato guardado.",
   "tilePortal": "Portal",
   "timeoutLabel": "tiempo de espera",
-  "trafficLine": "Tráfico: {value}"
+  "trafficLine": "Tráfico: {value}",
+  "quickSettingsGuidePull": "Baja la cortina",
+  "quickSettingsGuidePencil": "Toca el lápiz",
+  "quickSettingsGuideAdd": "Arrastra la ficha П arriba",
+  "quickSettingsGuideDeviceNote": "Los pasos varían según el teléfono."
 }

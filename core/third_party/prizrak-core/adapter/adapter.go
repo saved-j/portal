@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/metacubex/mihomo/adapter/outbound"
@@ -30,6 +31,59 @@ import (
 )
 
 var UnifiedDelay = atomic.NewBool(false)
+
+// URLTestObserver sees every completed physical URLTest record after it has
+// been stored in the proxy's histories. It runs on the measuring goroutine and
+// must not block or take group locks. The token is the value returned by the
+// start observer when the measurement began, so completion carries the scope
+// captured at initiation rather than at completion.
+type URLTestObserver func(proxy C.Proxy, name, url string, delay uint16, ok bool, at time.Time, token any)
+
+// URLTestStartObserver runs when a physical URLTest begins. A non-nil token is
+// passed back to the completion observer; returning nil tells the completion
+// observer that the measurement is outside its scope.
+type URLTestStartObserver func(proxy C.Proxy, name, url string) any
+
+var (
+	urlTestObserverMu    sync.RWMutex
+	urlTestObserver      URLTestObserver
+	urlTestStartObserver URLTestStartObserver
+)
+
+// SetURLTestObserver installs the completion observer for all proxy URLTest
+// runs. It is independent of the proxy histories and never schedules work.
+func SetURLTestObserver(observer URLTestObserver) {
+	urlTestObserverMu.Lock()
+	urlTestObserver = observer
+	urlTestObserverMu.Unlock()
+}
+
+// SetURLTestStartObserver installs the initiation observer for all proxy
+// URLTest runs.
+func SetURLTestStartObserver(observer URLTestStartObserver) {
+	urlTestObserverMu.Lock()
+	urlTestStartObserver = observer
+	urlTestObserverMu.Unlock()
+}
+
+func notifyURLTestStart(proxy C.Proxy, name, url string) any {
+	urlTestObserverMu.RLock()
+	observer := urlTestStartObserver
+	urlTestObserverMu.RUnlock()
+	if observer == nil {
+		return nil
+	}
+	return observer(proxy, name, url)
+}
+
+func notifyURLTestObserver(proxy C.Proxy, name, url string, delay uint16, ok bool, at time.Time, token any) {
+	urlTestObserverMu.RLock()
+	observer := urlTestObserver
+	urlTestObserverMu.RUnlock()
+	if observer != nil {
+		observer(proxy, name, url, delay, ok, at, token)
+	}
+}
 
 var (
 	banStatus = map[int]bool{
@@ -195,6 +249,7 @@ func (p *Proxy) MarshalJSON() ([]byte, error) {
 // there in time fails the test. With the profile's connectivity set, a
 // failure while the device itself is offline is not recorded.
 func (p *Proxy) URLTest(ctx context.Context, url string, expectedStatus utils.IntRanges[uint16]) (t uint16, err error) {
+	token := notifyURLTestStart(p, p.Name(), url)
 	// marked, so that a proxy can tell the test from traffic: xdrive keeps
 	// its spare sessions warm for traffic only
 	ctx = C.WithHealthCheck(ctx)
@@ -252,6 +307,7 @@ func (p *Proxy) URLTest(ctx context.Context, url string, expectedStatus utils.In
 		if profile != nil {
 			log.Debugln("%s", check.line(p.Name(), url, profile, err, passed, online, alive))
 		}
+		notifyURLTestObserver(p, p.Name(), url, record.Delay, passed && record.Delay > 0, record.Time, token)
 	}()
 
 	unifiedDelay := UnifiedDelay.Load()

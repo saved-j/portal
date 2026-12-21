@@ -1,0 +1,154 @@
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index 124eadc1a76f027cfe36e83d6c6b8623b04cc76b..9e81374399a73f2fc161cee0cbd6b635da3f8044 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -1,4 +1,5 @@
+ import 'dart:async';
++import 'package:flutter/gestures.dart';
+ 
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
+@@ -399,6 +400,31 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+   /// frames so scrolling moves the frame with the same real hitbox until it
+   /// leaves the visible area, at which point a visible registered control wins.
+   final Map<TutorialScreenTarget, GlobalKey> _screenTargetKeys = {};
++  bool _screenSpotlightDismissed = false;
++  final Map<int, Offset> _spotlightTapStarts = {};
++
++  // Observe taps without joining the gesture arena or consuming real controls.
++  void _onScreenPointer(PointerEvent event) {
++    if (!mounted || _screenSpotlightDismissed || !_served || _screens <= 0 ||
++        _steps.isEmpty || _screenSpotlightTargetFor(_steps[_index].number) == null) {
++      _spotlightTapStarts.clear();
++      return;
++    }
++    if (event is PointerDownEvent) {
++      _spotlightTapStarts[event.pointer] = event.position;
++    } else if (event is PointerMoveEvent) {
++      final start = _spotlightTapStarts[event.pointer];
++      if (start != null && (event.position - start).distance > kTouchSlop) {
++        _spotlightTapStarts.remove(event.pointer);
++      }
++    } else if (event is PointerCancelEvent) {
++      _spotlightTapStarts.remove(event.pointer);
++    } else if (event is PointerUpEvent &&
++        _spotlightTapStarts.remove(event.pointer) != null) {
++      _spotlightTapStarts.clear();
++      setState(() => _screenSpotlightDismissed = true);
++    }
++  }
+ 
+   /// Whether the Access step's target has been brought on screen and the
+   /// lesson may draw its card/arrow. While pending the overlay draws nothing
+@@ -450,6 +476,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     _screens = (tutorialScreenOpened.value - tutorialScreenClosed.value).clamp(0, 9);
+     tourScrollLocked.value = true;
+     WidgetsBinding.instance.addObserver(this);
++    GestureBinding.instance.pointerRouter.addGlobalRoute(_onScreenPointer);
+     _syncFollowTimer(WidgetsBinding.instance.lifecycleState);
+     TutorialBus.last.addListener(_onAction);
+     tutorialTilePicked.addListener(_onTilePicked);
+@@ -612,6 +639,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+   @override
+   void dispose() {
+     WidgetsBinding.instance.removeObserver(this);
++    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onScreenPointer);
++    _spotlightTapStarts.clear();
+     tourScrollLocked.value = false;
+     _removeFilterHint();
+     TutorialBus.last.removeListener(_onAction);
+@@ -875,6 +904,18 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     commonPrint.log('_onAction: event=${TutorialBus.last.value} step=${_steps.isEmpty ? 'none' : _steps[_index].number} waiting=$_waiting mounted=$mounted');
+     if (!mounted || _waiting || _steps.isEmpty) return;
+     final step = _steps[_index];
++    final action = TutorialBus.last.value;
++    // The spotlight introduces a real control once, then gets out of the way
++    // for the rest of this screen lesson, including scrolling and other actions.
++    if (_served &&
++        !_screenSpotlightDismissed &&
++        _screenSpotlightTargetFor(step.number) != null &&
++        (action == TutorialEvent.filterToggled ||
++            action == TutorialEvent.filterExpanded ||
++            action == TutorialEvent.groupPinged ||
++            action == TutorialEvent.serverSelected)) {
++      setState(() => _screenSpotlightDismissed = true);
++    }
+     // The switch page, after the switch: a swept chip strip is one more step toward the three
+     // or four that move the page on.
+     if (step.number == 1 &&
+@@ -1049,6 +1090,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+   }
+ 
+   void _next() {
++    _spotlightTapStarts.clear();
++    _screenSpotlightDismissed = false;
+     tutorialAccessLessonActive.value = false;
+     _served = false;
+     _confirmed = false;
+@@ -1208,7 +1251,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     // of that screen; the Access lesson (step 10) remains non-dimming.
+     if (_screens > 0 || (_served && step.opensScreen)) {
+       final target = _screenSpotlightTargetFor(step.number);
+-      if (_screens > 0 && target != null) {
++      if (_screens > 0 && target != null && !_screenSpotlightDismissed) {
+         final padding = MediaQuery.paddingOf(context);
+         final rect = _screenSpotlightRect(target, size, padding);
+         if (rect == null) return const SizedBox.shrink();
+diff --git a/test/views/tutorial_spotlight_access_scroll_test.dart b/test/views/tutorial_spotlight_access_scroll_test.dart
+index abae0d6a44eac73439c32a4b160414ea7bcc02eb..2affbe69df0cc8aeeb470c5fb508433fd816bc72 100644
+--- a/test/views/tutorial_spotlight_access_scroll_test.dart
++++ b/test/views/tutorial_spotlight_access_scroll_test.dart
+@@ -488,6 +488,22 @@ void main() {
+     system.setAndroidForTesting(null);
+   });
+ 
++  testWidgets('stage 4 dismisses its spotlight on the first screen tap even outside a switch',
++      (tester) async {
++    final container = _spotlightContainer([_group('Arbitrary', ['Node'])]);
++    addTearDown(container.dispose);
++    await _pumpSpotlightApp(tester, container);
++    await _startTour(tester, fromStep: 3);
++    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.filters]!));
++    await tester.pumpAndSettle();
++    expect(_spotlightPaint(), findsOneWidget);
++    await tester.tap(find.text('Filters').first);
++    await tester.pump(const Duration(milliseconds: 100));
++    expect(_spotlightPaint(), findsNothing);
++    expect(container.read(portalFiltersProvider).hidden, isEmpty);
++    await _disposeSpotlight(tester, container);
++  });
++
+   testWidgets(
+     'stage 4 frames a real visibility switch with arbitrary names and a tap through the hole toggles only visibility',
+     (tester) async {
+@@ -531,6 +547,12 @@ void main() {
+ 
+       final hidden = container.read(portalFiltersProvider).hidden;
+       expect(hidden, {hit.name});
++      expect(_spotlightPaint(), findsNothing,
++          reason: 'the spotlight is a one-shot hint, not a persistent mask');
++      await tester.drag(find.byType(Switch).first, const Offset(0, -100));
++      await tester.pump(const Duration(milliseconds: 100));
++      expect(_spotlightPaint(), findsNothing,
++          reason: 'scrolling must not restore a dismissed spotlight');
+       expect(find.byType(Switch), findsWidgets,
+           reason: 'the filter sheet stays open after the visibility toggle');
+       expect(container.read(appSettingProvider).tutorialStep, stepBefore);
+@@ -694,13 +716,11 @@ void main() {
+       expect(find.widgetWithText(FilledButton, 'OK'), findsNothing,
+           reason: 'one interaction does not unlock the hint OK');
+ 
+-      // Second tap: the same real control returns to the fallback server.
++      expect(_spotlightPaint(), findsNothing,
++          reason: 'the first actual power action removes dimming and arrow');
++      // The second tap uses the same real control, now without any spotlight.
+       await tester.pump(const Duration(milliseconds: 50));
+-      final holeAfter = _spotlightHole(tester);
+-      final hitAfter = _powerButtonAtHole(tester, holeAfter);
+-      expect(hitAfter.groupName, hit.groupName,
+-          reason: 'the spotlight stays on the real control it teaches');
+-      await tester.tapAt(holeAfter.center);
++      await tester.tapAt(hit.rect.center);
+       await tester.pump(const Duration(milliseconds: 100));
+       final restored = container.read(
+         selectedProxyNameProvider(hit.groupName),

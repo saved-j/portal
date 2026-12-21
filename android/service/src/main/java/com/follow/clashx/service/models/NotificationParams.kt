@@ -22,6 +22,9 @@ data class NotificationParams(
     val latency: String = "",
     val detail: String = "",
     val stats: String = "",
+    /// Wall-clock service start in milliseconds, or 0 while no run is active. The native
+    /// notification turns it into a Chronometer base so its elapsed timer ticks without Dart.
+    val startedAtMillis: Long = 0L,
     /// True when the selected filter has no flag of its own: the shade draws the generic
     /// filter icon instead of a leading flag or a bare first letter.
     val showFilterIcon: Boolean = false,

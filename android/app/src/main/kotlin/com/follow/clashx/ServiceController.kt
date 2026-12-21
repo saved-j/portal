@@ -54,6 +54,7 @@ object ServiceController {
 
     // The Core listens exactly while a run exists, so every path that ends one closes it.
     private fun release() {
+        stopNativeListener("release")
         clearBinding()
         runtime = null
         // Also in the simple portal: the Core was not started *here*, but it may have been
@@ -71,6 +72,22 @@ object ServiceController {
         xrayTunActive = false
     }
 
+    // The compact native notification listener belongs to an actual Mihomo run: attached
+    // before its configuration/listener starts, detached on stop, failure or switch to Xray.
+    // stopForMihomo never touches the core when nothing was installed, so an Xray-only run
+    // does not load Mihomo merely for its notification.
+    private fun startNativeListenerForMihomo(reason: String) {
+        NativeNotificationBridge.installForMihomo(reason) {
+            ServiceState.onNativeListenerState(active = true)
+        }
+    }
+
+    private fun stopNativeListener(reason: String) {
+        NativeNotificationBridge.stopForMihomo(reason) {
+            ServiceState.onNativeListenerState(active = false)
+        }
+    }
+
     fun invokeMethod(data: String, callback: (ByteArray) -> Unit): Result<Unit> = runCatching {
         Core.invokeMethod(data) { result ->
             callback(result ?: ByteArray(0))
@@ -80,13 +97,23 @@ object ServiceController {
     suspend fun quickSetup(
         initParams: String,
         setupParams: String,
-    ): Result<String> = runCatching {
+    ): Result<String> {
         NetworkObserver.start()
-        suspendCancellableCoroutine { continuation ->
-            Core.quickSetup(initParams, setupParams) { result ->
-                continuation.resume(result.orEmpty())
+        startNativeListenerForMihomo("prepare")
+        val outcome = runCatching {
+            suspendCancellableCoroutine<String> { continuation ->
+                Core.quickSetup(initParams, setupParams) { result ->
+                    if (continuation.isActive) {
+                        continuation.resume(result.orEmpty())
+                    }
+                }
             }
         }
+        val message = outcome.getOrNull().orEmpty()
+        if (outcome.isFailure || message.isNotEmpty()) {
+            stopNativeListener("prepare-failed")
+        }
+        return outcome
     }
 
     fun setEventListener(callback: ((ByteArray) -> Unit)?): Result<Unit> = runCatching {
@@ -101,6 +128,10 @@ object ServiceController {
         // engine kept reading the interface the child had been handed. The Go call is
         // idempotent — with nothing running it answers at once — so it is asked every time.
         if (options.xrayTun) {
+            // Xray's child core has no automatic observatory surfaced to the compact
+            // bridge: Xray freshness is not claimed here and its existing manual and
+            // next-server notification paths stay unchanged.
+            stopNativeListener("switch-xray")
             // Said out loud, because this is the moment the engine stops being a reader: the
             // service publishes the descriptor for the child right after, and a listener that
             // survived would read the same interface beside it.
@@ -149,7 +180,18 @@ object ServiceController {
         // nor configured here, and its listener state is left exactly as it was.
         xrayTunActive = options.xrayTun
         if (!options.xrayTun) {
-            Core.startListener()
+            startNativeListenerForMihomo("start")
+            val started = runCatching { Core.startListener() }
+            if (started.isFailure) {
+                GlobalState.log("Unable to start engine listener: ${started.exceptionOrNull()}")
+                stopNativeListener("start-failed")
+                currentBinding.stopIfConnected()
+                    .onFailure { error ->
+                        GlobalState.log("Unable to clean up failed engine start: $error")
+                    }
+                release()
+                return@withLock false
+            }
         }
         runtime = ServiceRuntime(
             vpn = options.enable,

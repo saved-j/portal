@@ -1,15 +1,20 @@
 import 'dart:async';
+import 'package:flutter/gestures.dart';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
-import 'package:fl_clash/enum/enum.dart' show Mode, GroupName;
+import 'package:fl_clash/enum/enum.dart' show Mode, GroupName, PageLabel;
 import 'package:fl_clash/views/dashboard/hero.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
     show portalAvailabilityProvider;
+import 'package:fl_clash/views/access.dart';
+import 'package:fl_clash/views/navigation.dart';
 
 import 'tutorial_bus.dart';
+import 'quick_settings_guide.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/haptics.dart';
+import 'package:fl_clash/ui/metrics.dart' show pageToolbarHeight;
 import 'package:fl_clash/ui/segmented_control.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,7 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// The keys live here, not in the dashboard: a widget attaches its own key, so the tour can
 /// find it wherever the layout put it — one column on a phone, two on a wide window — without
 /// the dashboard knowing that a tour exists.
-enum TutorialTarget { modeSwitch, modeLabel, filters, chip, chipStrip, start, autoPing, autoPingColumn }
+enum TutorialTarget { modeSwitch, modeLabel, filters, chip, chipStrip, start, autoPing, autoPingColumn, accessControl }
 
 final tutorialKeys = {
   TutorialTarget.modeSwitch: GlobalKey(debugLabel: 'tutorial-mode-switch'),
@@ -30,7 +35,27 @@ final tutorialKeys = {
   TutorialTarget.start: GlobalKey(debugLabel: 'tutorial-start'),
   TutorialTarget.autoPing: GlobalKey(debugLabel: 'tutorial-autoping'),
   TutorialTarget.autoPingColumn: GlobalKey(debugLabel: 'tutorial-autoping-column'),
+  TutorialTarget.accessControl: GlobalKey(debugLabel: 'tutorial-access-control'),
 };
+
+/// Safe live RenderBox lookup for a tutorial target key.
+///
+/// During a rebuild/reparent the key's currentContext can point at an inactive
+/// element for a frame; asking it for a render object throws in debug mode.
+/// Treating that frame as "not measured yet" keeps the tour from crashing and
+/// lets the next bounded check measure the active widget.
+RenderBox? _tutorialRenderBox(GlobalKey? key) {
+  final context = key?.currentContext;
+  if (context == null) return null;
+  RenderObject? box;
+  try {
+    box = context.findRenderObject();
+  } catch (_) {
+    return null;
+  }
+  if (box is! RenderBox || !box.hasSize || !box.attached) return null;
+  return box;
+}
 
 /// True while the tap/hold page is up.
 ///
@@ -38,6 +63,9 @@ final tutorialKeys = {
 /// names the gesture that changes the filter the owner just picked. Outside this page, and
 /// outside the tour, a tap is the enable it has always been.
 final tutorialTileLesson = ValueNotifier<bool>(false);
+
+/// Key on the spotlight mask so tests can find the dim/cutout layer.
+const tutorialSpotlightKey = Key('tutorial-spotlight');
 
 /// The tile selected on the tap/hold page, and whether its filter was on when it was picked.
 ///
@@ -99,9 +127,10 @@ class TutorialStep {
     5 => l.tutorialTitle5,
     6 => l.tutorialTitle6,
     7 => l.tutorialTitle7,
-    // The last page teaches the Quick-Settings shade, not another ping lesson:
+    // The shade page teaches the Quick-Settings shade, not another ping lesson:
     // its words are the «tile in the shade» pair, kept under number 9.
     8 => l.tutorialTitle9,
+    tutorialExceptionsStep => l.tutorialTitle10,
     _ => l.tutorialTitle8,
   };
 
@@ -114,6 +143,7 @@ class TutorialStep {
     6 => tutorialStage6IsMobile() ? l.tutorialBody6 : l.tutorialBody6Desktop,
     7 => l.tutorialBody7,
     8 => l.tutorialBody9,
+    tutorialExceptionsStep => l.tutorialBody10,
     _ => l.tutorialBody8,
   };
 }
@@ -125,7 +155,12 @@ class TutorialStep {
 /// from the list, so the numbering stays honest.
 /// The version of the tour below. Bump it with the steps: `AppSettingProps.tutorialVersion`
 /// is compared against it when the app starts.
-const tutorialVersion = 62;
+const tutorialVersion = 64;
+
+/// The page that teaches exceptions on the real Access screen. It sits just
+/// before the Android-only Quick Settings page, so a desktop walks it last and
+/// an Android owner can still finish on the final tile page without adding it.
+const tutorialExceptionsStep = 10;
 
 /// Which stage-6 body a platform reads. Stage 6 is the only step whose words differ
 /// between a phone and a desktop: the phone's extra paragraph explains the nearby-devices
@@ -185,7 +220,18 @@ const tutorialSteps = <TutorialStep>[
     target: TutorialTarget.autoPing,
     number: 7,
   ),
+  // Some apps refuse to work through a tunnel. The arrow points at the Access
+  // control button: the card explains Deny and Allow and offers the Russian
+  // and Chinese smart-selection regions.
+  TutorialStep(
+    target: TutorialTarget.accessControl,
+    number: tutorialExceptionsStep,
+    opensScreen: true,
+    needsMode: false,
+  ),
   // Adding the portal tile to the quick settings through the pencil on Android.
+  // Always last so the walk ends on a finishable page even when the owner does
+  // not add the tile.
   TutorialStep(
     target: null,
     number: 8,
@@ -193,6 +239,33 @@ const tutorialSteps = <TutorialStep>[
     needsMode: false,
   ),
 ];
+
+/// The tour pages a platform/subscription can actually teach, in walk order.
+List<TutorialStep> tutorialStepsFor({
+  required bool isAndroid,
+  required bool engineAvailable,
+}) => [
+  for (final step in tutorialSteps)
+    if (!step.androidOnly || isAndroid)
+      if (engineAvailable || !step.needsMode) step,
+];
+
+/// The index the tour opens on for a stored tutorial state.
+///
+/// A first run starts at the beginning; an unfinished current-version first
+/// run resumes where it stopped. A completed tour has no automatic upgrade
+/// page and starts from page one when opened manually.
+int tutorialStartStep({
+  required bool seen,
+  required int version,
+  required int step,
+  required int visibleSteps,
+}) {
+  if (visibleSteps <= 0) return 0;
+  final clamped = step.clamp(0, visibleSteps - 1);
+  if (seen) return 0;
+  return version >= tutorialVersion ? clamped : 0;
+}
 
 /// Counts the actions that unlock the two practice pages.
 class TutorialInteractionGate {
@@ -222,7 +295,11 @@ class TutorialInteractionGate {
 /// It is drawn over the dashboard rather than inside it, so the layout underneath is the real
 /// one — a hole that does not match the button would be worse than no tour.
 class PortalTutorial extends ConsumerStatefulWidget {
-  const PortalTutorial({super.key, required this.onDone, this.fromStep = 0});
+  const PortalTutorial({
+    super.key,
+    required this.onDone,
+    this.fromStep = 0,
+  });
 
   final VoidCallback onDone;
   final int fromStep;
@@ -231,7 +308,8 @@ class PortalTutorial extends ConsumerStatefulWidget {
   ConsumerState<PortalTutorial> createState() => _PortalTutorialState();
 }
 
-class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+class _PortalTutorialState extends ConsumerState<PortalTutorial>
+    with WidgetsBindingObserver {
   late int _index;
   final _interactionGate = TutorialInteractionGate();
 
@@ -308,17 +386,80 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
     final mode = ref.watch(
       portalAvailabilityProvider.select((state) => state.engine.available),
     );
-    return [
-      for (final step in tutorialSteps)
-        if (!step.androidOnly || system.isAndroid)
-          if (mode || !step.needsMode) step,
-    ];
+    return tutorialStepsFor(
+      isAndroid: system.isAndroid,
+      engineAvailable: mode,
+    );
   }
 
-  /// A frame clock while the tour is up: the hole is measured from a widget that can move
-  /// under it — the list scrolls, and a mask that stayed where the row used to be points at
-  /// nothing. Sixty rebuilds a second of one CustomPaint is cheaper than a wrong frame.
+  /// Track moving targets only while the app is visible. A mounted background
+  /// tour must not keep waking the Dart isolate for invisible mask updates.
   Timer? _follow;
+
+  /// The chosen registered control for each screen spotlight stage. Kept across
+  /// frames so scrolling moves the frame with the same real hitbox until it
+  /// leaves the visible area, at which point a visible registered control wins.
+  final Map<TutorialScreenTarget, GlobalKey> _screenTargetKeys = {};
+  bool _screenSpotlightDismissed = false;
+  final Map<int, Offset> _spotlightTapStarts = {};
+
+  // Observe taps without joining the gesture arena or consuming real controls.
+  void _onScreenPointer(PointerEvent event) {
+    if (!mounted || _screenSpotlightDismissed || !_served || _screens <= 0 ||
+        _steps.isEmpty || _screenSpotlightTargetFor(_steps[_index].number) == null) {
+      _spotlightTapStarts.clear();
+      return;
+    }
+    if (event is PointerDownEvent) {
+      _spotlightTapStarts[event.pointer] = event.position;
+    } else if (event is PointerMoveEvent) {
+      final start = _spotlightTapStarts[event.pointer];
+      if (start != null && (event.position - start).distance > kTouchSlop) {
+        _spotlightTapStarts.remove(event.pointer);
+      }
+    } else if (event is PointerCancelEvent) {
+      _spotlightTapStarts.remove(event.pointer);
+    } else if (event is PointerUpEvent &&
+        _spotlightTapStarts.remove(event.pointer) != null) {
+      _spotlightTapStarts.clear();
+      setState(() => _screenSpotlightDismissed = true);
+    }
+  }
+
+  /// Whether the Access step's target has been brought on screen and the
+  /// lesson may draw its card/arrow. While pending the overlay draws nothing
+  /// between scroll frames, so an offscreen target never gets a stray frame.
+  bool _accessRevealDone = false;
+  bool _accessRevealScrolling = false;
+  bool _accessRevealCheckScheduled = false;
+  int _accessRevealChecks = 0;
+  bool _spotlightSyncScheduled = false;
+  static const _accessRevealMaxChecks = 60;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _syncFollowTimer(state);
+  }
+
+  void _onSpotlightRegistryChanged() {
+    if (!mounted || _spotlightSyncScheduled) return;
+    _spotlightSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _spotlightSyncScheduled = false;
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _syncFollowTimer(AppLifecycleState? state) {
+    if (state != null && state != AppLifecycleState.resumed) {
+      _follow?.cancel();
+      _follow = null;
+      return;
+    }
+    _follow ??= Timer.periodic(const Duration(milliseconds: 16), (_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   @override
   void initState() {
@@ -327,14 +468,16 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
     // quick-settings step is Android-only, so a desktop `fromStep: 8` has no index 7. Clamp
     // against the filtered list, not the full `tutorialSteps` length, so the page never
     // indexes past the end of the pages that exist.
-    _index = _steps.isEmpty ? 0 : widget.fromStep.clamp(0, _steps.length - 1);
+    _index = _steps.isEmpty
+        ? 0
+        : widget.fromStep.clamp(0, _steps.length - 1);
     // A screen left open by a previous run must not count against this one: start from the
     // current balance, not from zero, so a stale counter cannot fast-forward an opensScreen page.
     _screens = (tutorialScreenOpened.value - tutorialScreenClosed.value).clamp(0, 9);
     tourScrollLocked.value = true;
-    _follow = Timer.periodic(const Duration(milliseconds: 16), (_) {
-      if (mounted) setState(() {});
-    });
+    WidgetsBinding.instance.addObserver(this);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onScreenPointer);
+    _syncFollowTimer(WidgetsBinding.instance.lifecycleState);
     TutorialBus.last.addListener(_onAction);
     tutorialTilePicked.addListener(_onTilePicked);
     _syncTileLesson();
@@ -342,6 +485,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
     // the way out: a card over a list the owner must read is in the way of the thing it teaches.
     tutorialScreenOpened.addListener(_onScreenChanged);
     tutorialScreenClosed.addListener(_onScreenChanged);
+    tutorialSpotlightRegistry.addListener(_onSpotlightRegistryChanged);
     // A subscription with no runnable engine leaves no page to teach; the tour renders nothing
     // instead of indexing past the empty list.
     if (_steps.isNotEmpty) {
@@ -370,6 +514,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
       if (_steps[_index].opensScreen && !_served) {
         _served = true;
         _screenBase = previousScreens;
+        _screenTargetKeys.clear();
         // The filter list is a screen the owner works in, and the page after it points at the
         // first tile: sweep the strip back to its start while the list hides it, and put up the
         // hint that says what to do there.
@@ -382,6 +527,11 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
         if (_steps[_index].number == 5) {
           _showServerListHint();
         }
+        // The exceptions lesson is taught on the real Access screen itself: its
+        // own non-dimming banner carries the copy and the region offers.
+        if (_steps[_index].number == tutorialExceptionsStep) {
+          tutorialAccessLessonActive.value = true;
+        }
       }
       setState(() {});
       return;
@@ -391,6 +541,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
       // done the moment it closes — the filter list included, whether a filter was toggled or
       // the owner just backed out with the back button.
       _screens = screens;
+      if (_steps[_index].number == tutorialExceptionsStep) {
+        tutorialAccessLessonActive.value = false;
+      }
       if (_steps[_index].opensScreen &&
           _served &&
           screens <= _screenBase!) {
@@ -485,6 +638,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onScreenPointer);
+    _spotlightTapStarts.clear();
     tourScrollLocked.value = false;
     _removeFilterHint();
     TutorialBus.last.removeListener(_onAction);
@@ -493,6 +649,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
     tutorialTilePicked.value = null;
     tutorialScreenOpened.removeListener(_onScreenChanged);
     tutorialScreenClosed.removeListener(_onScreenChanged);
+    tutorialSpotlightRegistry.removeListener(_onSpotlightRegistryChanged);
+    tutorialAccessLessonActive.value = false;
     _follow?.cancel();
     _waitTimer?.cancel();
     super.dispose();
@@ -517,11 +675,247 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
     );
   }
 
+  /// The real control a screen lesson frames: stage 4's visibility switches
+  /// (internal step 2) and stage 5's power buttons (internal step 5). The
+  /// Access lesson (step 10) is deliberately not here: it stays non-dimming.
+  TutorialScreenTarget? _screenSpotlightTargetFor(int number) => switch (number) {
+    2 => TutorialScreenTarget.filterVisibilitySwitch,
+    5 => TutorialScreenTarget.portalPowerButton,
+    _ => null,
+  };
+
+  /// Measures the visible registered controls and chooses one by geometry, not
+  /// by filter name. Keeping the chosen key while it stays visible makes the
+  /// hole travel with the real hitbox during a scroll; once it leaves, the
+  /// topmost visible registered control replaces it safely.
+  Rect? _screenSpotlightRect(
+    TutorialScreenTarget target,
+    Size screen,
+    EdgeInsets padding,
+  ) {
+    final topBound = padding.top + pageToolbarHeight;
+    final bottomBound = screen.height - padding.bottom;
+    final leftBound = padding.left;
+    final rightBound = screen.width - padding.right;
+    final candidates = <({GlobalKey key, Rect rect})>[];
+    for (final key in tutorialSpotlightRegistry.keysOf(target)) {
+      final box = _tutorialRenderBox(key);
+      if (box == null) continue;
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      if (rect.left < leftBound - 0.5 ||
+          rect.top < topBound - 0.5 ||
+          rect.right > rightBound + 0.5 ||
+          rect.bottom > bottomBound + 0.5) {
+        continue;
+      }
+      candidates.add((key: key, rect: rect));
+    }
+    if (candidates.isEmpty) {
+      _screenTargetKeys.remove(target);
+      return null;
+    }
+    final chosen = _screenTargetKeys[target];
+    if (chosen != null) {
+      for (final candidate in candidates) {
+        if (identical(candidate.key, chosen)) return candidate.rect;
+      }
+    }
+    candidates.sort((a, b) {
+      final byTop = a.rect.top.compareTo(b.rect.top);
+      return byTop != 0 ? byTop : a.rect.left.compareTo(b.rect.left);
+    });
+    final next = candidates.first;
+    _screenTargetKeys[target] = next.key;
+    return next.rect;
+  }
+
+  /// Dims the opened screen with a cutout and arrow on the real control. The
+  /// mask is visual only (`IgnorePointer`): scrolling, Back and the hint stay
+  /// reachable, and a tap in the cutout lands on the registered control itself.
+  /// [resolveHole] measures the live hitbox during paint, after layout, so a
+  /// scroll frame never leaves the cutout a frame behind the control.
+  Widget _buildScreenSpotlight(
+    Rect rect, {
+    required Rect? Function() resolveHole,
+  }) {
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                key: tutorialSpotlightKey,
+                painter: _HolePainter(
+                  hole: rect.inflate(6),
+                  color: Colors.black.withValues(alpha: 0.72),
+                  resolveHole: resolveHole,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Rect _safeViewport(Size screen, EdgeInsets padding) => Rect.fromLTRB(
+    padding.left,
+    padding.top,
+    screen.width - padding.right,
+    screen.height - padding.bottom,
+  );
+
+  bool _accessTargetVisible() {
+    final box = _tutorialRenderBox(
+      tutorialKeys[TutorialTarget.accessControl],
+    );
+    if (box == null) return false;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    final safe = _safeViewport(
+      MediaQuery.sizeOf(context),
+      MediaQuery.paddingOf(context),
+    );
+    return rect.left >= safe.left - 0.5 &&
+        rect.top >= safe.top - 0.5 &&
+        rect.right <= safe.right + 0.5 &&
+        rect.bottom <= safe.bottom + 0.5;
+  }
+
+  void _scheduleAccessRevealCheck() {
+    if (_accessRevealCheckScheduled) return;
+    _accessRevealCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _accessRevealCheckScheduled = false;
+      _performAccessRevealStep();
+    });
+  }
+
+  /// Brings the real Access control on screen before the exceptions card is
+  /// drawn. Uses the working screen's own scroll controller with bounded
+  /// scroll positions, then falls back to the target's ancestor scrollable.
+  /// Every step checks `mounted`, the current step and lifecycle-driven frame
+  /// builds, so absent targets, engine loss, disposal and backgrounding end in
+  /// a bounded no-op instead of a timer or probe loop.
+  void _performAccessRevealStep() {
+    if (!mounted ||
+        _accessRevealDone ||
+        _accessRevealScrolling ||
+        _steps.isEmpty ||
+        _steps[_index].number != tutorialExceptionsStep ||
+        _screens > 0 ||
+        _served) {
+      return;
+    }
+    _accessRevealChecks++;
+    if (_accessRevealChecks > _accessRevealMaxChecks) {
+      setState(() => _accessRevealDone = true);
+      return;
+    }
+    final targetContext =
+        tutorialKeys[TutorialTarget.accessControl]?.currentContext;
+    if (targetContext == null || !targetContext.mounted) {
+      setState(() => _accessRevealDone = true);
+      return;
+    }
+    final box = _tutorialRenderBox(
+      tutorialKeys[TutorialTarget.accessControl],
+    );
+    if (box == null) {
+      if (_accessRevealChecks >= _accessRevealMaxChecks) {
+        setState(() => _accessRevealDone = true);
+      }
+      return;
+    }
+    if (_accessTargetVisible()) {
+      setState(() => _accessRevealDone = true);
+      return;
+    }
+    final safe = _safeViewport(
+      MediaQuery.sizeOf(context),
+      MediaQuery.paddingOf(context),
+    );
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    double delta = 0;
+    if (rect.top < safe.top) {
+      delta = rect.top - (safe.top + 8);
+    } else if (rect.bottom > safe.bottom) {
+      delta = rect.bottom - (safe.bottom - 8);
+    }
+    final scrollable = Scrollable.maybeOf(targetContext);
+    ScrollPosition? heroPosition;
+    if (scrollable != null && heroScroll.positions.isNotEmpty) {
+      for (final position in heroScroll.positions) {
+        if (identical(position, scrollable.position)) {
+          heroPosition = position;
+          break;
+        }
+      }
+    }
+    if (heroPosition != null && delta.abs() >= 0.5) {
+      final desired = (heroPosition.pixels + delta).clamp(
+        heroPosition.minScrollExtent,
+        heroPosition.maxScrollExtent,
+      );
+      if ((desired - heroPosition.pixels).abs() >= 0.5) {
+        _accessRevealScrolling = true;
+        unawaited(
+          heroScroll
+              .animateTo(
+                desired,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+              )
+              .whenComplete(() {
+                if (!mounted) return;
+                _accessRevealScrolling = false;
+                setState(() {});
+              }),
+        );
+        return;
+      }
+    }
+    if (scrollable != null &&
+        (scrollable.axisDirection == AxisDirection.down ||
+            scrollable.axisDirection == AxisDirection.up)) {
+      _accessRevealScrolling = true;
+      unawaited(
+        Scrollable.ensureVisible(
+          targetContext,
+          alignment: 0.1,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        ).whenComplete(() {
+          if (!mounted) return;
+          _accessRevealScrolling = false;
+          setState(() {});
+        }),
+      );
+      return;
+    }
+    if (_accessRevealChecks >= _accessRevealMaxChecks) {
+      setState(() => _accessRevealDone = true);
+    }
+  }
+
   /// The owner has just done the thing this page asks for: the page closes itself.
   void _onAction() {
     commonPrint.log('_onAction: event=${TutorialBus.last.value} step=${_steps.isEmpty ? 'none' : _steps[_index].number} waiting=$_waiting mounted=$mounted');
     if (!mounted || _waiting || _steps.isEmpty) return;
     final step = _steps[_index];
+    final action = TutorialBus.last.value;
+    // The spotlight introduces a real control once, then gets out of the way
+    // for the rest of this screen lesson, including scrolling and other actions.
+    if (_served &&
+        !_screenSpotlightDismissed &&
+        _screenSpotlightTargetFor(step.number) != null &&
+        (action == TutorialEvent.filterToggled ||
+            action == TutorialEvent.filterExpanded ||
+            action == TutorialEvent.groupPinged ||
+            action == TutorialEvent.serverSelected)) {
+      setState(() => _screenSpotlightDismissed = true);
+    }
     // The switch page, after the switch: a swept chip strip is one more step toward the three
     // or four that move the page on.
     if (step.number == 1 &&
@@ -696,10 +1090,17 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
   }
 
   void _next() {
+    _spotlightTapStarts.clear();
+    _screenSpotlightDismissed = false;
+    tutorialAccessLessonActive.value = false;
     _served = false;
     _confirmed = false;
     _screenBase = null;
     _closingScreen = false;
+    _screenTargetKeys.clear();
+    _accessRevealDone = false;
+    _accessRevealScrolling = false;
+    _accessRevealChecks = 0;
     _chipToggles = 0;
     _chipDoubleTaps = 0;
     _interactionGate.reset();
@@ -723,7 +1124,27 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
     _waitFor(_steps[_index]);
   }
 
+  /// The exceptions lesson starts by opening the real apps list. Nothing is
+  /// merged into the settings here: the owner chooses apps or smart-selection
+  /// regions on that screen and saves there, and the lesson advances only when
+  /// the screen closes.
+  void _openAccessLesson() {
+    if (_closingScreen || _served) return;
+    tutorialScreenPushed(
+      closeRootDestination(context, ref, PageLabel.access),
+    );
+    unawaited(
+      openRootDestination(
+        context,
+        ref,
+        PageLabel.access,
+        (_) => const AccessView(),
+      ).whenComplete(tutorialScreenPopped),
+    );
+  }
+
   void _finish() {
+    tutorialAccessLessonActive.value = false;
     _removeFilterHint();
     // The root overlay owns completion and may sit above every Navigator.
     // Persist completion and let onDone remove that exact overlay, just as _close does.
@@ -741,6 +1162,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
   /// leave the tutorial on screen.  Mark the tour as seen and dismiss its
   /// overlay directly instead.
   void _close() {
+    tutorialAccessLessonActive.value = false;
     _removeFilterHint();
     ref.read(appSettingProvider.notifier).update((state) => state.copyWith(
       tutorialSeen: true,
@@ -798,8 +1220,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
     final effective = (_showingPings && target == TutorialTarget.autoPing)
         ? TutorialTarget.autoPingColumn
         : target;
-    final box = tutorialKeys[effective]?.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return null;
+    final box = _tutorialRenderBox(tutorialKeys[effective]);
+    if (box == null) return null;
     final origin = box.localToGlobal(Offset.zero);
     final full = origin & box.size;
     // A Material switch answers in a 48 dp box and draws a 34×14 track inside it: the frame
@@ -820,64 +1242,113 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
 
   @override
   Widget build(BuildContext context) {
-    // While a screen the tour opened is up, the tour is not drawn at all: the owner reads the
-    // screen first, and the page that follows is the one that says how to use it.
-    if (_screens > 0) return const SizedBox.shrink();
     // No runnable engine means no page to teach; render nothing rather than index past the list.
     if (_steps.isEmpty) return const SizedBox.shrink();
-    if (_served && _steps[_index].opensScreen) return const SizedBox.shrink();
     final step = _steps[_index];
+    final size = MediaQuery.sizeOf(context);
+    // A screen the tour opened hides the card: the owner reads the screen first.
+    // Stages 4/5 (internal steps 2/5) add a visual spotlight on a real control
+    // of that screen; the Access lesson (step 10) remains non-dimming.
+    if (_screens > 0 || (_served && step.opensScreen)) {
+      final target = _screenSpotlightTargetFor(step.number);
+      if (_screens > 0 && target != null && !_screenSpotlightDismissed) {
+        final padding = MediaQuery.paddingOf(context);
+        final rect = _screenSpotlightRect(target, size, padding);
+        if (rect == null) return const SizedBox.shrink();
+        return _buildScreenSpotlight(
+          rect,
+          resolveHole: () => _screenSpotlightRect(target, size, padding)
+              ?.inflate(6),
+        );
+      }
+      return const SizedBox.shrink();
+    }
+    // The Access introduction brings the real button on screen and waits for
+    // layout and any scroll to finish before drawing its arrow/card.
+    if (step.number == tutorialExceptionsStep &&
+        !_served &&
+        _screens == 0 &&
+        !_accessRevealDone) {
+      final targetContext =
+          tutorialKeys[TutorialTarget.accessControl]?.currentContext;
+      if (targetContext == null || !targetContext.mounted) {
+        // Nothing to reveal: fall back to the existing safe card placement.
+        _accessRevealDone = true;
+      } else if (!_accessRevealScrolling && _accessTargetVisible()) {
+        _accessRevealDone = true;
+      } else {
+        _scheduleAccessRevealCheck();
+        return const SizedBox.shrink();
+      }
+    }
     // PortalModeSwitch hides the bolt along with the mode switch when there is
     // only one mode. Keep a way forward without changing saved step indices.
-    final size = MediaQuery.sizeOf(context);
     final screen = size;
+    final padding = MediaQuery.paddingOf(context);
     final rect = _targetRect(step.target);
     // The card fills the larger free gap beside the thing it points at, and never leaves the
     // screen: the gap is the card's height limit, and the page scrolls inside it when the text is
     // larger than the gap.
     const margin = 16.0;
     const gap = 24.0;
-    // Four gaps around the control, measured, not guessed: below, above, right, left. The card
-    // takes the roomiest one that can hold a readable page, so the same tour works on a phone, on
-    // a wide window, with the largest text and with a control that sits at the top or the bottom.
+    // Visible safe bounds: keep every candidate gap, and therefore the card and
+    // its buttons, below the status bar and above the navigation/gesture area.
+    // A target scrolled past an edge used to leave a negative gap on the other
+    // side (or an unclipped room extending under the system bars), so the card
+    // could be anchored outside the screen with its actions untappable.
+    final safeLeft = (padding.left + margin).clamp(0.0, screen.width);
+    final safeTop = (padding.top + margin).clamp(0.0, screen.height);
+    final safeRight = (screen.width - padding.right - margin).clamp(
+      safeLeft,
+      screen.width,
+    );
+    final safeBottom = (screen.height - padding.bottom - margin).clamp(
+      safeTop,
+      screen.height,
+    );
+    // Four gaps around the control, measured, not guessed: below, above, right, left. Each gap
+    // is clipped to the safe viewport, so an offscreen target yields an empty gap on its side
+    // instead of a negative rectangle. The card takes the roomiest one that can hold a readable
+    // page, so the same tour works on a phone, on a wide window, with the largest text and with a
+    // control that sits at the top, the bottom, or beyond either edge.
     final gaps = <({String side, Rect room})>[
       if (rect == null)
-        (side: 'free', room: Rect.fromLTWH(margin, margin, screen.width - 2 * margin, screen.height - 2 * margin))
+        (side: 'free', room: Rect.fromLTRB(safeLeft, safeTop, safeRight, safeBottom))
       else ...[
         (
           side: 'below',
           room: Rect.fromLTRB(
-            margin,
-            rect.bottom + gap,
-            screen.width - margin,
-            screen.height - margin,
+            safeLeft,
+            (rect.bottom + gap).clamp(safeTop, safeBottom),
+            safeRight,
+            safeBottom,
           ),
         ),
         (
           side: 'above',
           room: Rect.fromLTRB(
-            margin,
-            margin,
-            screen.width - margin,
-            rect.top - gap,
+            safeLeft,
+            safeTop,
+            safeRight,
+            (rect.top - gap).clamp(safeTop, safeBottom),
           ),
         ),
         (
           side: 'right',
           room: Rect.fromLTRB(
-            rect.right + gap,
-            margin,
-            screen.width - margin,
-            screen.height - margin,
+            (rect.right + gap).clamp(safeLeft, safeRight),
+            safeTop,
+            safeRight,
+            safeBottom,
           ),
         ),
         (
           side: 'left',
           room: Rect.fromLTRB(
-            margin,
-            margin,
-            rect.left - gap,
-            screen.height - margin,
+            safeLeft,
+            safeTop,
+            (rect.left - gap).clamp(safeLeft, safeRight),
+            safeBottom,
           ),
         ),
       ],
@@ -946,6 +1417,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
             Positioned.fill(
               child: IgnorePointer(
                 child: CustomPaint(
+                  key: tutorialSpotlightKey,
                   painter: _HolePainter(
                     hole: rect?.inflate(6),
                     color: Colors.black.withValues(alpha: 0.72),
@@ -993,7 +1465,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
               holdsMore:
                   (step.number == 1 && _showingChips) ||
                   (step.number == 7 && _showingPings && _interactionGate.stage7Ok),
-              onNext: _next,
+              onNext: step.number == tutorialExceptionsStep
+                  ? _openAccessLesson
+                  : _next,
             ),
             ),
           ),
@@ -1090,6 +1564,10 @@ class _TutorialCard extends StatelessWidget {
             style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
+          if (step.number == 8) ...[
+            const QuickSettingsGuide(),
+            const SizedBox(height: 8),
+          ],
           Text(
             bodyOverride ?? step.body(context.appLocalizations),
             style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
@@ -1126,7 +1604,16 @@ class _TutorialCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 4,
             children: [
-              if (isLast || holdsMore)
+              if (step.number == tutorialExceptionsStep) ...[
+                TextButton(
+                  onPressed: onNext,
+                  child: Text(context.appLocalizations.later),
+                ),
+                FilledButton(
+                  onPressed: onNext,
+                  child: Text(context.appLocalizations.add),
+                ),
+              ] else if (isLast || holdsMore)
                 FilledButton(
                   onPressed: onNext,
                   child: Text(context.appLocalizations.tutorialOk),
@@ -1282,32 +1769,52 @@ class _FilterHint extends StatelessWidget {
 
 /// The dimmed screen with a rounded hole in it.
 class _HolePainter extends CustomPainter {
-  const _HolePainter({required this.hole, required this.color});
+  _HolePainter({
+    required Rect? hole,
+    required this.color,
+    this.resolveHole,
+  }) : _hole = hole;
 
-  final Rect? hole;
   final Color color;
+
+  /// Optional live measurement: when set, the hole is resolved at paint time
+  /// (after layout), so a scrolled target and its cutout agree in one frame.
+  final Rect? Function()? resolveHole;
+
+  Rect? _hole;
+
+  /// The rect the latest paint used; tests compare it with the real hitbox.
+  Rect? get hole => _hole;
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (resolveHole != null) {
+      final resolved = resolveHole!();
+      _hole = resolved;
+      // A transient scroll frame with no visible registered control hides the
+      // mask until one is visible again instead of dimming the whole screen.
+      if (resolved == null) return;
+    }
+    final hole = _hole;
     final outer = Path()..addRect(Offset.zero & size);
     if (hole == null) {
       canvas.drawPath(outer, Paint()..color = color);
       return;
     }
     final inner = Path()
-      ..addRRect(RRect.fromRectAndRadius(hole!, const Radius.circular(18)));
+      ..addRRect(RRect.fromRectAndRadius(hole, const Radius.circular(18)));
     canvas.drawPath(
       Path.combine(PathOperation.difference, outer, inner),
       Paint()..color = color,
     );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(hole!, const Radius.circular(18)),
+      RRect.fromRectAndRadius(hole, const Radius.circular(18)),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
         ..color = const Color(0xFF00F5A0),
     );
-    _arrow(canvas, size, hole!);
+    _arrow(canvas, size, hole);
   }
 
 
@@ -1352,7 +1859,10 @@ class _HolePainter extends CustomPainter {
   }
   @override
   bool shouldRepaint(_HolePainter oldDelegate) =>
-      oldDelegate.hole != hole || oldDelegate.color != color;
+      oldDelegate.hole != _hole ||
+      oldDelegate.color != color ||
+      oldDelegate.resolveHole != resolveHole ||
+      resolveHole != null;
 }
 
 /// Opens the tour over whatever is on screen and remembers where it stopped.
@@ -1419,5 +1929,3 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async 
   _tourEntry = entry;
   overlay.insert(entry);
 }
-
-

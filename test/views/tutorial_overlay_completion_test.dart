@@ -1,9 +1,13 @@
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/ui/ui.dart';
+import 'package:fl_clash/ui/icons/app_glyphs.dart';
+import 'package:fl_clash/ui/icons/glyph.dart';
+import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
     show portalAvailabilityProvider;
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
@@ -14,6 +18,41 @@ import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_app.dart';
 
+class _TestSystemAction extends SystemAction {
+  @override
+  Future<List<Package>> getPackages() async => const [];
+
+  @override
+  Future<bool> isInstalledAppsPermissionGranted() async => true;
+
+  @override
+  Future<bool> requestInstalledAppsPermission() async => true;
+}
+
+NavigationItem _navItem(PageLabel label, Glyph glyph) => NavigationItem(
+  glyph: glyph,
+  label: label,
+  builder: (_) => const SizedBox.shrink(),
+);
+
+class _CompletionHome extends ConsumerWidget {
+  const _CompletionHome();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final page = ref.watch(currentPageLabelProvider);
+    return Scaffold(
+      body: Stack(
+        children: [
+          const Center(child: Text('Desktop dashboard remains mounted')),
+          if (page == PageLabel.access)
+            const Positioned.fill(child: AccessView()),
+        ],
+      ),
+    );
+  }
+}
+
 void main() {
   testWidgets('desktop root overlay completes the last ping lesson without a Navigator', (
     tester,
@@ -22,11 +61,25 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     TutorialBus.last.value = null;
+    tutorialAccessLessonActive.value = false;
     final container = ProviderContainer(overrides: [
+      systemActionProvider.overrideWith(_TestSystemAction.new),
       portalAvailabilityProvider.overrideWith((ref) => (
         engine: (available: true, strikes: const FeedStrikes(), reason: ''),
         xray: (available: true, strikes: const FeedStrikes(), reason: ''),
       )),
+      navigationStateProvider.overrideWithValue(
+        NavigationState(
+          pageLabel: PageLabel.dashboard,
+          navigationItems: [
+            _navItem(PageLabel.dashboard, AppGlyphs.dashboard),
+            _navItem(PageLabel.access, AppGlyphs.appsList),
+          ],
+          viewMode: ViewMode.desktop,
+          locale: null,
+          currentIndex: 0,
+        ),
+      ),
     ]);
     globalState.container = container;
     // The desktop app keeps settings alive after the tutorial overlay is removed.
@@ -55,7 +108,7 @@ void main() {
           ...GlobalMaterialLocalizations.delegates,
         ],
         supportedLocales: AppLocalizations.delegate.supportedLocales,
-        home: const Scaffold(body: Text('Desktop dashboard remains mounted')),
+        home: const _CompletionHome(),
         builder: (context, child) => wrapAppScopes(context, Overlay(
           initialEntries: [OverlayEntry(builder: (_) => child!), tutorial],
         )),
@@ -77,6 +130,17 @@ void main() {
     expect(ok, findsOneWidget);
     await tester.tap(ok);
     await tester.pump();
+    // The exceptions page follows the ping lesson; its action enters the real
+    // Access screen first, and closing that screen finishes the tour.
+    expect(find.widgetWithText(TextButton, 'Later'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Later'));
+    await tester.pump();
+    expect(find.byType(AccessView), findsOneWidget);
+    expect(completed, 0);
+    expect(find.text('Tile in the shade'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'OK'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(tester.takeException(), isNull);
     expect(completed, 1);
     expect(find.byType(PortalTutorial), findsNothing);

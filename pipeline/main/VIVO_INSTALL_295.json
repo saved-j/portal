@@ -1,0 +1,29 @@
+{
+  "source_head": "88472475",
+  "product_tree": "a51d4814b6173a6bb9c5efbe2bd97784448949ef",
+  "pipeline": {"patches": 35, "replay": "PASS", "reverse": "PASS", "differing_paths": 0},
+  "parent_targeted_tests_passed": 78,
+  "apk": {
+    "version_name": "0.7.86_295a-portal-duo",
+    "version_code": 2026127295,
+    "bytes": 78168023,
+    "sha256": "f4e4d36d31532ad042f4ed7b34560285f25ab8efc68ddedd5eb2e350e174d61c",
+    "certificate_sha256": "1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb",
+    "dist_matches": true
+  },
+  "device": {
+    "target": "Owner's Vivo V2454DA",
+    "serial": "adb-10AF4N1G8H0023C-MvBdSc._adb-tls-connect._tcp",
+    "streamed_install_attempts": "Two attempts rejected with INSTALL_FAILED_ABORTED; package readback stayed on 294. Owner explicitly approved retry.",
+    "successful_method": "adb push to /data/local/tmp/Portal-0.7.86_295a.apk, then pm install -r on that file",
+    "successful_result": "Success; exit 0",
+    "installed_version_name": "0.7.86_295a-portal-duo",
+    "installed_version_code": 2026127295,
+    "last_update_time": "2026-12-21 21:14:37",
+    "data_cleared": false,
+    "security_settings_changed": false,
+    "ui_acceptance": "Pending owner's manual test; no claim that the revised app-screen tutorial has passed on this device."
+  },
+  "motorola_demo": "Stopped on owner's command; process recorded 65 completed cycles. This is not a thermal/battery acceptance result.",
+  "publication": "Not authorized yet. Owner will test and explicitly confirm before Git publication; other release gates still apply."
+}

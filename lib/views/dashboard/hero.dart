@@ -73,16 +73,20 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
     });
   }
 
-  /// Shows the tour once a profile exists to point at and it has not been seen. Called on the
-  /// first frame and whenever the profile list changes — a subscription imported after launch
-  /// (the normal first run: install, then import) still starts the tour instead of being
-  /// missed by a one-shot check that ran before the list was populated.
+  /// Shows the tour once a profile exists to point at, but only on the first
+  /// launch before the owner has completed it. Called on the first frame and
+  /// whenever the profile list changes — a subscription imported after launch
+  /// (the normal first run: install, then import) still starts the tour instead
+  /// of being missed by a one-shot check that ran before the list was populated.
+  ///
+  /// A completed tour is never auto-started again, neither on later startups
+  /// nor after an upgrade; the Settings item remains the manual replay entry.
   void _maybeShowTutorial() {
-    if (!mounted || _tourRequested || !system.isMobile) return;
+    if (!mounted || _tourRequested) return;
     final setting = ref.read(appSettingProvider);
-    if (setting.tutorialSeen && setting.tutorialVersion >= tutorialVersion) {
-      return;
-    }
+    if (setting.tutorialSeen) return;
+    // A desktop never opens the first-run tour on its own; it stays manual in Settings.
+    if (!system.isMobile) return;
     if (ref.read(profilesProvider).isEmpty) return;
     // There is nothing to teach without a network subscription: the tour is about the mode
     // switch, the filter strip and the tile layout, and those are the engine's. A user who only
@@ -92,11 +96,18 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
       portalAvailabilityProvider.select((state) => state.engine.available),
     );
     if (!engineReady) return;
-    // A tour whose text changed starts from its first page: the stored step belongs to the
-    // previous one and would drop the owner into the middle of a story he has not begun.
-    final resume = setting.tutorialVersion >= tutorialVersion
-        ? setting.tutorialStep
-        : 0;
+    // A fresh tour starts from the beginning; an interrupted first-run tour of
+    // the current version resumes where it stopped.
+    final visibleSteps = tutorialStepsFor(
+      isAndroid: system.isAndroid,
+      engineAvailable: engineReady,
+    );
+    final resume = tutorialStartStep(
+      seen: setting.tutorialSeen,
+      version: setting.tutorialVersion,
+      step: setting.tutorialStep,
+      visibleSteps: visibleSteps.length,
+    );
     // The simple-mode simulation itself lives in `showPortalTutorial`, the one shared entry
     // point, so it holds for the settings item too.
     _tourRequested = true;
@@ -236,12 +247,22 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
                     // Shortcut to the per-app bypass list: the one setting a
                     // user reaches for while looking at the server list.
                     tooltip: context.appLocalizations.accessControl,
-                    onPressed: () => openRootDestination(
-                      context,
-                      ref,
-                      PageLabel.access,
-                      (_) => const AccessView(),
-                    ),
+                    key: tutorialKeys[TutorialTarget.accessControl],
+                    onPressed: () {
+                      // The tour hides while the apps list is up and advances only
+                      // when the owner closes that screen.
+                      tutorialScreenPushed(
+                        closeRootDestination(context, ref, PageLabel.access),
+                      );
+                      unawaited(
+                        openRootDestination(
+                          context,
+                          ref,
+                          PageLabel.access,
+                          (_) => const AccessView(),
+                        ).whenComplete(tutorialScreenPopped),
+                      );
+                    },
                     icon: const GlyphIcon(AppGlyphs.appsList, size: 22),
                   ),
                 ],

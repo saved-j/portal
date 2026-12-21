@@ -1,0 +1,156 @@
+diff --git a/lib/providers/actions/proxies.dart b/lib/providers/actions/proxies.dart
+index 65fa778f..2c687a06 100644
+--- a/lib/providers/actions/proxies.dart
++++ b/lib/providers/actions/proxies.dart
+@@ -424,7 +424,11 @@ class ProxiesAction extends _$ProxiesAction {
+         profileId != ref.read(currentProfileIdProvider)) {
+       return;
+     }
+-    await changeProxy(groupName: groupName, proxyName: proxyName);
++    await changeProxy(
++      groupName: groupName,
++      proxyName: proxyName,
++      reportFailure: false,
++    );
+   }
+ 
+   /// A pick made while an apply ran may have reached the groups it replaced,
+@@ -464,12 +468,17 @@ class ProxiesAction extends _$ProxiesAction {
+       return;
+     }
+     _pendingSelectedRollback[key] = running;
+-    await changeProxy(groupName: groupName, proxyName: proxyName);
++    await changeProxy(
++      groupName: groupName,
++      proxyName: proxyName,
++      reportFailure: false,
++    );
+   }
+ 
+   Future<void> changeProxy({
+     required String groupName,
+     required String proxyName,
++    bool reportFailure = true,
+   }) async {
+     final profilesAction = ref.read(profilesActionProvider.notifier);
+     final profileId = ref.read(currentProfileIdProvider);
+@@ -512,10 +521,15 @@ class ProxiesAction extends _$ProxiesAction {
+       if (_selectionIntents[key] != intent) return;
+       picks.failedIntent = intent;
+       _storeSelection(profileId, groupName, picks.confirmed);
+-      dialogs.showNotifier(
+-        currentAppLocalizations.changeProxyFailedTip,
+-        level: MessageLevel.error,
+-      );
++      // An automatic re-apply answers the engine, not a tap: a refusal there
++      // stays in the log instead of greeting the owner before they touched
++      // anything.
++      if (reportFailure) {
++        dialogs.showNotifier(
++          currentAppLocalizations.changeProxyFailedTip,
++          level: MessageLevel.error,
++        );
++      }
+       return;
+     } finally {
+       if (--picks.count == 0) {
+diff --git a/test/providers/proxies_action_test.dart b/test/providers/proxies_action_test.dart
+index 23eef77a..e0b2021a 100644
+--- a/test/providers/proxies_action_test.dart
++++ b/test/providers/proxies_action_test.dart
+@@ -15,10 +15,12 @@ import 'package:fl_clash/providers/core.dart';
+ import 'package:fl_clash/providers/database.dart';
+ import 'package:fl_clash/providers/state.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
+-import 'package:flutter/widgets.dart';
++import 'package:fl_clash/manager/status_manager.dart';
++import 'package:fl_clash/state.dart';
+ import 'package:flutter_test/flutter_test.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:material_ui/material_ui.dart';
+ import 'package:mocktail/mocktail.dart';
+-import 'package:riverpod/riverpod.dart';
+ 
+ import '../helpers/test_profiles.dart';
+ 
+@@ -2122,4 +2124,80 @@ void main() {
+       });
+     });
+   });
++
++  group('automatic pick re-apply', () {
++    Future<void> pumpNotifierHost(
++      WidgetTester tester,
++      ProviderContainer container,
++    ) async {
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: MaterialApp(
++            navigatorKey: globalState.navigatorKey,
++            localizationsDelegates: const [AppLocalizations.delegate],
++            supportedLocales: AppLocalizations.delegate.supportedLocales,
++            builder: (context, child) => StatusManager(child: child!),
++            home: const Scaffold(body: SizedBox.shrink()),
++          ),
++        ),
++      );
++      await tester.pump();
++    }
++
++    Future<void> settleToast(WidgetTester tester) async {
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 300));
++    }
++
++    testWidgets('a pick the Core refuses during restore reports nothing', (
++      tester,
++    ) async {
++      when(core.getProxies).thenAnswer(
++        (_) async => ProxiesData(
++          all: const ['Proxy'],
++          proxies: Map<String, dynamic>.from({
++            'Proxy': Map<String, dynamic>.from({
++              'name': 'Proxy',
++              'type': 'Selector',
++              'now': 'HK-00',
++              'all': ['HK-00', 'HK-01'],
++            }),
++            'HK-00': Map<String, dynamic>.from({'name': 'HK-00', 'type': 'ss'}),
++            'HK-01': Map<String, dynamic>.from({'name': 'HK-01', 'type': 'ss'}),
++          }),
++        ),
++      );
++      when(() => core.changeProxy(any())).thenThrow(StateError('core down'));
++      final container = buildContainer(profile: _selectedProfile('HK-01'));
++      await pumpNotifierHost(tester, container);
++
++      await actionOf(container).restorePicks();
++      await settleToast(tester);
++
++      expect(
++        find.text(currentAppLocalizations.changeProxyFailedTip),
++        findsNothing,
++      );
++    });
++
++    testWidgets('a tap the Core refuses still tells the owner', (
++      tester,
++    ) async {
++      when(() => core.changeProxy(any())).thenThrow(StateError('core down'));
++      final container = buildContainer(profile: _selectedProfile('HK-00'));
++      await pumpNotifierHost(tester, container);
++
++      await actionOf(container).changeProxy(
++        groupName: 'Proxy',
++        proxyName: 'HK-01',
++      );
++      await settleToast(tester);
++
++      expect(
++        find.text(currentAppLocalizations.changeProxyFailedTip),
++        findsOneWidget,
++      );
++    });
++  });
+ }

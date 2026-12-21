@@ -44,6 +44,8 @@ func startDelayWatch() {
 	delayWatcher.mu.Lock()
 	defer delayWatcher.mu.Unlock()
 	delayWatcher.stopLocked()
+	delayWatcher.generation = delayGeneration.Add(1)
+	notifyNativeScopeChanged()
 	if !hostActive.Load() {
 		return
 	}
@@ -62,7 +64,6 @@ func startDelayWatch() {
 	if scope == "" || scope != delayWatcher.historyScope || !sameProfile {
 		delayWatcher.seen = nil
 	}
-	delayWatcher.generation = delayGeneration.Add(1)
 	delayWatcher.profileID = profile
 	delayWatcher.historyScope = scope
 	delayWatcher.cancel = cancel

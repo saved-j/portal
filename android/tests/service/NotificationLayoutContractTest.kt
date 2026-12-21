@@ -63,6 +63,18 @@ class NotificationLayoutContractTest {
     }
 
     @Test
+    fun `the expanded stats line is a native chronometer`() {
+        val doc = layout("notification_portal.xml")
+
+        val stats = view(doc, "notif_stats")
+        assertNotNull(stats)
+        assertEquals("Chronometer", stats!!.tagName)
+        assertEquals("1", stats.getAttributeNS(android, "maxLines"))
+        assertEquals("end", stats.getAttributeNS(android, "ellipsize"))
+        assertTrue(stats.getAttributeNS(android, "textAppearance").isNotEmpty())
+    }
+
+    @Test
     fun `the traffic line never squeezes the filter line`() {
         val doc = layout("notification_portal.xml")
 

@@ -69,4 +69,47 @@ class PortalRuntimeCoordinatorGroupTest {
         assertEquals(828, outcome.latency)
         assertEquals("https://x@456", outcome.recordId)
     }
+
+    @Test
+    fun `the scoped group result prefers the core leaf field over to and from`() = runTest {
+        PortalRuntimeCoordinator.loadState = {
+            SharedState(pingGroup = "Auto", pingServers = emptyList())
+        }
+        PortalRuntimeCoordinator.invoke = { _, callback ->
+            callback(
+                """{"result":{"measured":true,"repicked":true,"from":"from-node","to":"to-node","leaf":"leaf-node","delay":42,"record-id":"https://x@123"}}"""
+                    .toByteArray(),
+            )
+            Result.success(Unit)
+        }
+
+        val outcome = PortalRuntimeCoordinator.ping()
+
+        assertTrue(outcome.ok)
+        assertEquals("leaf-node", outcome.settledLeaf)
+    }
+
+    @Test
+    fun `a failed next-server cycle commits neither the native name nor the Dart pick`() {
+        val native = mutableListOf<String>()
+        val dart = mutableListOf<String>()
+
+        PortalRuntimeCoordinator.finishNextServerCommit(
+            PortalOutcome(ok = false, reason = "refused"),
+            "node-b",
+            commitNative = { native += it },
+            notifyDart = { dart += it },
+        )
+        assertTrue(native.isEmpty())
+        assertTrue(dart.isEmpty())
+
+        PortalRuntimeCoordinator.finishNextServerCommit(
+            PortalOutcome(ok = true),
+            "node-b",
+            commitNative = { native += it },
+            notifyDart = { dart += it },
+        )
+        assertEquals(listOf("node-b"), native)
+        assertEquals(listOf("node-b"), dart)
+    }
 }

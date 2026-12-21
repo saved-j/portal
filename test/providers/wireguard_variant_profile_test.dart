@@ -134,6 +134,27 @@ void main() {
         proxies.any((node) => node is Map && node['name'] == 'MIHOMO_ONLY'),
         isFalse,
       );
+      if (Platform.isMacOS || Platform.isWindows) {
+        container.read(vpnSettingProvider.notifier).value = const VpnProps(
+          accessControlProps: AccessControlProps(
+            enable: true,
+            rejectList: ['Chat'],
+          ),
+        );
+        final filtered = await container
+            .read(setupActionProvider.notifier)
+            .getProfile(
+              setupState: _state,
+              patchConfig: const PatchClashConfig(
+                mode: Mode.global,
+                findProcessMode: FindProcessMode.off,
+              ),
+            );
+        final config = loadYaml(filtered.yaml) as Map;
+        expect(config['mode'], 'rule');
+        expect(config['find-process-mode'], 'strict');
+        expect(config['rules'], ['PROCESS-NAME,Chat,DIRECT', 'MATCH,GLOBAL']);
+      }
       verifyNever(() => core.getConfig(any()));
       verifyNever(() => core.getProfileBase(any()));
     },

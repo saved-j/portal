@@ -1,0 +1,354 @@
+diff --git a/lib/core/subscription_health.dart b/lib/core/subscription_health.dart
+index f5a76bd791f6fcb91e6de749827ad4d1a17c0ab9..a110043673d527d740818bf6bbc8ed1db548a2e8 100644
+--- a/lib/core/subscription_health.dart
++++ b/lib/core/subscription_health.dart
+@@ -115,6 +115,11 @@ bool _xrayConfigReady(Map config) {
+   for (final outbound in outbounds) {
+     if (outbound is! Map) return false;
+     final protocol = '${outbound['protocol'] ?? ''}'.toLowerCase();
++    if (protocol == 'loopback') {
++      final settings = outbound['settings'];
++      if (settings is! Map || !_filled(settings['inboundTag'])) return false;
++      continue;
++    }
+     if (const {'freedom', 'blackhole', 'dns'}.contains(protocol)) continue;
+     final settings = outbound['settings'];
+     if (settings is! Map) return false;
+diff --git a/test/core/subscription_health_test.dart b/test/core/subscription_health_test.dart
+index 1fe3308bcfc433bebe0aab36d98762b652232c6e..d2f55dfc460c7c13c3c23a57e54f11c9aa70b650 100644
+--- a/test/core/subscription_health_test.dart
++++ b/test/core/subscription_health_test.dart
+@@ -4,6 +4,64 @@ import 'dart:io';
+ import 'package:fl_clash/core/subscription_health.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
++const _testUuid = '3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce';
++
++Map<String, Object?> _vlessOutbound({String tag = 'proxy'}) => {
++  'tag': tag,
++  'protocol': 'vless',
++  'settings': {
++    'vnext': [
++      {
++        'address': 'example.org',
++        'port': 443,
++        'users': [
++          {'id': _testUuid},
++        ],
++      },
++    ],
++  },
++};
++
++Map<String, Object?> _loopbackOutbound({Map<String, Object?>? settings}) => {
++  'tag': 'loop-to-fb',
++  'protocol': 'loopback',
++  'settings': ?settings,
++};
++
++Map<String, Object?> _happDocument({
++  required String remark,
++  Map<String, Object?>? loopback,
++}) => {
++  'remarks': remark,
++  'inbounds': [
++    {'tag': 'socks', 'protocol': 'socks', 'listen': '127.0.0.1', 'port': 10808},
++  ],
++  'outbounds': [
++    _vlessOutbound(),
++    {
++      'tag': 'direct',
++      'protocol': 'freedom',
++      'settings': {'domainStrategy': 'AsIs'},
++    },
++    loopback ?? _loopbackOutbound(settings: {'inboundTag': 'from-loop-fb'}),
++  ],
++  'routing': {
++    'rules': [
++      {
++        'inboundTag': ['from-loop-fb'],
++        'outboundTag': 'direct',
++      },
++    ],
++    'balancers': [
++      {
++        'tag': 'tier1',
++        'selector': ['proxy'],
++        'fallbackTag': 'loop-to-fb',
++      },
++    ],
++  },
++};
++
+ void main() {
+   test('Mihomo placeholder is not a usable subscription', () {
+     const fake = '''
+@@ -86,6 +144,132 @@ rules:
+     expect(result.serverCount, 1);
+   });
+ 
++  test('a Happ config with a loopback outbound stays usable', () {
++    final result = xrayHealth(
++      jsonEncode(_happDocument(remark: 'Working node')),
++    );
++    expect(result.usable, isTrue);
++    expect(result.serverCount, 1);
++    expect(result.problem, isNull);
++  });
++
++  test('multiple JSON entries with loopback outbounds are all accepted', () {
++    final result = xrayHealth(
++      jsonEncode([
++        _happDocument(remark: 'Node A'),
++        _happDocument(remark: 'Node B'),
++      ]),
++    );
++    expect(result.usable, isTrue);
++    expect(result.serverCount, 2);
++    expect(result.problem, isNull);
++  });
++
++  test('a loopback outbound without settings is rejected', () {
++    final result = xrayHealth(
++      jsonEncode(_happDocument(remark: 'Node', loopback: _loopbackOutbound())),
++    );
++    expect(result.usable, isFalse);
++    expect(result.problem, FormatProblem.invalid);
++  });
++
++  test('a loopback outbound with a blank inboundTag is rejected', () {
++    final result = xrayHealth(
++      jsonEncode(
++        _happDocument(
++          remark: 'Node',
++          loopback: _loopbackOutbound(settings: {'inboundTag': '   '}),
++        ),
++      ),
++    );
++    expect(result.usable, isFalse);
++    expect(result.problem, FormatProblem.invalid);
++  });
++
++  test('a loopback outbound with a non-string inboundTag is rejected', () {
++    final result = xrayHealth(
++      jsonEncode(
++        _happDocument(
++          remark: 'Node',
++          loopback: _loopbackOutbound(settings: {'inboundTag': 42}),
++        ),
++      ),
++    );
++    expect(result.usable, isFalse);
++    expect(result.problem, FormatProblem.invalid);
++  });
++
++  test('a loopback outbound with non-map settings is rejected', () {
++    final document = _happDocument(remark: 'Node');
++    final outbounds = document['outbounds'] as List;
++    outbounds[outbounds.length - 1] = {
++      'tag': 'loop-to-fb',
++      'protocol': 'loopback',
++      'settings': 'from-loop-fb',
++    };
++    final result = xrayHealth(jsonEncode(document));
++    expect(result.usable, isFalse);
++    expect(result.problem, FormatProblem.invalid);
++  });
++
++  test(
++    'an invalid real Xray node is still rejected beside a loopback outbound',
++    () {
++      final document = _happDocument(remark: 'Invalid node');
++      final outbounds = document['outbounds'] as List;
++      outbounds[0] = {
++        'tag': 'proxy',
++        'protocol': 'vless',
++        'settings': {
++          'vnext': [
++            {'address': 'example.org', 'port': 443, 'users': <Object?>[]},
++          ],
++        },
++      };
++      final result = xrayHealth(jsonEncode(document));
++      expect(result.usable, isFalse);
++      expect(result.problem, FormatProblem.invalid);
++    },
++  );
++
++  test('a loopback server address is not accepted as a real Xray node', () {
++    final document = _happDocument(remark: 'Loopback node');
++    final outbounds = document['outbounds'] as List;
++    outbounds[0] = {
++      'tag': 'proxy',
++      'protocol': 'vless',
++      'settings': {
++        'vnext': [
++          {
++            'address': '127.0.0.1',
++            'port': 443,
++            'users': [
++              {'id': _testUuid},
++            ],
++          },
++        ],
++      },
++    };
++    final result = xrayHealth(jsonEncode(document));
++    expect(result.usable, isFalse);
++    expect(result.problem, FormatProblem.invalid);
++  });
++
++  test('control and loopback outbounds alone are not a server', () {
++    final document = _happDocument(remark: 'No node');
++    document['outbounds'] = [
++      {
++        'tag': 'direct',
++        'protocol': 'freedom',
++        'settings': {'domainStrategy': 'AsIs'},
++      },
++      _loopbackOutbound(settings: {'inboundTag': 'from-loop-fb'}),
++    ];
++    final result = xrayHealth(jsonEncode(document));
++    expect(result.usable, isFalse);
++    expect(result.problem, FormatProblem.invalid);
++  });
++
+   test('real format status counts only usable nodes', () {
+     const yaml = '''
+ proxies:
+diff --git a/test/views/profiles/loopback_selection_test.dart b/test/views/profiles/loopback_selection_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..7ca8eff306cf7ad135248b24cdcdfc1c97698d7a
+--- /dev/null
++++ b/test/views/profiles/loopback_selection_test.dart
+@@ -0,0 +1,130 @@
++import 'dart:convert';
++
++import 'package:fl_clash/core/subscription_health.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/views/profiles/profiles.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../../helpers/test_app.dart';
++
++const _testUuid = '3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce';
++
++Profile _subscription(int id) => Profile.normal(
++  label: 'Subscription $id',
++  url: 'https://example.invalid/subscription/$id',
++).copyWith(id: id, lastUpdateDate: DateTime.utc(2026, 1, 1));
++
++String _happBody() => jsonEncode([
++  {
++    'remarks': 'Loopback node',
++    'inbounds': [
++      {
++        'tag': 'socks',
++        'protocol': 'socks',
++        'listen': '127.0.0.1',
++        'port': 10808,
++      },
++    ],
++    'outbounds': [
++      {
++        'tag': 'proxy',
++        'protocol': 'vless',
++        'settings': {
++          'vnext': [
++            {
++              'address': 'example.org',
++              'port': 443,
++              'users': [
++                {'id': _testUuid},
++              ],
++            },
++          ],
++        },
++      },
++      {
++        'tag': 'direct',
++        'protocol': 'freedom',
++        'settings': {'domainStrategy': 'AsIs'},
++      },
++      {
++        'tag': 'loop-to-fb',
++        'protocol': 'loopback',
++        'settings': {'inboundTag': 'from-loop-fb'},
++      },
++    ],
++    'routing': {
++      'rules': [
++        {
++          'inboundTag': ['from-loop-fb'],
++          'outboundTag': 'direct',
++        },
++      ],
++      'balancers': [
++        {
++          'tag': 'tier1',
++          'selector': ['proxy'],
++          'fallbackTag': 'loop-to-fb',
++        },
++      ],
++    },
++  },
++]);
++
++void main() {
++  testWidgets('a loopback Happ Xray format keeps its checkbox selectable', (
++    tester,
++  ) async {
++    final xray = xrayHealth(_happBody());
++    expect(xray.usable, isTrue);
++    expect(xray.serverCount, 1);
++
++    await tester.binding.setSurfaceSize(const Size(411, 900));
++    addTearDown(() => tester.binding.setSurfaceSize(null));
++    final container = ProviderContainer();
++    addTearDown(container.dispose);
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: TestApp(
++          locale: const Locale('en'),
++          child: Scaffold(
++            body: ProfileItem(
++              profile: _subscription(14),
++              groupValue: null,
++              onChanged: (_) {},
++              readHealth: (_) async => (
++                mihomo: const FormatHealth(0, FormatProblem.missing),
++                xray: xray,
++                wireguard: const FormatHealth(0, FormatProblem.missing),
++                amnezia: false,
++              ),
++            ),
++          ),
++        ),
++      ),
++    );
++    await tester.pump();
++
++    final checkbox = tester.widget<Checkbox>(
++      find.descendant(
++        of: find.byKey(const Key('format-select-xray')),
++        matching: find.byType(Checkbox),
++      ),
++    );
++    expect(checkbox.onChanged, isNotNull);
++
++    await tester.tap(find.byKey(const Key('format-info-xray')));
++    await tester.pumpAndSettle();
++    expect(find.text('Servers in the saved file: 1'), findsOneWidget);
++    expect(
++      find.text(
++        'The saved file contains an incomplete or unsupported node definition.',
++      ),
++      findsNothing,
++    );
++    expect(tester.takeException(), isNull);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++}

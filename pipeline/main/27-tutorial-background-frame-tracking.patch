@@ -1,0 +1,126 @@
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index affb56c6d710e3ae698a3b5a00bc4b7718195fb0..f12347f1a3cd54ed32811116de97ac4fd1cca7b8 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -285,7 +285,8 @@ class PortalTutorial extends ConsumerStatefulWidget {
+   ConsumerState<PortalTutorial> createState() => _PortalTutorialState();
+ }
+ 
+-class _PortalTutorialState extends ConsumerState<PortalTutorial> {
++class _PortalTutorialState extends ConsumerState<PortalTutorial>
++    with WidgetsBindingObserver {
+   late int _index;
+   final _interactionGate = TutorialInteractionGate();
+ 
+@@ -368,11 +369,26 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+     );
+   }
+ 
+-  /// A frame clock while the tour is up: the hole is measured from a widget that can move
+-  /// under it — the list scrolls, and a mask that stayed where the row used to be points at
+-  /// nothing. Sixty rebuilds a second of one CustomPaint is cheaper than a wrong frame.
++  /// Track moving targets only while the app is visible. A mounted background
++  /// tour must not keep waking the Dart isolate for invisible mask updates.
+   Timer? _follow;
+ 
++  @override
++  void didChangeAppLifecycleState(AppLifecycleState state) {
++    _syncFollowTimer(state);
++  }
++
++  void _syncFollowTimer(AppLifecycleState? state) {
++    if (state != null && state != AppLifecycleState.resumed) {
++      _follow?.cancel();
++      _follow = null;
++      return;
++    }
++    _follow ??= Timer.periodic(const Duration(milliseconds: 16), (_) {
++      if (mounted) setState(() {});
++    });
++  }
++
+   @override
+   void initState() {
+     super.initState();
+@@ -389,9 +405,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+     // current balance, not from zero, so a stale counter cannot fast-forward an opensScreen page.
+     _screens = (tutorialScreenOpened.value - tutorialScreenClosed.value).clamp(0, 9);
+     tourScrollLocked.value = true;
+-    _follow = Timer.periodic(const Duration(milliseconds: 16), (_) {
+-      if (mounted) setState(() {});
+-    });
++    WidgetsBinding.instance.addObserver(this);
++    _syncFollowTimer(WidgetsBinding.instance.lifecycleState);
+     // The ticked regions start from what the exclusion list already holds.
+     final props = ref.read(vpnSettingProvider).accessControlProps;
+     for (final region in AccessPresetRegion.values) {
+@@ -586,6 +601,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial> {
+ 
+   @override
+   void dispose() {
++    WidgetsBinding.instance.removeObserver(this);
+     tourScrollLocked.value = false;
+     _removeFilterHint();
+     TutorialBus.last.removeListener(_onAction);
+diff --git a/test/views/tutorial_gestures_test.dart b/test/views/tutorial_gestures_test.dart
+index af5a374fad55d80e3b88e9dd7fab08c692b0b48e..cd099396be0c32d6be97bec03aa096335e1b2879 100644
+--- a/test/views/tutorial_gestures_test.dart
++++ b/test/views/tutorial_gestures_test.dart
+@@ -5,6 +5,8 @@
+ //
+ //   flutter test test/views/tutorial_gestures_test.dart
+ 
++import 'dart:async';
++
+ import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+@@ -106,6 +108,48 @@ void main() {
+     tutorialTilePicked.value = null;
+   });
+ 
++  testWidgets('tour frame timer stops outside resumed lifecycle and on dispose',
++      (tester) async {
++    final container = _container();
++    var frameTicks = 0;
++    await runZoned(() async {
++      try {
++        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++        await _pumpTour(tester, container, fromStep: 2);
++        expect(frameTicks, greaterThan(0));
++        for (final state in [
++          AppLifecycleState.inactive,
++          AppLifecycleState.hidden,
++          AppLifecycleState.paused,
++          AppLifecycleState.detached,
++        ]) {
++          tester.binding.handleAppLifecycleStateChanged(state);
++          final stoppedAt = frameTicks;
++          await tester.pump(const Duration(seconds: 1));
++          expect(frameTicks, stoppedAt, reason: 'No timer wakeups while $state');
++          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++          await tester.pump(const Duration(milliseconds: 64));
++          expect(frameTicks, greaterThan(stoppedAt));
++        }
++        await tester.pumpWidget(const SizedBox.shrink());
++        final disposedAt = frameTicks;
++        await tester.pump(const Duration(seconds: 1));
++        expect(frameTicks, disposedAt);
++      } finally {
++        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
++        await tester.pumpWidget(const SizedBox.shrink());
++        container.dispose();
++      }
++    }, zoneSpecification: ZoneSpecification(
++      createPeriodicTimer: (self, parent, zone, duration, callback) {
++        return parent.createPeriodicTimer(zone, duration, (timer) {
++          if (duration == const Duration(milliseconds: 16)) frameTicks++;
++          callback(timer);
++        });
++      },
++    ));
++  });
++
+   testWidgets('stage 3 advances only after three double taps', (tester) async {
+     final container = _container();
+     addTearDown(container.dispose);

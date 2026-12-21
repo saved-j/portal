@@ -930,6 +930,36 @@ class AppLocalizations {
     );
   }
 
+  /// `No profile is assigned to this mode. Go to the subscriptions list?`
+  String get portalModeProfileMissing {
+    return Intl.message(
+      'No profile is assigned to this mode. Go to the subscriptions list?',
+      name: 'portalModeProfileMissing',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `cancel`
+  String get portalModeProfileMissingCancel {
+    return Intl.message(
+      'cancel',
+      name: 'portalModeProfileMissingCancel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `assign`
+  String get portalModeProfileMissingAssign {
+    return Intl.message(
+      'assign',
+      name: 'portalModeProfileMissingAssign',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Portal`
   String get tilePortal {
     return Intl.message('Portal', name: 'tilePortal', desc: '', args: []);
@@ -9826,6 +9856,16 @@ class AppLocalizations {
     );
   }
 
+  /// `Adding exceptions`
+  String get tutorialTitle10 {
+    return Intl.message(
+      'Adding exceptions',
+      name: 'tutorialTitle10',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Allow`
   String get accessControlAllow {
     return Intl.message(
@@ -9951,11 +9991,106 @@ class AppLocalizations {
     );
   }
 
+  /// `Without TUN, app lists only apply to connections that use the system proxy.`
+  String get accessControlProxyOnly {
+    return Intl.message(
+      'Without TUN, app lists only apply to connections that use the system proxy.',
+      name: 'accessControlProxyOnly',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it.`
   String get accessPresetOfferMessage {
     return Intl.message(
       'Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it.',
       name: 'accessPresetOfferMessage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.`
+  String get tutorialBody10 {
+    return Intl.message(
+      'Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.',
+      name: 'tutorialBody10',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.`
+  String get tutorialAccessHint {
+    return Intl.message(
+      'Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.',
+      name: 'tutorialAccessHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Russia`
+  String get presetRegionRussia {
+    return Intl.message(
+      'Russia',
+      name: 'presetRegionRussia',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `China`
+  String get presetRegionChina {
+    return Intl.message('China', name: 'presetRegionChina', desc: '', args: []);
+  }
+
+  /// `EU`
+  String get presetRegionEu {
+    return Intl.message('EU', name: 'presetRegionEu', desc: '', args: []);
+  }
+
+  /// `US`
+  String get presetRegionUs {
+    return Intl.message('US', name: 'presetRegionUs', desc: '', args: []);
+  }
+
+  /// `Pull down the shade`
+  String get quickSettingsGuidePull {
+    return Intl.message(
+      'Pull down the shade',
+      name: 'quickSettingsGuidePull',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Tap the pencil`
+  String get quickSettingsGuidePencil {
+    return Intl.message(
+      'Tap the pencil',
+      name: 'quickSettingsGuidePencil',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Drag the П tile up`
+  String get quickSettingsGuideAdd {
+    return Intl.message(
+      'Drag the П tile up',
+      name: 'quickSettingsGuideAdd',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The exact steps vary by phone.`
+  String get quickSettingsGuideDeviceNote {
+    return Intl.message(
+      'The exact steps vary by phone.',
+      name: 'quickSettingsGuideDeviceNote',
       desc: '',
       args: [],
     );

@@ -77,6 +77,22 @@ object Core {
         )
     }
 
+    fun updateNativeEventListener(
+        callback: ((result: ByteArray) -> Unit)?,
+    ) {
+        Mobile.setNativeEventListener(
+            callback?.let { ResultHandler { result -> it(result ?: ByteArray(0)) } },
+        )
+    }
+
+    fun setNativeSubscription(
+        group: String,
+        leaf: String,
+        testUrl: String,
+    ) {
+        Mobile.setNativeSubscription(group, leaf, testUrl)
+    }
+
     fun quickSetup(
         initParamsString: String,
         setupParamsString: String,

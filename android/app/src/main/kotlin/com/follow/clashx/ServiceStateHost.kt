@@ -41,6 +41,14 @@ internal interface ServiceStateHost {
 
     fun loadSharedState(): SharedState
 
+    /// Pushes the current selected group/leaf/test URL to the native bridge. The
+    /// Android host scopes the compact Mihomo bridge; JVM hosts keep it a no-op.
+    fun updateNativeSubscription(state: SharedState) {}
+
+    /// Persists a native notification update so a later read keeps it instead of
+    /// a stale Dart snapshot. The default is a no-op for JVM state-machine hosts.
+    fun persistNotificationState(currentServer: String? = null, latency: String? = null) {}
+
     fun isVpnPermissionGranted(): Boolean
 
     fun isLocalNetworkPermissionGranted(): Boolean
@@ -115,6 +123,17 @@ internal object AndroidServiceStateHost : ServiceStateHost {
         ServiceConfig.updateNotificationParams(params)
 
     override fun loadSharedState(): SharedState = GlobalState.application.sharedState
+
+    override fun updateNativeSubscription(state: SharedState) {
+        NativeNotificationBridge.updateSubscription(nativeSubscriptionOf(state))
+    }
+
+    override fun persistNotificationState(currentServer: String?, latency: String?) {
+        GlobalState.applicationOrNull?.saveSharedStateNotification(
+            currentServer = currentServer,
+            latency = latency,
+        )
+    }
 
     override fun isVpnPermissionGranted(): Boolean =
         VpnService.prepare(GlobalState.application) == null

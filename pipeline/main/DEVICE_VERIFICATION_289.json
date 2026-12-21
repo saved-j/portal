@@ -1,0 +1,58 @@
+{
+  "artifact": "/Users/saved/.work/portal/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk",
+  "dist_artifact": "/Users/saved/.work/portal/dist/Portal-android-arm64-v8a.apk",
+  "bytes": 78126751,
+  "sha256": "d9391a07bd93250424445603ff83847e82a8354451b70f44630964770446bbab",
+  "signing_certificate_sha256": "1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb",
+  "versionName": "0.7.86_289a-portal-duo",
+  "versionCode": 2026127289,
+  "source_commit": "e1af24da",
+  "product_tree": "b26dd168ed24f7ccf1ac3304254a9004b6be30eb",
+  "device": "ZY22BFXN4N",
+  "installed_lastUpdateTime": "2026-12-21 16:27:40",
+  "build_evidence": {
+    "log": "/Users/saved/.hermes/cache/scratch/portal-289-android-build.log",
+    "flutter_built_marker": true,
+    "setup_created_marker": true,
+    "wrapper_exit": 1,
+    "wrapper_error": "zsh rejected assignment to its read-only status variable after the builder completed; artifact inspected rather than rebuilding"
+  },
+  "source_tests": {
+    "combined_flutter_passed": 169,
+    "original_response_preflight": "usable=true count=26 problem=null",
+    "native_tasks": ":service:testDebugUnitTest --rerun :app:testDebugUnitTest --rerun --offline",
+    "native_result": "BUILD SUCCESSFUL",
+    "release_driver_tests_exit": 0,
+    "pipeline_verify": "DIFFERING_PATHS 0; MAIN REPLAY PASS; reverse PASS"
+  },
+  "device_checks": {
+    "xray_selection_after_refresh": "row changes selection; info reports 26 servers and no invalid definition error",
+    "xray_ui_start": "Active owner=Xray generation=3 fdEpoch=2",
+    "xray_ui_https": {"status": 204, "curl_exit": 0, "seconds": 1.342919},
+    "xray_cold_tile_start": "Active owner=Xray generation=1 fdEpoch=1",
+    "xray_tile_https": {"status": 204, "curl_exit": 0, "seconds": 1.563956},
+    "mihomo_ui_start": "Active owner=Mihomo generation=3 fdEpoch=2",
+    "mihomo_ui_https": {"status": 204, "curl_exit": 0, "seconds": 0.389146},
+    "notification_uptime_visible": ["04:14", "04:38"],
+    "notification_stop": "VPN service absent after pressing Stop",
+    "xray_background_enqueues_30s": 0,
+    "mihomo_tile_sample_enqueues": 0,
+    "mihomo_ui_home_sample_enqueues": 0,
+    "final_vpn_service_present": false,
+    "final_mode": "Portal network",
+    "final_assignment": "Network selected; Simple unselected, restored to initial assignment",
+    "vivo_touched": false
+  },
+  "postfix_cpu_one_core_percent": {
+    "tile": {"samples": 15, "min": 0.0, "median": 1.0, "max": 5.5},
+    "ui_then_home": {"samples": 15, "min": 0.0, "median": 5.5, "max": 54.0}
+  },
+  "limitations": [
+    "Only Android arm64 was built and installed during this work; other dist artifacts are not this candidate.",
+    "USB-powered short sequential windows cannot prove battery-drain improvement or resolution of severe heating.",
+    "CPU startup and periodic activity remains; removal of notification churn is verified, total heating root cause is not closed.",
+    "HTTP 204 plus active native owner is a functional smoke test, not proof of every route, server or workload.",
+    "No GitHub publication. Semyon follow-up draft awaits owner confirmation; no new Windows signoff received in this run.",
+    "Separate working-config rollback findings were not fixed by these two patches."
+  ]
+}

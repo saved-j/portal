@@ -186,6 +186,50 @@ void main() {
       expect(sent['currentProfileName'], 'profile');
       expect(sent['showStopAction'], isFalse);
     });
+
+    test('syncState carries explicit numeric identity and advances route only on route changes', () async {
+      mockChannel((_) async => 'ok');
+      const base = SharedState(
+        stopTip: 'stopTip',
+        startTip: 'startTip',
+        localNetworkTip: 'localNetworkTip',
+        currentProfileName: 'profile',
+        stopText: 'stop',
+        currentServer: 'VPN-Main · ⚡ Auto - node-a',
+        pingServers: ['node-a'],
+        pingGroup: 'Auto',
+        latency: '⚡ 100 ms',
+      );
+      SharedStateSyncTracker.record(base, profileId: 7);
+      await Service().syncState(base);
+      final first = json.decode(calls.last.arguments as String) as Map;
+      expect(first['profileId'], 7);
+      expect(first['routeRevision'], isA<int>());
+      expect(first['stateRevision'], isA<int>());
+
+      final latencyOnly = base.copyWith(latency: '⚡ 120 ms');
+      SharedStateSyncTracker.record(latencyOnly, profileId: 7);
+      await Service().syncState(latencyOnly);
+      final second = json.decode(calls.last.arguments as String) as Map;
+      expect(second['routeRevision'], first['routeRevision']);
+      expect(second['stateRevision'] as int, greaterThan(first['stateRevision'] as int));
+
+      final routeB = base.copyWith(
+        currentServer: 'VPN-Main · ⚡ Auto - node-b',
+        pingServers: ['node-b'],
+        latency: '',
+      );
+      SharedStateSyncTracker.record(routeB, profileId: 7);
+      await Service().syncState(routeB);
+      final third = json.decode(calls.last.arguments as String) as Map;
+      expect(third['routeRevision'] as int, greaterThan(second['routeRevision'] as int));
+
+      SharedStateSyncTracker.record(base, profileId: 8);
+      await Service().syncState(base);
+      final fourth = json.decode(calls.last.arguments as String) as Map;
+      expect(fourth['profileId'], 8);
+      expect(fourth['routeRevision'] as int, greaterThan(third['routeRevision'] as int));
+    });
   });
 
   group('stop reports', () {

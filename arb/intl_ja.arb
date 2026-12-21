@@ -1107,6 +1107,7 @@
   "tutorialTitle9": "通知シェードのタイル",
   "tutorialBody8": "サーバーの数字はトンネルを通した実際の遅延です。その行を長押しすると、そのサーバーだけを測ります。",
   "tutorialBody9": "タイルを使えばどの画面からでも起動できます。シェードを開き、鉛筆を押し、自分のアプリまでスクロールして「Portal」を追加します。",
+  "tutorialAccessHint": "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
   "tutorialChipOff": "フィルターはオフです。タイルをタップしてオンにしてください。",
   "accessControlAllow": "Allow",
   "accessControlDeny": "Deny",
@@ -1167,6 +1168,9 @@
   "portalBypassFilter": "ポータルを通さず直接接続",
   "portalModeUnavailable": "このモードは利用できません: {reason}",
   "portalModesUnavailable": "どちらのモードも利用できません: {reason}",
+  "portalModeProfileMissing": "このモードにはプロフィールが割り当てられていません。サブスクリプション一覧へ移動しますか？",
+  "portalModeProfileMissingCancel": "キャンセル",
+  "portalModeProfileMissingAssign": "割り当て",
   "portalOff": "ポータルはオフ",
   "portalRestoreFilter": "ポータル経由に戻す",
   "portalStartFailed": "ポータルを開けませんでした: {reason}",
@@ -1192,5 +1196,9 @@
   "subscriptionFormatUnusable": "この保存形式には使用可能なサーバーがありません。",
   "tilePortal": "ポータル",
   "timeoutLabel": "タイムアウト",
-  "trafficLine": "トラフィック: {value}"
+  "trafficLine": "トラフィック: {value}",
+  "quickSettingsGuidePull": "シェードを開く",
+  "quickSettingsGuidePencil": "鉛筆をタップ",
+  "quickSettingsGuideAdd": "П タイルを上へドラッグ",
+  "quickSettingsGuideDeviceNote": "手順は機種によって異なります。"
 }

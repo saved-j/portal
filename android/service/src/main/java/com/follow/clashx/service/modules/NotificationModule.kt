@@ -112,10 +112,11 @@ internal class NotificationModule(
                 R.id.notif_latency,
                 if (params.pingError.isNotEmpty() || params.latency.isNotEmpty()) View.VISIBLE else View.GONE,
             )
-            setTextViewText(R.id.notif_stats, params.stats)
+            val stats = notificationStatsDisplay(params.stats, params.startedAtMillis)
+            setChronometer(R.id.notif_stats, stats.base, stats.format, stats.started)
             setViewVisibility(
                 R.id.notif_stats,
-                if (params.stats.isNotEmpty()) View.VISIBLE else View.GONE,
+                if (stats.format.isNotEmpty()) View.VISIBLE else View.GONE,
             )
             setTextViewText(R.id.notif_stop, params.stopText)
             setTextColor(R.id.notif_stop, STOP_COLOR)

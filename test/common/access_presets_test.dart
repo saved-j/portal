@@ -68,8 +68,9 @@ void main() {
       expect(names, contains('Sber'));
     });
 
-    test('linux is empty for now', () {
-      expect(presetExcludedNames(AccessPlatform.linux), isEmpty);
+    test('linux carries the same China and Russia client presets', () {
+      expect(chinaPresetNames(AccessPlatform.linux), isNotEmpty);
+      expect(russiaPresetNames(AccessPlatform.linux), isNotEmpty);
     });
 
     test('the regions split China and Russia', () {
@@ -134,11 +135,14 @@ void main() {
       );
     });
 
-    test('a platform without a China preset stays untouched', () {
-      expect(
-        seededAccessControlProps(AccessPlatform.linux),
-        const AccessControlProps(),
-      );
+    test('every platform seeds the China preset', () {
+      for (final platform in AccessPlatform.values) {
+        expect(
+          seededAccessControlProps(platform).rejectList,
+          isNotEmpty,
+          reason: '$platform has a China preset',
+        );
+      }
     });
 
     test('the accepted Russian offer merges and enables', () {

@@ -1,0 +1,474 @@
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt b/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt
+index 04a8e396d904a0ebd4249246282ff76552ec28de..4d7797d99d8dec00709acff64b080e13a754162f 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt
+@@ -318,7 +318,15 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+     }
+ 
+     private fun applySharedState() {
+-        host.updateNotificationParams(notificationParams(sharedState, pingError, pingInFlight.get()))
++        host.updateNotificationParams(
++            notificationParams(
++                sharedState,
++                pingError,
++                pingInFlight.get(),
++                startedAtMillis = host.runtime?.startedAtMillis
++                    ?.takeIf { isRunRequested } ?: 0L,
++            ),
++        )
+     }
+ 
+     /// Whether this machine already holds options, from the app's own push or an earlier load.
+@@ -514,6 +522,9 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+             isRunRequested -> RunState.STARTED
+             else -> RunState.STOPPING
+         }
++        // The runtime is created and dropped around the service call, so the notification's
++        // native uptime start follows the same transitions as the run state.
++        applySharedState()
+     }
+ 
+     private suspend fun prepareVpn(request: RunRequest, options: VpnOptions): Boolean {
+@@ -578,6 +589,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+             state: SharedState,
+             pingError: String = "",
+             pingInFlight: Boolean = false,
++            startedAtMillis: Long = 0L,
+         ): NotificationParams {
+             // The producer still posts one "filter · route" line; the shade draws it as two, so a
+             // large system font cannot push the route out of a single row. The profile name is not
+@@ -605,6 +617,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+                 latency = state.latency,
+                 detail = state.detail,
+                 stats = state.stats,
++                startedAtMillis = startedAtMillis,
+             )
+         }
+     }
+diff --git a/android/service/src/main/java/com/follow/clashx/service/models/NotificationParams.kt b/android/service/src/main/java/com/follow/clashx/service/models/NotificationParams.kt
+index 59310c352dcde9d8000a8c870cafe290610c0fb6..776cd65cd1e1018c4fbdf0d9fd0e17915a0ac7db 100644
+--- a/android/service/src/main/java/com/follow/clashx/service/models/NotificationParams.kt
++++ b/android/service/src/main/java/com/follow/clashx/service/models/NotificationParams.kt
+@@ -22,6 +22,9 @@ data class NotificationParams(
+     val latency: String = "",
+     val detail: String = "",
+     val stats: String = "",
++    /// Wall-clock service start in milliseconds, or 0 while no run is active. The native
++    /// notification turns it into a Chronometer base so its elapsed timer ticks without Dart.
++    val startedAtMillis: Long = 0L,
+     /// True when the selected filter has no flag of its own: the shade draws the generic
+     /// filter icon instead of a leading flag or a bare first letter.
+     val showFilterIcon: Boolean = false,
+diff --git a/android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt b/android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt
+index 159433f3a96068e5fa58fa0b2a748221539ef777..811b7042f7e7a0b290b1b3bdbdd4a3b54d63c9a9 100644
+--- a/android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt
++++ b/android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt
+@@ -112,10 +112,11 @@ internal class NotificationModule(
+                 R.id.notif_latency,
+                 if (params.pingError.isNotEmpty() || params.latency.isNotEmpty()) View.VISIBLE else View.GONE,
+             )
+-            setTextViewText(R.id.notif_stats, params.stats)
++            val stats = notificationStatsDisplay(params.stats, params.startedAtMillis)
++            setChronometer(R.id.notif_stats, stats.base, stats.format, stats.started)
+             setViewVisibility(
+                 R.id.notif_stats,
+-                if (params.stats.isNotEmpty()) View.VISIBLE else View.GONE,
++                if (stats.format.isNotEmpty()) View.VISIBLE else View.GONE,
+             )
+             setTextViewText(R.id.notif_stop, params.stopText)
+             setTextColor(R.id.notif_stop, STOP_COLOR)
+diff --git a/android/service/src/main/java/com/follow/clashx/service/modules/NotificationUptime.kt b/android/service/src/main/java/com/follow/clashx/service/modules/NotificationUptime.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..8b8273a42671b7c991f01e6a4f6247a7315929d3
+--- /dev/null
++++ b/android/service/src/main/java/com/follow/clashx/service/modules/NotificationUptime.kt
+@@ -0,0 +1,30 @@
++package com.follow.clashx.service.modules
++
++import android.os.SystemClock
++
++internal data class NotificationStatsDisplay(
++    val format: String,
++    val base: Long,
++    val started: Boolean,
++)
++
++/// Builds the Chronometer display for the stats row. Chronometer counts from an
++/// elapsedRealtime base, while the service records its start in wall-clock millis; subtracting
++/// the elapsed duration translates between the two. A stopped run keeps the traffic line and
++/// stops the timer. The format uses %s, which Chronometer replaces with MM:SS or H:MM:SS.
++internal fun notificationStatsDisplay(
++    stats: String,
++    startedAtMillis: Long,
++    wallNowMillis: Long = System.currentTimeMillis(),
++    elapsedNowMillis: Long = SystemClock.elapsedRealtime(),
++): NotificationStatsDisplay {
++    // Older builds persisted uptime inside stats; a tile-only start can read it before Dart.
++    val traffic = stats.substringBefore(" · ⏱ ")
++    if (startedAtMillis <= 0L) {
++        return NotificationStatsDisplay(format = traffic, base = 0L, started = false)
++    }
++    val elapsed = (wallNowMillis - startedAtMillis).coerceAtLeast(0L)
++    val base = (elapsedNowMillis - elapsed).coerceAtLeast(0L)
++    val format = if (traffic.isEmpty()) "⏱ %s" else "$traffic · ⏱ %s"
++    return NotificationStatsDisplay(format = format, base = base, started = true)
++}
+diff --git a/android/service/src/main/res/layout/notification_portal.xml b/android/service/src/main/res/layout/notification_portal.xml
+index 64452e91f13bfee709901f579104e97f15d3bf40..2bd18bf1ba98f351ee1d5b731c1c28b34814385e 100644
+--- a/android/service/src/main/res/layout/notification_portal.xml
++++ b/android/service/src/main/res/layout/notification_portal.xml
+@@ -66,7 +66,7 @@
+         android:layout_height="wrap_content"
+         android:orientation="horizontal">
+ 
+-        <TextView
++        <Chronometer
+             android:id="@+id/notif_stats"
+             android:layout_width="0dp"
+             android:layout_height="wrap_content"
+diff --git a/android/tests/app/ServiceStateMachineTest.kt b/android/tests/app/ServiceStateMachineTest.kt
+index 06e52b38b00e79e97d11b5f83e5c23c5869e879a..90011ac8e560329034d2ce1eb358537bf9882941 100644
+--- a/android/tests/app/ServiceStateMachineTest.kt
++++ b/android/tests/app/ServiceStateMachineTest.kt
+@@ -149,6 +149,7 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
+     var duringSetup: (suspend () -> Unit)? = null
+     var beforeStartService: (() -> Unit)? = null
+     var lastStartOptions: VpnOptions? = null
++    var startTimeMillis = STARTED_AT
+ 
+     override var runtime: ServiceRuntime? = null
+     override val homeDirPath = "/data/user/0/com.follow.clashx/files"
+@@ -213,7 +214,7 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
+         if (!startSucceeds) {
+             return false
+         }
+-        runtime = ServiceRuntime(vpn = runsAsVpn ?: options.enable, startedAtMillis = STARTED_AT)
++        runtime = ServiceRuntime(vpn = runsAsVpn ?: options.enable, startedAtMillis = startTimeMillis)
+         return true
+     }
+ 
+@@ -402,6 +403,66 @@ class ServiceStateMachineTest {
+         assertEquals(0L, machine.awaitRunTime())
+     }
+ 
++    @Test
++    fun `the notification carries the service start time across UI attach`() = runTest {
++        val host = FakeHost(backgroundScope)
++        val machine = ServiceStateMachine(host)
++        machine.syncSharedState(configuredState())
++        machine.requestStart().await()
++
++        assertEquals(STARTED_AT, host.notificationParams.last().startedAtMillis)
++
++        machine.syncSharedState(configuredState().copy(stats = "↓ 1 MB · ↑ 2 MB"))
++
++        assertEquals(STARTED_AT, host.notificationParams.last().startedAtMillis)
++    }
++
++    @Test
++    fun `a cold native start updates the notification once the runtime exists`() = runTest {
++        val host = FakeHost(backgroundScope)
++        val machine = ServiceStateMachine(host)
++
++        machine.handleStartAction()
++
++        assertEquals(RunState.STARTED, machine.runState.value)
++        assertEquals(STARTED_AT, host.notificationParams.last().startedAtMillis)
++    }
++
++    @Test
++    fun `stop clears the notification start and restart publishes the new one`() = runTest {
++        val host = FakeHost(backgroundScope)
++        val machine = ServiceStateMachine(host)
++        machine.syncSharedState(configuredState())
++        machine.requestStart().await()
++        assertEquals(STARTED_AT, host.notificationParams.last().startedAtMillis)
++
++        machine.requestStop().await()
++        assertEquals(0L, host.notificationParams.last().startedAtMillis)
++
++        host.startTimeMillis = STARTED_AT + 5_000
++        machine.requestStart().await()
++        assertEquals(STARTED_AT + 5_000, host.notificationParams.last().startedAtMillis)
++
++        host.startTimeMillis = STARTED_AT + 9_000
++        assertTrue(machine.requestRestart().await())
++        assertEquals(STARTED_AT + 9_000, host.notificationParams.last().startedAtMillis)
++    }
++
++    @Test
++    fun `a stop request hides the notification timer before the service is down`() = runTest {
++        val host = FakeHost(backgroundScope)
++        val machine = ServiceStateMachine(host)
++        machine.syncSharedState(configuredState())
++        machine.requestStart().await()
++
++        host.beforeStartService = null
++        val stop = machine.requestStop()
++        testScheduler.runCurrent()
++
++        assertEquals(0L, host.notificationParams.last().startedAtMillis)
++        assertTrue(stop.await())
++    }
++
+     @Test
+     fun `a stop request reads as STOPPING until the service is down`() = runTest {
+         val host = FakeHost(backgroundScope)
+diff --git a/android/tests/service/NotificationLayoutContractTest.kt b/android/tests/service/NotificationLayoutContractTest.kt
+index cabdec057f3899efe13f4bba7f35884acdb538b0..a2a7f07c10e67aa50c9ad9c95f356493ccad63b6 100644
+--- a/android/tests/service/NotificationLayoutContractTest.kt
++++ b/android/tests/service/NotificationLayoutContractTest.kt
+@@ -62,6 +62,18 @@ class NotificationLayoutContractTest {
+         assertNull(view(doc, "notif_title"))
+     }
+ 
++    @Test
++    fun `the expanded stats line is a native chronometer`() {
++        val doc = layout("notification_portal.xml")
++
++        val stats = view(doc, "notif_stats")
++        assertNotNull(stats)
++        assertEquals("Chronometer", stats!!.tagName)
++        assertEquals("1", stats.getAttributeNS(android, "maxLines"))
++        assertEquals("end", stats.getAttributeNS(android, "ellipsize"))
++        assertTrue(stats.getAttributeNS(android, "textAppearance").isNotEmpty())
++    }
++
+     @Test
+     fun `the traffic line never squeezes the filter line`() {
+         val doc = layout("notification_portal.xml")
+diff --git a/android/tests/service/NotificationUptimeTest.kt b/android/tests/service/NotificationUptimeTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..df98802c02251d96fe9fdf459bb81c352c039f9e
+--- /dev/null
++++ b/android/tests/service/NotificationUptimeTest.kt
+@@ -0,0 +1,82 @@
++package com.follow.clashx.service
++
++import com.follow.clashx.service.modules.notificationStatsDisplay
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/**
++ * The shade's elapsed time is an Android Chronometer: the service's wall-clock start time is
++ * translated into the monotonic elapsedRealtime base Chronometer counts from, and a stopped run
++ * carries no running timer. This is the mapping that keeps the notification's uptime alive
++ * while Dart is in the background without any per-second RemoteViews rebuild.
++ */
++class NotificationUptimeTest {
++    @Test
++    fun `a running notification formats traffic with the chronometer placeholder`() {
++        val display = notificationStatsDisplay(
++            stats = "↓ 1 MB · ↑ 2 MB",
++            startedAtMillis = 1_000_000L,
++            wallNowMillis = 1_060_000L,
++            elapsedNowMillis = 500_000L,
++        )
++
++        assertEquals("↓ 1 MB · ↑ 2 MB · ⏱ %s", display.format)
++        assertEquals(440_000L, display.base)
++        assertTrue(display.started)
++    }
++
++    @Test
++    fun `a stopped notification keeps traffic only and stops the timer`() {
++        val display = notificationStatsDisplay(
++            stats = "↓ 1 MB · ↑ 2 MB",
++            startedAtMillis = 0L,
++            wallNowMillis = 1_060_000L,
++            elapsedNowMillis = 500_000L,
++        )
++
++        assertEquals("↓ 1 MB · ↑ 2 MB", display.format)
++        assertFalse(display.started)
++    }
++
++    @Test
++    fun `a running notification without traffic still shows uptime`() {
++        val display = notificationStatsDisplay(
++            stats = "",
++            startedAtMillis = 1_000_000L,
++            wallNowMillis = 1_060_000L,
++            elapsedNowMillis = 500_000L,
++        )
++
++        assertEquals("⏱ %s", display.format)
++        assertTrue(display.started)
++    }
++
++    @Test
++    fun `a cold start after upgrade does not duplicate persisted legacy uptime`() {
++        val display = notificationStatsDisplay(
++            stats = "↓ 1 MB · ↑ 2 MB · ⏱ 12м 5с",
++            startedAtMillis = 1_000_000L,
++            wallNowMillis = 1_060_000L,
++            elapsedNowMillis = 500_000L,
++        )
++
++        assertEquals("↓ 1 MB · ↑ 2 MB · ⏱ %s", display.format)
++        assertTrue(display.started)
++    }
++
++    @Test
++    fun `a start in the future clamps to the current elapsedRealtime base`() {
++        val display = notificationStatsDisplay(
++            stats = "↓ 0 B · ↑ 0 B",
++            startedAtMillis = 1_100_000L,
++            wallNowMillis = 1_000_000L,
++            elapsedNowMillis = 500_000L,
++        )
++
++        assertEquals("↓ 0 B · ↑ 0 B · ⏱ %s", display.format)
++        assertEquals(500_000L, display.base)
++        assertTrue(display.started)
++    }
++}
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index ff41a982c298e1f1c561675d9e95d78ba4ff8a52..787c4e9928110d2e73a04c19a1e96cd54f4d4ce3 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -211,9 +211,6 @@ class SetupAction extends _$SetupAction {
+           !ref.read(safeModeProvider) &&
+           ref.read(appSettingProvider).showTrayTitle);
+ 
+-  @protected
+-  bool get keepNotificationTimerWhileHidden => system.isAndroid;
+-
+   SetupParams get _setupParams {
+     final selectedMap = ref.read(selectedMapProvider);
+     final appSetting = ref.read(appSettingProvider);
+@@ -315,8 +312,7 @@ class SetupAction extends _$SetupAction {
+   }
+ 
+   void _syncRuntimeTicker() {
+-    if (_startTime == null ||
+-        (!_isTrafficShown && !keepNotificationTimerWhileHidden)) {
++    if (_startTime == null || !_isTrafficShown) {
+       _stopRuntimeTicker();
+       return;
+     }
+diff --git a/lib/providers/state/system.dart b/lib/providers/state/system.dart
+index 1879e3b00b1fa4174e97b351d0aec423685ddcb8..31543ce975132353f327a03a7df4ba33a4fe6c8e 100644
+--- a/lib/providers/state/system.dart
++++ b/lib/providers/state/system.dart
+@@ -297,14 +297,13 @@ SharedState sharedState(Ref ref) {
+     trafficText,
+     expiryText,
+   ].where((part) => part.isNotEmpty).join(' · ');
+-  // The stats row: data actually transferred through the tunnel, and how long it has been up.
++  // The stats row: data actually transferred through the tunnel. The elapsed
++  // time is drawn by the native Android notification's own Chronometer so the
++  // Dart side does not need a background one-second tick to keep it fresh.
+   final sessionTraffic = ref.watch(totalTrafficProvider);
+-  final runTime = ref.watch(runTimeProvider);
+   final downText = sessionTraffic.down.traffic.show;
+   final upText = sessionTraffic.up.traffic.show;
+-  final stats = runTime == null
+-      ? '↓ $downText · ↑ $upText'
+-      : '↓ $downText · ↑ $upText · ⏱ ${_uptime(runTime)}';
++  final stats = '↓ $downText · ↑ $upText';
+   // The notification tests the selected filter's route. When that route is a
+   // URLTest group (pinned or not), the Test re-measures its members natively,
+   // re-picking the fastest member unless the owner pinned it; otherwise it
+@@ -416,17 +415,6 @@ String shadeServerLine({
+   return [filter, serverLine].where((part) => part.isNotEmpty).join(' · ');
+ }
+ 
+-/// The tunnel's uptime as the owner reads it — "3ч 24м", "12м 5с", "40с".
+-String _uptime(int milliseconds) {
+-  final total = Duration(milliseconds: milliseconds);
+-  final hours = total.inHours;
+-  final minutes = total.inMinutes % 60;
+-  final seconds = total.inSeconds % 60;
+-  if (hours > 0) return '${hours}ч ${minutes}м';
+-  if (minutes > 0) return '${minutes}м ${seconds}с';
+-  return '${seconds}с';
+-}
+-
+ @Riverpod(keepAlive: true)
+ Future<List<String>> vpnRouteAddress(Ref ref) {
+   final routes = ref.watch(
+diff --git a/test/providers/setup_action_test.dart b/test/providers/setup_action_test.dart
+index 5c80dc8f9070db776a089ac1677a5535c35d1478..77809a83b77b878704b78697f0c2ed781ba7ea63 100644
+--- a/test/providers/setup_action_test.dart
++++ b/test/providers/setup_action_test.dart
+@@ -194,12 +194,6 @@ class TestSetupAction extends SetupAction {
+   }
+ }
+ 
+-class _AndroidNotificationSetupAction extends TestSetupAction {
+-  // This policy is true on a device but false on the macOS test host.
+-  @override
+-  bool get keepNotificationTimerWhileHidden => true;
+-}
+-
+ /// TUN is on by default, and authorizing it has no place in a test.
+ // TUN is on by default, and authorizing it has no place in a test. The fresh
+ // install defaults to the Simple portal (global), which skips the Core; these
+@@ -546,15 +540,11 @@ void main() {
+ 
+     // Built inside each test, on its fake clock: futures made there never
+     // settle in the shared tearDown.
+-    SetupAction buildScoped({bool androidNotification = false}) {
++    SetupAction buildScoped() {
+       scoped = ProviderContainer(
+         overrides: [
+           profilesProvider.overrideWith(TestProfiles.new),
+-          setupActionProvider.overrideWith(
+-            androidNotification
+-                ? _AndroidNotificationSetupAction.new
+-                : TestSetupAction.new,
+-          ),
++          setupActionProvider.overrideWith(TestSetupAction.new),
+           // The ticker tests need a running core, not a subscription document.
+           patchClashConfigProvider.overrideWithBuild(
+             (_, _) => _tunOff.copyWith(mode: Mode.rule),
+@@ -626,23 +616,40 @@ void main() {
+     });
+ 
+     testWidgets(
+-      'Android notification uptime advances while hidden without polling traffic',
++      'Android hidden run leaves uptime to the native notification without '
++      'ticking shared state or polling traffic',
+       (tester) async {
+-        final setup = buildScoped(androidNotification: true);
++        system.setAndroidForTesting(true);
++        addTearDown(() => system.setAndroidForTesting(null));
++        final setup = buildScoped();
+         setVisible(false);
+-        final subscription = scoped.listen(sharedStateProvider, (_, _) {});
++        var sharedStateUpdates = 0;
++        final subscription = scoped.listen(sharedStateProvider, (_, _) {
++          sharedStateUpdates++;
++        });
+         await setup.setRunning(true);
+         final before = scoped.read(sharedStateProvider);
++        final beforeRunTime = scoped.read(runTimeProvider);
++        final updatesAfterStart = sharedStateUpdates;
++        expect(before.stats, contains('↓'));
++        expect(before.stats, contains('↑'));
++        expect(before.stats, isNot(contains('⏱')));
+         expect(before.latency, isEmpty);
+-        expect(before.stats, contains('⏱'));
+         // The widget tester advances timers, not DateTime.now's wall clock.
+         await tester.runAsync(
+           () => Future<void>.delayed(const Duration(milliseconds: 1200)),
+         );
+         await tester.pump(const Duration(seconds: 2));
+-        final after = scoped.read(sharedStateProvider);
+-        expect(after.stats, isNot(before.stats));
++        expect(scoped.read(sharedStateProvider), before);
++        expect(sharedStateUpdates, updatesAfterStart);
++        expect(scoped.read(runTimeProvider), beforeRunTime);
+         expect(trafficUpdates(), 0);
++
++        // Coming back to the UI resumes both the clock and traffic collection.
++        setVisible(true);
++        await tester.pump();
++        expect(trafficUpdates(), 1);
++        expect(scoped.read(runTimeProvider), greaterThan(beforeRunTime!));
+         await setup.setRunning(false);
+         subscription.close();
+         scoped.dispose();

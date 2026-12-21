@@ -108,7 +108,11 @@ class SystemAction extends _$SystemAction {
 
   @protected
   Future<void> closeCore() async {
-    await _core.close();
+    try {
+      await _core.close();
+    } finally {
+      if (system.isDesktop) await DesktopXrayChild.stop();
+    }
     commonPrint.log('exit');
   }
 

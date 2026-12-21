@@ -1,0 +1,48 @@
+{
+  "source_head": "f5a5bca70e6a0342fc1ac1a11f015648b02a09cb",
+  "product_tree": "ecde8b2bdf30b69e64422f7f910a5d8b1dd452d2",
+  "pipeline": {"patches": 34, "replay": "PASS", "reverse": "PASS", "differing_paths": 0},
+  "targeted_followup_flutter_tests_passed": 73,
+  "apk": {
+    "version_name": "0.7.86_294a-portal-duo",
+    "version_code": 2026127294,
+    "bytes": 78168547,
+    "sha256": "1421ed7bb38aaa6b5b857b44a34252b9166a2678ab5feab87d7454e55416fa98",
+    "certificate_sha256": "1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb",
+    "dist_matches": true
+  },
+  "device": {
+    "serial": "ZY22BFXN4N",
+    "installed_version_name": "0.7.86_294a-portal-duo",
+    "installed_version_code": 2026127294,
+    "last_update_time": "2026-12-21 19:58:19",
+    "data_cleared": false,
+    "missing_profile_dialog": {
+      "device_locale": "en",
+      "prompt": "No profile is assigned to this mode. Go to the subscriptions list?",
+      "cancel": "dismissed; prompt could be reopened",
+      "assign": "opened Subscriptions root page without starting VPN",
+      "exact_ru_copy": "Covered by source and widget tests; device locale was not changed."
+    },
+    "direct_regression": {
+      "precondition": "Activated and deactivated both test filters before starting manual tutorial; both rendered DIRECT.",
+      "stage5_first_tap": {"VK/Yandex/Sber": "DIRECT to Auto", "Everything else": "DIRECT to Auto"},
+      "scope": "Both interactions used real list power controls in the full tutorial, not synthetic event injection."
+    },
+    "full_manual_walkthrough": {
+      "stages_1_to_7": "Mode change, tap/hold changes, three double taps, filter list open/close, routing list interactions, connection start, global measurement action and two distinct row holds completed through device gestures.",
+      "scrolled_exceptions": "8 of 9, Adding exceptions; Later/Add visible within the screen after ping-list scrolling.",
+      "final_tile": "Later opened 9 of 9, Tile in the shade; OK visible and tapped without adding or requesting addition of a tile.",
+      "completion": "Overlay disappeared; cold restart displayed dashboard/Open portal without automatic tutorial.",
+      "first_install": "No data reset or fresh-install device test; first-launch-only behavior is covered by widget tests."
+    },
+    "restoration": "MAIN restored to Auto, VK/Yandex/Sber and Everything else restored to DIRECT; no preset Add was accepted; VPN service absent; app backgrounded."
+  },
+  "assessment": "Targeted dialog, cross-screen default-DIRECT and full tutorial regressions accepted on Motorola for this build.",
+  "remaining": [
+    "Country-aware smart routing/geolocation is not implemented; existing preset mechanism remains.",
+    "Opt-in telemetry, screen-off notification optimization and long battery/thermal acceptance remain open.",
+    "Full Flutter suite/golden/localization baseline acceptance and desktop acceptance are not asserted.",
+    "No publication or Vivo operations."
+  ]
+}

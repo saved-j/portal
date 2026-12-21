@@ -25,6 +25,13 @@ data class SharedState(
     val stats: String = "",
     val vpnOptions: VpnOptions? = null,
     val setupParams: SetupParams? = null,
+    /// Explicit native-notification identity carried by Flutter's shared-state
+    /// sync. Numeric profile/route/state revisions, never display strings, let
+    /// the native layer reject a delayed snapshot and accept a new selection or
+    /// profile even when the server name is identical.
+    val profileId: Long? = null,
+    val routeRevision: Long? = null,
+    val stateRevision: Long? = null,
 )
 
 data class SetupParams(

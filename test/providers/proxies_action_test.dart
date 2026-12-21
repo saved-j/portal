@@ -15,10 +15,12 @@ import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/l10n/l10n.dart';
-import 'package:flutter/widgets.dart';
+import 'package:fl_clash/manager/status_manager.dart';
+import 'package:fl_clash/state.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:riverpod/riverpod.dart';
 
 import '../helpers/test_profiles.dart';
 
@@ -2120,6 +2122,82 @@ void main() {
         'Proxy',
         'Auto',
       });
+    });
+  });
+
+  group('automatic pick re-apply', () {
+    Future<void> pumpNotifierHost(
+      WidgetTester tester,
+      ProviderContainer container,
+    ) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            navigatorKey: globalState.navigatorKey,
+            localizationsDelegates: const [AppLocalizations.delegate],
+            supportedLocales: AppLocalizations.delegate.supportedLocales,
+            builder: (context, child) => StatusManager(child: child!),
+            home: const Scaffold(body: SizedBox.shrink()),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    Future<void> settleToast(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    testWidgets('a pick the Core refuses during restore reports nothing', (
+      tester,
+    ) async {
+      when(core.getProxies).thenAnswer(
+        (_) async => ProxiesData(
+          all: const ['Proxy'],
+          proxies: Map<String, dynamic>.from({
+            'Proxy': Map<String, dynamic>.from({
+              'name': 'Proxy',
+              'type': 'Selector',
+              'now': 'HK-00',
+              'all': ['HK-00', 'HK-01'],
+            }),
+            'HK-00': Map<String, dynamic>.from({'name': 'HK-00', 'type': 'ss'}),
+            'HK-01': Map<String, dynamic>.from({'name': 'HK-01', 'type': 'ss'}),
+          }),
+        ),
+      );
+      when(() => core.changeProxy(any())).thenThrow(StateError('core down'));
+      final container = buildContainer(profile: _selectedProfile('HK-01'));
+      await pumpNotifierHost(tester, container);
+
+      await actionOf(container).restorePicks();
+      await settleToast(tester);
+
+      expect(
+        find.text(currentAppLocalizations.changeProxyFailedTip),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a tap the Core refuses still tells the owner', (
+      tester,
+    ) async {
+      when(() => core.changeProxy(any())).thenThrow(StateError('core down'));
+      final container = buildContainer(profile: _selectedProfile('HK-00'));
+      await pumpNotifierHost(tester, container);
+
+      await actionOf(container).changeProxy(
+        groupName: 'Proxy',
+        proxyName: 'HK-01',
+      );
+      await settleToast(tester);
+
+      expect(
+        find.text(currentAppLocalizations.changeProxyFailedTip),
+        findsOneWidget,
+      );
     });
   });
 }
