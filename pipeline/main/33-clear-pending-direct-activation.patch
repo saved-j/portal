@@ -1,0 +1,43 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 3b9659e538a17aa566ba839a884c68863b75df11..987bdd4bc674a0cced1a87577f0c189b0721924a 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -541,6 +541,9 @@ class PortalBypassNotifier extends Notifier<Map<String, String?>> {
+             .map((proxy) => proxy.name)
+             .firstOrNull ??
+         'DIRECT';
++    // A prior optimistic activation no longer owns this filter once the user
++    // chooses DIRECT. Leaving it pending makes the next screen read OFF as ON.
++    ref.read(portalPendingProvider.notifier).clear(group.name);
+     state = {...state, group.name: group.now};
+     commonPrint.log(
+       'bypass deactivate: ${group.name} now=${group.now} target=$target',
+diff --git a/test/views/default_direct_activation_test.dart b/test/views/default_direct_activation_test.dart
+index f390a936e6d5e6bb73f395e8cdb7f6376544c823..6aa223a23cf5e60cb48869a46ecca3c4f7bd6138 100644
+--- a/test/views/default_direct_activation_test.dart
++++ b/test/views/default_direct_activation_test.dart
+@@ -49,6 +49,24 @@ void main() {
+         await tester.tap(find.byTooltip('Back into the portal'));
+         await tester.pump();
+         expect(container.read(currentProfileProvider)?.selectedMap[name], 'Auto pool');
++
++        // Reproduce opening the tutorial after an earlier on/off interaction:
++        // its mode simulation resets bypass state, not the saved DIRECT choice.
++        await tester.tap(find.byIcon(Icons.power_settings_new));
++        await tester.pump();
++        expect(container.read(currentProfileProvider)?.selectedMap[name], 'DIRECT');
++        container.read(patchClashConfigProvider.notifier).update(
++              (state) => state.copyWith(mode: Mode.global),
++            );
++        await tester.pump();
++        container.read(patchClashConfigProvider.notifier).update(
++              (state) => state.copyWith(mode: Mode.rule),
++            );
++        await tester.pump();
++        await tester.tap(find.byIcon(Icons.power_settings_new));
++        await tester.pump();
++        expect(container.read(currentProfileProvider)?.selectedMap[name], 'Auto pool',
++            reason: 'A prior pending pick cannot turn the next enable into disable');
+       } finally {
+         await tester.pumpWidget(const SizedBox.shrink());
+         container.dispose();

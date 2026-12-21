@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "4cb9ba58e3e63472969eb5bddadc23b8640011c6",
+  "product_tree": "ecde8b2bdf30b69e64422f7f910a5d8b1dd452d2",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -510,6 +510,24 @@
       "bytes": 37855,
       "paths": ["lib/views/dashboard/hero.dart", "lib/views/tutorial/portal_tutorial.dart", "test/views/desktop_tutorial_entry_test.dart", "test/views/tutorial_exceptions_test.dart", "test/views/tutorial_first_launch_entry_test.dart"],
       "requirement": "Automatically enter the tutorial only before first completion, never on upgrades; preserve manual replay. Android Quick Settings step 8 is last and finishable without adding a tile; all exceptions-page actions advance to it."
+    },
+    {
+      "file": "33-clear-pending-direct-activation.patch",
+      "title": "Clear obsolete pending activation on DIRECT",
+      "id": "clear-pending-direct-activation",
+      "sha256": "5bd0d0357325ea9c365e67213717ac370f080b8623a8193c1ff1203a6196c0da",
+      "bytes": 2435,
+      "paths": ["lib/views/dashboard/portal_controls.dart", "test/views/default_direct_activation_test.dart"],
+      "requirement": "A prior optimistic activation must not survive an explicit DIRECT choice and invert the next power action after tutorial mode simulation; reproduce activation/deactivation/mode switch/activation for arbitrary filter names."
+    },
+    {
+      "file": "34-tutorial-safe-viewport.patch",
+      "title": "Keep tutorial actions inside the safe viewport",
+      "id": "tutorial-safe-viewport",
+      "sha256": "c1fbdca709c844384055ac45e90c2b978bf95f82fce51de0c26fd5f5ba23be89",
+      "bytes": 14842,
+      "paths": ["lib/views/tutorial/portal_tutorial.dart", "test/views/tutorial_offscreen_target_test.dart"],
+      "requirement": "Clip tutorial card gaps to safe visible bounds for fully/partially offscreen targets; real Later and final tile OK taps must complete the tour after scrolling, including enlarged text."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

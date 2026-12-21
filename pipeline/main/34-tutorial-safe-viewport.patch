@@ -1,0 +1,411 @@
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index d2802cd55f7f749e32cee61709c7701e31e147d7..7c85ea9e91aea44c63f05bc97e4d660480bf609e 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -961,53 +961,71 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     // only one mode. Keep a way forward without changing saved step indices.
+     final size = MediaQuery.sizeOf(context);
+     final screen = size;
++    final padding = MediaQuery.paddingOf(context);
+     final rect = _targetRect(step.target);
+     // The card fills the larger free gap beside the thing it points at, and never leaves the
+     // screen: the gap is the card's height limit, and the page scrolls inside it when the text is
+     // larger than the gap.
+     const margin = 16.0;
+     const gap = 24.0;
+-    // Four gaps around the control, measured, not guessed: below, above, right, left. The card
+-    // takes the roomiest one that can hold a readable page, so the same tour works on a phone, on
+-    // a wide window, with the largest text and with a control that sits at the top or the bottom.
++    // Visible safe bounds: keep every candidate gap, and therefore the card and
++    // its buttons, below the status bar and above the navigation/gesture area.
++    // A target scrolled past an edge used to leave a negative gap on the other
++    // side (or an unclipped room extending under the system bars), so the card
++    // could be anchored outside the screen with its actions untappable.
++    final safeLeft = (padding.left + margin).clamp(0.0, screen.width);
++    final safeTop = (padding.top + margin).clamp(0.0, screen.height);
++    final safeRight = (screen.width - padding.right - margin).clamp(
++      safeLeft,
++      screen.width,
++    );
++    final safeBottom = (screen.height - padding.bottom - margin).clamp(
++      safeTop,
++      screen.height,
++    );
++    // Four gaps around the control, measured, not guessed: below, above, right, left. Each gap
++    // is clipped to the safe viewport, so an offscreen target yields an empty gap on its side
++    // instead of a negative rectangle. The card takes the roomiest one that can hold a readable
++    // page, so the same tour works on a phone, on a wide window, with the largest text and with a
++    // control that sits at the top, the bottom, or beyond either edge.
+     final gaps = <({String side, Rect room})>[
+       if (rect == null)
+-        (side: 'free', room: Rect.fromLTWH(margin, margin, screen.width - 2 * margin, screen.height - 2 * margin))
++        (side: 'free', room: Rect.fromLTRB(safeLeft, safeTop, safeRight, safeBottom))
+       else ...[
+         (
+           side: 'below',
+           room: Rect.fromLTRB(
+-            margin,
+-            rect.bottom + gap,
+-            screen.width - margin,
+-            screen.height - margin,
++            safeLeft,
++            (rect.bottom + gap).clamp(safeTop, safeBottom),
++            safeRight,
++            safeBottom,
+           ),
+         ),
+         (
+           side: 'above',
+           room: Rect.fromLTRB(
+-            margin,
+-            margin,
+-            screen.width - margin,
+-            rect.top - gap,
++            safeLeft,
++            safeTop,
++            safeRight,
++            (rect.top - gap).clamp(safeTop, safeBottom),
+           ),
+         ),
+         (
+           side: 'right',
+           room: Rect.fromLTRB(
+-            rect.right + gap,
+-            margin,
+-            screen.width - margin,
+-            screen.height - margin,
++            (rect.right + gap).clamp(safeLeft, safeRight),
++            safeTop,
++            safeRight,
++            safeBottom,
+           ),
+         ),
+         (
+           side: 'left',
+           room: Rect.fromLTRB(
+-            margin,
+-            margin,
+-            rect.left - gap,
+-            screen.height - margin,
++            safeLeft,
++            safeTop,
++            (rect.left - gap).clamp(safeLeft, safeRight),
++            safeBottom,
+           ),
+         ),
+       ],
+diff --git a/test/views/tutorial_offscreen_target_test.dart b/test/views/tutorial_offscreen_target_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..85e021eefc3e7d25b3d6c376b279e24145a3a8fa
+--- /dev/null
++++ b/test/views/tutorial_offscreen_target_test.dart
+@@ -0,0 +1,309 @@
++// The tour must keep its card and actions reachable when the control it
++// explains has been scrolled off the visible, safe part of the screen.
++//
++//   flutter test test/views/tutorial_offscreen_target_test.dart
++
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/state.dart';
++import 'package:fl_clash/views/dashboard/hero.dart' show tourScrollLocked;
++import 'package:fl_clash/views/dashboard/portal_controls.dart'
++    show portalAvailabilityProvider;
++import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
++import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../helpers/test_app.dart';
++
++const _screen = Size(430, 920);
++const _safePadding = EdgeInsets.only(top: 32, bottom: 24);
++const _safeViewport = Rect.fromLTRB(0, 32, 430, 896);
++
++ProviderContainer _container() {
++  return ProviderContainer(
++    overrides: [
++      portalAvailabilityProvider.overrideWith(
++        (ref) => (
++          engine: (available: true, strikes: const FeedStrikes(), reason: ''),
++          xray: (available: true, strikes: const FeedStrikes(), reason: ''),
++        ),
++      ),
++    ],
++  );
++}
++
++int _exceptionsIndex() {
++  final visible = tutorialStepsFor(isAndroid: true, engineAvailable: true);
++  return visible.indexWhere((step) => step.number == tutorialExceptionsStep);
++}
++
++Widget _host(ScrollController controller) {
++  return Scaffold(
++    body: SingleChildScrollView(
++      controller: controller,
++      padding: EdgeInsets.zero,
++      child: Column(
++        crossAxisAlignment: CrossAxisAlignment.stretch,
++        children: [
++          const SizedBox(height: 220),
++          SizedBox(
++            height: 48,
++            child: Center(
++              child: SizedBox(
++                width: 48,
++                height: 48,
++                child: IconButton(
++                  key: tutorialKeys[TutorialTarget.accessControl],
++                  onPressed: () {},
++                  icon: const Icon(Icons.apps),
++                ),
++              ),
++            ),
++          ),
++          const SizedBox(height: 1600),
++        ],
++      ),
++    ),
++  );
++}
++
++Future<void> _pumpTour(
++  WidgetTester tester, {
++  required ProviderContainer container,
++  required ScrollController controller,
++  required VoidCallback onDone,
++  double textScale = 1.0,
++}) async {
++  globalState.container = container;
++  tester.view.physicalSize = _screen;
++  tester.view.devicePixelRatio = 1.0;
++  tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
++  tester.view.viewPadding = const FakeViewPadding(top: 32, bottom: 24);
++  addTearDown(tester.view.reset);
++  await tester.pumpWidget(
++    UncontrolledProviderScope(
++      container: container,
++      child: TestApp(
++        locale: const Locale('en'),
++        homeBuilder: (child) => MediaQuery(
++          data: MediaQueryData(
++            size: _screen,
++            padding: _safePadding,
++            viewPadding: _safePadding,
++            devicePixelRatio: 1.0,
++            textScaler: TextScaler.linear(textScale),
++          ),
++          child: child,
++        ),
++        child: Stack(
++          children: [
++            _host(controller),
++            PortalTutorial(fromStep: _exceptionsIndex(), onDone: onDone),
++          ],
++        ),
++      ),
++    ),
++  );
++  await tester.pump(const Duration(seconds: 1));
++}
++
++Rect _targetRect() {
++  final box = tutorialKeys[TutorialTarget.accessControl]?.currentContext
++      ?.findRenderObject();
++  expect(box, isA<RenderBox>(), reason: 'Access target must be mounted');
++  final renderBox = box! as RenderBox;
++  expect(renderBox.hasSize, isTrue);
++  return renderBox.localToGlobal(Offset.zero) & renderBox.size;
++}
++
++void _expectInsideSafeViewport(Rect rect, String label) {
++  expect(
++    rect.left >= _safeViewport.left - 0.5 &&
++        rect.top >= _safeViewport.top - 0.5 &&
++        rect.right <= _safeViewport.right + 0.5 &&
++        rect.bottom <= _safeViewport.bottom + 0.5,
++    isTrue,
++    reason:
++        '$label must stay inside the safe viewport '
++        '($_safeViewport); got $rect',
++  );
++}
++
++Future<void> _shrink(WidgetTester tester) async {
++  await tester.pumpWidget(const SizedBox.shrink());
++  await tester.pump(const Duration(milliseconds: 1));
++}
++
++void main() {
++  setUp(() {
++    tutorialScreenOpened.value = 0;
++    tutorialScreenClosed.value = 0;
++    tutorialScreenCloser = null;
++    tourSimulatesSimple.value = false;
++    tourScrollLocked.value = false;
++    tourResetTiles.value = 0;
++    TutorialBus.last.value = null;
++    tutorialTileLesson.value = false;
++    tutorialTilePicked.value = null;
++  });
++
++  tearDown(() {
++    system.setAndroidForTesting(null);
++    tutorialScreenOpened.value = 0;
++    tutorialScreenClosed.value = 0;
++    tutorialScreenCloser = null;
++    tourSimulatesSimple.value = false;
++    tourScrollLocked.value = false;
++    tourResetTiles.value = 0;
++    TutorialBus.last.value = null;
++    tutorialTileLesson.value = false;
++    tutorialTilePicked.value = null;
++  });
++
++  testWidgets(
++    'exceptions actions stay tappable when Access is scrolled above the screen',
++    (tester) async {
++      system.setAndroidForTesting(true);
++      final container = _container();
++      addTearDown(container.dispose);
++      final settingsSub = container.listen(appSettingProvider, (_, _) {});
++      addTearDown(settingsSub.close);
++      final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
++      addTearDown(vpnSub.close);
++      final controller = ScrollController();
++      addTearDown(controller.dispose);
++      var done = 0;
++
++      await _pumpTour(
++        tester,
++        container: container,
++        controller: controller,
++        onDone: () => done++,
++      );
++      expect(find.text('Adding exceptions'), findsOneWidget);
++
++      // A real scroll moves the Access button completely above the viewport,
++      // the way the stage-7 ping reveal leaves the dashboard behind.
++      controller.jumpTo(520);
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 20));
++
++      final target = _targetRect();
++      expect(
++        target.bottom,
++        lessThan(0),
++        reason: 'fixture: Access must sit above the screen, got $target',
++      );
++
++      final card = find.byKey(tutorialCardKey);
++      expect(card, findsOneWidget);
++      final cardRect = tester.getRect(card);
++      _expectInsideSafeViewport(cardRect, 'Card');
++      expect(
++        cardRect.overlaps(target),
++        isFalse,
++        reason: 'the card must not cover the control it explains',
++      );
++
++      final later = find.widgetWithText(TextButton, 'Later');
++      final add = find.widgetWithText(FilledButton, 'Add');
++      expect(later, findsOneWidget);
++      expect(add, findsOneWidget);
++      final laterRect = tester.getRect(later);
++      final addRect = tester.getRect(add);
++      _expectInsideSafeViewport(laterRect, 'Later');
++      _expectInsideSafeViewport(addRect, 'Add');
++
++      // Tap the real button; it must advance to Android's final tile page.
++      await tester.tap(later);
++      await tester.pump();
++
++      expect(done, 0);
++      expect(find.text('Tile in the shade'), findsOneWidget);
++      expect(find.text('9 of 9'), findsOneWidget);
++      var settings = container.read(appSettingProvider);
++      expect(settings.tutorialStep, 8);
++      expect(settings.tutorialSeen, isFalse);
++
++      final ok = find.widgetWithText(FilledButton, 'OK');
++      expect(ok, findsOneWidget);
++      _expectInsideSafeViewport(tester.getRect(ok), 'OK');
++      await tester.tap(ok);
++      await tester.pump();
++
++      settings = container.read(appSettingProvider);
++      expect(done, 1);
++      expect(settings.tutorialSeen, isTrue);
++      expect(settings.tutorialVersion, tutorialVersion);
++      expect(settings.tutorialStep, 0);
++
++      await _shrink(tester);
++    },
++  );
++
++  testWidgets(
++    'partially offscreen target with large text keeps actions safe and scrollable',
++    (tester) async {
++      system.setAndroidForTesting(true);
++      final container = _container();
++      addTearDown(container.dispose);
++      final settingsSub = container.listen(appSettingProvider, (_, _) {});
++      addTearDown(settingsSub.close);
++      final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
++      addTearDown(vpnSub.close);
++      final controller = ScrollController();
++      addTearDown(controller.dispose);
++
++      await _pumpTour(
++        tester,
++        container: container,
++        controller: controller,
++        onDone: () {},
++        textScale: 3.0,
++      );
++      expect(find.text('Adding exceptions'), findsOneWidget);
++
++      // Leave only a sliver of Access visible at the top edge, under the
++      // status-bar inset, while the page text is at its largest scale.
++      controller.jumpTo(266);
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 20));
++
++      final target = _targetRect();
++      expect(
++        target.top < 0 && target.bottom > 0,
++        isTrue,
++        reason: 'fixture: Access must be partially offscreen, got $target',
++      );
++      expect(tester.takeException(), isNull);
++
++      final card = find.byKey(tutorialCardKey);
++      expect(card, findsOneWidget);
++      final cardRect = tester.getRect(card);
++      _expectInsideSafeViewport(cardRect, 'Card');
++      expect(
++        cardRect.overlaps(target),
++        isFalse,
++        reason: 'the card must not cover the control it explains',
++      );
++      expect(
++        find.descendant(of: card, matching: find.byType(SingleChildScrollView)),
++        findsOneWidget,
++        reason: 'the body stays scrollable inside the card',
++      );
++
++      final later = find.widgetWithText(TextButton, 'Later');
++      final add = find.widgetWithText(FilledButton, 'Add');
++      expect(later, findsOneWidget);
++      expect(add, findsOneWidget);
++      _expectInsideSafeViewport(tester.getRect(later), 'Later');
++      _expectInsideSafeViewport(tester.getRect(add), 'Add');
++      expect(tester.takeException(), isNull);
++
++      await _shrink(tester);
++    },
++  );
++}
