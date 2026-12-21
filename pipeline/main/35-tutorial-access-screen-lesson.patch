@@ -1,0 +1,2240 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index cec6694a964543b0f027cdf82946a8983a53f468..b22941d362908a617cceb413612282b34558c2a0 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1205,7 +1205,8 @@
+   "accessControlNetworkOnly": "Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.",
+   "accessControlProxyOnly": "Without TUN, app lists only apply to connections that use the system proxy.",
+   "accessPresetOfferMessage": "Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it.",
+-  "tutorialBody10": "Deny — the selected apps will NOT be tunneled.\nAllow — the tunnel will be ONLY FOR the selected apps.\n\nTick the regions whose services should bypass the VPN:",
++  "tutorialBody10": "Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.",
++  "tutorialAccessHint": "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+   "presetRegionRussia": "Russia",
+   "presetRegionChina": "China",
+   "presetRegionEu": "EU",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 7ab53067f95421240bc642feda843ae48ace5a9e..4dde477fe84b6c0f1045dbb0d39cd38696a09445 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1107,6 +1107,7 @@
+   "tutorialTitle9": "Mosaico en la cortina",
+   "tutorialBody8": "La cifra de un servidor es su latencia real a través del túnel. Mantén pulsada una fila para medir solo esa.",
+   "tutorialBody9": "El mosaico inicia el portal desde cualquier pantalla: abre la cortina, toca el lápiz, desplázate hasta tus aplicaciones y añade «Portal».",
++  "tutorialAccessHint": "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+   "tutorialChipOff": "El filtro está apagado. Toca el mosaico para encenderlo.",
+   "accessControlAllow": "Allow",
+   "accessControlDeny": "Deny",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 90744538ebe707e3180cbcbb9b722405e2a0bde3..910b483d4b38c89d86d72230cc47552f8c51d4f3 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1107,6 +1107,7 @@
+   "tutorialTitle9": "Tuile dans le volet",
+   "tutorialBody8": "Le chiffre d'un serveur est sa latence réelle à travers le tunnel. Maintenez une ligne enfoncée pour mesurer celle-là seulement.",
+   "tutorialBody9": "La tuile lance le portail depuis n'importe quel écran : ouvrez le volet, touchez le crayon, faites défiler jusqu'à vos applications et ajoutez « Portal ».",
++  "tutorialAccessHint": "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+   "tutorialChipOff": "Le filtre est désactivé. Touchez la tuile pour le réactiver.",
+   "accessControlAllow": "Allow",
+   "accessControlDeny": "Deny",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 6887b10ec20a9056f351157499c57f3d75f69b20..18f1ee1e1e294cb2da208905d0874145518fc1f2 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1107,6 +1107,7 @@
+   "tutorialTitle9": "通知シェードのタイル",
+   "tutorialBody8": "サーバーの数字はトンネルを通した実際の遅延です。その行を長押しすると、そのサーバーだけを測ります。",
+   "tutorialBody9": "タイルを使えばどの画面からでも起動できます。シェードを開き、鉛筆を押し、自分のアプリまでスクロールして「Portal」を追加します。",
++  "tutorialAccessHint": "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+   "tutorialChipOff": "フィルターはオフです。タイルをタップしてオンにしてください。",
+   "accessControlAllow": "Allow",
+   "accessControlDeny": "Deny",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index 4a7cb4483c1c3f2a69c2c27e298f1b8838e4c39e..64618b1fb3d672de557c984baa778d478d6ef380 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1107,6 +1107,7 @@
+   "tutorialTitle9": "알림창 타일",
+   "tutorialBody8": "서버의 숫자는 터널을 통한 실제 지연입니다. 해당 행을 길게 눌러 그 서버만 측정하세요.",
+   "tutorialBody9": "타일로 어느 화면에서든 포털을 시작할 수 있습니다. 알림창을 열고 연필을 누른 뒤 내 앱까지 스크롤하여 'Portal'을 추가하세요.",
++  "tutorialAccessHint": "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+   "tutorialChipOff": "필터가 꺼졌습니다. 타일을 탭하여 켜세요.",
+   "accessControlAllow": "Allow",
+   "accessControlDeny": "Deny",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 980495a4beaafd77ae8a7bcd4d1b72f85f2efc88..bec6a2b0670cb897b209b20f88086359ca81497f 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1233,7 +1233,8 @@
+   "accessControlNetworkOnly": "Контроль приложений действует в режиме «Сеть порталов». Простой портал работает через системный прокси и не умеет разделять трафик по приложениям.",
+   "accessControlProxyOnly": "Без TUN списки действуют только для соединений через системный прокси.",
+   "accessPresetOfferMessage": "Добавить российские приложения в исключения? Банки, госуслуги и маркетплейсы часто не работают через VPN — они будут ходить в обход туннеля.",
+-  "tutorialBody10": "Deny — выбранные приложения НЕ БУДУТ туннелироваться.\nAllow — туннель будет ТОЛЬКО ДЛЯ ВЫБРАННЫХ приложений.\n\nОтметьте регионы, чьи сервисы должны идти в обход VPN:",
++  "tutorialBody10": "Некоторые приложения не работают через туннель. Откройте список приложений: там можно добавить исключения, отметить сервисы Китая или России через «Умный выбор» или выбрать приложения вручную. Внизу «Разрешить» отправляет через VPN ТОЛЬКО выбранные приложения.",
++  "tutorialAccessHint": "При необходимости добавьте исключения: сервисы Китая и России можно отметить ниже через «Умный выбор» или выбрать приложения в списке.\nЗапретить — выбранные приложения НЕ идут через VPN.\nРазрешить — через VPN идут ТОЛЬКО выбранные приложения.",
+   "presetRegionRussia": "Россия",
+   "presetRegionChina": "Китай",
+   "presetRegionEu": "ЕС",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 438abedd24f635e00e697fd14f109137dc7aea2d..4b57b0c6a43e71941c2c48ebf3571aeb5da57897 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1205,7 +1205,8 @@
+   "accessControlNetworkOnly": "应用访问控制仅对「网络门户」生效。简单门户通过系统代理转发，无法按应用分流。",
+   "accessControlProxyOnly": "未开启 TUN 时，应用名单仅对使用系统代理的连接生效。",
+   "accessPresetOfferMessage": "是否将俄罗斯应用加入例外？银行、政务和市场应用通常无法通过 VPN 工作，加入后它们将绕过 VPN。",
+-  "tutorialBody10": "Deny — 选中的应用不经过隧道。\nAllow — 隧道仅用于选中的应用。\n\n勾选需要绕过 VPN 的地区服务：",
++  "tutorialBody10": "部分应用无法通过隧道工作。打开应用列表：可以在其中添加例外，通过「智能选择」标记中国或俄罗斯服务，或手动选择应用。底部的 Allow 仅将选中的应用送入 VPN。",
++  "tutorialAccessHint": "如有需要请添加例外：可在下方通过「智能选择」标记中国和俄罗斯服务，也可在列表中选择应用。\nDeny — 选中的应用不走 VPN。\nAllow — VPN 仅用于选中的应用。",
+   "presetRegionRussia": "俄罗斯",
+   "presetRegionChina": "中国",
+   "presetRegionEu": "欧盟",
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index 2bfd67829c369a092b0ee0b80b22858a37a4a75e..2dcd03d18dbcc451351face93f8e114bf532e88a 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -2206,11 +2206,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "turnOff": MessageLookupByLibrary.simpleMessage("Turn off"),
+     "turnOn": MessageLookupByLibrary.simpleMessage("Turn on"),
++    "tutorialAccessHint": MessageLookupByLibrary.simpleMessage(
++      "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
++    ),
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+       "The portal network splits traffic, sending different apps through different countries. That is dynamic split tunnelling.\n\nIf you do not need it, the app works in the “simple mode”, where almost all traffic goes through one country.\n\nSwitch the mode here.",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+-      "Deny — the selected apps will NOT be tunneled.\nAllow — the tunnel will be ONLY FOR the selected apps.\n\nTick the regions whose services should bypass the VPN:",
++      "Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.",
+     ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.",
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index ce6bec89641a1593b5cd9ead97142d56fe193a5f..a77188dbb335a2c315c825b86e656eb52634d5bd 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -2340,6 +2340,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "turnOff": MessageLookupByLibrary.simpleMessage("Desactivar"),
+     "turnOn": MessageLookupByLibrary.simpleMessage("Activar"),
++    "tutorialAccessHint": MessageLookupByLibrary.simpleMessage(
++      "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
++    ),
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+       "La red de portales reparte el tráfico y hace que distintas aplicaciones salgan por distintos países. Eso se llama túnel dividido dinámico.\n\nSi no lo necesitas, la aplicación funciona en el «modo simple», cuando casi todo el tráfico sale por un solo país.\n\nCambia el modo aquí.",
+     ),
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index 2f41c38a89cb4160b8ef53505fcb20f4219199dc..5874630fb6af1768f49809214bba6309fd01c9f0 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -2344,6 +2344,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "turnOff": MessageLookupByLibrary.simpleMessage("Désactiver"),
+     "turnOn": MessageLookupByLibrary.simpleMessage("Activer"),
++    "tutorialAccessHint": MessageLookupByLibrary.simpleMessage(
++      "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
++    ),
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+       "Le réseau des portails répartit le trafic et fait sortir chaque application par un pays différent. C\'est le tunnel divisé dynamique.\n\nSi vous n\'en avez pas besoin, l\'application fonctionne en « mode simple », où presque tout le trafic passe par un seul pays.\n\nChangez de mode ici.",
+     ),
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index d0e95b983f27ce55dd1f068f3ecff6660fab715f..f6070d1ea7b228754f354c665ad53f23aa3cfe2a 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -1892,6 +1892,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "turnOff": MessageLookupByLibrary.simpleMessage("オフにする"),
+     "turnOn": MessageLookupByLibrary.simpleMessage("オンにする"),
++    "tutorialAccessHint": MessageLookupByLibrary.simpleMessage(
++      "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
++    ),
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+       "ポータルネットワークは通信を分割し、アプリごとに別の国を通します。これを動的スプリットトンネリングと呼びます。\n\n必要なければ「シンプルモード」で使えます。ほぼすべての通信が 1 つの国を通ります。\n\nここでモードを切り替えます。",
+     ),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index 0512b6702453f636ccf3ae4155d54e94bd693045..d47e7b40f2bf10700ac281c739aaf338189e475a 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -1859,6 +1859,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "turnOff": MessageLookupByLibrary.simpleMessage("끄기"),
+     "turnOn": MessageLookupByLibrary.simpleMessage("켜기"),
++    "tutorialAccessHint": MessageLookupByLibrary.simpleMessage(
++      "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
++    ),
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+       "포털 네트워크는 트래픽을 나누어 앱마다 다른 국가를 거치게 합니다. 이를 동적 분할 터널링이라고 합니다.\n\n필요 없다면 \'간단 모드\'로 사용할 수 있으며, 거의 모든 트래픽이 한 국가를 거칩니다.\n\n여기에서 모드를 전환하세요.",
+     ),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index b7a51fe0f62a66a4693e2cad2dc6f6a3376282e9..27847de93a9344c6ea020526f74b7aa04906e019 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -2300,11 +2300,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "turnOff": MessageLookupByLibrary.simpleMessage("Выключить"),
+     "turnOn": MessageLookupByLibrary.simpleMessage("Включить"),
++    "tutorialAccessHint": MessageLookupByLibrary.simpleMessage(
++      "При необходимости добавьте исключения: сервисы Китая и России можно отметить ниже через «Умный выбор» или выбрать приложения в списке.\nЗапретить — выбранные приложения НЕ идут через VPN.\nРазрешить — через VPN идут ТОЛЬКО выбранные приложения.",
++    ),
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+       "Сеть порталов позволяет делить трафик, подключая разные приложения через разные страны. Это называется динамическое сплит-туннелирование.\n\nЕсли вам оно не нужно, приложением можно пользоваться в «простом режиме», когда почти весь трафик заворачивается через одну страну.\n\nПереключите режим здесь.",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+-      "Deny — выбранные приложения НЕ БУДУТ туннелироваться.\nAllow — туннель будет ТОЛЬКО ДЛЯ ВЫБРАННЫХ приложений.\n\nОтметьте регионы, чьи сервисы должны идти в обход VPN:",
++      "Некоторые приложения не работают через туннель. Откройте список приложений: там можно добавить исключения, отметить сервисы Китая или России через «Умный выбор» или выбрать приложения вручную. Внизу «Разрешить» отправляет через VPN ТОЛЬКО выбранные приложения.",
+     ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "Это фильтры, которые делят трафик разных приложений. Каждому фильтру можно задать свой сервер или оставить «авто». Листайте влево-вправо и посмотрите на список фильтров.",
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index 5e05476a2ae32e9ef8839847fc3d7a7c4bcdbbc2..c0f6ca33ea6ace55cb9836092752b98b83c3d6a6 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -1730,11 +1730,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tunStartFailed": MessageLookupByLibrary.simpleMessage("虚拟网卡启动失败，已关闭。"),
+     "turnOff": MessageLookupByLibrary.simpleMessage("关闭"),
+     "turnOn": MessageLookupByLibrary.simpleMessage("开启"),
++    "tutorialAccessHint": MessageLookupByLibrary.simpleMessage(
++      "如有需要请添加例外：可在下方通过「智能选择」标记中国和俄罗斯服务，也可在列表中选择应用。\nDeny — 选中的应用不走 VPN。\nAllow — VPN 仅用于选中的应用。",
++    ),
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+       "门户网络可以拆分流量，让不同应用走不同国家。这就是动态分流（split tunnelling）。\n\n如果不需要，可以使用「简单模式」：几乎所有流量都经由一个国家。\n\n在此切换模式。",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+-      "Deny — 选中的应用不经过隧道。\nAllow — 隧道仅用于选中的应用。\n\n勾选需要绕过 VPN 的地区服务：",
++      "部分应用无法通过隧道工作。打开应用列表：可以在其中添加例外，通过「智能选择」标记中国或俄罗斯服务，或手动选择应用。底部的 Allow 仅将选中的应用送入 VPN。",
+     ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 977ac2b92323ad998a789f7026beec8d2f6f7044..d8655865fe59d94bd9c954aa9b9e9fa18e5fa11d 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -10011,16 +10011,26 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `Deny — the selected apps will NOT be tunneled.\nAllow — the tunnel will be ONLY FOR the selected apps.\n\nTick the regions whose services should bypass the VPN:`
++  /// `Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.`
+   String get tutorialBody10 {
+     return Intl.message(
+-      'Deny — the selected apps will NOT be tunneled.\nAllow — the tunnel will be ONLY FOR the selected apps.\n\nTick the regions whose services should bypass the VPN:',
++      'Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.',
+       name: 'tutorialBody10',
+       desc: '',
+       args: [],
+     );
+   }
+ 
++  /// `Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.`
++  String get tutorialAccessHint {
++    return Intl.message(
++      'Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.',
++      name: 'tutorialAccessHint',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `Russia`
+   String get presetRegionRussia {
+     return Intl.message(
+diff --git a/lib/views/access.dart b/lib/views/access.dart
+index dcfc95ebc6da2b81cb3cefb1c8adb8b639fde4ad..cdfc033b8463f166db0a3fde2b8484b14d218da8 100644
+--- a/lib/views/access.dart
++++ b/lib/views/access.dart
+@@ -8,6 +8,7 @@ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/views/navigation.dart';
++import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+ import 'package:fl_clash/widgets/widgets.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter/services.dart';
+@@ -471,32 +472,53 @@ class _AccessViewState extends ConsumerState<AccessView>
+         iconActions: [?selectAllAction],
+         menuItems: _buildMenuItems(context, accessControl: accessControl),
+         body: AppBarClearance(
+-          child: needsInstalledAppsPermission
+-              ? _buildInstalledAppsPermissionStatus()
+-              : FloatingFootBar(
+-                  bar: _AccessStatus(
++          child: Column(
++            children: [
++              // The tour's exceptions lesson is taught on this real page: a
++              // non-dimming banner explains the bottom Allow selector and offers
++              // the country presets through the same draft this page saves.
++              ValueListenableBuilder<bool>(
++                valueListenable: tutorialAccessLessonActive,
++                builder: (context, lessonActive, _) {
++                  if (!lessonActive) return const SizedBox.shrink();
++                  return _AccessTutorialGuidance(
+                     accessControl: accessControl,
+-                    onEnable: () => _handleEnable(true),
+-                    onModeChanged: _handleModeChanged,
+-                  ),
+-                  body: Column(
+-                    children: [
+-                      if (notice != null) _AccessNotice(notice),
+-                      Expanded(
+-                        child: DisabledMask(
+-                          status: !accessControl.enable,
+-                          child: _buildContent(
+-                            packages: viewPackages,
+-                            selected: valueList.toSet(),
+-                            isSearching: query.isNotEmpty,
+-                            enabled: accessControl.enable,
+-                            mode: accessControl.mode,
+-                          ),
++                    platform: _accessPlatform,
++                    onToggleRegion: _toggleSmartRegion,
++                    onDone: () => unawaited(_handleBack(hasChanges)),
++                  );
++                },
++              ),
++              Expanded(
++                child: needsInstalledAppsPermission
++                    ? _buildInstalledAppsPermissionStatus()
++                    : FloatingFootBar(
++                        bar: _AccessStatus(
++                          accessControl: accessControl,
++                          onEnable: () => _handleEnable(true),
++                          onModeChanged: _handleModeChanged,
++                        ),
++                        body: Column(
++                          children: [
++                            if (notice != null) _AccessNotice(notice),
++                            Expanded(
++                              child: DisabledMask(
++                                status: !accessControl.enable,
++                                child: _buildContent(
++                                  packages: viewPackages,
++                                  selected: valueList.toSet(),
++                                  isSearching: query.isNotEmpty,
++                                  enabled: accessControl.enable,
++                                  mode: accessControl.mode,
++                                ),
++                              ),
++                            ),
++                          ],
+                         ),
+                       ),
+-                    ],
+-                  ),
+-                ),
++              ),
++            ],
++          ),
+         ),
+       ),
+     );
+@@ -569,6 +591,132 @@ class _AccessStatus extends StatelessWidget {
+   }
+ }
+ 
++/// The tour's exceptions lesson, shown on the real apps screen without a mask.
++///
++/// It offers the Chinese and Russian services through the same smart-selection
++/// draft toggle the page menu uses; nothing is persisted until the owner saves.
++class _AccessTutorialGuidance extends StatelessWidget {
++  const _AccessTutorialGuidance({
++    required this.accessControl,
++    required this.platform,
++    required this.onToggleRegion,
++    required this.onDone,
++  });
++
++  final AccessControlProps accessControl;
++  final AccessPlatform platform;
++  final ValueChanged<AccessPresetRegion> onToggleRegion;
++  final VoidCallback onDone;
++
++  @override
++  Widget build(BuildContext context) {
++    final l = context.appLocalizations;
++    final colorScheme = context.colorScheme;
++    return Container(
++      key: const Key('tutorial-access-guidance'),
++      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
++      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
++      decoration: BoxDecoration(
++        color: colorScheme.surfaceContainerHigh,
++        borderRadius: BorderRadius.circular(16),
++        border: Border.all(
++          color: colorScheme.primary.withValues(alpha: 0.35),
++        ),
++      ),
++      child: Column(
++        crossAxisAlignment: CrossAxisAlignment.start,
++        mainAxisSize: MainAxisSize.min,
++        children: [
++          Text(
++            l.tutorialTitle10,
++            style: AppTextStyle.subheadline
++                .of(context)
++                .copyWith(color: colorScheme.onSurface, fontWeight: FontWeight.w600),
++          ),
++          const SizedBox(height: 4),
++          Text(
++            l.tutorialAccessHint,
++            style: AppTextStyle.footnote
++                .of(context)
++                .copyWith(color: colorScheme.onSurfaceVariant, height: 1.3),
++          ),
++          const SizedBox(height: 6),
++          Wrap(
++            spacing: 16,
++            runSpacing: 4,
++            children: [
++              for (final region in const [
++                AccessPresetRegion.china,
++                AccessPresetRegion.russia,
++              ])
++                _AccessTutorialRegionRow(
++                  label: switch (region) {
++                    AccessPresetRegion.china => l.presetRegionChina,
++                    AccessPresetRegion.russia => l.presetRegionRussia,
++                    AccessPresetRegion.eu => l.presetRegionEu,
++                    AccessPresetRegion.us => l.presetRegionUs,
++                  },
++                  checked: regionPresetSelected(
++                    accessControl,
++                    platform,
++                    region,
++                  ),
++                  onTap: () => onToggleRegion(region),
++                ),
++            ],
++          ),
++          const SizedBox(height: 4),
++          Align(
++            alignment: Alignment.centerRight,
++            child: FilledButton(
++              onPressed: onDone,
++              child: Text(l.tutorialOk),
++            ),
++          ),
++        ],
++      ),
++    );
++  }
++}
++
++class _AccessTutorialRegionRow extends StatelessWidget {
++  const _AccessTutorialRegionRow({
++    required this.label,
++    required this.checked,
++    required this.onTap,
++  });
++
++  final String label;
++  final bool checked;
++  final VoidCallback onTap;
++
++  @override
++  Widget build(BuildContext context) {
++    final theme = Theme.of(context);
++    return InkWell(
++      borderRadius: BorderRadius.circular(10),
++      onTap: onTap,
++      child: Padding(
++        padding: const EdgeInsets.symmetric(vertical: 2),
++        child: Row(
++          mainAxisSize: MainAxisSize.min,
++          children: [
++            Icon(
++              checked ? Icons.check_box : Icons.check_box_outline_blank,
++              size: 22,
++              color: checked
++                  ? theme.colorScheme.primary
++                  : theme.colorScheme.onSurfaceVariant,
++            ),
++            const SizedBox(width: 6),
++            Text(label, style: theme.textTheme.bodyMedium),
++          ],
++        ),
++      ),
++    );
++  }
++}
++
+ class _AccessNotice extends StatelessWidget {
+   const _AccessNotice(this.message);
+ 
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 562304fcf07f00f5460758e63d844c391314a57f..cfbac2a36af1fb73cd5b280986d9338ca9988078 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -248,12 +248,21 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+                     // user reaches for while looking at the server list.
+                     tooltip: context.appLocalizations.accessControl,
+                     key: tutorialKeys[TutorialTarget.accessControl],
+-                    onPressed: () => openRootDestination(
+-                      context,
+-                      ref,
+-                      PageLabel.access,
+-                      (_) => const AccessView(),
+-                    ),
++                    onPressed: () {
++                      // The tour hides while the apps list is up and advances only
++                      // when the owner closes that screen.
++                      tutorialScreenPushed(
++                        closeRootDestination(context, ref, PageLabel.access),
++                      );
++                      unawaited(
++                        openRootDestination(
++                          context,
++                          ref,
++                          PageLabel.access,
++                          (_) => const AccessView(),
++                        ).whenComplete(tutorialScreenPopped),
++                      );
++                    },
+                     icon: const GlyphIcon(AppGlyphs.appsList, size: 22),
+                   ),
+                 ],
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index 7c85ea9e91aea44c63f05bc97e4d660480bf609e..b834b7990a78909284498e0ae14df2061fc8f6e6 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -6,6 +6,8 @@ import 'package:fl_clash/enum/enum.dart' show Mode, GroupName, PageLabel;
+ import 'package:fl_clash/views/dashboard/hero.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+     show portalAvailabilityProvider;
++import 'package:fl_clash/views/access.dart';
++import 'package:fl_clash/views/navigation.dart';
+ 
+ import 'tutorial_bus.dart';
+ import 'package:fl_clash/providers/providers.dart';
+@@ -128,9 +130,9 @@ class TutorialStep {
+ /// from the list, so the numbering stays honest.
+ /// The version of the tour below. Bump it with the steps: `AppSettingProps.tutorialVersion`
+ /// is compared against it when the app starts.
+-const tutorialVersion = 63;
++const tutorialVersion = 64;
+ 
+-/// The page that offers the Russian-services exceptions preset. It sits just
++/// The page that teaches exceptions on the real Access screen. It sits just
+ /// before the Android-only Quick Settings page, so a desktop walks it last and
+ /// an Android owner can still finish on the final tile page without adding it.
+ const tutorialExceptionsStep = 10;
+@@ -199,6 +201,7 @@ const tutorialSteps = <TutorialStep>[
+   TutorialStep(
+     target: TutorialTarget.accessControl,
+     number: tutorialExceptionsStep,
++    opensScreen: true,
+     needsMode: false,
+   ),
+   // Adding the portal tile to the quick settings through the pencil on Android.
+@@ -400,24 +403,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     tourScrollLocked.value = true;
+     WidgetsBinding.instance.addObserver(this);
+     _syncFollowTimer(WidgetsBinding.instance.lifecycleState);
+-    // The ticked regions start from what the exclusion list already holds.
+-    final props = ref.read(vpnSettingProvider).accessControlProps;
+-    for (final region in AccessPresetRegion.values) {
+-      if (regionPresetSelected(props, _accessPlatform, region)) {
+-        _exceptionRegions.add(region);
+-      }
+-    }
+-    // The arrow on the exceptions page points at the Access control button: once
+-    // the owner opens that page the exceptions lesson is over. Advance through
+-    // the normal path so Android still reaches its final tile page, while a
+-    // desktop finishes because exceptions is its last page.
+-    _pageSub = ref.listenManual(currentPageLabelProvider, (previous, next) {
+-      if (next == PageLabel.access &&
+-          _steps.isNotEmpty &&
+-          _steps[_index].number == tutorialExceptionsStep) {
+-        _next();
+-      }
+-    });
+     TutorialBus.last.addListener(_onAction);
+     tutorialTilePicked.addListener(_onTilePicked);
+     _syncTileLesson();
+@@ -440,34 +425,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+   /// drawn: the owner is reading the screen the tour told him to open.
+   int _screens = 0;
+ 
+-  /// Regions ticked on the exceptions page before Add is pressed.
+-  final Set<AccessPresetRegion> _exceptionRegions = <AccessPresetRegion>{};
+-  ProviderSubscription<PageLabel>? _pageSub;
+-
+-  AccessPlatform get _accessPlatform => accessPlatformFromFlags(
+-    isAndroid: system.isAndroid,
+-    isWindows: system.isWindows,
+-    isMacOS: system.isMacOS,
+-  );
+-
+-  void _toggleExceptionRegion(AccessPresetRegion region) {
+-    setState(() {
+-      if (!_exceptionRegions.add(region)) {
+-        _exceptionRegions.remove(region);
+-      }
+-    });
+-  }
+-
+-  String _regionLabel(BuildContext context, AccessPresetRegion region) {
+-    final l = context.appLocalizations;
+-    return switch (region) {
+-      AccessPresetRegion.russia => l.presetRegionRussia,
+-      AccessPresetRegion.china => l.presetRegionChina,
+-      AccessPresetRegion.eu => l.presetRegionEu,
+-      AccessPresetRegion.us => l.presetRegionUs,
+-    };
+-  }
+-
+   /// A page that opened a screen is done the moment the owner closes that screen himself: the
+   /// tour steps aside while it is up, and the page advances on the way out — never on a timer,
+   /// so a page cannot run past the owner.
+@@ -493,6 +450,11 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+         if (_steps[_index].number == 5) {
+           _showServerListHint();
+         }
++        // The exceptions lesson is taught on the real Access screen itself: its
++        // own non-dimming banner carries the copy and the region offers.
++        if (_steps[_index].number == tutorialExceptionsStep) {
++          tutorialAccessLessonActive.value = true;
++        }
+       }
+       setState(() {});
+       return;
+@@ -502,6 +464,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+       // done the moment it closes — the filter list included, whether a filter was toggled or
+       // the owner just backed out with the back button.
+       _screens = screens;
++      if (_steps[_index].number == tutorialExceptionsStep) {
++        tutorialAccessLessonActive.value = false;
++      }
+       if (_steps[_index].opensScreen &&
+           _served &&
+           screens <= _screenBase!) {
+@@ -605,9 +570,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     tutorialTilePicked.value = null;
+     tutorialScreenOpened.removeListener(_onScreenChanged);
+     tutorialScreenClosed.removeListener(_onScreenChanged);
++    tutorialAccessLessonActive.value = false;
+     _follow?.cancel();
+     _waitTimer?.cancel();
+-    _pageSub?.close();
+     super.dispose();
+   }
+ 
+@@ -809,6 +774,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+   }
+ 
+   void _next() {
++    tutorialAccessLessonActive.value = false;
+     _served = false;
+     _confirmed = false;
+     _screenBase = null;
+@@ -836,24 +802,27 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     _waitFor(_steps[_index]);
+   }
+ 
+-  /// Accepted the exceptions page: the ticked smart-selection regions go into
+-  /// the exclusion list and access control is switched on, then leave the page.
+-  void _acceptExceptions() {
+-    final platform = _accessPlatform;
+-    final regions = _exceptionRegions.toSet();
+-    ref.read(vpnSettingProvider.notifier).update(
+-      (state) => state.copyWith(
+-        accessControlProps: withPresetRegionsAccepted(
+-          state.accessControlProps,
+-          platform,
+-          regions,
+-        ),
+-      ),
++  /// The exceptions lesson starts by opening the real apps list. Nothing is
++  /// merged into the settings here: the owner chooses apps or smart-selection
++  /// regions on that screen and saves there, and the lesson advances only when
++  /// the screen closes.
++  void _openAccessLesson() {
++    if (_closingScreen || _served) return;
++    tutorialScreenPushed(
++      closeRootDestination(context, ref, PageLabel.access),
++    );
++    unawaited(
++      openRootDestination(
++        context,
++        ref,
++        PageLabel.access,
++        (_) => const AccessView(),
++      ).whenComplete(tutorialScreenPopped),
+     );
+-    _next();
+   }
+ 
+   void _finish() {
++    tutorialAccessLessonActive.value = false;
+     _removeFilterHint();
+     // The root overlay owns completion and may sit above every Navigator.
+     // Persist completion and let onDone remove that exact overlay, just as _close does.
+@@ -871,6 +840,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+   /// leave the tutorial on screen.  Mark the tour as seen and dismiss its
+   /// overlay directly instead.
+   void _close() {
++    tutorialAccessLessonActive.value = false;
+     _removeFilterHint();
+     ref.read(appSettingProvider.notifier).update((state) => state.copyWith(
+       tutorialSeen: true,
+@@ -1141,23 +1111,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+               holdsMore:
+                   (step.number == 1 && _showingChips) ||
+                   (step.number == 7 && _showingPings && _interactionGate.stage7Ok),
+-              onExceptionsAccepted: step.number == tutorialExceptionsStep
+-                  ? _acceptExceptions
+-                  : null,
+-              options: step.number == tutorialExceptionsStep
+-                  ? [
+-                      for (final region in const [
+-                        AccessPresetRegion.russia,
+-                        AccessPresetRegion.china,
+-                      ])
+-                        _RegionCheckRow(
+-                          label: _regionLabel(context, region),
+-                          checked: _exceptionRegions.contains(region),
+-                          onTap: () => _toggleExceptionRegion(region),
+-                        ),
+-                    ]
+-                  : null,
+-              onNext: _next,
++              onNext: step.number == tutorialExceptionsStep
++                  ? _openAccessLesson
++                  : _next,
+             ),
+             ),
+           ),
+@@ -1205,8 +1161,6 @@ class _TutorialCard extends StatelessWidget {
+     this.maxHeight,
+     this.isLast = false,
+     this.holdsMore = false,
+-    this.onExceptionsAccepted,
+-    this.options,
+   });
+ 
+   final TutorialStep step;
+@@ -1214,8 +1168,6 @@ class _TutorialCard extends StatelessWidget {
+   final double? maxHeight;
+   final bool isLast;
+   final bool holdsMore;
+-  final VoidCallback? onExceptionsAccepted;
+-  final List<Widget>? options;
+   final int index;
+   final int total;
+   final VoidCallback onNext;
+@@ -1262,10 +1214,6 @@ class _TutorialCard extends StatelessWidget {
+             bodyOverride ?? step.body(context.appLocalizations),
+             style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+           ),
+-          if (options != null) ...[
+-            const SizedBox(height: 8),
+-            ...options!,
+-          ],
+           if (step.pictures.isNotEmpty) ...[
+             const SizedBox(height: 12),
+             SizedBox(
+@@ -1304,7 +1252,7 @@ class _TutorialCard extends StatelessWidget {
+                   child: Text(context.appLocalizations.later),
+                 ),
+                 FilledButton(
+-                  onPressed: onExceptionsAccepted,
++                  onPressed: onNext,
+                   child: Text(context.appLocalizations.add),
+                 ),
+               ] else if (isLast || holdsMore)
+@@ -1600,45 +1548,3 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async
+   _tourEntry = entry;
+   overlay.insert(entry);
+ }
+-
+-
+-
+-
+-/// A tappable checkbox row used by the exceptions page of the tour.
+-class _RegionCheckRow extends StatelessWidget {
+-  const _RegionCheckRow({
+-    required this.label,
+-    required this.checked,
+-    required this.onTap,
+-  });
+-
+-  final String label;
+-  final bool checked;
+-  final VoidCallback onTap;
+-
+-  @override
+-  Widget build(BuildContext context) {
+-    final theme = Theme.of(context);
+-    return InkWell(
+-      borderRadius: BorderRadius.circular(10),
+-      onTap: onTap,
+-      child: Padding(
+-        padding: const EdgeInsets.symmetric(vertical: 4),
+-        child: Row(
+-          mainAxisSize: MainAxisSize.min,
+-          children: [
+-            Icon(
+-              checked ? Icons.check_box : Icons.check_box_outline_blank,
+-              size: 22,
+-              color: checked
+-                  ? theme.colorScheme.primary
+-                  : theme.colorScheme.onSurfaceVariant,
+-            ),
+-            const SizedBox(width: 8),
+-            Text(label, style: theme.textTheme.bodyMedium),
+-          ],
+-        ),
+-      ),
+-    );
+-  }
+-}
+diff --git a/lib/views/tutorial/tutorial_bus.dart b/lib/views/tutorial/tutorial_bus.dart
+index 5543380ea67a096ab1a9e68636ee6c7e22acefaf..ceab237b5c4aeca4150dc0394ff78f7ec8149735 100644
+--- a/lib/views/tutorial/tutorial_bus.dart
++++ b/lib/views/tutorial/tutorial_bus.dart
+@@ -76,3 +76,10 @@ final tourSimulatesSimple = ValueNotifier<bool>(false);
+ /// restart" tip must hold its tongue while that one transaction runs, or the owner sees a
+ /// restart prompt the very switch he is making already answers.
+ final portalModeSwitching = ValueNotifier<bool>(false);
++
++/// True while the tour's exceptions lesson is open on the real Access page.
++///
++/// The Access screen reads this to draw its own non-dimming lesson banner:
++/// explanations and the China/Russia smart-selection offers live on the page,
++/// not in an overlay that would cover the app list or the Allow selector.
++final tutorialAccessLessonActive = ValueNotifier<bool>(false);
+diff --git a/test/tutorial_copy_test.dart b/test/tutorial_copy_test.dart
+index 503573089aaefd84b922d74dd9ad8cfa43b1735c..8c5c65c5b6a9b2a37a30ca14edfd50a30bc0a780 100644
+--- a/test/tutorial_copy_test.dart
++++ b/test/tutorial_copy_test.dart
+@@ -173,8 +173,32 @@ void main() {
+     }
+   });
+ 
++  test('the access lesson guidance is localized with accurate Allow wording', () async {
++    final en = await AppLocalizations.load(const Locale('en'));
++    expect(en.tutorialAccessHint, contains('Smart selection'));
++    expect(en.tutorialAccessHint, contains('ONLY for the selected apps'));
++    expect(en.tutorialAccessHint.split('\n'), hasLength(3));
++    expect(en.tutorialBody10, contains('ONLY the selected apps'));
++    expect(en.tutorialBody10, isNot(contains('Tick the regions')));
++
++    final ru = await AppLocalizations.load(const Locale('ru'));
++    expect(ru.tutorialAccessHint, contains('Умный выбор'));
++    expect(ru.tutorialAccessHint, contains('ТОЛЬКО выбранные приложения'));
++    expect(ru.tutorialAccessHint, contains('Разрешить'));
++    expect(ru.tutorialAccessHint, contains('Запретить'));
++    expect(ru.tutorialAccessHint.split('\n'), hasLength(3));
++    expect(ru.tutorialBody10, contains('ТОЛЬКО выбранные приложения'));
++
++    final zh = await AppLocalizations.load(const Locale('zh', 'CN'));
++    expect(zh.tutorialAccessHint, contains('智能选择'));
++    expect(zh.tutorialAccessHint, contains('Allow'));
++    expect(zh.tutorialAccessHint, contains('Deny'));
++    expect(zh.tutorialAccessHint.split('\n'), hasLength(3));
++    expect(zh.tutorialBody10, contains('Allow'));
++  });
++
+   test('stage 6 reads the phone copy on mobile and the desktop copy on desktop', () async {
+-    expect(tutorialVersion, 63);
++    expect(tutorialVersion, 64);
+     final step = tutorialSteps.firstWhere((s) => s.number == 6);
+     expect(step.number, 6);
+ 
+diff --git a/test/views/tutorial_access_lesson_test.dart b/test/views/tutorial_access_lesson_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..9dfd21edd7434e7905ef16f13fb59296689aaa72
+--- /dev/null
++++ b/test/views/tutorial_access_lesson_test.dart
+@@ -0,0 +1,636 @@
++// Behavioural tests for the exceptions lesson: the real Access control opens the
++// real apps list, the tour steps aside without dimming or advancing, guidance
++// lives on that screen, and the final Android tile page appears only afterwards.
++//
++//   flutter test test/views/tutorial_access_lesson_test.dart
++
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
++import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/l10n/l10n.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/ip_quality.dart';
++import 'package:fl_clash/providers/outbound_ip.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/providers/routed_probe.dart';
++import 'package:fl_clash/state.dart';
++import 'package:fl_clash/ui/icons/app_glyphs.dart';
++import 'package:fl_clash/ui/icons/glyph.dart';
++import 'package:fl_clash/views/access.dart';
++import 'package:fl_clash/views/dashboard/hero.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart'
++    show portalAvailabilityProvider;
++import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
++import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../helpers/app_paths.dart';
++import '../helpers/scratch_temp.dart';
++import '../helpers/test_app.dart';
++import '../helpers/test_profiles.dart';
++
++const _ip = '203.0.113.9';
++
++class _RecordingSetupAction extends SetupAction {
++  @override
++  Future<bool> setRunning(bool running, {bool initialize = false}) {
++    ref.read(runTimeProvider.notifier).value = running ? 1 : null;
++    return Future.value(true);
++  }
++}
++
++class _Ips extends OutboundIpProbe {
++  @override
++  void refresh(Iterable<String> targets) {}
++
++  @override
++  RoutedProbeState<String, IpInfo> build() => const RoutedProbeState({
++    routedOutbound: ProbeEntry(
++      phase: ProbePhase.fresh,
++      value: IpInfo(ip: _ip, countryCode: 'GB'),
++    ),
++  });
++}
++
++class _TestSystemAction extends SystemAction {
++  int loads = 0;
++
++  @override
++  Future<List<Package>> getPackages() async {
++    loads++;
++    return ref.read(packagesProvider);
++  }
++
++  @override
++  Future<bool> isInstalledAppsPermissionGranted() async => true;
++
++  @override
++  Future<bool> requestInstalledAppsPermission() async => true;
++}
++
++final _packages = [
++  const Package(
++    packageName: 'com.example.browser',
++    label: 'Browser',
++    system: false,
++    internet: true,
++    lastUpdateTime: 0,
++  ),
++  const Package(
++    packageName: 'com.example.chat',
++    label: 'Chat',
++    system: false,
++    internet: true,
++    lastUpdateTime: 0,
++  ),
++  const Package(
++    packageName: 'ru.sberbankmobile',
++    label: 'Sber',
++    system: false,
++    internet: true,
++    lastUpdateTime: 0,
++  ),
++  const Package(
++    packageName: 'com.tencent.mm',
++    label: 'WeChat',
++    system: false,
++    internet: true,
++    lastUpdateTime: 0,
++  ),
++];
++
++Profile _profile() => const Profile(
++  id: 1,
++  type: ProfileType.url,
++  url: 'https://sub.example.com/tour-access',
++  label: 'P1',
++  autoUpdateDuration: Duration.zero,
++);
++
++/// The real dashboard's hero header + the real Access page, switched through the
++/// same root destination provider the app uses on a phone.
++class _LessonShell extends ConsumerWidget {
++  const _LessonShell();
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    final page = ref.watch(currentPageLabelProvider);
++    return Stack(
++      children: [
++        Offstage(
++          offstage: page != PageLabel.dashboard,
++          child: const Scaffold(body: SafeArea(child: HeroDashboard())),
++        ),
++        if (page == PageLabel.access)
++          const Scaffold(body: SafeArea(child: AccessView())),
++      ],
++    );
++  }
++}
++
++NavigationItem _navItem(PageLabel label, Glyph glyph) => NavigationItem(
++  glyph: glyph,
++  label: label,
++  builder: (_) => const SizedBox.shrink(),
++);
++
++ProviderContainer _container(_TestSystemAction systemAction) {
++  final container = ProviderContainer(
++    overrides: [
++      initProvider.overrideWithBuild((_, _) => true),
++      panelLogoPathProvider.overrideWith((_, _) async => null),
++      profilesProvider.overrideWith(() => TestProfiles([_profile()])),
++      outboundIpProbeProvider.overrideWith(_Ips.new),
++      ipQualityProvider.overrideWith(
++        (_, ip) async => IpQuality(
++          ip: ip,
++          source: IpQualitySource.ipInfo,
++          type: IpType.residential,
++          organization: 'Example',
++          asn: 64500,
++        ),
++      ),
++      setupActionProvider.overrideWith(_RecordingSetupAction.new),
++      systemActionProvider.overrideWith(() => systemAction),
++      suspendProvider.overrideWithValue(false),
++      viewSizeProvider.overrideWithBuild((_, _) => const Size(450, 900)),
++      portalAvailabilityProvider.overrideWith(
++        (ref) => (
++          engine: (available: true, strikes: const FeedStrikes(), reason: ''),
++          xray: (available: true, strikes: const FeedStrikes(), reason: ''),
++        ),
++      ),
++      navigationStateProvider.overrideWithValue(
++        NavigationState(
++          pageLabel: PageLabel.dashboard,
++          navigationItems: [
++            _navItem(PageLabel.dashboard, AppGlyphs.dashboard),
++            _navItem(PageLabel.access, AppGlyphs.appsList),
++          ],
++          viewMode: ViewMode.mobile,
++          locale: null,
++          currentIndex: 0,
++        ),
++      ),
++    ],
++  );
++  globalState.container = container;
++  container.listen(currentProfileIdProvider, (_, _) {});
++  container.read(currentProfileIdProvider.notifier).value = 1;
++  container.listen(groupsProvider, (_, _) {});
++  container.read(groupsProvider.notifier).value = indexGroupMembers([]);
++  container.read(packagesProvider.notifier).value = _packages;
++  container.read(appSettingProvider.notifier).update(
++    (s) => s.copyWith(
++      portalPingRulesEnabled: false,
++      portalPingXrayEnabled: false,
++      tutorialSeen: false,
++      tutorialVersion: tutorialVersion,
++      tutorialStep: _exceptionsIndex(),
++    ),
++  );
++  return container;
++}
++
++int _exceptionsIndex() {
++  final visible = tutorialStepsFor(isAndroid: true, engineAvailable: true);
++  return visible.indexWhere((step) => step.number == tutorialExceptionsStep);
++}
++
++Future<void> _pumpLesson(
++  WidgetTester tester,
++  ProviderContainer container, {
++  bool android = true,
++  int? fromStep,
++  VoidCallback? onDone,
++}) async {
++  system.setAndroidForTesting(android);
++  tester.view.physicalSize = const Size(450, 900);
++  tester.view.devicePixelRatio = 1;
++  addTearDown(tester.view.reset);
++  // Keep the dashboard's own first-launch hook from pushing a second tour while
++  // this test mounts the overlay directly and walks it from the exceptions page.
++  tourIsShowing = true;
++  tourScrollLocked.value = true;
++  final visible = tutorialStepsFor(isAndroid: android, engineAvailable: true);
++  final exceptionsIndex = visible.indexWhere(
++    (step) => step.number == tutorialExceptionsStep,
++  );
++  await tester.pumpWidget(
++    UncontrolledProviderScope(
++      container: container,
++      child: TestApp(
++        locale: const Locale('en'),
++        child: Stack(
++          children: [
++            const _LessonShell(),
++            PortalTutorial(
++              fromStep: fromStep ?? exceptionsIndex,
++              onDone: onDone ?? () {},
++            ),
++          ],
++        ),
++      ),
++    ),
++  );
++  await tester.pump();
++  await tester.pump(const Duration(milliseconds: 300));
++}
++
++Future<void> _cleanupLesson(
++  WidgetTester tester,
++  ProviderContainer container,
++) async {
++  await tester.pumpWidget(const SizedBox.shrink());
++  await tester.pump(const Duration(milliseconds: 1));
++  container.dispose();
++  tourIsShowing = false;
++  tourSimulatesSimple.value = false;
++  tourScrollLocked.value = false;
++  tutorialScreenOpened.value = 0;
++  tutorialScreenClosed.value = 0;
++  tutorialScreenCloser = null;
++  tutorialAccessLessonActive.value = false;
++  tourResetTiles.value = 0;
++  TutorialBus.last.value = null;
++  system.setAndroidForTesting(null);
++  await tester.pump(const Duration(milliseconds: 1));
++}
++
++Future<void> _openAccessFromHero(WidgetTester tester) async {
++  await tester.tap(find.byKey(tutorialKeys[TutorialTarget.accessControl]!));
++  await tester.pump();
++  await tester.pump(const Duration(milliseconds: 350));
++}
++
++Future<void> _back(WidgetTester tester) async {
++  await tester.binding.handlePopRoute();
++  await tester.pump();
++  await tester.pump(const Duration(milliseconds: 350));
++}
++
++Finder _saveButton(AppLocalizations l) => find.byTooltip(l.save);
++
++void main() {
++  late ProviderContainer container;
++  late _TestSystemAction systemAction;
++
++  setUpAll(() async {
++    final home = scratchTempDir('tutorial-access-lesson');
++    addTearDown(() => trashDir(home));
++    await useAppPaths(home);
++  });
++
++  setUp(() {
++    tourIsShowing = false;
++    tourSimulatesSimple.value = false;
++    tourScrollLocked.value = false;
++    tutorialScreenOpened.value = 0;
++    tutorialScreenClosed.value = 0;
++    tutorialScreenCloser = null;
++    tutorialAccessLessonActive.value = false;
++    tourResetTiles.value = 0;
++    TutorialBus.last.value = null;
++  });
++
++  tearDown(() {
++    system.setAndroidForTesting(null);
++    tourIsShowing = false;
++    tourSimulatesSimple.value = false;
++    tourScrollLocked.value = false;
++    tutorialScreenOpened.value = 0;
++    tutorialScreenClosed.value = 0;
++    tutorialScreenCloser = null;
++    tutorialAccessLessonActive.value = false;
++    tourResetTiles.value = 0;
++    TutorialBus.last.value = null;
++  });
++
++  testWidgets(
++    'real Access opens the apps list without dimming or advancing, with tappable controls and guidance',
++    (tester) async {
++      systemAction = _TestSystemAction();
++      container = _container(systemAction);
++      addTearDown(container.dispose);
++      final settingsSub = container.listen(appSettingProvider, (_, _) {});
++      addTearDown(settingsSub.close);
++      final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
++      addTearDown(vpnSub.close);
++      const initial = AccessControlProps(
++        enable: true,
++        rejectList: ['Existing'],
++      );
++      container.read(vpnSettingProvider.notifier).update(
++        (state) => state.copyWith(accessControlProps: initial),
++      );
++      final settingsStep = container.read(appSettingProvider).tutorialStep;
++      final l = await AppLocalizations.load(const Locale('en'));
++
++      await _pumpLesson(tester, container);
++
++      expect(find.text('Adding exceptions'), findsOneWidget);
++      expect(find.text('8 of 9'), findsOneWidget);
++
++      await _openAccessFromHero(tester);
++
++      expect(container.read(currentPageLabelProvider), PageLabel.access);
++      expect(find.byType(AccessView), findsOneWidget);
++      // The root tutorial did not advance to the final tile page or draw its mask.
++      expect(find.text('Tile in the shade'), findsNothing);
++      expect(find.byKey(tutorialCardKey), findsNothing);
++      expect(find.text('8 of 9'), findsNothing);
++      expect(container.read(appSettingProvider).tutorialStep, settingsStep);
++      expect(container.read(appSettingProvider).tutorialSeen, isFalse);
++      // Non-dimming guidance lives on the real apps screen.
++      final guidance = find.textContaining(l.intelligentSelected);
++      expect(guidance, findsOneWidget);
++      expect(find.textContaining('ONLY for the selected apps'), findsOneWidget);
++      expect(find.text(l.presetRegionChina), findsOneWidget);
++      expect(find.text(l.presetRegionRussia), findsOneWidget);
++      // Manual settings stay untouched; country presets are not auto-checked.
++      expect(
++        container.read(accessControlStateProvider).rejectList,
++        ['Existing'],
++      );
++      expect(
++        container.read(vpnSettingProvider).accessControlProps.rejectList,
++        ['Existing'],
++      );
++      expect(find.byIcon(Icons.check_box_outline_blank), findsNWidgets(2));
++
++      // Guidance offers the region presets through the Access draft only.
++      await tester.tap(find.text(l.presetRegionRussia));
++      await tester.pump();
++      await tester.tap(find.text(l.presetRegionChina));
++      await tester.pump();
++      final draft = container.read(accessControlStateProvider);
++      expect(draft.rejectList, containsAll(russiaPresetNames(AccessPlatform.android)));
++      expect(draft.rejectList, containsAll(chinaPresetNames(AccessPlatform.android)));
++      expect(draft.acceptList, isEmpty);
++      expect(
++        container.read(vpnSettingProvider).accessControlProps.rejectList,
++        ['Existing'],
++        reason: 'guidance changes the draft and is not persisted until Save',
++      );
++
++      // A real app checkbox is tappable under the guidance.
++      await tester.tap(find.text('Browser'));
++      await tester.pump();
++      expect(
++        container.read(accessControlStateProvider).rejectList,
++        contains('com.example.browser'),
++      );
++
++      // Bottom Allow/Deny selector is tappable under the guidance.
++      await tester.tap(find.textContaining(l.accessControlAllow).last);
++      await tester.pump();
++      expect(
++        container.read(accessControlStateProvider).mode,
++        AccessControlMode.acceptSelected,
++      );
++      await tester.tap(find.textContaining(l.accessControlDeny).last);
++      await tester.pump();
++      expect(
++        container.read(accessControlStateProvider).mode,
++        AccessControlMode.rejectSelected,
++      );
++      expect(find.textContaining(l.intelligentSelected), findsOneWidget);
++
++      await _cleanupLesson(tester, container);
++    },
++  );
++
++  testWidgets(
++    'closing the access lesson via Back/Save returns to the dashboard and only then shows the final tile page',
++    (tester) async {
++      systemAction = _TestSystemAction();
++      container = _container(systemAction);
++      addTearDown(container.dispose);
++      final settingsSub = container.listen(appSettingProvider, (_, _) {});
++      addTearDown(settingsSub.close);
++      final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
++      addTearDown(vpnSub.close);
++      const initial = AccessControlProps(enable: true);
++      container.read(vpnSettingProvider.notifier).update(
++        (state) => state.copyWith(accessControlProps: initial),
++      );
++      final visible = tutorialStepsFor(isAndroid: true, engineAvailable: true);
++      var done = 0;
++      final l = await AppLocalizations.load(const Locale('en'));
++
++      await _pumpLesson(tester, container, onDone: () => done++);
++      await _openAccessFromHero(tester);
++
++      // Selecting an app and saving through the real Access action.
++      await tester.tap(find.text('Browser'));
++      await tester.pump();
++      await tester.tap(_saveButton(l));
++      await tester.pump();
++      expect(
++        container.read(vpnSettingProvider).accessControlProps.rejectList,
++        ['com.example.browser'],
++      );
++      // Still on Access: Save does not advance the lesson.
++      expect(find.byType(AccessView), findsOneWidget);
++      expect(find.text('Tile in the shade'), findsNothing);
++      expect(done, 0);
++
++      // Back after saving closes the page and advances exactly one step.
++      await _back(tester);
++      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++      expect(find.byType(AccessView), findsNothing);
++      expect(find.text('Tile in the shade'), findsOneWidget);
++      expect(find.text('9 of 9'), findsOneWidget);
++      expect(done, 0);
++      expect(container.read(appSettingProvider).tutorialStep, visible.length - 1);
++      expect(find.textContaining(l.intelligentSelected), findsNothing);
++
++      await tester.tap(find.widgetWithText(FilledButton, 'OK'));
++      await tester.pump();
++      final settings = container.read(appSettingProvider);
++      expect(done, 1);
++      expect(settings.tutorialSeen, isTrue);
++      expect(settings.tutorialVersion, tutorialVersion);
++      expect(settings.tutorialStep, 0);
++
++      await _cleanupLesson(tester, container);
++    },
++  );
++
++  testWidgets(
++    'cancelling the save prompt keeps the access lesson active and non-dimming; discarding leaves presets unapplied',
++    (tester) async {
++      systemAction = _TestSystemAction();
++      container = _container(systemAction);
++      addTearDown(container.dispose);
++      final settingsSub = container.listen(appSettingProvider, (_, _) {});
++      addTearDown(settingsSub.close);
++      final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
++      addTearDown(vpnSub.close);
++      const initial = AccessControlProps(enable: true, rejectList: ['Existing']);
++      container.read(vpnSettingProvider.notifier).update(
++        (state) => state.copyWith(accessControlProps: initial),
++      );
++      final visible = tutorialStepsFor(isAndroid: true, engineAvailable: true);
++      final exceptionsIndex = visible.indexWhere(
++        (step) => step.number == tutorialExceptionsStep,
++      );
++      final l = await AppLocalizations.load(const Locale('en'));
++
++      await _pumpLesson(tester, container);
++      await _openAccessFromHero(tester);
++
++      await tester.tap(find.text(l.presetRegionRussia));
++      await tester.pump();
++      expect(
++        container.read(accessControlStateProvider).rejectList,
++        containsAll(russiaPresetNames(AccessPlatform.android)),
++      );
++
++      // Back with unsaved changes shows the save dialog; dismissing it (null)
++      // keeps the owner on the access lesson with its guidance still up.
++      await _back(tester);
++      expect(find.text(l.saveChanges), findsOneWidget);
++      await tester.tapAt(const Offset(5, 5));
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 350));
++      expect(container.read(currentPageLabelProvider), PageLabel.access);
++      expect(find.byType(AccessView), findsOneWidget);
++      expect(find.textContaining(l.intelligentSelected), findsOneWidget);
++      expect(find.text('Tile in the shade'), findsNothing);
++      expect(container.read(appSettingProvider).tutorialStep, exceptionsIndex);
++      expect(
++        container.read(vpnSettingProvider).accessControlProps.rejectList,
++        ['Existing'],
++      );
++      // Underlying controls remain usable after the cancelled dialog.
++      await tester.tap(find.text('Chat'));
++      await tester.pump();
++      expect(
++        container.read(accessControlStateProvider).rejectList,
++        contains('com.example.chat'),
++      );
++
++      // Leaving without saving must not apply the preset to saved settings,
++      // and then the Android tile lesson appears.
++      await _back(tester);
++      expect(find.text(l.saveChanges), findsOneWidget);
++      await tester.tap(find.widgetWithText(TextButton, l.cancel));
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 350));
++      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++      expect(find.text('Tile in the shade'), findsOneWidget);
++      expect(
++        container.read(vpnSettingProvider).accessControlProps.rejectList,
++        ['Existing'],
++      );
++
++      await _cleanupLesson(tester, container);
++    },
++  );
++
++  testWidgets(
++    'Later and Add on the exceptions card enter the real apps list without persisting presets',
++    (tester) async {
++      systemAction = _TestSystemAction();
++      final l = await AppLocalizations.load(const Locale('en'));
++      for (final button in ['Later', 'Add']) {
++        container = _container(systemAction);
++        addTearDown(container.dispose);
++        final settingsSub = container.listen(appSettingProvider, (_, _) {});
++        addTearDown(settingsSub.close);
++        final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
++        addTearDown(vpnSub.close);
++        const initial = AccessControlProps(enable: false, rejectList: ['Existing']);
++        container.read(vpnSettingProvider.notifier).update(
++          (state) => state.copyWith(accessControlProps: initial),
++        );
++        await _pumpLesson(tester, container);
++        final trigger = button == 'Later'
++            ? find.widgetWithText(TextButton, 'Later')
++            : find.widgetWithText(FilledButton, 'Add');
++        expect(trigger, findsOneWidget);
++        await tester.tap(trigger);
++        await tester.pump();
++        await tester.pump(const Duration(milliseconds: 350));
++        expect(find.byType(AccessView), findsOneWidget);
++        expect(container.read(currentPageLabelProvider), PageLabel.access);
++        expect(find.text('Tile in the shade'), findsNothing);
++        expect(find.textContaining(l.intelligentSelected), findsOneWidget);
++        expect(
++          container.read(vpnSettingProvider).accessControlProps.rejectList,
++          ['Existing'],
++        );
++        expect(
++          container.read(vpnSettingProvider).accessControlProps.enable,
++          isFalse,
++        );
++
++        // Closing the list advances to the final tile page exactly once.
++        await _back(tester);
++        expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++        expect(find.text('Tile in the shade'), findsOneWidget);
++        expect(find.text('9 of 9'), findsOneWidget);
++        await _cleanupLesson(tester, container);
++      }
++    },
++  );
++
++  testWidgets(
++    'desktop exceptions lesson finishes only after the real Access page closes',
++    (tester) async {
++      systemAction = _TestSystemAction();
++      container = _container(systemAction);
++      addTearDown(container.dispose);
++      final settingsSub = container.listen(appSettingProvider, (_, _) {});
++      addTearDown(settingsSub.close);
++      final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
++      addTearDown(vpnSub.close);
++      container.read(vpnSettingProvider.notifier).update(
++        (state) => state.copyWith(
++          accessControlProps: const AccessControlProps(enable: true),
++        ),
++      );
++      final visible = tutorialStepsFor(isAndroid: false, engineAvailable: true);
++      final exceptionsIndex = visible.indexWhere(
++        (step) => step.number == tutorialExceptionsStep,
++      );
++      var done = 0;
++      final l = await AppLocalizations.load(const Locale('en'));
++      // Draft a manual exception, then finish through the guidance OK button.
++      await _pumpLesson(
++        tester,
++        container,
++        android: false,
++        fromStep: exceptionsIndex,
++        onDone: () => done++,
++      );
++      expect(find.text('8 of 8'), findsOneWidget);
++      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 350));
++      expect(find.byType(AccessView), findsOneWidget);
++      expect(find.textContaining(l.intelligentSelected), findsOneWidget);
++      expect(done, 0);
++      expect(
++        container.read(vpnSettingProvider).accessControlProps.rejectList,
++        isEmpty,
++        reason: 'Add must not merge a preset on its own',
++      );
++      await tester.tap(find.widgetWithText(FilledButton, l.tutorialOk));
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 350));
++      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++      expect(find.byType(AccessView), findsNothing);
++      expect(done, 1);
++      final settings = container.read(appSettingProvider);
++      expect(settings.tutorialSeen, isTrue);
++      expect(settings.tutorialVersion, tutorialVersion);
++      expect(settings.tutorialStep, 0);
++      await _cleanupLesson(tester, container);
++    },
++  );
++}
+diff --git a/test/views/tutorial_exceptions_test.dart b/test/views/tutorial_exceptions_test.dart
+index 4cad6e0d92b6db3f276a00dcd59504b0b08d57c4..0ba0188860259f8dbedee0f2936f9f1fddc01f53 100644
+--- a/test/views/tutorial_exceptions_test.dart
++++ b/test/views/tutorial_exceptions_test.dart
+@@ -1,9 +1,13 @@
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
+ import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/l10n/l10n.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
++import 'package:fl_clash/ui/icons/app_glyphs.dart';
++import 'package:fl_clash/ui/icons/glyph.dart';
++import 'package:fl_clash/views/access.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart' show tourScrollLocked;
+ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+     show portalAvailabilityProvider;
+@@ -15,17 +19,87 @@ import 'package:material_ui/material_ui.dart';
+ 
+ import '../helpers/test_app.dart';
+ 
++class _TestSystemAction extends SystemAction {
++  @override
++  Future<List<Package>> getPackages() async => ref.read(packagesProvider);
++
++  @override
++  Future<bool> isInstalledAppsPermissionGranted() async => true;
++
++  @override
++  Future<bool> requestInstalledAppsPermission() async => true;
++}
++
++final _packages = [
++  const Package(
++    packageName: 'com.example.browser',
++    label: 'Browser',
++    system: false,
++    internet: true,
++    lastUpdateTime: 0,
++  ),
++  const Package(
++    packageName: 'com.example.chat',
++    label: 'Chat',
++    system: false,
++    internet: true,
++    lastUpdateTime: 0,
++  ),
++];
++
++NavigationItem _navItem(PageLabel label, Glyph glyph) => NavigationItem(
++  glyph: glyph,
++  label: label,
++  builder: (_) => const SizedBox.shrink(),
++);
++
++/// Shows the real Access page after the root destination switch, with the
++/// dashboard fixture kept mounted underneath as the real shell does.
++class _AccessShell extends ConsumerWidget {
++  const _AccessShell();
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    final page = ref.watch(currentPageLabelProvider);
++    return Stack(
++      children: [
++        Offstage(
++          offstage: page != PageLabel.dashboard,
++          child: const Scaffold(body: SizedBox.expand()),
++        ),
++        if (page == PageLabel.access)
++          const Scaffold(body: SafeArea(child: AccessView())),
++      ],
++    );
++  }
++}
++
+ ProviderContainer _container() {
+-  return ProviderContainer(
++  final container = ProviderContainer(
+     overrides: [
++      systemActionProvider.overrideWith(_TestSystemAction.new),
+       portalAvailabilityProvider.overrideWith(
+         (ref) => (
+           engine: (available: true, strikes: const FeedStrikes(), reason: ''),
+           xray: (available: true, strikes: const FeedStrikes(), reason: ''),
+         ),
+       ),
++      navigationStateProvider.overrideWithValue(
++        NavigationState(
++          pageLabel: PageLabel.dashboard,
++          navigationItems: [
++            _navItem(PageLabel.dashboard, AppGlyphs.dashboard),
++            _navItem(PageLabel.access, AppGlyphs.appsList),
++          ],
++          viewMode: ViewMode.mobile,
++          locale: null,
++          currentIndex: 0,
++        ),
++      ),
+     ],
+   );
++  container.read(packagesProvider.notifier).value = _packages;
++  return container;
+ }
+ 
+ Future<void> _pumpTour(
+@@ -42,7 +116,7 @@ Future<void> _pumpTour(
+         locale: const Locale('en'),
+         child: Stack(
+           children: [
+-            const Scaffold(body: SizedBox.expand()),
++            const _AccessShell(),
+             PortalTutorial(
+               fromStep: fromStep,
+               onDone: onDone,
+@@ -74,6 +148,7 @@ void main() {
+     tutorialScreenOpened.value = 0;
+     tutorialScreenClosed.value = 0;
+     tutorialScreenCloser = null;
++    tutorialAccessLessonActive.value = false;
+     tourSimulatesSimple.value = false;
+     tourScrollLocked.value = false;
+     TutorialBus.last.value = null;
+@@ -84,6 +159,7 @@ void main() {
+     tutorialScreenOpened.value = 0;
+     tutorialScreenClosed.value = 0;
+     tutorialScreenCloser = null;
++    tutorialAccessLessonActive.value = false;
+     tourResetTiles.value = 0;
+     tourSimulatesSimple.value = false;
+     tourScrollLocked.value = false;
+@@ -119,6 +195,13 @@ void main() {
+         visible.where((s) => s.number == 8).length,
+         isAndroid ? 1 : 0,
+       );
++      expect(
++        visible
++            .firstWhere((s) => s.number == tutorialExceptionsStep)
++            .opensScreen,
++        isTrue,
++        reason: 'the exceptions lesson is taught on the real Access screen',
++      );
+       expect(
+         tutorialStartStep(
+           seen: false,
+@@ -202,221 +285,149 @@ void main() {
+     await _teardownTour(tester, container);
+   });
+ 
+-  testWidgets('Android Later on exceptions advances to the final tile page, then OK finishes', (
+-    tester,
+-  ) async {
+-    system.setAndroidForTesting(true);
+-    final container = _container();
+-    addTearDown(container.dispose);
+-    final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
+-    addTearDown(vpnSub.close);
+-    final settingsSub = container.listen(appSettingProvider, (_, _) {});
+-    addTearDown(settingsSub.close);
+-    const initial = AccessControlProps(
+-      enable: false,
+-      rejectList: ['Existing'],
+-    );
+-    container.read(vpnSettingProvider.notifier).update(
+-      (state) => state.copyWith(accessControlProps: initial),
+-    );
+-    final visible = tutorialStepsFor(
+-      isAndroid: true,
+-      engineAvailable: true,
+-    );
+-    final exceptionsIndex = _indexOf(visible, tutorialExceptionsStep);
+-    expect(exceptionsIndex, visible.length - 2);
+-    var done = 0;
+-    await _pumpTour(
+-      tester,
+-      container,
+-      fromStep: exceptionsIndex,
+-      onDone: () => done++,
+-    );
+-
+-    expect(find.text('Adding exceptions'), findsOneWidget);
+-    expect(find.text('8 of 9'), findsOneWidget);
+-    await tester.tap(find.widgetWithText(TextButton, 'Later'));
+-    await tester.pump();
+-
+-    expect(done, 0, reason: 'Android still has the final tile page ahead');
+-    expect(find.text('Tile in the shade'), findsOneWidget);
+-    expect(find.text('9 of 9'), findsOneWidget);
+-    expect(_ok, findsOneWidget);
+-    expect(container.read(vpnSettingProvider).accessControlProps, initial);
+-    var settings = container.read(appSettingProvider);
+-    expect(settings.tutorialSeen, isFalse);
+-    expect(settings.tutorialStep, visible.length - 1);
+-
+-    await tester.tap(_ok);
+-    await tester.pump();
+-
+-    settings = container.read(appSettingProvider);
+-    expect(settings.tutorialSeen, isTrue);
+-    expect(settings.tutorialVersion, tutorialVersion);
+-    expect(settings.tutorialStep, 0);
+-    expect(done, 1);
+-
+-    await _teardownTour(tester, container);
+-  });
+-
+-  testWidgets('Android Add on exceptions merges the preset and advances to the final tile page', (
+-    tester,
+-  ) async {
+-    system.setAndroidForTesting(true);
+-    final container = _container();
+-    addTearDown(container.dispose);
+-    final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
+-    addTearDown(vpnSub.close);
+-    final settingsSub = container.listen(appSettingProvider, (_, _) {});
+-    addTearDown(settingsSub.close);
+-    const initial = AccessControlProps(
+-      enable: false,
+-      rejectList: ['Existing'],
+-    );
+-    container.read(vpnSettingProvider.notifier).update(
+-      (state) => state.copyWith(accessControlProps: initial),
+-    );
+-    final visible = tutorialStepsFor(
+-      isAndroid: true,
+-      engineAvailable: true,
+-    );
+-    final exceptionsIndex = _indexOf(visible, tutorialExceptionsStep);
+-    var done = 0;
+-    await _pumpTour(
+-      tester,
+-      container,
+-      fromStep: exceptionsIndex,
+-      onDone: () => done++,
+-    );
+-
+-    // The regions are ticked by the owner; Russia is the one this test wants.
+-    await tester.ensureVisible(find.text('Russia'));
+-    await tester.pump();
+-    await tester.tap(find.text('Russia'));
+-    await tester.pump();
+-    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+-    await tester.pump();
+-
+-    expect(done, 0, reason: 'Android still has the final tile page ahead');
+-    final props = container.read(vpnSettingProvider).accessControlProps;
+-    expect(props.enable, isTrue);
+-    expect(props.mode, AccessControlMode.rejectSelected);
+-    expect(props.acceptList, isEmpty);
+-    expect(props.rejectList, contains('Existing'));
+-    for (final name in russiaPresetNames(AccessPlatform.android)) {
+-      expect(props.rejectList, contains(name));
+-    }
+-    expect(props.rejectList, [...props.rejectList]..sort());
+-    expect(find.text('Tile in the shade'), findsOneWidget);
+-    expect(find.text('9 of 9'), findsOneWidget);
+-    expect(_ok, findsOneWidget);
+-    var settings = container.read(appSettingProvider);
+-    expect(settings.tutorialSeen, isFalse);
+-    expect(settings.tutorialStep, visible.length - 1);
+-
+-    await tester.tap(_ok);
+-    await tester.pump();
+-
+-    settings = container.read(appSettingProvider);
+-    expect(settings.tutorialSeen, isTrue);
+-    expect(settings.tutorialVersion, tutorialVersion);
+-    expect(settings.tutorialStep, 0);
+-    expect(done, 1);
++  testWidgets(
++    'Android Later/Add open the real Access screen and advance only after it closes',
++    (tester) async {
++      system.setAndroidForTesting(true);
++      for (final button in ['Later', 'Add']) {
++        final container = _container();
++        addTearDown(container.dispose);
++        final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
++        addTearDown(vpnSub.close);
++        final settingsSub = container.listen(appSettingProvider, (_, _) {});
++        addTearDown(settingsSub.close);
++        const initial = AccessControlProps(
++          enable: false,
++          rejectList: ['Existing'],
++        );
++        container.read(vpnSettingProvider.notifier).update(
++          (state) => state.copyWith(accessControlProps: initial),
++        );
++        final visible = tutorialStepsFor(
++          isAndroid: true,
++          engineAvailable: true,
++        );
++        final exceptionsIndex = _indexOf(visible, tutorialExceptionsStep);
++        var done = 0;
++        await _pumpTour(
++          tester,
++          container,
++          fromStep: exceptionsIndex,
++          onDone: () => done++,
++        );
+ 
+-    await _teardownTour(tester, container);
+-  });
++        expect(find.text('Adding exceptions'), findsOneWidget);
++        expect(find.text('8 of 9'), findsOneWidget);
++        final trigger = button == 'Later'
++            ? find.widgetWithText(TextButton, 'Later')
++            : find.widgetWithText(FilledButton, 'Add');
++        await tester.tap(trigger);
++        await tester.pump();
++        await tester.pump(const Duration(milliseconds: 350));
++
++        expect(find.byType(AccessView), findsOneWidget);
++        expect(container.read(currentPageLabelProvider), PageLabel.access);
++        expect(find.text('Tile in the shade'), findsNothing);
++        expect(find.byKey(tutorialCardKey), findsNothing);
++        expect(done, 0, reason: 'opening Access must not advance the tour');
++        expect(container.read(appSettingProvider).tutorialSeen, isFalse);
++        expect(
++          container.read(vpnSettingProvider).accessControlProps,
++          initial,
++          reason: 'the card action must not merge presets by itself',
++        );
++        final l = await AppLocalizations.load(const Locale('en'));
++        expect(find.textContaining(l.intelligentSelected), findsOneWidget);
+ 
+-  testWidgets('Android opening Access from exceptions advances to the final tile page, then OK finishes', (
+-    tester,
+-  ) async {
+-    system.setAndroidForTesting(true);
+-    final container = _container();
+-    addTearDown(container.dispose);
+-    final settingsSub = container.listen(appSettingProvider, (_, _) {});
+-    addTearDown(settingsSub.close);
+-    final visible = tutorialStepsFor(
+-      isAndroid: true,
+-      engineAvailable: true,
+-    );
+-    final exceptionsIndex = _indexOf(visible, tutorialExceptionsStep);
+-    var done = 0;
+-    await _pumpTour(
+-      tester,
+-      container,
+-      fromStep: exceptionsIndex,
+-      onDone: () => done++,
+-    );
++        // Closing the real Access page completes the lesson and shows the
++        // Android tile page once.
++        await tester.binding.handlePopRoute();
++        await tester.pump();
++        await tester.pump(const Duration(milliseconds: 350));
+ 
+-    expect(find.text('Adding exceptions'), findsOneWidget);
+-    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.access);
+-    await tester.pump();
++        expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++        expect(find.text('Tile in the shade'), findsOneWidget);
++        expect(find.text('9 of 9'), findsOneWidget);
++        expect(_ok, findsOneWidget);
++        expect(done, 0);
++        expect(container.read(appSettingProvider).tutorialStep, visible.length - 1);
+ 
+-    expect(done, 0, reason: 'open Access must advance, not finish, on Android');
+-    expect(find.text('Tile in the shade'), findsOneWidget);
+-    expect(find.text('9 of 9'), findsOneWidget);
+-    expect(container.read(appSettingProvider).tutorialSeen, isFalse);
++        await tester.tap(_ok);
++        await tester.pump();
++        final settings = container.read(appSettingProvider);
++        expect(settings.tutorialSeen, isTrue);
++        expect(settings.tutorialVersion, tutorialVersion);
++        expect(settings.tutorialStep, 0);
++        expect(done, 1);
+ 
+-    await tester.tap(_ok);
+-    await tester.pump();
++        await _teardownTour(tester, container);
++      }
++    },
++  );
+ 
+-    final settings = container.read(appSettingProvider);
+-    expect(settings.tutorialSeen, isTrue);
+-    expect(settings.tutorialVersion, tutorialVersion);
+-    expect(settings.tutorialStep, 0);
+-    expect(done, 1);
++  testWidgets(
++    'desktop exceptions lesson enters Access and finishes only when the screen closes',
++    (tester) async {
++      system.setAndroidForTesting(false);
++      final l = await AppLocalizations.load(const Locale('en'));
++      for (final button in ['Later', 'Add']) {
++        final container = _container();
++        addTearDown(container.dispose);
++        final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
++        addTearDown(vpnSub.close);
++        final settingsSub = container.listen(appSettingProvider, (_, _) {});
++        addTearDown(settingsSub.close);
++        const initial = AccessControlProps(enable: false, rejectList: ['Existing']);
++        container.read(vpnSettingProvider.notifier).update(
++          (state) => state.copyWith(accessControlProps: initial),
++        );
++        final visible = tutorialStepsFor(
++          isAndroid: false,
++          engineAvailable: true,
++        );
++        expect(visible.last.number, tutorialExceptionsStep);
++        var done = 0;
++        await _pumpTour(
++          tester,
++          container,
++          fromStep: visible.length - 1,
++          onDone: () => done++,
++        );
++        expect(find.text('Adding exceptions'), findsOneWidget);
++        expect(find.text('8 of 8'), findsOneWidget);
+ 
+-    await _teardownTour(tester, container);
+-  });
++        final trigger = button == 'Later'
++            ? find.widgetWithText(TextButton, 'Later')
++            : find.widgetWithText(FilledButton, 'Add');
++        await tester.tap(trigger);
++        await tester.pump();
++        await tester.pump(const Duration(milliseconds: 350));
+ 
+-  testWidgets('desktop exceptions page finishes the tour on Later and on Add', (
+-    tester,
+-  ) async {
+-    system.setAndroidForTesting(false);
+-    for (final accept in [false, true]) {
+-      final container = _container();
+-      addTearDown(container.dispose);
+-      final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
+-      addTearDown(vpnSub.close);
+-      final settingsSub = container.listen(appSettingProvider, (_, _) {});
+-      addTearDown(settingsSub.close);
+-      final visible = tutorialStepsFor(
+-        isAndroid: false,
+-        engineAvailable: true,
+-      );
+-      expect(visible.last.number, tutorialExceptionsStep);
+-      var done = 0;
+-      await _pumpTour(
+-        tester,
+-        container,
+-        fromStep: visible.length - 1,
+-        onDone: () => done++,
+-      );
+-      expect(find.text('Adding exceptions'), findsOneWidget);
+-      expect(find.text('8 of 8'), findsOneWidget);
++        expect(find.byType(AccessView), findsOneWidget);
++        expect(done, 0, reason: 'desktop finishes only after Access closes');
++        expect(find.textContaining(l.intelligentSelected), findsOneWidget);
++        expect(
++          container.read(vpnSettingProvider).accessControlProps,
++          initial,
++        );
+ 
+-      if (accept) {
+-        await tester.ensureVisible(find.text('Russia'));
+-        await tester.pump();
+-        await tester.tap(find.text('Russia'));
++        await tester.tap(find.widgetWithText(FilledButton, l.tutorialOk));
+         await tester.pump();
+-        await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+-      } else {
+-        await tester.tap(find.widgetWithText(TextButton, 'Later'));
+-      }
+-      await tester.pump();
+-
+-      expect(done, 1);
+-      final settings = container.read(appSettingProvider);
+-      expect(settings.tutorialSeen, isTrue);
+-      expect(settings.tutorialVersion, tutorialVersion);
+-      expect(settings.tutorialStep, 0);
+-      if (accept) {
++        await tester.pump(const Duration(milliseconds: 350));
++
++        expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++        expect(find.byType(AccessView), findsNothing);
++        expect(done, 1);
++        final settings = container.read(appSettingProvider);
++        expect(settings.tutorialSeen, isTrue);
++        expect(settings.tutorialVersion, tutorialVersion);
++        expect(settings.tutorialStep, 0);
+         expect(
+-          container.read(vpnSettingProvider).accessControlProps.enable,
+-          isTrue,
++          container.read(vpnSettingProvider).accessControlProps,
++          initial,
+         );
++        await _teardownTour(tester, container);
+       }
+-      await _teardownTour(tester, container);
+-    }
+-  });
++    },
++  );
+ }
+diff --git a/test/views/tutorial_offscreen_target_test.dart b/test/views/tutorial_offscreen_target_test.dart
+index 85e021eefc3e7d25b3d6c376b279e24145a3a8fa..8456880e2df2475aa4ca77e756605a2db5956621 100644
+--- a/test/views/tutorial_offscreen_target_test.dart
++++ b/test/views/tutorial_offscreen_target_test.dart
+@@ -5,8 +5,13 @@
+ 
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
++import 'package:fl_clash/ui/icons/app_glyphs.dart';
++import 'package:fl_clash/ui/icons/glyph.dart';
++import 'package:fl_clash/views/access.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart' show tourScrollLocked;
+ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+     show portalAvailabilityProvider;
+@@ -22,17 +27,72 @@ const _screen = Size(430, 920);
+ const _safePadding = EdgeInsets.only(top: 32, bottom: 24);
+ const _safeViewport = Rect.fromLTRB(0, 32, 430, 896);
+ 
++class _TestSystemAction extends SystemAction {
++  @override
++  Future<List<Package>> getPackages() async => ref.read(packagesProvider);
++
++  @override
++  Future<bool> isInstalledAppsPermissionGranted() async => true;
++
++  @override
++  Future<bool> requestInstalledAppsPermission() async => true;
++}
++
++NavigationItem _navItem(PageLabel label, Glyph glyph) => NavigationItem(
++  glyph: glyph,
++  label: label,
++  builder: (_) => const SizedBox.shrink(),
++);
++
+ ProviderContainer _container() {
+-  return ProviderContainer(
++  final container = ProviderContainer(
+     overrides: [
++      systemActionProvider.overrideWith(_TestSystemAction.new),
+       portalAvailabilityProvider.overrideWith(
+         (ref) => (
+           engine: (available: true, strikes: const FeedStrikes(), reason: ''),
+           xray: (available: true, strikes: const FeedStrikes(), reason: ''),
+         ),
+       ),
++      navigationStateProvider.overrideWithValue(
++        NavigationState(
++          pageLabel: PageLabel.dashboard,
++          navigationItems: [
++            _navItem(PageLabel.dashboard, AppGlyphs.dashboard),
++            _navItem(PageLabel.access, AppGlyphs.appsList),
++          ],
++          viewMode: ViewMode.mobile,
++          locale: null,
++          currentIndex: 0,
++        ),
++      ),
+     ],
+   );
++  container.read(packagesProvider.notifier).value = const [
++    Package(
++      packageName: 'com.example.browser',
++      label: 'Browser',
++      system: false,
++      internet: true,
++      lastUpdateTime: 0,
++    ),
++  ];
++  return container;
++}
++
++class _TourHost extends ConsumerWidget {
++  const _TourHost({required this.controller});
++
++  final ScrollController controller;
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    final page = ref.watch(currentPageLabelProvider);
++    if (page == PageLabel.access) {
++      return const Scaffold(body: SafeArea(child: AccessView()));
++    }
++    return _host(controller);
++  }
+ }
+ 
+ int _exceptionsIndex() {
+@@ -100,7 +160,7 @@ Future<void> _pumpTour(
+         ),
+         child: Stack(
+           children: [
+-            _host(controller),
++            _TourHost(controller: controller),
+             PortalTutorial(fromStep: _exceptionsIndex(), onDone: onDone),
+           ],
+         ),
+@@ -142,6 +202,7 @@ void main() {
+     tutorialScreenOpened.value = 0;
+     tutorialScreenClosed.value = 0;
+     tutorialScreenCloser = null;
++    tutorialAccessLessonActive.value = false;
+     tourSimulatesSimple.value = false;
+     tourScrollLocked.value = false;
+     tourResetTiles.value = 0;
+@@ -155,6 +216,7 @@ void main() {
+     tutorialScreenOpened.value = 0;
+     tutorialScreenClosed.value = 0;
+     tutorialScreenCloser = null;
++    tutorialAccessLessonActive.value = false;
+     tourSimulatesSimple.value = false;
+     tourScrollLocked.value = false;
+     tourResetTiles.value = 0;
+@@ -217,9 +279,24 @@ void main() {
+       _expectInsideSafeViewport(laterRect, 'Later');
+       _expectInsideSafeViewport(addRect, 'Add');
+ 
+-      // Tap the real button; it must advance to Android's final tile page.
++      final stepBefore = container.read(appSettingProvider).tutorialStep;
++      // Tap the real button; it enters the real Access screen first and must
++      // not advance to Android's final tile page yet.
+       await tester.tap(later);
+       await tester.pump();
++      await tester.pump(const Duration(milliseconds: 350));
++
++      expect(find.byType(AccessView), findsOneWidget);
++      expect(done, 0);
++      expect(find.text('Tile in the shade'), findsNothing);
++      expect(find.byKey(tutorialCardKey), findsNothing);
++      expect(container.read(appSettingProvider).tutorialStep, stepBefore);
++
++      final accessOk = find.widgetWithText(FilledButton, 'OK');
++      expect(accessOk, findsOneWidget);
++      await tester.tap(accessOk);
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 350));
+ 
+       expect(done, 0);
+       expect(find.text('Tile in the shade'), findsOneWidget);
+diff --git a/test/views/tutorial_overlay_completion_test.dart b/test/views/tutorial_overlay_completion_test.dart
+index eb8b08e715d9ad22ca46343b38b9be007d933898..18986e6690eeda336f579b463a77e253edc35cbd 100644
+--- a/test/views/tutorial_overlay_completion_test.dart
++++ b/test/views/tutorial_overlay_completion_test.dart
+@@ -1,8 +1,13 @@
+ import 'package:fl_clash/common/app_localizations.dart';
+ import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
++import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
++import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
++import 'package:fl_clash/ui/icons/app_glyphs.dart';
++import 'package:fl_clash/ui/icons/glyph.dart';
++import 'package:fl_clash/views/access.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+     show portalAvailabilityProvider;
+ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+@@ -13,6 +18,41 @@ import 'package:material_ui/material_ui.dart';
+ 
+ import '../helpers/test_app.dart';
+ 
++class _TestSystemAction extends SystemAction {
++  @override
++  Future<List<Package>> getPackages() async => const [];
++
++  @override
++  Future<bool> isInstalledAppsPermissionGranted() async => true;
++
++  @override
++  Future<bool> requestInstalledAppsPermission() async => true;
++}
++
++NavigationItem _navItem(PageLabel label, Glyph glyph) => NavigationItem(
++  glyph: glyph,
++  label: label,
++  builder: (_) => const SizedBox.shrink(),
++);
++
++class _CompletionHome extends ConsumerWidget {
++  const _CompletionHome();
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    final page = ref.watch(currentPageLabelProvider);
++    return Scaffold(
++      body: Stack(
++        children: [
++          const Center(child: Text('Desktop dashboard remains mounted')),
++          if (page == PageLabel.access)
++            const Positioned.fill(child: AccessView()),
++        ],
++      ),
++    );
++  }
++}
++
+ void main() {
+   testWidgets('desktop root overlay completes the last ping lesson without a Navigator', (
+     tester,
+@@ -21,11 +61,25 @@ void main() {
+     tester.view.devicePixelRatio = 1;
+     addTearDown(tester.view.reset);
+     TutorialBus.last.value = null;
++    tutorialAccessLessonActive.value = false;
+     final container = ProviderContainer(overrides: [
++      systemActionProvider.overrideWith(_TestSystemAction.new),
+       portalAvailabilityProvider.overrideWith((ref) => (
+         engine: (available: true, strikes: const FeedStrikes(), reason: ''),
+         xray: (available: true, strikes: const FeedStrikes(), reason: ''),
+       )),
++      navigationStateProvider.overrideWithValue(
++        NavigationState(
++          pageLabel: PageLabel.dashboard,
++          navigationItems: [
++            _navItem(PageLabel.dashboard, AppGlyphs.dashboard),
++            _navItem(PageLabel.access, AppGlyphs.appsList),
++          ],
++          viewMode: ViewMode.desktop,
++          locale: null,
++          currentIndex: 0,
++        ),
++      ),
+     ]);
+     globalState.container = container;
+     // The desktop app keeps settings alive after the tutorial overlay is removed.
+@@ -54,7 +108,7 @@ void main() {
+           ...GlobalMaterialLocalizations.delegates,
+         ],
+         supportedLocales: AppLocalizations.delegate.supportedLocales,
+-        home: const Scaffold(body: Text('Desktop dashboard remains mounted')),
++        home: const _CompletionHome(),
+         builder: (context, child) => wrapAppScopes(context, Overlay(
+           initialEntries: [OverlayEntry(builder: (_) => child!), tutorial],
+         )),
+@@ -76,10 +130,17 @@ void main() {
+     expect(ok, findsOneWidget);
+     await tester.tap(ok);
+     await tester.pump();
+-    // The exceptions page follows the ping lesson; declining finishes the tour.
++    // The exceptions page follows the ping lesson; its action enters the real
++    // Access screen first, and closing that screen finishes the tour.
+     expect(find.widgetWithText(TextButton, 'Later'), findsOneWidget);
+     await tester.tap(find.widgetWithText(TextButton, 'Later'));
+     await tester.pump();
++    expect(find.byType(AccessView), findsOneWidget);
++    expect(completed, 0);
++    expect(find.text('Tile in the shade'), findsNothing);
++    await tester.tap(find.widgetWithText(FilledButton, 'OK'));
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 350));
+     expect(tester.takeException(), isNull);
+     expect(completed, 1);
+     expect(find.byType(PortalTutorial), findsNothing);
