@@ -1,0 +1,1275 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index a2a1fd34d8bbea59584460b95686db44bd86ef42..b4778feba12c49e430e476f01161111c6e3a12d7 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1200,5 +1200,6 @@
+   "tutorialChipOn": "The filter is on. Hold it to switch it off.",
+   "tutorialBody9": "The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.",
+   "accessControlNetworkOnly": "Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.",
++  "accessControlProxyOnly": "Without TUN, app lists only apply to connections that use the system proxy.",
+   "accessPresetOfferMessage": "Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it."
+ }
+\ No newline at end of file
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index f65da8b132c61f528ea406c3eaa26ea586240213..d2591156f864ec43af44c4ba6f9fe85a89296272 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1228,5 +1228,6 @@
+   "tutorialChipOn": "Фильтр включён. Удержите, чтобы выключить.",
+   "tutorialBody9": "Плитка запускает портал из любого экрана: откройте шторку, нажмите карандаш, пролистайте до пользовательских приложений и добавьте «Портал».",
+   "accessControlNetworkOnly": "Контроль приложений действует в режиме «Сеть порталов». Простой портал работает через системный прокси и не умеет разделять трафик по приложениям.",
++  "accessControlProxyOnly": "Без TUN списки действуют только для соединений через системный прокси.",
+   "accessPresetOfferMessage": "Добавить российские приложения в исключения? Банки, госуслуги и маркетплейсы часто не работают через VPN — они будут ходить в обход туннеля."
+ }
+\ No newline at end of file
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 7336d53343546e91da59997cb702189b66d7b103..48cfa18a5a8aa4ada8310610bb47ad12896291c2 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1200,5 +1200,6 @@
+   "formatModeSimple": "简单模式",
+   "networkSubscriptionNeeded": "分隧道需要支持门户网络的订阅。您可以从我们这里获取。",
+   "accessControlNetworkOnly": "应用访问控制仅对「网络门户」生效。简单门户通过系统代理转发，无法按应用分流。",
++  "accessControlProxyOnly": "未开启 TUN 时，应用名单仅对使用系统代理的连接生效。",
+   "accessPresetOfferMessage": "是否将俄罗斯应用加入例外？银行、政务和市场应用通常无法通过 VPN 工作，加入后它们将绕过 VPN。"
+ }
+\ No newline at end of file
+diff --git a/lib/common/access_rules.dart b/lib/common/access_rules.dart
+index b0dce6118f2691ac329d830fc9b3f256ba1bbbaa..b767ca87b9c2ec5364000cbe03d0d960a6e811a2 100644
+--- a/lib/common/access_rules.dart
++++ b/lib/common/access_rules.dart
+@@ -3,24 +3,14 @@ import 'package:fl_clash/models/models.dart';
+ 
+ /// Engine-side process rules that make the desktop access control real.
+ ///
+-/// The network portal's engine (Prizrak-Core) resolves the owning process of
+-/// every connection (`find-process-mode`) and matches `PROCESS-NAME` rules
+-/// against it, so the picked apps become routing rules — no native filter is
+-/// needed. The rules are prepended ahead of the profile's own, and a rule
+-/// that matches wins:
+-///
+-/// * Blacklist: one `PROCESS-NAME,<app>,DIRECT` per excluded app, so those
+-///   apps bypass the tunnel while everything else follows the profile.
+-/// * Whitelist: a single negative-lookahead `PROCESS-NAME-REGEX` that sends
+-///   every process NOT in the allow list DIRECT; the allowed apps fall
+-///   through to the profile's rules, and its final MATCH routes them.
+-///
+-/// Connections whose process cannot be identified (empty name — notably DNS,
+-/// which carries none) never match these rules and keep the profile's
+-/// routing, so the allowed apps can still resolve names through the tunnel.
+-/// That is the honest limit of the mechanism: it splits connections, not
+-/// packets.
+-List<Rule> buildDesktopAccessRules(AccessControlProps props) {
++/// Prizrak-Core applies these before the profile's routing rules. A blacklist
++/// bypasses the portal for selected processes. A whitelist bypasses it for
++/// everyone else. Network keeps unidentified connections (including DNS) on
++/// the profile's route. Simple only admits known apps on a whitelist.
++List<Rule> buildDesktopAccessRules(
++  AccessControlProps props, {
++  bool strictWhitelist = false,
++}) {
+   if (!props.enable) return const [];
+   final names = props.currentList;
+   return switch (props.mode) {
+@@ -34,7 +24,7 @@ List<Rule> buildDesktopAccessRules(AccessControlProps props) {
+           ),
+     ],
+     AccessControlMode.acceptSelected => [
+-      if (_whitelistExcludePattern(names) case final pattern?)
++      if (_whitelistExcludePattern(names, strictWhitelist) case final pattern?)
+         Rule(
+           ruleAction: RuleAction.PROCESS_NAME_REGEX,
+           content: pattern,
+@@ -43,10 +33,7 @@ List<Rule> buildDesktopAccessRules(AccessControlProps props) {
+       else
+         // An empty (or all-malformed) allow list means nothing may use the
+         // tunnel: a leading catch-all DIRECT, exactly Android's semantics.
+-        Rule(
+-          ruleAction: RuleAction.MATCH,
+-          ruleTarget: RuleTarget.DIRECT.value,
+-        ),
++        Rule(ruleAction: RuleAction.MATCH, ruleTarget: RuleTarget.DIRECT.value),
+     ],
+   };
+ }
+@@ -63,18 +50,16 @@ String? _usableName(String name) {
+   return clean;
+ }
+ 
+-/// `^(?!a$|b$).+$` over the sanitized allow list: matches any non-empty
+-/// process name that is NOT allowed, so the rule before the profile's rules
+-/// sends everything else DIRECT. Null when the allow list holds no usable
+-/// name — a negative lookahead of an empty pattern matches nothing in the
+-/// engine's regex engine, so the caller emits a leading MATCH instead.
+-String? _whitelistExcludePattern(List<String> names) {
++/// A negative lookahead for all allowed names. With a strict whitelist the
++/// empty process name must match DIRECT too. An empty list becomes MATCH,DIRECT.
++String? _whitelistExcludePattern(List<String> names, bool strict) {
+   final excluded = [
+     for (final name in names)
+       if (_usableName(name) case final clean?) '${_regexEscape(clean)}\$',
+   ];
+   if (excluded.isEmpty) return null;
+-  return '^(?!${excluded.join('|')}).+\$';
++  final anyName = strict ? '.*' : '.+';
++  return '^(?!${excluded.join('|')})$anyName\$';
+ }
+ 
+ String _regexEscape(String value) => value.replaceAllMapped(
+diff --git a/lib/core/desktop/xray_child.dart b/lib/core/desktop/xray_child.dart
+index 9282231bd79c1c8a83a2f7a0a2289fc67e6eda21..ce3b64af405dadc367339250e6a53f28455d5757 100644
+--- a/lib/core/desktop/xray_child.dart
++++ b/lib/core/desktop/xray_child.dart
+@@ -6,21 +6,13 @@ import 'package:flutter/foundation.dart';
+ 
+ import '../../common/path.dart';
+ import '../../common/print.dart';
++import '../../models/clash_config.dart';
+ import '../../models/common.dart';
+ import 'measure_config_file.dart';
+ import 'measure_process.dart';
+ 
+-/// The Xray child on a desktop: a process, not a library.
+-///
+-/// On Android the child runs inside this app's process and the service hands it the tunnel's
+-/// descriptor. A desktop has no such handover — the tunnel belongs to the helper's TUN and to
+-/// the engine that reads it — so the same role is played by a separate process: Xray listens
+-/// on a loopback socks inlet with the node the owner picked, and the engine sends the whole
+-/// tunnel into that inlet. The transport work is the child's, the TUN, DNS and rules stay the
+-/// engine's, which is how a desktop can carry both cores at once.
+-///
+-/// The port is process state, not a setting: it lives as long as the child does, and the
+-/// bridge config is built from it.
++/// Xray owns the Simple transport. Its loopback inlet receives traffic either
++/// from the system proxy directly or through the desktop access rules.
+ class DesktopXrayChild {
+   DesktopXrayChild._();
+ 
+@@ -113,7 +105,7 @@ class DesktopXrayChild {
+   /// The config is the engine-format document with one thing added: a socks inbound on a free
+   /// loopback port. Everything else — every node, the selected one, the observatory — is what
+   /// the Android child runs, so both platforms carry the same document.
+-  static Future<bool> start(String document) async {
++  static Future<bool> start(String document, {VoidCallback? onExit}) async {
+     if (running && document == _document) return true;
+     await stop();
+     final binary = await _binaryPath();
+@@ -121,8 +113,8 @@ class DesktopXrayChild {
+       commonPrint.log('desktop child: the xray binary is missing');
+       return false;
+     }
+-    final freePort = await _freePort();
+-    final apiPort = await _freePort();
++    final freePort = await freeLoopbackPort();
++    final apiPort = await freeLoopbackPort();
+     final config = _withSocksInbound(document, freePort, apiPort);
+     if (config == null) {
+       commonPrint.log('desktop child: the document is not a JSON object');
+@@ -155,7 +147,7 @@ class DesktopXrayChild {
+         .transform(utf8.decoder)
+         .transform(const LineSplitter())
+         .listen((line) => commonPrint.log('xray: $line'));
+-    final opened = await _waitForPort(freePort);
++    final opened = await waitForPort(freePort);
+     if (!opened) {
+       commonPrint.log('desktop child: the inlet did not open on $freePort');
+       await stop();
+@@ -172,6 +164,7 @@ class DesktopXrayChild {
+         _document = '';
+         _readyPort.value = null;
+         commonPrint.log('desktop child: exited with code $code');
++        onExit?.call();
+       }),
+     );
+     commonPrint.log('desktop child: listening on 127.0.0.1:$freePort');
+@@ -265,36 +258,55 @@ class DesktopXrayChild {
+     }
+   }
+ 
+-  /// The engine document for a desktop simple portal: everything into the child's inlet.
+-  ///
+-  /// One proxy, one group, one rule. The engine keeps the tunnel, the DNS and the routes; the
+-  /// only outbound it knows is the child, so nothing of the network mode can leak into this
+-  /// mode's traffic.
+-  static String bridgeProfile(int inletPort, {int? mixedPort}) {
+-    final buffer = StringBuffer()
+-      ..writeln('mode: rule')
+-      ..writeln('log-level: warning')
+-      ..writeln('ipv6: false')
+-      ..writeln('proxies:')
+-      ..writeln('  - name: portal-xray')
+-      ..writeln('    type: socks5')
+-      ..writeln('    server: 127.0.0.1')
+-      ..writeln('    port: $inletPort')
+-      ..writeln('    udp: true')
+-      ..writeln('proxy-groups:')
+-      ..writeln('  - name: PORTAL')
+-      ..writeln('    type: select')
+-      ..writeln('    proxies:')
+-      ..writeln('      - portal-xray')
+-      ..writeln('rules:')
+-      ..writeln('  - DOMAIN-SUFFIX,local,DIRECT')
+-      ..writeln('  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve')
+-      ..writeln('  - MATCH,PORTAL');
+-    if (mixedPort != null && mixedPort > 0) {
+-      buffer..writeln('mixed-port: $mixedPort');
+-    }
+-    return buffer.toString();
+-  }
++  /// A standalone Prizrak config. No Network profile, groups or controller.
++  static Map<String, Object?> bridgeProfile(
++    int inletPort, {
++    required int mixedPort,
++    required List<Rule> accessRules,
++    required Tun tun,
++    required bool ipv6,
++    required bool bypassPrivateRoute,
++  }) => {
++    'mode': 'rule',
++    'find-process-mode': 'strict',
++    'log-level': 'warning',
++    'allow-lan': false,
++    'mixed-port': mixedPort,
++    'ipv6': ipv6,
++    if (tun.enable) ...{
++      'tun': {
++        ...tun.coreJson,
++        'auto-detect-interface': true,
++        'dns-hijack': defaultDnsHijack,
++        'route-exclude-address': tun.excludedRoutes(
++          bypassPrivateRoute: bypassPrivateRoute,
++        ),
++      },
++      'dns': baselineDns.overrideJson(baselineDnsOverrideKeys),
++    },
++    'proxies': [
++      {
++        'name': 'portal-xray',
++        'type': 'socks5',
++        'server': '127.0.0.1',
++        'port': inletPort,
++        'udp': true,
++      },
++    ],
++    'rules': [
++      // A TUN also captures the child's own outbound. Never send it back
++      // to its SOCKS inlet, even if the OS couldn't identify that socket.
++      if (tun.enable) ...[
++        'PROCESS-NAME,$_binaryName,DIRECT',
++        r'PROCESS-NAME-REGEX,^$,DIRECT',
++      ],
++      'DOMAIN-SUFFIX,local,DIRECT',
++      'IP-CIDR,127.0.0.0/8,DIRECT,no-resolve',
++      'IP-CIDR6,::1/128,DIRECT,no-resolve',
++      for (final rule in accessRules) rule.rawValue,
++      'MATCH,portal-xray',
++    ],
++  };
+ 
+   static Map<String, Object?>? _withSocksInbound(
+     String document,
+@@ -345,20 +357,23 @@ class DesktopXrayChild {
+   static Map<String, String> _assetEnvironment(File binary) {
+     final configured = Platform.environment['XRAY_LOCATION_ASSET'];
+     final candidates = [
+-      if (configured != null) configured,
++      ?configured,
+       '${binary.parent.parent.path}/Frameworks/App.framework/Resources/flutter_assets/assets/xray',
+       '${binary.parent.path}/data/flutter_assets/assets/xray',
+       '${Directory.current.path}/assets/xray',
+     ];
+     for (final path in candidates) {
+-      if (File('$path/geosite.dat').existsSync())
++      if (File('$path/geosite.dat').existsSync()) {
+         return {'XRAY_LOCATION_ASSET': path};
++      }
+     }
+     return const {};
+   }
+ 
++  static String get _binaryName => Platform.isWindows ? 'xray.exe' : 'xray';
++
+   static Future<File?> _binaryPath() async {
+-    final name = Platform.isWindows ? 'xray.exe' : 'xray';
++    final name = _binaryName;
+     final beside = File('${await appPath.homeDirPath}/$name');
+     if (await beside.exists()) return beside;
+     final executable = File(Platform.resolvedExecutable);
+@@ -367,14 +382,14 @@ class DesktopXrayChild {
+     return null;
+   }
+ 
+-  static Future<int> _freePort() async {
++  static Future<int> freeLoopbackPort() async {
+     final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+     final port = socket.port;
+     await socket.close();
+     return port;
+   }
+ 
+-  static Future<bool> _waitForPort(int port) async {
++  static Future<bool> waitForPort(int port) async {
+     for (var attempt = 0; attempt < 40; attempt++) {
+       try {
+         final socket = await Socket.connect(
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index 3f1de6340c05ad694a644f8ac1e3756485bb642b..d6365c94ac68e4c862c06120e66ded905813be9b 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -333,6 +333,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
+       "Selected apps are excluded from the VPN",
+     ),
++    "accessControlProxyOnly": MessageLookupByLibrary.simpleMessage(
++      "Without TUN, app lists only apply to connections that use the system proxy.",
++    ),
+     "accessControlSelectedCount": m0,
+     "accessControlSettings": MessageLookupByLibrary.simpleMessage(
+       "Access control settings",
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index db87143f33f1dfc5f1bc175b59bf324d26561b40..f4c6b5f27583220270d975395531c1417075c629 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -335,6 +335,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
+       "Выбранные приложения исключаются из VPN",
+     ),
++    "accessControlProxyOnly": MessageLookupByLibrary.simpleMessage(
++      "Без TUN списки действуют только для соединений через системный прокси.",
++    ),
+     "accessControlSelectedCount": m0,
+     "accessControlSettings": MessageLookupByLibrary.simpleMessage(
+       "Настройки контроля доступа",
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index 4be01ee4a3b1e57a96f10324a38ea6b0faa7cb57..82d48a6b9a3a4403291b74b121da02bf0b459e2a 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -291,6 +291,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
+       "选中应用将会被排除在VPN之外",
+     ),
++    "accessControlProxyOnly": MessageLookupByLibrary.simpleMessage(
++      "未开启 TUN 时，应用名单仅对使用系统代理的连接生效。",
++    ),
+     "accessControlSelectedCount": m0,
+     "accessControlSettings": MessageLookupByLibrary.simpleMessage("访问控制设置"),
+     "accessPresetOfferMessage": MessageLookupByLibrary.simpleMessage(
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 239ac9d417f3eae9f9040d8d861ada24b547f03c..fe40de429620516fe3e45758a206602acd8c06cc 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -9961,6 +9961,16 @@ class AppLocalizations {
+     );
+   }
+ 
++  /// `Without TUN, app lists only apply to connections that use the system proxy.`
++  String get accessControlProxyOnly {
++    return Intl.message(
++      'Without TUN, app lists only apply to connections that use the system proxy.',
++      name: 'accessControlProxyOnly',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it.`
+   String get accessPresetOfferMessage {
+     return Intl.message(
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index 787c4e9928110d2e73a04c19a1e96cd54f4d4ce3..6c896fcbb256225a8f3abb7750989d5e57d1ccad 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -170,6 +170,16 @@ class SetupAction extends _$SetupAction {
+       portalRuntime.childConfigBuilder = () async =>
+           (await _portalChildDocument())?.config;
+     }
++    if (system.isDesktop && !system.isAndroid) {
++      ref.listen(simpleAccessRulesProvider, (previous, next) {
++        if (listEquals(previous, next)) return;
++        _appliedInputs = null;
++        if (ref.read(isStartProvider) &&
++            ref.read(patchClashConfigProvider).mode == Mode.global) {
++          unawaited(globalState.safeRun(() => applyProfile(silence: true)));
++        }
++      });
++    }
+     ref.onDispose(_stopRuntimeTicker);
+     // The screen follows the record, whoever started the portal. A start from the tile is made
+     // natively while this side is already running, and nothing here wrote a start time — so the
+@@ -449,19 +459,12 @@ class SetupAction extends _$SetupAction {
+     return running ? _start(request) : _stop(request);
+   }
+ 
+-  /// Whether the saved mode is the simple portal, where the traffic is the child's.
+-  ///
+-  /// On Android the child runs inside this app's process and the service hands it the tunnel.
+-  /// On a desktop there is no such handover, so the child is a process of its own and the
+-  /// engine keeps the tunnel, sending all of it into the child's loopback inlet — the same
+-  /// division of labour, with the descriptor swapped for a local port.
+-  bool get _isSimplePortal =>
+-      ref.read(patchClashConfigProvider.select((state) => state.mode)) ==
+-          Mode.global &&
+-      ref.read(portalProfileSlotsProvider).simpleProfileFormat !=
+-          SimplePortalFormat.wireguard &&
+-      ref.read(portalProfileSlotsProvider).simpleProfileFormat !=
+-          SimplePortalFormat.amneziawg;
++  bool get _isSimplePortal => ref.read(simpleXrayProvider);
++
++  // Turning off a live list also needs an apply to release the TUN.
++  bool get _needsDesktopBridge =>
++      ref.read(simpleAccessRulesProvider).isNotEmpty ||
++      ref.read(desktopBridgeProvider) != null;
+ 
+   Future<bool> _start(_RunRequest request) async {
+     if (_isSimplePortal) {
+@@ -503,13 +506,6 @@ class SetupAction extends _$SetupAction {
+     return true;
+   }
+ 
+-  /// One cold start of the simple portal: the tunnel first, then the child that reads it.
+-  ///
+-  /// Nothing of the engine takes part — no config is built for it, none is pushed, its
+-  /// listeners are not opened, and GLOBAL keeps whatever the engine last held. If the child
+-  /// does not take the tunnel it is taken back down and the reason is shown: a tunnel nothing
+-  /// reads sends every packet into a black hole, and a portal reported as running over it is
+-  /// worse than one reported as broken.
+   Future<bool> _startSimplePortal(_RunRequest request) async {
+     if (_startingChild) {
+       return true;
+@@ -564,12 +560,6 @@ class SetupAction extends _$SetupAction {
+     }
+   }
+ 
+-  /// The simple portal on a desktop: the child first, then the engine around it.
+-  ///
+-  /// The order is the point. The child has to be listening before the engine is handed a
+-  /// document that names its inlet, or the engine's first connections go into a port nothing
+-  /// answers. Once it is up, the engine starts exactly as in the network mode — same tunnel,
+-  /// same helper — but its whole document is the bridge: one outbound, one rule.
+   Future<bool> _startDesktopSimplePortal(_RunRequest request) async {
+     _lastPortalFailure = '';
+     final document = await _portalChildDocument();
+@@ -577,11 +567,12 @@ class SetupAction extends _$SetupAction {
+       _rollbackRunning(request);
+       return false;
+     }
+-    if (!await DesktopXrayChild.start(document.config)) {
++    if (!_isCurrent(request)) return false;
++    final answer = await startPortalChild(document.config);
++    if (!_isCurrent(request)) return answer.ok;
++    if (!answer.ok) {
+       _rollbackRunning(request);
+-      _reportPortalFailureReason(
+-        'the portal core could not start on ${document.name}',
+-      );
++      _reportPortalFailureReason(answer.reason);
+       return false;
+     }
+     _commitPortalPick(document);
+@@ -595,6 +586,46 @@ class SetupAction extends _$SetupAction {
+     return true;
+   }
+ 
++  /// A node change and a subscription refresh both replace the SOCKS inlet.
++  /// Acknowledge the new child only once its process rules are in place.
++  Future<PortalRuntimeAnswer> startPortalChild(String document) async {
++    if (system.isAndroid) return portalRuntime.startChild(document);
++    final request = _latestRunRequest;
++    var reason = 'the portal core could not start';
++    try {
++      final started = await DesktopXrayChild.start(
++        document,
++        onExit: () {
++          if (ref.mounted && _isSimplePortal && ref.read(isStartProvider)) {
++            unawaited(globalState.safeRun(() => setRunning(false)));
++          }
++        },
++      );
++      if (started && ref.read(isStartProvider) && _isSimplePortal) {
++        if (!_needsDesktopBridge || await applyProfile(silence: true)) {
++          return PortalRuntimeAnswer(
++            ok: true,
++            status: portalRuntime.status.value,
++          );
++        }
++        reason = lastConfigError;
++      }
++    } catch (error) {
++      reason = compactError(error);
++    }
++    if (identical(request, _latestRunRequest) || !ref.read(isStartProvider)) {
++      await DesktopXrayChild.stop();
++      if (ref.read(desktopBridgeProvider) != null) {
++        await _stopDesktopBridge();
++      }
++    }
++    return PortalRuntimeAnswer(
++      ok: false,
++      reason: reason,
++      status: portalRuntime.status.value,
++    );
++  }
++
+   /// The document the portal's child runs, and the node it belongs to.
+   ///
+   /// Building it is a read of the profile, never a start: the caller turns it into the one
+@@ -728,20 +759,15 @@ class SetupAction extends _$SetupAction {
+   }
+ 
+   Future<bool> _stop(_RunRequest request) async {
+-    // The simple portal's run is the service and the child it carries: stopping it is the
+-    // service's own stop on both sides, with no engine listener asked for either way.
+     final simple = _isSimplePortal;
+-    // On a desktop the simple portal is the engine plus the child process: the engine stops
+-    // through its own path, and the child goes with it — a process nothing routes to any more
+-    // would keep its node connected in the background.
++    // Stop the TUN before the child it routes to.
+     final bool answered;
+     try {
+-      answered = simple && !system.isAndroid
+-          ? await _setCoreRunning(request)
+-          : simple
++      answered = simple && system.isAndroid
+           ? await _setPortalServiceRunning(request)
+           : await _setCoreRunning(request);
+-      if (simple && !system.isAndroid) {
++      if (simple && !system.isAndroid && _isCurrent(request)) {
++        ref.read(desktopBridgeProvider.notifier).value = null;
+         await DesktopXrayChild.stop();
+       }
+     } catch (_) {
+@@ -754,7 +780,7 @@ class SetupAction extends _$SetupAction {
+     _clearTraffic();
+     // A silent Core is gone or hung; running again would proxy traffic to it.
+     if (!answered) {
+-      throw simple
++      throw simple && system.isAndroid
+           ? _unansweredPortalService()
+           : _unanswered(CoreMethod.stopListener);
+     }
+@@ -809,6 +835,7 @@ class SetupAction extends _$SetupAction {
+         if (!ref.read(isStartProvider) || ref.read(safeModeProvider)) {
+           return;
+         }
++        if (_isSimplePortal && ref.read(desktopBridgeProvider) == null) return;
+         await _setListening(!ref.read(suspendProvider));
+       });
+     });
+@@ -934,14 +961,15 @@ class SetupAction extends _$SetupAction {
+   Future<void> updateConfig() async {
+     _configRequests++;
+     await globalState.safeRun(() async {
+-      // "Config is not applied" is the answer when there is no config to update: the simple
+-      // portal never builds the engine one, and between a stop and the next start nothing of
+-      // the engine listens at all. The start that follows pushes the profile itself, so this
+-      // push would be nothing but the error it produces — on screen, in the middle of a switch.
+-      if (_isSimplePortal || !ref.read(isStartProvider)) {
++      if (!ref.read(isStartProvider)) return;
++      // A regular update would set the bridge to global and skip its rules.
++      if (_isSimplePortal && ref.read(desktopBridgeProvider) == null) return;
++      final patchConfig = ref.read(patchClashConfigProvider);
++      if (patchConfig.mode == Mode.global &&
++          (_isSimplePortal || ref.read(simpleAccessRulesProvider).isNotEmpty)) {
++        await applyProfile(silence: true);
+         return;
+       }
+-      final patchConfig = ref.read(patchClashConfigProvider);
+       final shouldContinueSetup = await requestAdmin(patchConfig.tun.enable);
+       if (!shouldContinueSetup) {
+         await _restartCoreAfterAuthorization();
+@@ -1125,15 +1153,20 @@ class SetupAction extends _$SetupAction {
+     if (!_isSimplePortal || !ref.read(isStartProvider)) return false;
+     final document = await _portalChildDocument();
+     if (document == null) return false;
+-    final answer = await portalRuntime.startChild(document.config);
++    final previous = DesktopXrayChild.document;
++    final answer = await startPortalChild(document.config);
+     if (answer.ok) {
+       _commitPortalPick(document);
+       commonPrint.log('portal child reloaded on ${document.name}');
+       return true;
+     }
++    if (!system.isAndroid && _isSimplePortal && ref.read(isStartProvider)) {
++      if (previous.isEmpty || !(await startPortalChild(previous)).ok) {
++        await setRunning(false);
++      }
++    }
+     commonPrint.log(
+-      'portal child reload refused, the previous document keeps running: '
+-      '${answer.reason}',
++      'portal child reload refused: ${answer.reason}',
+       logLevel: LogLevel.warning,
+     );
+     return false;
+@@ -1337,14 +1370,13 @@ class SetupAction extends _$SetupAction {
+       return (yaml: '', md5: '', counts: configCountsOf(const {}), base: null);
+     }
+     final slots = ref.read(portalProfileSlotsProvider);
+-    final selectedWireGuardVariant =
++    final simpleWireGuard =
+         patchConfig.mode == Mode.global &&
+         slots.simpleProfileId == profileId &&
+         slots.simpleProfileFormat != null &&
+-        slots.simpleProfileFormat != SimplePortalFormat.xray &&
+-        slots.simpleProfileVariantId != null;
++        slots.simpleProfileFormat != SimplePortalFormat.xray;
+     String? wireGuardBody;
+-    if (selectedWireGuardVariant) {
++    if (simpleWireGuard && slots.simpleProfileVariantId != null) {
+       final profile = ref.read(profilesProvider).getProfile(profileId);
+       final variant = profile?.simpleVariantFor(
+         slots.simpleProfileVariantId,
+@@ -1359,21 +1391,9 @@ class SetupAction extends _$SetupAction {
+         );
+       }
+     }
+-    // The desktop simple portal: the engine's whole document is the bridge into the child's
+-    // inlet. Nothing of the profile reaches the engine here — the nodes live in the child's
+-    // own document, and the engine is only the thing that owns the tunnel.
+-    final inlet = DesktopXrayChild.port;
+-    if (!system.isAndroid && _isSimplePortal && inlet != null) {
+-      final yaml = DesktopXrayChild.bridgeProfile(
+-        inlet,
+-        mixedPort: patchConfig.mixedPort,
+-      );
+-      return (
+-        yaml: yaml,
+-        md5: yaml.toMd5(),
+-        counts: configCountsOf(const {}),
+-        base: null,
+-      );
++    final bridge = ref.read(desktopBridgeProvider);
++    if (_isSimplePortal && bridge != null) {
++      return _bridgeProfile(bridge, _effectivePatchConfig(patchConfig));
+     }
+     final defaultUA = globalState.ua;
+     final networkSetting = ref.read(
+@@ -1441,12 +1461,14 @@ class SetupAction extends _$SetupAction {
+     );
+     // The desktop access control: the picked apps become PROCESS rules that
+     // go ahead of the profile's own. Android's VPN service filters by uid
+-    // instead, and the simple portal has no engine rules to ride on.
++    // instead. Simple WireGuard profiles end in MATCH,GLOBAL.
+     final desktopAccessRules =
+         !system.isAndroid && patchConfig.mode == Mode.rule
+         ? buildDesktopAccessRules(
+             ref.read(vpnSettingProvider).accessControlProps,
+           )
++        : simpleWireGuard
++        ? ref.read(simpleAccessRulesProvider)
+         : const <Rule>[];
+     final res = await makeRealProfileTask(
+       MakeRealProfileState(
+@@ -1457,7 +1479,12 @@ class SetupAction extends _$SetupAction {
+         profilesPath: directory,
+         profileId: profileId,
+         rawConfig: rawConfig,
+-        realPatchConfig: patchConfig,
++        realPatchConfig: simpleWireGuard && desktopAccessRules.isNotEmpty
++            ? patchConfig.copyWith(
++                mode: Mode.rule,
++                findProcessMode: FindProcessMode.strict,
++              )
++            : patchConfig,
+         overrides: setupState.overrides,
+         bypassPrivateRoute: networkSetting.bypassPrivateRoute,
+         keepEmptyDnsOverrides: setupState.profileType != ProfileType.custom,
+@@ -1622,6 +1649,7 @@ class SetupAction extends _$SetupAction {
+   void _reconcileTun() {
+     if (!ref.mounted ||
+         !coreNeedsAuthorization ||
++        (_isSimplePortal && ref.read(desktopBridgeProvider) == null) ||
+         ref.read(safeModeProvider) ||
+         !ref.read(patchClashConfigProvider).tun.enable) {
+       return;
+@@ -1706,6 +1734,97 @@ class SetupAction extends _$SetupAction {
+     return fallback;
+   }
+ 
++  BuiltProfile _bridgeProfile(DesktopBridge bridge, PatchClashConfig patch) {
++    final config = DesktopXrayChild.bridgeProfile(
++      bridge.inlet,
++      mixedPort: bridge.mixed,
++      accessRules: ref.read(simpleAccessRulesProvider),
++      tun: patch.tun,
++      ipv6: patch.ipv6,
++      bypassPrivateRoute: ref.read(networkSettingProvider).bypassPrivateRoute,
++    );
++    final text = yaml.encode(config);
++    return (
++      yaml: text,
++      md5: text.toMd5(),
++      counts: configCountsOf(config),
++      base: null,
++    );
++  }
++
++  Future<void> _stopDesktopBridge() async {
++    ref.read(desktopBridgeProvider.notifier).value = null;
++    if (!await _listenerScheduler.run(() => setCoreRunning(false))) {
++      throw _unanswered(CoreMethod.stopListener);
++    }
++  }
++
++  /// Runs on the same queue as Network pushes and uses its TUN authorization.
++  /// An Xray-only subscription needs neither a Network profile nor its picks.
++  Future<_SetupTaskResult> _setupDesktopBridge(bool force) async {
++    final request = _latestRunRequest;
++    final inlet = ref.read(desktopXrayPortProvider);
++    if (request == null || !request.running || inlet == null) {
++      return _SetupTaskResult.completed;
++    }
++    final previous = ref.read(desktopBridgeProvider);
++    if (ref.read(simpleAccessRulesProvider).isEmpty) {
++      if (previous != null) await _stopDesktopBridge();
++      return _SetupTaskResult.completed;
++    }
++    if (!await requestAdmin(ref.read(patchClashConfigProvider).tun.enable)) {
++      return _SetupTaskResult.handoffToCoreRestart;
++    }
++    final bridge = (
++      inlet: inlet,
++      mixed: previous?.mixed ?? await DesktopXrayChild.freeLoopbackPort(),
++    );
++    bool current() =>
++        _isCurrent(request) &&
++        _isSimplePortal &&
++        inlet == ref.read(desktopXrayPortProvider);
++    if (!current()) return _SetupTaskResult.failed;
++    final profile = _bridgeProfile(
++      bridge,
++      _effectivePatchConfig(ref.read(patchClashConfigProvider)),
++    );
++    if (!force &&
++        previous == bridge &&
++        profile.md5 == globalState.lastConfigMd5) {
++      return _SetupTaskResult.completed;
++    }
++    _appliedInputs = null;
++    globalState.lastConfigMd5 = null;
++    globalState.lastConfigCounts = null;
++    try {
++      await File(
++        await appPath.configFilePath,
++      ).writeAsStringAtomically(profile.yaml);
++      final message = await _core.setupConfig(params: _appliedParams);
++      if (message.isNotEmpty) throw MessageException(message);
++      if (!current()) return _SetupTaskResult.failed;
++      // A running core updates its listeners as part of setupConfig.
++      if (previous == null) await _startCoreRunning(request);
++      if (!ref.read(suspendProvider) &&
++          !await DesktopXrayChild.waitForPort(bridge.mixed)) {
++        throw _unanswered(CoreMethod.startListener);
++      }
++      if (!current()) return _SetupTaskResult.failed;
++      ref.read(desktopBridgeProvider.notifier).value = bridge;
++      globalState.lastConfigMd5 = profile.md5;
++      globalState.lastConfigCounts = profile.counts;
++      return _SetupTaskResult.completed;
++    } catch (_) {
++      if (previous?.inlet == inlet && current()) {
++        // A failed live edit must not leave the UI reporting a working tunnel.
++        await setRunning(false);
++      } else {
++        await _stopDesktopBridge();
++      }
++      rethrow;
++    }
++  }
++
+   Future<_SetupTaskResult> _setupConfig({
+     bool force = false,
+     bool silence = false,
+@@ -1713,6 +1832,10 @@ class SetupAction extends _$SetupAction {
+     FutureOr Function()? onUpdated,
+   }) async {
+     var profile = ref.read(currentProfileProvider) ?? recoverMissingProfile();
++    // An Xray-only subscription need not have a main (Mihomo) file.
++    if (_isSimplePortal && !system.isAndroid && _needsDesktopBridge) {
++      return _setupDesktopBridge(force);
++    }
+     // A refresh failure is surfaced by safeRun; setup keeps the old profile.
+     if (profile case final missing? when await missing.isMissingFile) {
+       await globalState.safeRun(
+@@ -1724,12 +1847,7 @@ class SetupAction extends _$SetupAction {
+       profile = current;
+     }
+     commonPrint.log('setup ===> ${profile?.realLabel}');
+-    if (_isSimplePortal) {
+-      // The simple portal runs no engine: nothing is built for it, nothing is pushed and the
+-      // config it last applied stays untouched. The subscription is still read where the
+-      // child's node list comes from — that file, not the Core, is the source of the list.
+-      return _SetupTaskResult.completed;
+-    }
++    if (_isSimplePortal) return _SetupTaskResult.completed;
+     final patchConfig = ref.read(patchClashConfigProvider);
+     final shouldContinueSetup = await requestAdmin(patchConfig.tun.enable);
+     if (!shouldContinueSetup) {
+diff --git a/lib/providers/actions/system.dart b/lib/providers/actions/system.dart
+index 78308909e53f6cfe78881aeb639c420b0b80ad19..8ca7913d335d659e57bb1baaaed1b62de9e80d1f 100644
+--- a/lib/providers/actions/system.dart
++++ b/lib/providers/actions/system.dart
+@@ -108,7 +108,11 @@ class SystemAction extends _$SystemAction {
+ 
+   @protected
+   Future<void> closeCore() async {
+-    await _core.close();
++    try {
++      await _core.close();
++    } finally {
++      if (system.isDesktop) await DesktopXrayChild.stop();
++    }
+     commonPrint.log('exit');
+   }
+ 
+diff --git a/lib/providers/state/proxies.dart b/lib/providers/state/proxies.dart
+index dc9beca92f85fd4fe52cfe0b203544da8ad20493..16ac75595fca495323e6cc5230dca3baf43d59b4 100644
+--- a/lib/providers/state/proxies.dart
++++ b/lib/providers/state/proxies.dart
+@@ -49,6 +49,46 @@ bool _selectableMember(Proxy proxy) => !isBuiltinOutboundName(proxy.name);
+ 
+ bool _hasSelection(Proxy proxy) => proxy.now?.isNotEmpty ?? false;
+ 
++// WireGuard variants already run in the engine, without an Xray child.
++final simpleXrayProvider = Provider<bool>((ref) {
++  if (ref.watch(patchClashConfigProvider.select((s) => s.mode)) !=
++      Mode.global) {
++    return false;
++  }
++  final format = ref.watch(portalProfileSlotsProvider).simpleProfileFormat;
++  return format == null || format == SimplePortalFormat.xray;
++});
++
++final simpleAccessRulesProvider = Provider<List<Rule>>((ref) {
++  if (system.isAndroid ||
++      !(system.isMacOS || system.isWindows) ||
++      ref.watch(safeModeProvider)) {
++    return const [];
++  }
++  return buildDesktopAccessRules(
++    ref.watch(vpnSettingProvider.select((s) => s.accessControlProps)),
++    strictWhitelist: true,
++  );
++});
++
++/// Publish only an acknowledged bridge, paired with the child it routes to.
++typedef DesktopBridge = ({int inlet, int mixed});
++
++class DesktopBridgeState extends Notifier<DesktopBridge?>
++    with AutoDisposeNotifierMixin {
++  @override
++  DesktopBridge? build() {
++    // A replacement core must acknowledge its own listener.
++    ref.watch(coreStatusProvider);
++    return null;
++  }
++}
++
++final desktopBridgeProvider =
++    NotifierProvider<DesktopBridgeState, DesktopBridge?>(
++      DesktopBridgeState.new,
++    );
++
+ /// Process readiness is observable: the runtime clock can start before Xray binds.
+ final desktopXrayPortProvider = Provider<int?>((ref) {
+   final source = DesktopXrayChild.readyPort;
+@@ -81,27 +121,24 @@ ProxyState proxyState(Ref ref) {
+   final mixedPort = ref.watch(
+     patchClashConfigProvider.select((state) => state.mixedPort),
+   );
+-  final mode = ref.watch(
+-    patchClashConfigProvider.select((state) => state.mode),
+-  );
+-  // The simple portal's tunnel belongs to the Xray child, not the engine:
+-  // the system proxy points at the child's loopback inlet, and the child's
+-  // presence (not the engine's) is what keeps the proxy alive.
+-  final simplePortal = system.isDesktop && mode == Mode.global;
+-  final childPort = ref.watch(desktopXrayPortProvider);
++  final simple =
++      system.isDesktop &&
++      ref.watch(patchClashConfigProvider.select((s) => s.mode)) == Mode.global;
++  final child = simple && ref.watch(simpleXrayProvider);
++  int? port = mixedPort;
++  if (child) {
++    port = ref.watch<int?>(desktopXrayPortProvider);
++    if (ref.watch(simpleAccessRulesProvider).isNotEmpty) {
++      // Never expose the unfiltered inlet during startup or a node switch.
++      final bridge = ref.watch(desktopBridgeProvider);
++      port = coreAlive && bridge?.inlet == port ? bridge?.mixed : null;
++    }
++  }
+   return ProxyState(
+-    // In the simple portal the child's port is the whole tunnel: while it is
+-    // null (a restart between two ports) there is nothing to point the proxy
+-    // at, and startProxy(0) would fail. Only a live port keeps the proxy on.
+-    isStart: !suspend &&
+-        isStart &&
+-        (simplePortal ? childPort != null : coreAlive),
+-    // The simple portal has no engine to answer for it: its only way to the
+-    // tunnel is the system proxy pointing at the child's inlet, so the proxy
+-    // must be on whenever the simple mode runs, whatever the network setting.
+-    systemProxy: simplePortal || systemProxySelector.systemProxy,
++    isStart: !suspend && isStart && (child ? port != null : coreAlive),
++    systemProxy: simple || systemProxySelector.systemProxy,
+     bassDomain: systemProxySelector.bypassDomain,
+-    port: simplePortal ? (childPort ?? 0) : mixedPort,
++    port: port ?? 0,
+   );
+ }
+ 
+diff --git a/lib/providers/state/system.dart b/lib/providers/state/system.dart
+index 31543ce975132353f327a03a7df4ba33a4fe6c8e..51492f17ba0068a837fd29c3af9fc817c66accec 100644
+--- a/lib/providers/state/system.dart
++++ b/lib/providers/state/system.dart
+@@ -178,6 +178,11 @@ bool shouldPatchSystemDns(Ref ref) {
+   if (!autoSetSystemDns || ref.watch(safeModeProvider)) {
+     return false;
+   }
++  if (system.isDesktop &&
++      ref.watch(simpleXrayProvider) &&
++      ref.watch(desktopBridgeProvider) == null) {
++    return false;
++  }
+   final isStart = ref.watch(runTimeProvider.select((state) => state != null));
+   final tunEnable = ref.watch(
+     patchClashConfigProvider.select((state) => state.tun.enable),
+diff --git a/lib/views/access.dart b/lib/views/access.dart
+index 0562771647a7235f05d6b68e16f178a2222ef3c2..b40a241529fd0fe0cb84943c6d31f98a87f646d4 100644
+--- a/lib/views/access.dart
++++ b/lib/views/access.dart
+@@ -395,12 +395,18 @@ class _AccessViewState extends ConsumerState<AccessView>
+     final query = SearchQuery(ref.watch(queryProvider(QueryTag.access)));
+     final packages = ref.watch(packagesProvider);
+     final accessControl = ref.watch(accessControlStateProvider);
+-    // The simple portal routes through the system proxy, which cannot split
+-    // per app: the picker keeps working for the network portal but the page
+-    // says so instead of pretending it applies to both.
+-    final networkOnlyNotice = system.isDesktop &&
+-        ref.watch(patchClashConfigProvider.select((state) => state.mode)) ==
+-            Mode.global;
++    String? notice;
++    if (system.isDesktop &&
++        !system.isAndroid &&
++        ref.watch(patchClashConfigProvider.select((s) => s.mode)) ==
++            Mode.global) {
++      if (system.isLinux) {
++        notice = context.appLocalizations.accessControlNetworkOnly;
++      } else if (accessControl.enable &&
++          !ref.watch(patchClashConfigProvider.select((s) => s.tun.enable))) {
++        notice = context.appLocalizations.accessControlProxyOnly;
++      }
++    }
+     final viewPackages = packages
+         .getViewList(
+           pinedList: _pinedList ?? [],
+@@ -464,7 +470,7 @@ class _AccessViewState extends ConsumerState<AccessView>
+                   ),
+                   body: Column(
+                     children: [
+-                      if (networkOnlyNotice) const _NetworkOnlyNotice(),
++                      if (notice != null) _AccessNotice(notice),
+                       Expanded(
+                         child: DisabledMask(
+                           status: !accessControl.enable,
+@@ -552,12 +558,13 @@ class _AccessStatus extends StatelessWidget {
+   }
+ }
+ 
+-class _NetworkOnlyNotice extends StatelessWidget {
+-  const _NetworkOnlyNotice();
++class _AccessNotice extends StatelessWidget {
++  const _AccessNotice(this.message);
++
++  final String message;
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final appLocalizations = context.appLocalizations;
+     final colorScheme = context.colorScheme;
+     return Padding(
+       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
+@@ -571,7 +578,7 @@ class _NetworkOnlyNotice extends StatelessWidget {
+           ),
+           Expanded(
+             child: Text(
+-              appLocalizations.accessControlNetworkOnly,
++              message,
+               style: AppTextStyle.footnote
+                   .of(context)
+                   .copyWith(color: colorScheme.onSurfaceVariant),
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 05f7438139f75fcb6c529b15f651c133774766cf..4b1c2a78ef8b1fb74542575717d4a979e91e1f95 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -2015,9 +2015,9 @@ Future<PortalRuntimeAnswer> _restartChildOn(
+               : null,
+         )
+       : jsonEncode(server.config);
+-  final started = system.isAndroid
+-      ? await portalRuntime.startChild(document)
+-      : await _startDesktopChild(document);
++  final started = await ref
++      .read(setupActionProvider.notifier)
++      .startPortalChild(document);
+   if (started.ok) {
+     commonPrint.log('xray is reading the tunnel on ${server.name}');
+     return started;
+@@ -2029,17 +2029,6 @@ Future<PortalRuntimeAnswer> _restartChildOn(
+   return started;
+ }
+ 
+-/// Starts the desktop's child process for a switch. The phone runs the child inside the app;
+-/// a desktop runs it as the xray binary, exactly as the first open does.
+-Future<PortalRuntimeAnswer> _startDesktopChild(String document) async {
+-  final ok = await DesktopXrayChild.start(document);
+-  return PortalRuntimeAnswer(
+-    ok: ok,
+-    status: portalRuntime.status.value,
+-    reason: ok ? '' : 'the portal core could not start',
+-  );
+-}
+-
+ /// Starts the child for a row the owner tapped, and says what happened when it refuses.
+ ///
+ /// The pick is written only after the child answered — a name stored before the start is a
+@@ -2067,6 +2056,9 @@ Future<void> _startFromList(WidgetRef ref, XrayServerConfig server) async {
+     return;
+   }
+   final restored = await _restoreXrayNode(ref, previous);
++  if (!restored && system.isDesktop && ref.read(isStartProvider)) {
++    await ref.read(setupActionProvider.notifier).setRunning(false);
++  }
+   _reportPortalFailure(
+     restored
+         ? started.reason
+@@ -4256,11 +4248,8 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
+         );
+       }
+     } else {
+-      // The simple portal runs no engine and pushes it no config — that is exactly what "only
+-      // Xray" means — so on the way back the engine exists only after the start below. A push
+-      // before it exists answers "config is not applied", and waiting for the mode before the
+-      // start it belongs to can only time out. The mode is the setting; the start applies the
+-      // profile (its own forced push), and the wait after it is what proves the engine took it.
++      // Restore the Network profile before opening any listeners. The last
++      // applied config may still point to the stopped Simple child.
+       final mode = await setup.pickMode(Mode.rule);
+       if (!mode.ok) {
+         throw _PortalSwitchFailure(
+@@ -4269,11 +4258,6 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
+               : mode.reason,
+         );
+       }
+-      // While the simple portal was open the engine carried no configuration at all — the
+-      // child read the tunnel and nothing built the engine's document. A listener started on a
+-      // core with no config answers nothing ("Core did not answer startListener"), which is what
+-      // the switch hit the moment it stopped being the only path. Push the profile first; the
+-      // start that follows then has something to open.
+       final applied = await setup.applyProfile(force: true, silence: true);
+       if (!applied) {
+         throw const _PortalSwitchFailure('the engine refused the profile');
+diff --git a/test/core/desktop_access_test.dart b/test/core/desktop_access_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..3be1241de215127ceba2b7a3d8ee59428fdbe74c
+--- /dev/null
++++ b/test/core/desktop_access_test.dart
+@@ -0,0 +1,124 @@
++import 'dart:io';
++
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/core/desktop/xray_child.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/state.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../helpers/test_profiles.dart';
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  const deny = AccessControlProps(enable: true, rejectList: ['Chat: Beta']);
++  const allow = AccessControlProps(
++    enable: true,
++    mode: AccessControlMode.acceptSelected,
++    acceptList: ['Chat.exe'],
++  );
++
++  Map profile(AccessControlProps access, {bool tun = false}) {
++    final config = DesktopXrayChild.bridgeProfile(
++      10001,
++      mixedPort: 10002,
++      accessRules: buildDesktopAccessRules(access, strictWhitelist: true),
++      tun: Tun(enable: tun),
++      ipv6: true,
++      bypassPrivateRoute: true,
++    );
++    return loadPlainYaml(yaml.encode(config)) as Map;
++  }
++
++  test('Simple uses a loopback mixed port and a single SOCKS outbound', () {
++    final config = profile(deny);
++    expect(config['mode'], 'rule');
++    expect(config['find-process-mode'], 'strict');
++    expect(config['allow-lan'], isFalse);
++    expect(config['mixed-port'], 10002);
++    expect(config['tun'], isNull);
++    expect(config['proxies'], [
++      {
++        'name': 'portal-xray',
++        'type': 'socks5',
++        'server': '127.0.0.1',
++        'port': 10001,
++        'udp': true,
++      },
++    ]);
++    expect((config['rules'] as List).reversed.take(2), [
++      'MATCH,portal-xray',
++      'PROCESS-NAME,Chat: Beta,DIRECT',
++    ]);
++  });
++
++  test('TUN bypasses Xray itself before applying the allow list', () {
++    final config = profile(allow, tun: true);
++    expect(config['tun']['auto-route'], isTrue);
++    expect(config['tun']['auto-detect-interface'], isTrue);
++    expect(config['tun']['route-exclude-address'], contains('10.0.0.0/8'));
++    expect(config['dns']['enable'], isTrue);
++    final child = Platform.isWindows ? 'xray.exe' : 'xray';
++    expect(
++      config['rules'],
++      containsAllInOrder([
++        'PROCESS-NAME,$child,DIRECT',
++        r'PROCESS-NAME-REGEX,^$,DIRECT',
++        r'PROCESS-NAME-REGEX,^(?!Chat\.exe$).*$,DIRECT',
++        'MATCH,portal-xray',
++      ]),
++    );
++    expect(
++      profile(allow.copyWith(acceptList: []))['rules'],
++      containsAllInOrder(['MATCH,DIRECT', 'MATCH,portal-xray']),
++    );
++  });
++
++  test(
++    'only an acknowledged bridge for the live child can receive traffic',
++    () {
++      final container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(TestProfiles.new),
++          desktopXrayPortProvider.overrideWithValue(10001),
++          simpleAccessRulesProvider.overrideWithValue(
++            buildDesktopAccessRules(deny),
++          ),
++        ],
++      );
++      globalState.container = container;
++      addTearDown(container.dispose);
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((s) => s.copyWith(mode: Mode.global));
++      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
++      container.read(runTimeProvider.notifier).value = 1;
++      container.read(authorizedTunEnableProvider.notifier).value =
++          TunAuthorizationState.authorized;
++      final proxy = container.listen(proxyStateProvider, (_, _) {});
++      expect(proxy.read().isStart, isFalse);
++      expect(container.read(shouldPatchSystemDnsProvider), isFalse);
++      final bridge = container.read(desktopBridgeProvider.notifier);
++      bridge.value = (inlet: 9999, mixed: 10002);
++      expect(proxy.read().isStart, isFalse);
++      bridge.value = (inlet: 10001, mixed: 10002);
++      expect(proxy.read().isStart, isTrue);
++      expect(proxy.read().port, 10002);
++      expect(container.read(shouldPatchSystemDnsProvider), isTrue);
++      container.read(coreStatusProvider.notifier).value =
++          CoreStatus.disconnected;
++      expect(proxy.read().isStart, isFalse);
++      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
++      expect(proxy.read().isStart, isFalse);
++      // A WireGuard slot has its own engine listener and no child.
++      container
++          .read(portalProfileSlotsProvider.notifier)
++          .selectSimple(5, SimplePortalFormat.wireguard);
++      expect(proxy.read().isStart, isTrue);
++      expect(proxy.read().systemProxy, isTrue);
++      expect(proxy.read().port, defaultMixedPort);
++    },
++  );
++}
+diff --git a/test/providers/wireguard_variant_profile_test.dart b/test/providers/wireguard_variant_profile_test.dart
+index 1a5bf716a665c1dee137bfa8aa9b54566c45935a..f33737f49e0007b902706bcb7f05ba566e58d8b6 100644
+--- a/test/providers/wireguard_variant_profile_test.dart
++++ b/test/providers/wireguard_variant_profile_test.dart
+@@ -134,6 +134,27 @@ void main() {
+         proxies.any((node) => node is Map && node['name'] == 'MIHOMO_ONLY'),
+         isFalse,
+       );
++      if (Platform.isMacOS || Platform.isWindows) {
++        container.read(vpnSettingProvider.notifier).value = const VpnProps(
++          accessControlProps: AccessControlProps(
++            enable: true,
++            rejectList: ['Chat'],
++          ),
++        );
++        final filtered = await container
++            .read(setupActionProvider.notifier)
++            .getProfile(
++              setupState: _state,
++              patchConfig: const PatchClashConfig(
++                mode: Mode.global,
++                findProcessMode: FindProcessMode.off,
++              ),
++            );
++        final config = loadYaml(filtered.yaml) as Map;
++        expect(config['mode'], 'rule');
++        expect(config['find-process-mode'], 'strict');
++        expect(config['rules'], ['PROCESS-NAME,Chat,DIRECT', 'MATCH,GLOBAL']);
++      }
+       verifyNever(() => core.getConfig(any()));
+       verifyNever(() => core.getProfileBase(any()));
+     },
+diff --git a/test/views/access_test.dart b/test/views/access_test.dart
+index 62a9bfb4bdec90bf18f96c285795ab7e252d7d12..de35da27d5c0cce3ca451dd33b4b343f4062cdca 100644
+--- a/test/views/access_test.dart
++++ b/test/views/access_test.dart
+@@ -1,3 +1,4 @@
++import 'package:fl_clash/common/system.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
+ import 'package:fl_clash/models/models.dart';
+@@ -127,6 +128,24 @@ void main() {
+     await tester.pumpWidget(const SizedBox.shrink());
+   }
+ 
++  testWidgets('Simple explains the scope of proxy-only filtering', (
++    tester,
++  ) async {
++    seedAccessControl(const AccessControlProps(enable: true));
++    container.read(patchClashConfigProvider.notifier).value =
++        const PatchClashConfig(mode: Mode.global, tun: Tun(enable: false));
++    await pumpAccessView(tester);
++    final strings = AppLocalizations.current;
++    expect(find.text(strings.accessControlNetworkOnly), findsNothing);
++    expect(find.text(strings.accessControlProxyOnly), findsOneWidget);
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith.tun(enable: true));
++    await tester.pump();
++    expect(find.text(strings.accessControlProxyOnly), findsNothing);
++    await teardownView(tester);
++  }, skip: !(system.isMacOS || system.isWindows));
++
+   group('visible package list', () {
+     testWidgets('hides system and offline apps by default', (tester) async {
+       seedAccessControl(const AccessControlProps(enable: true));
+@@ -398,6 +417,8 @@ void main() {
+     });
+ 
+     testWidgets('smart selection picks out the Russian apps', (tester) async {
++      system.setAndroidForTesting(true);
++      addTearDown(() => system.setAndroidForTesting(null));
+       container.read(packagesProvider.notifier).value = [
+         ..._packages,
+         _package('ru.sberbankmobile', label: 'Sber'),

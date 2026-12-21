@@ -1,0 +1,23 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 05b2d4b6a28f9e138fba0237146758f9486d3a78..e47cc3608fd06df8ae5ea7760dc6f90e51a71e56 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -78,7 +78,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+   /// (the normal first run: install, then import) still starts the tour instead of being
+   /// missed by a one-shot check that ran before the list was populated.
+   void _maybeShowTutorial() {
+-    if (!mounted || _tourRequested || !system.isMobile) return;
++    if (!mounted || _tourRequested) return;
+     final setting = ref.read(appSettingProvider);
+     if (setting.tutorialSeen && setting.tutorialVersion >= tutorialVersion) {
+       return;
+@@ -86,6 +86,9 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+     // A completed older tour is not replayed: the owner starts on the one page
+     // added since (the last one), so only it is shown before the version is stamped.
+     final upgradeOnly = setting.tutorialSeen;
++    // A desktop never opens the first-run tour on its own; a returning desktop
++    // owner still gets the one new page, the same as on a phone.
++    if (!system.isMobile && !upgradeOnly) return;
+     if (ref.read(profilesProvider).isEmpty) return;
+     // There is nothing to teach without a network subscription: the tour is about the mode
+     // switch, the filter strip and the tile layout, and those are the engine's. A user who only

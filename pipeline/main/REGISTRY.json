@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "b26dd168ed24f7ccf1ac3304254a9004b6be30eb",
+  "product_tree": "db5ad678c5827ab1e57e906e1c8b7d9f653a25ef",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -249,6 +249,180 @@
         "test/providers/setup_action_test.dart"
       ],
       "requirement": "R-MAIN-017: Use native Chronometer uptime and event-driven notification updates; stop background Dart runtime ticks while preserving foreground traffic, macOS tray behavior, cold tile start, UI attach and stop/restart."
+    },
+    {
+      "file": "18-tutorial-exceptions.patch",
+      "title": "Tutorial exceptions screen for upgraded users",
+      "id": "tutorial-exceptions",
+      "sha256": "3e31782c69cfd5a61db96dc97a8fd22152c4e89740424c35ac12ae3a91314dc4",
+      "bytes": 4713585,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/common/access_presets.dart",
+        "lib/common/migration.dart",
+        "lib/common/preferences.dart",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/views/access.dart",
+        "lib/views/dashboard/hero.dart",
+        "lib/views/tutorial/portal_tutorial.dart",
+        "test/goldens/tour_1x_1.png",
+        "test/goldens/tour_1x_2.png",
+        "test/goldens/tour_1x_3.png",
+        "test/goldens/tour_1x_4.png",
+        "test/goldens/tour_1x_5.png",
+        "test/goldens/tour_1x_6.png",
+        "test/goldens/tour_1x_7.png",
+        "test/goldens/tour_1x_8.png",
+        "test/goldens/tour_2x_1.png",
+        "test/goldens/tour_2x_2.png",
+        "test/goldens/tour_2x_3.png",
+        "test/goldens/tour_2x_4.png",
+        "test/goldens/tour_2x_5.png",
+        "test/goldens/tour_2x_6.png",
+        "test/goldens/tour_2x_7.png",
+        "test/goldens/tour_2x_8.png",
+        "test/goldens/tour_3x_1.png",
+        "test/goldens/tour_3x_2.png",
+        "test/goldens/tour_3x_3.png",
+        "test/goldens/tour_3x_4.png",
+        "test/goldens/tour_3x_5.png",
+        "test/goldens/tour_3x_6.png",
+        "test/goldens/tour_3x_7.png",
+        "test/goldens/tour_3x_8.png",
+        "test/tour_shots_test.dart",
+        "test/tutorial_copy_test.dart",
+        "test/views/tutorial_exceptions_test.dart",
+        "test/views/tutorial_gestures_test.dart",
+        "test/views/tutorial_overlay_completion_test.dart",
+        "test/views/tutorial_screen_pages_test.dart"
+      ],
+      "requirement": "Add the exceptions page (Russian preset offer) as the tour's last step; upgraded users who completed the older tour see only that single screen."
+    },
+    {
+      "file": "19-desktop-process-macos27.patch",
+      "title": "Desktop socket owner detection on macOS 27",
+      "id": "desktop-process-macos27",
+      "sha256": "7cc5090431f804d733a0cfb93e7d391d2ebf1ea2c230d291383c9ae1d97fb1cf",
+      "bytes": 6393,
+      "paths": [
+        "core/desktop_process_test.go",
+        "core/third_party/prizrak-core/component/process/process_darwin.go"
+      ],
+      "requirement": "Resolve the owning process of desktop sockets on macOS 27 via proc_info so PROCESS-NAME access rules work there."
+    },
+    {
+      "file": "20-simple-mode-access.patch",
+      "title": "Simple portal per-app access lists on macOS and Windows",
+      "id": "simple-mode-access",
+      "sha256": "aa2d2bfbda93019e831460c67fd99a9467bdff3e28d041be71f52f560e127651",
+      "bytes": 56646,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/common/access_rules.dart",
+        "lib/core/desktop/xray_child.dart",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/providers/actions/setup.dart",
+        "lib/providers/actions/system.dart",
+        "lib/providers/state/proxies.dart",
+        "lib/providers/state/system.dart",
+        "lib/views/access.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "test/core/desktop_access_test.dart",
+        "test/providers/wireguard_variant_profile_test.dart",
+        "test/views/access_test.dart"
+      ],
+      "requirement": "Apply the desktop blacklist/whitelist in Simple mode by routing through the existing Prizrak listener and TUN to the selected Xray inlet; reapply rules on edits, refreshes and node changes."
+    },
+    {
+      "file": "21-linux-access-presets.patch",
+      "title": "Linux access-control presets",
+      "id": "linux-access-presets",
+      "sha256": "ec792f3176f960d18f89e9aa571ee8287c2ff1d34813d0145c834b53043609de",
+      "bytes": 2959,
+      "paths": [
+        "lib/common/access_presets.dart",
+        "test/common/access_presets_test.dart"
+      ],
+      "requirement": "Give Linux the same China and Russia access-control presets (by process name) so seeding and the offer work there too."
+    },
+    {
+      "file": "22-tutorial-upgrade-pin.patch",
+      "title": "Tutorial: upgraded owner stays on the exceptions page",
+      "id": "tutorial-upgrade-pin",
+      "sha256": "379e864c6e979e355abfc69b7aa7af0b122e712dbea6a23e31884dfedcd49be2",
+      "bytes": 6507,
+      "paths": [
+        "lib/views/tutorial/portal_tutorial.dart",
+        "test/views/tutorial_exceptions_test.dart"
+      ],
+      "requirement": "Resolve the upgrade-only tutorial page inside the overlay so a late engine availability cannot move a returning owner off the new exceptions page."
+    },
+    {
+      "file": "23-tutorial-desktop-new-page.patch",
+      "title": "Tutorial: desktop returning owners get the new page",
+      "id": "tutorial-desktop-new-page",
+      "sha256": "233b490f41886307bb43a3ce2841e4d4dbb1289ffeba09bf7efee3ec7c76786b",
+      "bytes": 1518,
+      "paths": [
+        "lib/views/dashboard/hero.dart"
+      ],
+      "requirement": "A desktop keeps the first-run tour manual but a returning owner still gets the single new exceptions page on launch."
+    },
+    {
+      "file": "24-smart-selection-and-tutorial-page.patch",
+      "title": "Smart selection by region, flat action menu, tutorial exceptions page",
+      "id": "smart-selection-and-tutorial-page",
+      "sha256": "20008de9bb8364020800cd6b3704d8fb907271cfd927c56ba0b87e099640fe4f",
+      "bytes": 37726,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/common/access_presets.dart",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/views/access.dart",
+        "lib/views/dashboard/hero.dart",
+        "lib/views/tutorial/portal_tutorial.dart",
+        "test/views/access_test.dart",
+        "test/views/tutorial_exceptions_test.dart"
+      ],
+      "requirement": "Smart selection is a four-region checklist in the root action menu; the final tutorial page explains Deny/Allow, points at the Access control button and offers the Russian and Chinese regions."
+    },
+    {
+      "file": "25-access-back-to-dashboard.patch",
+      "title": "Access page back returns to the dashboard",
+      "id": "access-back-to-dashboard",
+      "sha256": "ad0a2c74790ca26ea02972f75de37522f5e1c02278ee21f4bbc8285aa3aeaeab",
+      "bytes": 2036,
+      "paths": [
+        "lib/views/access.dart"
+      ],
+      "requirement": "Leaving the access page (with or without saving changes) must return to the dashboard instead of popping the root route."
+    },
+    {
+      "file": "26-windows-upgrade-previous-helper.patch",
+      "title": "Upgrade snapshot accepts the pre-rename Helper service",
+      "id": "windows-upgrade-previous-helper",
+      "sha256": "510d23fb21afd42c105ec9d3ce13a2e4166bb914fd1f8ebb4d1d0ee2945307f6",
+      "bytes": 2511,
+      "paths": [
+        "windows/packaging/exe/inno_setup.iss",
+        "windows/packaging/exe/upgrade_snapshot.ps1"
+      ],
+      "requirement": "Upgrading a 0.7.84 Windows install (FlClashXHelperService) must not fail the upgrade snapshot."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
