@@ -116,10 +116,12 @@ func refreshRouteLocked(change routeChange) {
 	currentRoute.version++
 	if !currentRoute.watched {
 		currentRoute.mu.Unlock()
+		markNativeRouteDirty()
 		return
 	}
 	state := routeStateLocked()
 	currentRoute.mu.Unlock()
+	markNativeRouteDirty()
 	publishRoute(state)
 }
 

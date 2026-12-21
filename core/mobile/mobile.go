@@ -68,6 +68,25 @@ func SetEventListener(handler ResultHandler) {
 	})
 }
 
+// SetNativeEventListener registers the service-owned compact notification
+// listener. It stays installed independently of the Flutter event bridge and
+// Flutter host visibility, and belongs to the service's actual Mihomo run.
+func SetNativeEventListener(handler ResultHandler) {
+	if handler == nil {
+		core.SetNativeEventListener(nil)
+		return
+	}
+	core.SetNativeEventListener(func(data []byte) {
+		_ = handler.OnResult(data)
+	})
+}
+
+// SetNativeSubscription scopes the compact notification bridge to the selected
+// group, physical leaf and test URL.
+func SetNativeSubscription(group, leaf, testURL string) {
+	core.SetNativeSubscription(group, leaf, testURL)
+}
+
 func StopTun() {
 	core.StopTun()
 }

@@ -331,6 +331,7 @@ object PortalRuntimeCoordinator {
             val repicked = runCatching { result?.get("repicked")?.asBoolean }.getOrNull()
             val from = runCatching { result?.get("from")?.asString }.getOrNull()
             val to = runCatching { result?.get("to")?.asString }.getOrNull()
+            val leaf = runCatching { result?.get("leaf")?.asString }.getOrNull()
             val delay = runCatching { result?.get("delay")?.asInt }.getOrNull()
             val recordId = runCatching { result?.get("record-id")?.asString }.getOrNull()
             answer.complete(when {
@@ -343,7 +344,9 @@ object PortalRuntimeCoordinator {
                     reason = if (repicked) "URLTest re-picked $to" else "URLTest re-pick measured, unchanged",
                     latency = delay,
                     recordId = recordId,
-                    settledLeaf = to.takeIf { !it.isNullOrBlank() } ?: from,
+                    settledLeaf = leaf?.takeIf { it.isNotBlank() }
+                        ?: to?.takeIf { it.isNotBlank() }
+                        ?: from,
                 )
                 else -> PortalOutcome(ok = false, reason = "URLTest re-pick returned no valid reading")
             })
@@ -377,11 +380,26 @@ object PortalRuntimeCoordinator {
             val owner = desiredOwner()
             val closed = closeLocked("next-server")
             val outcome = if (!closed.ok) closed else openLocked(owner, cycled.first, "next-server")
-            // The app's pick must follow the shade's cycle, or the notification keeps the old name.
-            ServicePlugin.notifyNextServerDone(cycled.second)
+            // Only a committed cycle updates the native notification and the app's pick: a
+            // refused start leaves the previous node active and must not rename it.
+            finishNextServerCommit(outcome, cycled.second)
             outcome
             }
             }
+
+    /// Applies the committed simple-portal node after a successful Next Server cycle. The
+    /// native notification names the node the child really started, which also works with no
+    /// Flutter engine; Dart receives the same name through its channel when one exists.
+    internal fun finishNextServerCommit(
+        outcome: PortalOutcome,
+        selectedName: String,
+        commitNative: (String) -> Unit = ServiceState::commitNativeRoute,
+        notifyDart: (String) -> Unit = ServicePlugin::notifyNextServerDone,
+    ) {
+        if (!outcome.ok) return
+        commitNative(selectedName)
+        notifyDart(selectedName)
+    }
 
     /// Rewrites the document's `portal-selected` outbound to the next node (wrapping after the
     /// last) and returns the new document, or null when there is no next node to switch to.

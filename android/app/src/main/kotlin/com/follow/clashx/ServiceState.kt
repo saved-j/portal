@@ -52,10 +52,22 @@ object ServiceState {
 
     fun syncSharedState(state: SharedState) = machine.syncSharedState(state)
 
+    internal fun onNativeEvents(events: List<NativeFreshnessEvent>) = machine.onNativeEvents(events)
+
+    internal fun commitNativeRoute(selectedName: String) = machine.commitNativeRoute(selectedName)
+
+    internal fun resetNativeFreshness() = machine.resetNativeFreshness()
+
+    internal fun onNativeListenerState(active: Boolean) = machine.onNativeListenerState(active)
+
     /// Surfaces a failed shade Test in the notification (or clears a pending one on success),
     /// writing the measured number back on success so the shade shows a fresh latency.
-    fun reportPingResult(ok: Boolean, latency: Int? = null) =
-        machine.reportPingResult(ok, latency)
+    fun reportPingResult(
+        ok: Boolean,
+        latency: Int? = null,
+        recordId: String? = null,
+        leaf: String? = null,
+    ) = machine.reportPingResult(ok, latency, recordId, leaf)
 
     /// Starts a shade Test if none is in flight; the answer says whether the caller owns it.
     fun beginPing(): Boolean = machine.beginPing()

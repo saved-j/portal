@@ -59,6 +59,17 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     @Volatile
     private var sharedState = SharedState()
 
+    private val freshness = NativeNotificationFreshness()
+
+    private var pendingPingIdentity: NativePingIdentity? = null
+    private var pingResultInvalidated = false
+
+    @Volatile
+    private var nativeListenerActive = false
+
+    @Volatile
+    private var lastNotificationParams: NotificationParams? = null
+
     /// The failure line the notification shows after a failed Test; empty while none is pending.
     @Volatile
     private var pingError = ""
@@ -211,8 +222,98 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         return host.scope.async { outcome.await() == StartOutcome.STARTED }
     }
 
+    @Synchronized
     fun syncSharedState(state: SharedState) {
-        sharedState = state
+        sharedState = freshness.mergeDartSharedState(sharedState, state)
+        applySharedState()
+    }
+
+    /// Applies one compact batch from the core's native measurement bridge. It is
+    /// independent of Flutter: stale generations/profiles and old-route readings
+    /// are rejected here, a new physical record advances the internal identity even
+    /// when its value matches the displayed one, and one batch rebuilds the
+    /// notification at most once.
+    @Synchronized
+    fun onNativeEvents(events: List<NativeFreshnessEvent>) {
+        if (events.isEmpty()) return
+        if (host.runtime == null && !isRunRequested && !nativeListenerActive) return
+        var notificationChanged = false
+        var persistServer: String? = null
+        var persistLatency: String? = null
+        val failureText = host.loadSharedState().pingFailedText.ifBlank { PING_FAILED_MESSAGE }
+        for (event in events) {
+            val decision = freshness.acceptScope(event.scope)
+            if (!decision.accepted) continue
+            if (decision.clearPing) {
+                sharedState = freshness.clearForScopeChange(sharedState)
+                pingError = ""
+                persistLatency = ""
+                notificationChanged = true
+            }
+            when (event) {
+                is NativeFreshnessEvent.Scope -> Unit
+                is NativeFreshnessEvent.Route -> {
+                    val updated = freshness.applyRoutePicks(sharedState, event.picks) ?: continue
+                    sharedState = updated
+                    pingError = ""
+                    persistServer = updated.currentServer
+                    persistLatency = updated.latency
+                    notificationChanged = true
+                }
+
+                is NativeFreshnessEvent.Measure -> {
+                    val outcome = freshness.applyMeasurement(sharedState, event, failureText)
+                    if (!outcome.accepted) continue
+                    sharedState = outcome.state
+                    outcome.errorText?.let { pingError = it }
+                    outcome.persistedLatency?.let { persistLatency = it }
+                    notificationChanged = true
+                }
+            }
+        }
+        if (!notificationChanged) return
+        if (persistServer != null || persistLatency != null) {
+            host.persistNotificationState(currentServer = persistServer, latency = persistLatency)
+        }
+        applySharedState()
+    }
+
+    /// Records the simple portal's committed native node after a successful
+    /// Next Server cycle: the notification names what the child really runs and
+    /// the previous node's milliseconds are cleared instead of shown as fresh.
+    @Synchronized
+    fun commitNativeRoute(selectedName: String) {
+        if (selectedName.isBlank()) return
+        if (host.runtime == null && !isRunRequested) return
+        val updated = freshness.commitServer(sharedState, selectedName)
+        if (updated == sharedState && updated.latency.isEmpty()) return
+        sharedState = updated
+        pingError = ""
+        host.persistNotificationState(currentServer = updated.currentServer, latency = "")
+        applySharedState()
+    }
+
+    /// Marks the compact native listener as owned by a live Mihomo preparation/run.
+    /// Preparation can publish its first scope/route before the service runtime exists;
+    /// when the listener is removed the flag turns off and direct callbacks are ignored.
+    @Synchronized
+    fun onNativeListenerState(active: Boolean) {
+        nativeListenerActive = active
+        resetNativeFreshness()
+    }
+
+    /// Resets the bridge's run/scope caches when the Mihomo service listener is
+    /// installed, stopped, failed, or replaced by Xray. Old in-flight callbacks
+    /// and pings carry the previous run generation and are rejected.
+    @Synchronized
+    fun resetNativeFreshness() {
+        if (pendingPingIdentity != null || pingInFlight.get()) {
+            pingResultInvalidated = true
+        }
+        freshness.resetForRun()
+        pendingPingIdentity = null
+        pingInFlight.set(false)
+        pingError = ""
         applySharedState()
     }
 
@@ -220,20 +321,53 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     /// localized line Dart carried (or a safe generic, never a raw RPC reason that may embed a
     /// test URL or secret) and re-posts the notification; a success clears the pending line and
     /// writes the measured number back so the shade shows the same latest result the dashboard's
-    /// three-slot trail holds.
-    fun reportPingResult(ok: Boolean, latency: Int? = null) {
-        pingInFlight.set(false)
-        pingError = if (ok) {
-            ""
-        } else {
-            host.loadSharedState().pingFailedText.ifBlank { PING_FAILED_MESSAGE }
+    /// three-slot trail holds. The completion must match the run/scope/route identity captured
+    /// when the ping started, so an old result cannot repoint the notification after a switch.
+    @Synchronized
+    fun reportPingResult(
+        ok: Boolean,
+        latency: Int? = null,
+        recordId: String? = null,
+        leaf: String? = null,
+    ) {
+        if (pendingPingIdentity == null && pingResultInvalidated) {
+            pingResultInvalidated = false
+            pingInFlight.set(false)
+            applySharedState()
+            return
         }
-        // A successful native measurement carries its number; a timeout (<= 0) or a failure
-        // leaves the last value instead of blanking it.
-        if (ok && latency != null && latency > 0) {
+        val identity = pendingPingIdentity ?: freshness.pingIdentity()
+        pendingPingIdentity = null
+        pingInFlight.set(false)
+        val targetLeaf = leaf?.trim().orEmpty()
+        val currentLeaf = selectedLeafOf(sharedState)
+        if (!freshness.isPingCompletionCurrent(identity, targetLeaf, currentLeaf)) {
+            applySharedState()
+            return
+        }
+        val failed = !ok || (latency != null && latency <= 0)
+        if (failed) {
+            pingError = host.loadSharedState().pingFailedText.ifBlank { PING_FAILED_MESSAGE }
+            sharedState = freshness.recordNativeFailure(sharedState)
+            host.persistNotificationState(latency = "")
+        } else {
+            pingError = ""
+        }
+        // A successful native measurement carries its number; a timeout (<= 0) or a
+        // failure surfaces the existing failure line and clears the stale number, never
+        // leaving old milliseconds looking like a fresh reading.
+        if (!failed && latency != null && latency > 0) {
+            val beforeServer = sharedState.currentServer
+            if (targetLeaf.isNotEmpty() && targetLeaf != currentLeaf) {
+                sharedState = freshness.commitServer(sharedState, targetLeaf)
+            }
             val line = "⚡ $latency ms"
-            sharedState = sharedState.copy(latency = line)
-            GlobalState.applicationOrNull?.saveSharedStateLatency(line)
+            sharedState = freshness.recordNativeLatency(sharedState, line)
+            freshness.markRecordSeen(recordId)
+            host.persistNotificationState(
+                currentServer = if (sharedState.currentServer != beforeServer) sharedState.currentServer else null,
+                latency = line,
+            )
         }
         applySharedState()
     }
@@ -241,10 +375,13 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     /// Starts a shade Test if none is already in flight: claims the fence, posts the spinner
     /// and answers whether the caller owns the request. A repeat tap is refused here — before
     /// any native RPC — so only one Test can be pending at a time.
+    @Synchronized
     fun beginPing(): Boolean {
         if (!pingInFlight.compareAndSet(false, true)) {
             return false
         }
+        pingResultInvalidated = false
+        pendingPingIdentity = freshness.pingIdentity()
         applySharedState()
         return true
     }
@@ -288,7 +425,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     // toggles this start off instead of racing a second setup against it.
     private suspend fun startFromPreferences() {
         val request = createRequest(running = true)
-        sharedState = host.loadSharedState()
+        sharedState = freshness.mergeDartSharedState(sharedState, host.loadSharedState())
         if (sharedState.setupParams == null || sharedState.vpnOptions == null) {
             host.showToast(MISSING_CONFIG_MESSAGE)
             abandon(request)
@@ -317,16 +454,19 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         return result
     }
 
+    @Synchronized
     private fun applySharedState() {
-        host.updateNotificationParams(
-            notificationParams(
-                sharedState,
-                pingError,
-                pingInFlight.get(),
-                startedAtMillis = host.runtime?.startedAtMillis
-                    ?.takeIf { isRunRequested } ?: 0L,
-            ),
+        host.updateNativeSubscription(sharedState)
+        val params = notificationParams(
+            sharedState,
+            pingError,
+            pingInFlight.get(),
+            startedAtMillis = host.runtime?.startedAtMillis
+                ?.takeIf { isRunRequested } ?: 0L,
         )
+        if (params == lastNotificationParams) return
+        lastNotificationParams = params
+        host.updateNotificationParams(params)
     }
 
     /// Whether this machine already holds options, from the app's own push or an earlier load.
@@ -344,6 +484,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     /// start is then refused as a mismatch ("the service published a child tunnel while the
     /// engine was asked for one"), with `startListener` left unanswered behind it. Whoever
     /// starts the service knows which core carries it, so it says so here first.
+    @Synchronized
     fun pointTunnelAt(child: Boolean) {
         val options = sharedState.vpnOptions ?: return
         if (options.xrayTun == child) return
@@ -357,7 +498,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     /// path used is run here from the shared state: without it the engine has no config, the
     /// service comes up with a tunnel nothing reads, and the record would call that `Active`.
     suspend fun prepareCore(): Boolean {
-        sharedState = host.loadSharedState()
+        sharedState = freshness.mergeDartSharedState(sharedState, host.loadSharedState())
         if (sharedState.setupParams == null) return false
         return setupCore()
     }

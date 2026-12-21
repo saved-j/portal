@@ -10,6 +10,77 @@ import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+/// Explicit numeric identity for one shared-state snapshot. The native side
+/// decides freshness by these numbers, never by matching server-name text, so a
+/// delayed snapshot cannot overwrite a newer native route/ping and a genuinely
+/// new selection or profile is accepted even when the server name is identical.
+class SharedStateSyncIdentity {
+  const SharedStateSyncIdentity({
+    required this.profileId,
+    required this.routeRevision,
+    required this.stateRevision,
+  });
+
+  final int? profileId;
+  final int routeRevision;
+  final int stateRevision;
+}
+
+class SharedStateSyncTracker {
+  static int _routeRevision = 0;
+  static int _stateRevision = 0;
+  static String? _lastRouteKey;
+  static String? _lastStateKey;
+  static final Map<SharedState, SharedStateSyncIdentity> _identities = {};
+
+  static SharedStateSyncIdentity record(SharedState state, {int? profileId}) {
+    final routeKey = json.encode({
+      'profileId': profileId,
+      'profile': state.currentProfileName,
+      'server': state.currentServer,
+      'pingServers': state.pingServers,
+      'pingGroup': state.pingGroup,
+      'nextAction': state.nextAction,
+      'selectedMap': state.setupParams?.selectedMap ?? const <String, String>{},
+    });
+    if (_routeRevision == 0) {
+      _routeRevision = DateTime.now().microsecondsSinceEpoch;
+    }
+    if (_lastRouteKey != null && routeKey != _lastRouteKey) {
+      _routeRevision++;
+    }
+    _lastRouteKey = routeKey;
+    final stateKey = json.encode(state.toJson());
+    if (_stateRevision == 0) {
+      _stateRevision = DateTime.now().microsecondsSinceEpoch;
+    }
+    if (_lastStateKey != null && stateKey != _lastStateKey) {
+      _stateRevision++;
+    }
+    _lastStateKey = stateKey;
+    final identity = SharedStateSyncIdentity(
+      profileId: profileId,
+      routeRevision: _routeRevision,
+      stateRevision: _stateRevision,
+    );
+    _identities[state] = identity;
+    while (_identities.length > 64) {
+      _identities.remove(_identities.keys.first);
+    }
+    return identity;
+  }
+
+  static Map<String, Object?> encode(SharedState state, {int? profileId}) {
+    final identity = _identities[state] ?? record(state, profileId: profileId);
+    return {
+      ...state.toJson(),
+      'profileId': identity.profileId,
+      'routeRevision': identity.routeRevision,
+      'stateRevision': identity.stateRevision,
+    };
+  }
+}
+
 final _utf8JsonDecoder = utf8.decoder.fuse(json.decoder);
 
 Object? _decodeUtf8Json(Uint8List data) => _utf8JsonDecoder.convert(data);
@@ -175,7 +246,7 @@ class Service {
   Future<String> syncState(SharedState state) async {
     return await methodChannel.invokeMethod<String>(
           'syncState',
-          json.encode(state),
+          json.encode(SharedStateSyncTracker.encode(state)),
         ) ??
         '';
   }

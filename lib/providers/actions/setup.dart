@@ -725,7 +725,12 @@ class SetupAction extends _$SetupAction {
   Future<void> _syncPortalOptions() async {
     if (!system.isAndroid) return;
     await ref.read(vpnOptionsProvider.future);
-    await service?.syncState(ref.read(sharedStateProvider).needSyncSharedState);
+    final synced = ref.read(sharedStateProvider).needSyncSharedState;
+    SharedStateSyncTracker.record(
+      synced,
+      profileId: ref.read(currentProfileIdProvider),
+    );
+    await service?.syncState(synced);
   }
 
   Future<void> _startCoreRunning(_RunRequest request) async {

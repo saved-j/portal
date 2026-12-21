@@ -351,14 +351,19 @@ class ServiceStateMachineTest {
     }
 
     @Test
-    fun `a timed-out shade test leaves the latency alone`() = runTest {
+    fun `a timed-out shade test surfaces the failure instead of stale milliseconds`() = runTest {
         val host = FakeHost(backgroundScope)
+        host.storedSharedState = configuredState().copy(
+            latency = "⚡ 214 ms",
+            pingFailedText = "Сбой",
+        )
         val machine = ServiceStateMachine(host)
-        machine.syncSharedState(configuredState().copy(latency = "⚡ 214 ms"))
+        machine.syncSharedState(host.storedSharedState)
 
         machine.reportPingResult(ok = true, latency = -1)
 
-        assertEquals("⚡ 214 ms", host.notificationParams.last().latency)
+        assertEquals("Сбой", host.notificationParams.last().pingError)
+        assertEquals("", host.notificationParams.last().latency)
     }
 
     @Test

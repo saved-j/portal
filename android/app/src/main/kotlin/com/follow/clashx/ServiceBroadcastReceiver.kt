@@ -66,6 +66,8 @@ class ServiceBroadcastReceiver : BroadcastReceiver() {
             ServiceState.reportPingResult(
                 ok = outcome?.ok == true,
                 latency = outcome?.latency,
+                recordId = outcome?.recordId,
+                leaf = outcome?.settledLeaf,
             )
         }
     }

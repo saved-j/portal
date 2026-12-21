@@ -80,7 +80,12 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
           await preferences.saveShareState(next);
         }, duration: const Duration(seconds: 1));
         if (prev?.needSyncSharedState != next.needSyncSharedState) {
-          service?.syncState(next.needSyncSharedState);
+          final synced = next.needSyncSharedState;
+          SharedStateSyncTracker.record(
+            synced,
+            profileId: ref.read(currentProfileIdProvider),
+          );
+          service?.syncState(synced);
         }
       }
     });
