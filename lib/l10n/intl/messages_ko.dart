@@ -1225,6 +1225,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
       "포털을 거치지 않고 직접 연결",
     ),
+    "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
+      "이 모드에는 프로필이 할당되지 않았습니다. 구독 목록으로 이동할까요?",
+    ),
+    "portalModeProfileMissingAssign": MessageLookupByLibrary.simpleMessage(
+      "할당",
+    ),
+    "portalModeProfileMissingCancel": MessageLookupByLibrary.simpleMessage(
+      "취소",
+    ),
     "portalModeUnavailable": m65,
     "portalModesUnavailable": m66,
     "portalNoNodes": MessageLookupByLibrary.simpleMessage(

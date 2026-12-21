@@ -1146,6 +1146,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "portTip": m63,
     "portValue": m64,
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage("直接连接，不经门户"),
+    "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
+      "此模式未分配配置。要前往订阅列表吗？",
+    ),
+    "portalModeProfileMissingAssign": MessageLookupByLibrary.simpleMessage(
+      "分配",
+    ),
+    "portalModeProfileMissingCancel": MessageLookupByLibrary.simpleMessage(
+      "取消",
+    ),
     "portalModeUnavailable": m65,
     "portalModesUnavailable": m66,
     "portalNoNodes": MessageLookupByLibrary.simpleMessage("此订阅不包含简单门户的服务器"),

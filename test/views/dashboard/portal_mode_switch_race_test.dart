@@ -93,6 +93,14 @@ ProviderContainer _makeContainer(_DelayedApplySetupAction setup) {
       .read(patchClashConfigProvider.notifier)
       .update((state) => state.copyWith(mode: Mode.global));
   container
+      .read(portalProfileSlotsProvider.notifier)
+      .restore((
+        networkProfileId: 1,
+        simpleProfileId: 1,
+        simpleProfileFormat: SimplePortalFormat.xray,
+        simpleProfileVariantId: null,
+      ));
+  container
       .read(appSettingProvider.notifier)
       .update(
         (state) => state.copyWith(

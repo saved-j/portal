@@ -91,6 +91,14 @@ ProviderContainer _container({
       .read(patchClashConfigProvider.notifier)
       .update((state) => state.copyWith(mode: mode));
   container
+      .read(portalProfileSlotsProvider.notifier)
+      .restore((
+        networkProfileId: 1,
+        simpleProfileId: 1,
+        simpleProfileFormat: SimplePortalFormat.xray,
+        simpleProfileVariantId: null,
+      ));
+  container
       .read(appSettingProvider.notifier)
       .update(
         (state) => state.copyWith(

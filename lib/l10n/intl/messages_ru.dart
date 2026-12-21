@@ -1538,6 +1538,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
       "Напрямую, мимо портала",
     ),
+    "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
+      "Для этого режима не назначен профиль. Перейти к списку подписок?",
+    ),
+    "portalModeProfileMissingAssign": MessageLookupByLibrary.simpleMessage(
+      "назначить",
+    ),
+    "portalModeProfileMissingCancel": MessageLookupByLibrary.simpleMessage(
+      "отмена",
+    ),
     "portalModeUnavailable": m65,
     "portalModesUnavailable": m66,
     "portalNoNodes": MessageLookupByLibrary.simpleMessage(

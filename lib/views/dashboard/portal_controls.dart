@@ -7,6 +7,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
+import 'package:fl_clash/views/profiles/profiles.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
@@ -1382,6 +1383,34 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
                       value: mode == Mode.rule,
                       onChanged: (network) {
                         if (network == (mode == Mode.rule)) return;
+                        final slots = ref.read(portalProfileSlotsProvider);
+                        final missingProfile = network
+                            ? slots.networkProfileId == null
+                            : slots.simpleProfileId == null;
+                        if (missingProfile &&
+                            !(tourSimulatesSimple.value && !network)) {
+                          final l10n = context.appLocalizations;
+                          unawaited(() async {
+                            final accepted = await dialogs.showMessage(
+                              context: context,
+                              message: TextSpan(
+                                text: l10n.portalModeProfileMissing,
+                              ),
+                              cancelText: l10n.portalModeProfileMissingCancel,
+                              confirmText: l10n.portalModeProfileMissingAssign,
+                            );
+                            if (accepted != true || !context.mounted) return;
+                            unawaited(
+                              openRootDestination(
+                                context,
+                                ref,
+                                PageLabel.profiles,
+                                (_) => const ProfilesView(),
+                              ),
+                            );
+                          }());
+                          return;
+                        }
                         // Neither side can be entered: the control still shows the
                         // current mode, and its tooltip carries both reasons.
                         if (bothUnavailable) return;

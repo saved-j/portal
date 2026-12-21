@@ -1246,6 +1246,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "portTip": m63,
     "portValue": m64,
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage("ポータルを通さず直接接続"),
+    "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
+      "このモードにはプロフィールが割り当てられていません。サブスクリプション一覧へ移動しますか？",
+    ),
+    "portalModeProfileMissingAssign": MessageLookupByLibrary.simpleMessage(
+      "割り当て",
+    ),
+    "portalModeProfileMissingCancel": MessageLookupByLibrary.simpleMessage(
+      "キャンセル",
+    ),
     "portalModeUnavailable": m65,
     "portalModesUnavailable": m66,
     "portalNoNodes": MessageLookupByLibrary.simpleMessage(

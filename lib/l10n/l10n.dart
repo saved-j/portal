@@ -930,6 +930,36 @@ class AppLocalizations {
     );
   }
 
+  /// `No profile is assigned to this mode. Go to the subscriptions list?`
+  String get portalModeProfileMissing {
+    return Intl.message(
+      'No profile is assigned to this mode. Go to the subscriptions list?',
+      name: 'portalModeProfileMissing',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `cancel`
+  String get portalModeProfileMissingCancel {
+    return Intl.message(
+      'cancel',
+      name: 'portalModeProfileMissingCancel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `assign`
+  String get portalModeProfileMissingAssign {
+    return Intl.message(
+      'assign',
+      name: 'portalModeProfileMissingAssign',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Portal`
   String get tilePortal {
     return Intl.message('Portal', name: 'tilePortal', desc: '', args: []);

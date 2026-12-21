@@ -1564,6 +1564,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
       "Directement, sans passer par le portail",
     ),
+    "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
+      "Aucun profil n\'est attribué à ce mode. Aller à la liste des abonnements ?",
+    ),
+    "portalModeProfileMissingAssign": MessageLookupByLibrary.simpleMessage(
+      "attribuer",
+    ),
+    "portalModeProfileMissingCancel": MessageLookupByLibrary.simpleMessage(
+      "annuler",
+    ),
     "portalModeUnavailable": m65,
     "portalModesUnavailable": m66,
     "portalNoNodes": MessageLookupByLibrary.simpleMessage(
