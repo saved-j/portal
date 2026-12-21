@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "7e78157a2fb4341771c5d109b142e3c7ddcbd823",
+  "product_tree": "4bac57bc75836d234088db7efe7bb0f2782b6da0",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -620,6 +620,15 @@
         "lib/views/tutorial/portal_tutorial.dart", "lib/views/tutorial/quick_settings_guide.dart", "test/views/quick_settings_guide_test.dart", "test/views/tutorial_final_guide_integration_test.dart"
       ],
       "requirement": "Final Android tutorial shows a localized animated shade/edit/add-tile schematic with immediate OK. Stop animation outside visible resumed lifecycle; provide a static reduced-motion sequence, accessible transcript and large-text-safe layout without new dependencies or system actions."
+    },
+    {
+      "file": "38-one-shot-screen-spotlights.patch",
+      "title": "Dismiss filter screen spotlights after the first tap",
+      "id": "one-shot-screen-spotlights",
+      "sha256": "0c532bce0352ae53e66cb3926932401ce7e7272614d8b56a99bca59b4b3aa11a",
+      "bytes": 7939,
+      "paths": ["lib/views/tutorial/portal_tutorial.dart", "test/views/tutorial_spotlight_access_scroll_test.dart"],
+      "requirement": "For displayed stages 4/5, hide the mask and arrow after the first screen tap or accessible control action, retain the normal hint and controls, and never restore the spotlight during scrolling in that lesson."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
