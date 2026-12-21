@@ -49,6 +49,24 @@ void main() {
         await tester.tap(find.byTooltip('Back into the portal'));
         await tester.pump();
         expect(container.read(currentProfileProvider)?.selectedMap[name], 'Auto pool');
+
+        // Reproduce opening the tutorial after an earlier on/off interaction:
+        // its mode simulation resets bypass state, not the saved DIRECT choice.
+        await tester.tap(find.byIcon(Icons.power_settings_new));
+        await tester.pump();
+        expect(container.read(currentProfileProvider)?.selectedMap[name], 'DIRECT');
+        container.read(patchClashConfigProvider.notifier).update(
+              (state) => state.copyWith(mode: Mode.global),
+            );
+        await tester.pump();
+        container.read(patchClashConfigProvider.notifier).update(
+              (state) => state.copyWith(mode: Mode.rule),
+            );
+        await tester.pump();
+        await tester.tap(find.byIcon(Icons.power_settings_new));
+        await tester.pump();
+        expect(container.read(currentProfileProvider)?.selectedMap[name], 'Auto pool',
+            reason: 'A prior pending pick cannot turn the next enable into disable');
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
         container.dispose();

@@ -541,6 +541,9 @@ class PortalBypassNotifier extends Notifier<Map<String, String?>> {
             .map((proxy) => proxy.name)
             .firstOrNull ??
         'DIRECT';
+    // A prior optimistic activation no longer owns this filter once the user
+    // chooses DIRECT. Leaving it pending makes the next screen read OFF as ON.
+    ref.read(portalPendingProvider.notifier).clear(group.name);
     state = {...state, group.name: group.now};
     commonPrint.log(
       'bypass deactivate: ${group.name} now=${group.now} target=$target',
