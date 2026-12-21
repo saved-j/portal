@@ -1,0 +1,3643 @@
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/Ext.kt b/android/app/src/main/kotlin/com/follow/clashx/Ext.kt
+index b747747a2618bb68bd518e7c2dc099fa2940e199..cb0e20ac0b75253f1ebc4c069186e73804151041 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/Ext.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/Ext.kt
+@@ -33,19 +33,30 @@ val Application.sharedState: SharedState
+         SharedState()
+     }
+ 
+-/// Persists an updated latency so a later read — the notification re-posting, a service restart,
+-/// or a shade Test run while Flutter is not foreground — keeps the fresh number instead of a
+-/// stale Flutter snapshot. Best-effort: the in-memory notification is already correct on failure.
+-fun Application.saveSharedStateLatency(latency: String) {
++/// Persists a native notification update so a later read — the notification re-posting, a
++/// service restart, or a shade action run while Flutter is not foreground — keeps the fresh
++/// route/number instead of a stale Flutter snapshot. Best-effort: the in-memory notification
++/// is already correct on failure.
++fun Application.saveSharedStateNotification(
++    currentServer: String? = null,
++    latency: String? = null,
++) {
+     try {
+         val preferences = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+-        val updated = sharedState.copy(latency = latency)
++        val current = sharedState
++        val updated = current.copy(
++            currentServer = currentServer ?: current.currentServer,
++            latency = latency ?: current.latency,
++        )
+         preferences.edit().putString("flutter.sharedState", Gson().toJson(updated)).apply()
+     } catch (_: Exception) {
+         // Persistence is best-effort; the in-memory notification has already been re-posted.
+     }
+ }
+ 
++fun Application.saveSharedStateLatency(latency: String) =
++    saveSharedStateNotification(latency = latency)
++
+ private var lastToast: Toast? = null
+ 
+ fun Application.showToast(text: String?) {
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/NativeNotificationFreshness.kt b/android/app/src/main/kotlin/com/follow/clashx/NativeNotificationFreshness.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..bb3e67d67b792a5462482319dfdaec8463baa0d4
+--- /dev/null
++++ b/android/app/src/main/kotlin/com/follow/clashx/NativeNotificationFreshness.kt
+@@ -0,0 +1,530 @@
++package com.follow.clashx
++
++import com.follow.clashx.core.Core
++import com.follow.clashx.models.SharedState
++import com.google.gson.JsonElement
++import com.google.gson.JsonObject
++import com.google.gson.JsonParser
++
++internal data class NativeCoreScope(
++    val generation: Long,
++    val profileId: Long?,
++    val historyScope: String,
++)
++
++internal sealed interface NativeFreshnessEvent {
++    val scope: NativeCoreScope
++
++    data class Scope(override val scope: NativeCoreScope) : NativeFreshnessEvent
++
++    data class Route(
++        override val scope: NativeCoreScope,
++        val picks: Map<String, String>,
++    ) : NativeFreshnessEvent
++
++    data class Measure(
++        override val scope: NativeCoreScope,
++        val name: String,
++        val delay: Int,
++        val ok: Boolean,
++        val recordId: String,
++    ) : NativeFreshnessEvent
++}
++
++private fun JsonElement?.primitiveString(): String? =
++    this?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
++        ?.let { runCatching { it.asString }.getOrNull() }
++
++private fun JsonElement?.primitiveLong(): Long? =
++    this?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
++        ?.let { runCatching { it.asLong }.getOrNull() }
++
++private fun JsonElement?.primitiveInt(): Int? =
++    this?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
++        ?.let { runCatching { it.asInt }.getOrNull() }
++
++private fun JsonElement?.primitiveBoolean(): Boolean? =
++    this?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }
++        ?.let { runCatching { it.asBoolean }.getOrNull() }
++
++/** Parses one compact native payload without letting a malformed field escape. */
++internal object NativeNotificationParser {
++    fun parse(payload: ByteArray): List<NativeFreshnessEvent>? {
++        val root = runCatching {
++            JsonParser.parseString(payload.toString(Charsets.UTF_8)).asJsonObject
++        }.getOrNull() ?: return null
++        val generation = root.get("generation").primitiveLong() ?: return null
++        val profile = root.get("profile").primitiveLong()
++        val historyScope = root.get("scope").primitiveString().orEmpty()
++        val scope = NativeCoreScope(generation, profile, historyScope)
++        val array = root.get("events")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
++        val events = mutableListOf<NativeFreshnessEvent>()
++        for (element in array) {
++            val event = element as? JsonObject ?: continue
++            val kind = event.get("kind").primitiveString() ?: continue
++            when (kind) {
++                "scope" -> events += NativeFreshnessEvent.Scope(scope)
++                "route" -> {
++                    val picksObject = event.get("picks")
++                        ?.takeIf { it.isJsonObject }
++                        ?.asJsonObject
++                        ?: continue
++                    val picks = mutableMapOf<String, String>()
++                    for ((name, value) in picksObject.entrySet()) {
++                        val leaf = value.primitiveString() ?: continue
++                        picks[name] = leaf
++                    }
++                    events += NativeFreshnessEvent.Route(scope, picks)
++                }
++
++                "measure" -> {
++                    val name = event.get("name").primitiveString() ?: continue
++                    if (name.isEmpty()) continue
++                    val delayElement = event.get("delay")
++                    val delay = if (delayElement == null) 0 else delayElement.primitiveInt() ?: continue
++                    val ok = event.get("ok").primitiveBoolean() ?: false
++                    val recordId = event.get("record").primitiveString().orEmpty()
++                    events += NativeFreshnessEvent.Measure(scope, name, delay, ok, recordId)
++                }
++            }
++        }
++        return events
++    }
++}
++
++internal data class NativeScopeDecision(
++    val accepted: Boolean,
++    val clearPing: Boolean = false,
++)
++
++internal data class NativeMeasurementOutcome(
++    val state: SharedState,
++    val accepted: Boolean,
++    val errorText: String? = null,
++    val persistedLatency: String? = null,
++)
++
++internal data class NativePingIdentity(
++    val runGeneration: Long,
++    val scopeGeneration: Long?,
++    val scopeProfileId: Long?,
++    val historyScope: String?,
++    val routeGeneration: Long,
++)
++
++internal data class NativeSubscription(
++    val group: String = "",
++    val leaf: String = "",
++    val testUrl: String = "",
++)
++
++internal fun selectedLeafOf(state: SharedState): String? {
++    if (state.nextAction) {
++        val line = state.currentServer.trim()
++        if (line.isEmpty()) return state.pingServers.firstOrNull()?.takeIf { it.isNotBlank() }
++        return leafFromServerLine(line)
++    }
++    state.pingServers.singleOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
++    return leafFromServerLine(state.currentServer)
++}
++
++private fun leafFromServerLine(line: String): String? {
++    val trimmed = line.trim()
++    if (trimmed.isEmpty()) return null
++    val separator = trimmed.lastIndexOf(" - ")
++    if (separator >= 0) {
++        return trimmed.substring(separator + 3).trim().takeIf { it.isNotEmpty() }
++    }
++    return trimmed.takeIf { it.isNotEmpty() }
++}
++
++internal fun nativeSubscriptionOf(state: SharedState, fallbackTestUrl: String = ""): NativeSubscription {
++    val testUrl = state.setupParams?.testUrl?.trim().orEmpty().ifEmpty { fallbackTestUrl }
++    return NativeSubscription(
++        group = state.pingGroup.trim(),
++        leaf = selectedLeafOf(state).orEmpty().trim(),
++        testUrl = testUrl,
++    )
++}
++
++/**
++ * Native notification ownership for Mihomo measurements and committed routes.
++ *
++ * The identity rules are numeric: a Flutter snapshot is accepted for route and
++ * ping only when its explicit route/profile/state revision proves it is newer,
++ * or while no native mutation has superseded the accepted Dart snapshot. An old
++ * snapshot can never overwrite a newer native route or reading, and a genuinely
++ * new selection or profile is accepted even when its server name is identical.
++ *
++ * Xray's child core has no automatic observatory surfaced to this bridge, so this
++ * class does not claim automatic Xray freshness: simple-portal node changes and
++ * manual child/coordinator results continue through their existing native paths
++ * and are only committed with their own explicit run/route identity.
++ */
++internal class NativeNotificationFreshness {
++    private var scope: NativeCoreScope? = null
++    private val seenRecords = LinkedHashSet<String>()
++    private var lastDartProfileId: Long? = null
++    private var lastDartRouteRevision: Long? = null
++    private var lastDartStateRevision: Long? = null
++    private var currentProfileId: Long? = null
++    private var nativeMutatedSinceDart = false
++    private var runGeneration = 0L
++    private var routeGeneration = 0L
++    internal var lastAcceptedRecordId: String? = null
++        private set
++
++    fun resetForRun() {
++        scope = null
++        seenRecords.clear()
++        lastAcceptedRecordId = null
++        runGeneration++
++        routeGeneration++
++        nativeMutatedSinceDart = true
++    }
++
++    fun acceptScope(incoming: NativeCoreScope): NativeScopeDecision {
++        val previous = scope
++        if (previous == null) {
++            scope = incoming
++            incoming.profileId?.let { currentProfileId = it }
++            return NativeScopeDecision(accepted = true)
++        }
++        if (incoming.generation < previous.generation) {
++            return NativeScopeDecision(accepted = false)
++        }
++        if (incoming == previous) {
++            return NativeScopeDecision(accepted = true)
++        }
++        scope = incoming
++        incoming.profileId?.let { currentProfileId = it }
++        // Any new apply/run scope, including the same profile, drops the old
++        // record cache/dedupe and invalidates in-flight readings and pings.
++        seenRecords.clear()
++        lastAcceptedRecordId = null
++        routeGeneration++
++        nativeMutatedSinceDart = true
++        return NativeScopeDecision(accepted = true, clearPing = true)
++    }
++
++    fun clearForScopeChange(current: SharedState): SharedState {
++        nativeMutatedSinceDart = true
++        return current.copy(latency = "")
++    }
++
++    fun mergeDartSharedState(current: SharedState, incoming: SharedState): SharedState {
++        val routeRevision = incoming.routeRevision
++        val stateRevision = incoming.stateRevision
++        val profileId = incoming.profileId
++        val versioned = routeRevision != null || stateRevision != null || profileId != null
++        if (!versioned) {
++            // Unversioned legacy snapshot: it can seed the initial state but may
++            // never overwrite a route/ping that native measurement already owns.
++            if (nativeMutatedSinceDart) return staleDartMerge(current, incoming)
++            currentProfileId = profileId ?: currentProfileId
++            return incoming
++        }
++
++        val previousRoute = lastDartRouteRevision
++        val previousState = lastDartStateRevision
++        val previousProfile = lastDartProfileId
++        val hasDartBaseline = previousRoute != null || previousState != null || previousProfile != null
++        if (!hasDartBaseline && nativeMutatedSinceDart) {
++            // Native already owns a route/reading and no Dart identity was ever
++            // accepted; this snapshot cannot be proven newer than it. Record the
++            // identity it carried so a later, genuinely newer UI selection can
++            // still be ordered after it.
++            lastDartRouteRevision = routeRevision ?: lastDartRouteRevision
++            lastDartStateRevision = stateRevision ?: lastDartStateRevision
++            lastDartProfileId = profileId ?: lastDartProfileId
++            return staleDartMerge(current, incoming)
++        }
++        val routeAdvances = when {
++            routeRevision == null -> false
++            previousRoute == null -> true
++            routeRevision > previousRoute -> true
++            else -> false
++        }
++        val profileFirst = profileId != null && previousProfile == null && previousRoute == null
++        val profileChanged = profileId != null && previousProfile != null && profileId != previousProfile
++        val acceptsNewRoute = routeAdvances || profileFirst ||
++            (profileChanged && (routeRevision ?: Long.MAX_VALUE) >= (previousRoute ?: Long.MIN_VALUE))
++        val stateAdvances = stateRevision != null && (previousState == null || stateRevision > previousState)
++
++        if (!acceptsNewRoute) {
++            val sameRoute = (previousRoute == null || routeRevision == previousRoute) &&
++                (profileId == null || previousProfile == null || profileId == previousProfile)
++            if (!nativeMutatedSinceDart && sameRoute && stateAdvances) {
++                lastDartStateRevision = stateRevision
++                return incoming
++            }
++            return staleDartMerge(current, incoming)
++        }
++
++        lastDartRouteRevision = routeRevision ?: lastDartRouteRevision
++        lastDartStateRevision = stateRevision ?: lastDartStateRevision
++        lastDartProfileId = profileId ?: lastDartProfileId
++        currentProfileId = profileId ?: currentProfileId ?: scope?.profileId
++        routeGeneration++
++        nativeMutatedSinceDart = false
++        seenRecords.clear()
++        lastAcceptedRecordId = null
++        return incoming
++    }
++
++    private fun staleDartMerge(current: SharedState, incoming: SharedState): SharedState =
++        incoming.copy(
++            currentProfileName = current.currentProfileName,
++            currentServer = current.currentServer,
++            pingServers = current.pingServers,
++            pingGroup = current.pingGroup,
++            nextAction = current.nextAction,
++            latency = current.latency,
++            // Notification ownership must not block operational configuration
++            // changes that arrive on the same displayed route.
++            profileId = current.profileId,
++            routeRevision = current.routeRevision,
++            stateRevision = current.stateRevision,
++        )
++
++    fun recordNativeLatency(current: SharedState, line: String): SharedState {
++        nativeMutatedSinceDart = true
++        return current.copy(latency = line)
++    }
++
++    fun recordNativeFailure(current: SharedState): SharedState {
++        nativeMutatedSinceDart = true
++        return current.copy(latency = "")
++    }
++
++    fun markRecordSeen(recordId: String?) {
++        val record = recordId?.trim().orEmpty()
++        if (record.isEmpty()) return
++        seenRecords.add(record)
++        trimSeen()
++    }
++
++    fun commitServer(current: SharedState, selectedName: String): SharedState {
++        val leaf = selectedName.trim()
++        if (leaf.isEmpty()) return current
++        val oldLine = current.currentServer
++        val oldLeaf = selectedLeafOf(current)
++        val newLine = when {
++            oldLeaf != null && oldLeaf.isNotEmpty() && oldLine.endsWith(oldLeaf) ->
++                oldLine.dropLast(oldLeaf.length) + leaf
++
++            current.nextAction -> leaf
++            oldLine.isBlank() -> leaf
++            else -> oldLine
++        }
++        val changed = newLine != oldLine || leaf != oldLeaf
++        if (changed) {
++            routeGeneration++
++            nativeMutatedSinceDart = true
++            seenRecords.clear()
++            lastAcceptedRecordId = null
++        }
++        val servers = if (current.nextAction || leaf.isEmpty()) {
++            current.pingServers
++        } else {
++            listOf(leaf)
++        }
++        return current.copy(
++            currentServer = if (newLine.isNotBlank()) newLine else current.currentServer,
++            pingServers = servers,
++            latency = "",
++        )
++    }
++
++    fun applyRoutePicks(current: SharedState, picks: Map<String, String>): SharedState? {
++        if (current.nextAction) return null
++        val group = current.pingGroup.takeIf { it.isNotBlank() } ?: return null
++        val leaf = picks[group]?.takeIf { it.isNotBlank() } ?: return null
++        if (leaf == selectedLeafOf(current)) return null
++        return commitServer(current, leaf)
++    }
++
++    fun applyMeasurement(
++        current: SharedState,
++        event: NativeFreshnessEvent.Measure,
++        failureText: String,
++    ): NativeMeasurementOutcome {
++        val leaf = selectedLeafOf(current) ?: return NativeMeasurementOutcome(current, accepted = false)
++        if (event.name != leaf) return NativeMeasurementOutcome(current, accepted = false)
++        val record = event.recordId.trim()
++        if (record.isNotEmpty() && !seenRecords.add(record)) {
++            return NativeMeasurementOutcome(current, accepted = false)
++        }
++        if (record.isNotEmpty()) trimSeen()
++        lastAcceptedRecordId = record.ifEmpty { null }
++        return if (event.ok && event.delay > 0) {
++            val line = "⚡ ${event.delay} ms"
++            NativeMeasurementOutcome(
++                state = recordNativeLatency(current, line),
++                accepted = true,
++                errorText = "",
++                persistedLatency = line,
++            )
++        } else {
++            NativeMeasurementOutcome(
++                state = recordNativeFailure(current),
++                accepted = true,
++                errorText = failureText,
++                persistedLatency = "",
++            )
++        }
++    }
++
++    fun pingIdentity(): NativePingIdentity = NativePingIdentity(
++        runGeneration = runGeneration,
++        scopeGeneration = scope?.generation,
++        scopeProfileId = scope?.profileId,
++        historyScope = scope?.historyScope,
++        routeGeneration = routeGeneration,
++    )
++
++    fun isPingCompletionCurrent(
++        identity: NativePingIdentity,
++        targetLeaf: String,
++        currentLeaf: String?,
++    ): Boolean {
++        if (identity.runGeneration != runGeneration) return false
++        if (identity.scopeGeneration != scope?.generation) return false
++        if (identity.scopeProfileId != scope?.profileId) return false
++        if (identity.historyScope != scope?.historyScope) return false
++        if (identity.routeGeneration == routeGeneration) return true
++        // A URLTest re-pick performed by this same ping may have moved the route
++        // to the leaf this result names; any other route/run change is stale.
++        return targetLeaf.isNotEmpty() && targetLeaf == currentLeaf
++    }
++
++    private fun trimSeen() {
++        while (seenRecords.size > MAX_SEEN_RECORDS) {
++            val oldest = seenRecords.first()
++            seenRecords.remove(oldest)
++        }
++    }
++
++    private companion object {
++        const val MAX_SEEN_RECORDS = 128
++    }
++}
++
++internal interface NativeCoreBridge {
++    fun bind(listener: (ByteArray) -> Unit)
++
++    fun unbind()
++
++    fun subscribe(subscription: NativeSubscription?)
++}
++
++private object CoreNativeBridge : NativeCoreBridge {
++    override fun bind(listener: (ByteArray) -> Unit) = Core.updateNativeEventListener(listener)
++
++    override fun unbind() = Core.updateNativeEventListener(null)
++
++    override fun subscribe(subscription: NativeSubscription?) {
++        if (subscription == null) {
++            Core.setNativeSubscription("", "", "")
++        } else {
++            Core.setNativeSubscription(subscription.group, subscription.leaf, subscription.testUrl)
++        }
++    }
++}
++
++internal object NativeNotificationBridge {
++    @Volatile
++    internal var dispatcher: ((() -> Unit) -> Unit)? = null
++
++    @Volatile
++    internal var sink: ((List<NativeFreshnessEvent>) -> Unit)? = null
++
++    @Volatile
++    internal var core: NativeCoreBridge = CoreNativeBridge
++
++    @Volatile
++    private var installed = false
++
++    @Volatile
++    private var runToken = 0L
++
++    private var subscription: NativeSubscription? = null
++
++    val isInstalled: Boolean
++        get() = installed
++
++    @Synchronized
++    fun installForMihomo(reason: String = "", onReset: () -> Unit = {}) {
++        if (installed) return
++        val token = runToken + 1
++        runToken = token
++        val bound = runCatching {
++            core.bind { payload -> onPayloadForRun(payload, token) }
++        }.isSuccess
++        if (!bound) {
++            runToken++
++            return
++        }
++        installed = true
++        runCatching { core.subscribe(subscription) }
++        onReset()
++    }
++
++    @Synchronized
++    fun stopForMihomo(reason: String = "", onReset: () -> Unit = {}) {
++        val wasInstalled = installed
++        runToken++
++        installed = false
++        if (wasInstalled) {
++            runCatching { core.unbind() }
++        }
++        onReset()
++    }
++
++    @Synchronized
++    fun updateSubscription(subscription: NativeSubscription?) {
++        var next = subscription
++        if (next != null && next.testUrl.isEmpty()) {
++            val previous = this.subscription
++            if (previous != null && previous.testUrl.isNotEmpty()) {
++                next = next.copy(testUrl = previous.testUrl)
++            }
++        }
++        if (this.subscription == next) return
++        this.subscription = next
++        if (!installed) return
++        runCatching { core.subscribe(next) }
++    }
++
++    internal fun onPayloadForRun(payload: ByteArray, token: Long) {
++        if (!installed || token != runToken) return
++        deliverPayload(payload) { installed && token == runToken }
++    }
++
++    /** Direct parser/sink entry used by tests and legacy callers. */
++    internal fun onPayload(payload: ByteArray) {
++        deliverPayload(payload)
++    }
++
++    private fun deliverPayload(payload: ByteArray, isCurrent: () -> Boolean = { true }) {
++        val events = runCatching { NativeNotificationParser.parse(payload) }.getOrNull() ?: return
++        if (events.isEmpty()) return
++        val target = sink ?: { parsed: List<NativeFreshnessEvent> ->
++            ServiceState.onNativeEvents(parsed)
++        }
++        // Recheck ownership on delivery, not only before enqueueing: Android's
++        // main queue can outlive a stop/restart of the native listener.
++        val deliver: () -> Unit = { if (isCurrent()) runCatching { target(events) }; Unit }
++        val custom = dispatcher
++        if (custom != null) {
++            custom(deliver)
++            return
++        }
++        val main = android.os.Looper.getMainLooper()
++        if (main == null || android.os.Looper.myLooper() === main) {
++            deliver()
++        } else {
++            android.os.Handler(main).post(deliver)
++        }
++    }
++}
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt b/android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt
+index bccf83658b7a22e04440b4aee6ad76bab2f8097c..0c379ed15fc2bbb854401779317bc64ab238de6a 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt
+@@ -331,6 +331,7 @@ object PortalRuntimeCoordinator {
+             val repicked = runCatching { result?.get("repicked")?.asBoolean }.getOrNull()
+             val from = runCatching { result?.get("from")?.asString }.getOrNull()
+             val to = runCatching { result?.get("to")?.asString }.getOrNull()
++            val leaf = runCatching { result?.get("leaf")?.asString }.getOrNull()
+             val delay = runCatching { result?.get("delay")?.asInt }.getOrNull()
+             val recordId = runCatching { result?.get("record-id")?.asString }.getOrNull()
+             answer.complete(when {
+@@ -343,7 +344,9 @@ object PortalRuntimeCoordinator {
+                     reason = if (repicked) "URLTest re-picked $to" else "URLTest re-pick measured, unchanged",
+                     latency = delay,
+                     recordId = recordId,
+-                    settledLeaf = to.takeIf { !it.isNullOrBlank() } ?: from,
++                    settledLeaf = leaf?.takeIf { it.isNotBlank() }
++                        ?: to?.takeIf { it.isNotBlank() }
++                        ?: from,
+                 )
+                 else -> PortalOutcome(ok = false, reason = "URLTest re-pick returned no valid reading")
+             })
+@@ -377,12 +380,27 @@ object PortalRuntimeCoordinator {
+             val owner = desiredOwner()
+             val closed = closeLocked("next-server")
+             val outcome = if (!closed.ok) closed else openLocked(owner, cycled.first, "next-server")
+-            // The app's pick must follow the shade's cycle, or the notification keeps the old name.
+-            ServicePlugin.notifyNextServerDone(cycled.second)
++            // Only a committed cycle updates the native notification and the app's pick: a
++            // refused start leaves the previous node active and must not rename it.
++            finishNextServerCommit(outcome, cycled.second)
+             outcome
+             }
+             }
+ 
++    /// Applies the committed simple-portal node after a successful Next Server cycle. The
++    /// native notification names the node the child really started, which also works with no
++    /// Flutter engine; Dart receives the same name through its channel when one exists.
++    internal fun finishNextServerCommit(
++        outcome: PortalOutcome,
++        selectedName: String,
++        commitNative: (String) -> Unit = ServiceState::commitNativeRoute,
++        notifyDart: (String) -> Unit = ServicePlugin::notifyNextServerDone,
++    ) {
++        if (!outcome.ok) return
++        commitNative(selectedName)
++        notifyDart(selectedName)
++    }
++
+     /// Rewrites the document's `portal-selected` outbound to the next node (wrapping after the
+     /// last) and returns the new document, or null when there is no next node to switch to.
+     private fun cycleSelectedNode(document: String): Pair<String, String>? {
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt b/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt
+index a0e265cebac3c4b461dccb643c2b462e3edc4f0b..4415c7a40ad9c01db601a379032d4e2ef3c366e1 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt
+@@ -66,6 +66,8 @@ class ServiceBroadcastReceiver : BroadcastReceiver() {
+             ServiceState.reportPingResult(
+                 ok = outcome?.ok == true,
+                 latency = outcome?.latency,
++                recordId = outcome?.recordId,
++                leaf = outcome?.settledLeaf,
+             )
+         }
+     }
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/ServiceController.kt b/android/app/src/main/kotlin/com/follow/clashx/ServiceController.kt
+index 95347ab483bdfa5f0cd5ead2b1a38e8bc0a80875..8b2ac3046f80fb7f4ecee87ba380c8deb875c145 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/ServiceController.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/ServiceController.kt
+@@ -54,6 +54,7 @@ object ServiceController {
+ 
+     // The Core listens exactly while a run exists, so every path that ends one closes it.
+     private fun release() {
++        stopNativeListener("release")
+         clearBinding()
+         runtime = null
+         // Also in the simple portal: the Core was not started *here*, but it may have been
+@@ -71,6 +72,22 @@ object ServiceController {
+         xrayTunActive = false
+     }
+ 
++    // The compact native notification listener belongs to an actual Mihomo run: attached
++    // before its configuration/listener starts, detached on stop, failure or switch to Xray.
++    // stopForMihomo never touches the core when nothing was installed, so an Xray-only run
++    // does not load Mihomo merely for its notification.
++    private fun startNativeListenerForMihomo(reason: String) {
++        NativeNotificationBridge.installForMihomo(reason) {
++            ServiceState.onNativeListenerState(active = true)
++        }
++    }
++
++    private fun stopNativeListener(reason: String) {
++        NativeNotificationBridge.stopForMihomo(reason) {
++            ServiceState.onNativeListenerState(active = false)
++        }
++    }
++
+     fun invokeMethod(data: String, callback: (ByteArray) -> Unit): Result<Unit> = runCatching {
+         Core.invokeMethod(data) { result ->
+             callback(result ?: ByteArray(0))
+@@ -80,13 +97,23 @@ object ServiceController {
+     suspend fun quickSetup(
+         initParams: String,
+         setupParams: String,
+-    ): Result<String> = runCatching {
++    ): Result<String> {
+         NetworkObserver.start()
+-        suspendCancellableCoroutine { continuation ->
+-            Core.quickSetup(initParams, setupParams) { result ->
+-                continuation.resume(result.orEmpty())
++        startNativeListenerForMihomo("prepare")
++        val outcome = runCatching {
++            suspendCancellableCoroutine<String> { continuation ->
++                Core.quickSetup(initParams, setupParams) { result ->
++                    if (continuation.isActive) {
++                        continuation.resume(result.orEmpty())
++                    }
++                }
+             }
+         }
++        val message = outcome.getOrNull().orEmpty()
++        if (outcome.isFailure || message.isNotEmpty()) {
++            stopNativeListener("prepare-failed")
++        }
++        return outcome
+     }
+ 
+     fun setEventListener(callback: ((ByteArray) -> Unit)?): Result<Unit> = runCatching {
+@@ -101,6 +128,10 @@ object ServiceController {
+         // engine kept reading the interface the child had been handed. The Go call is
+         // idempotent — with nothing running it answers at once — so it is asked every time.
+         if (options.xrayTun) {
++            // Xray's child core has no automatic observatory surfaced to the compact
++            // bridge: Xray freshness is not claimed here and its existing manual and
++            // next-server notification paths stay unchanged.
++            stopNativeListener("switch-xray")
+             // Said out loud, because this is the moment the engine stops being a reader: the
+             // service publishes the descriptor for the child right after, and a listener that
+             // survived would read the same interface beside it.
+@@ -149,7 +180,18 @@ object ServiceController {
+         // nor configured here, and its listener state is left exactly as it was.
+         xrayTunActive = options.xrayTun
+         if (!options.xrayTun) {
+-            Core.startListener()
++            startNativeListenerForMihomo("start")
++            val started = runCatching { Core.startListener() }
++            if (started.isFailure) {
++                GlobalState.log("Unable to start engine listener: ${started.exceptionOrNull()}")
++                stopNativeListener("start-failed")
++                currentBinding.stopIfConnected()
++                    .onFailure { error ->
++                        GlobalState.log("Unable to clean up failed engine start: $error")
++                    }
++                release()
++                return@withLock false
++            }
+         }
+         runtime = ServiceRuntime(
+             vpn = options.enable,
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt b/android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt
+index 2ef01abe5441422f3f124f951151df634e062299..f98914acba868bfcb4cf2cfd1ae053d5b428c837 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt
+@@ -52,10 +52,22 @@ object ServiceState {
+ 
+     fun syncSharedState(state: SharedState) = machine.syncSharedState(state)
+ 
++    internal fun onNativeEvents(events: List<NativeFreshnessEvent>) = machine.onNativeEvents(events)
++
++    internal fun commitNativeRoute(selectedName: String) = machine.commitNativeRoute(selectedName)
++
++    internal fun resetNativeFreshness() = machine.resetNativeFreshness()
++
++    internal fun onNativeListenerState(active: Boolean) = machine.onNativeListenerState(active)
++
+     /// Surfaces a failed shade Test in the notification (or clears a pending one on success),
+     /// writing the measured number back on success so the shade shows a fresh latency.
+-    fun reportPingResult(ok: Boolean, latency: Int? = null) =
+-        machine.reportPingResult(ok, latency)
++    fun reportPingResult(
++        ok: Boolean,
++        latency: Int? = null,
++        recordId: String? = null,
++        leaf: String? = null,
++    ) = machine.reportPingResult(ok, latency, recordId, leaf)
+ 
+     /// Starts a shade Test if none is in flight; the answer says whether the caller owns it.
+     fun beginPing(): Boolean = machine.beginPing()
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/ServiceStateHost.kt b/android/app/src/main/kotlin/com/follow/clashx/ServiceStateHost.kt
+index 9d4983c272fd695fa6bb806b5b52ddc8d45c933c..38c2ac47cadaa2443268838dd19c869d27807515 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/ServiceStateHost.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/ServiceStateHost.kt
+@@ -41,6 +41,14 @@ internal interface ServiceStateHost {
+ 
+     fun loadSharedState(): SharedState
+ 
++    /// Pushes the current selected group/leaf/test URL to the native bridge. The
++    /// Android host scopes the compact Mihomo bridge; JVM hosts keep it a no-op.
++    fun updateNativeSubscription(state: SharedState) {}
++
++    /// Persists a native notification update so a later read keeps it instead of
++    /// a stale Dart snapshot. The default is a no-op for JVM state-machine hosts.
++    fun persistNotificationState(currentServer: String? = null, latency: String? = null) {}
++
+     fun isVpnPermissionGranted(): Boolean
+ 
+     fun isLocalNetworkPermissionGranted(): Boolean
+@@ -116,6 +124,17 @@ internal object AndroidServiceStateHost : ServiceStateHost {
+ 
+     override fun loadSharedState(): SharedState = GlobalState.application.sharedState
+ 
++    override fun updateNativeSubscription(state: SharedState) {
++        NativeNotificationBridge.updateSubscription(nativeSubscriptionOf(state))
++    }
++
++    override fun persistNotificationState(currentServer: String?, latency: String?) {
++        GlobalState.applicationOrNull?.saveSharedStateNotification(
++            currentServer = currentServer,
++            latency = latency,
++        )
++    }
++
+     override fun isVpnPermissionGranted(): Boolean =
+         VpnService.prepare(GlobalState.application) == null
+ 
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt b/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt
+index 4d7797d99d8dec00709acff64b080e13a754162f..8062f44a4d8bc11e9b9be2f7869c5e3ad0a37b51 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt
+@@ -59,6 +59,17 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+     @Volatile
+     private var sharedState = SharedState()
+ 
++    private val freshness = NativeNotificationFreshness()
++
++    private var pendingPingIdentity: NativePingIdentity? = null
++    private var pingResultInvalidated = false
++
++    @Volatile
++    private var nativeListenerActive = false
++
++    @Volatile
++    private var lastNotificationParams: NotificationParams? = null
++
+     /// The failure line the notification shows after a failed Test; empty while none is pending.
+     @Volatile
+     private var pingError = ""
+@@ -211,8 +222,98 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+         return host.scope.async { outcome.await() == StartOutcome.STARTED }
+     }
+ 
++    @Synchronized
+     fun syncSharedState(state: SharedState) {
+-        sharedState = state
++        sharedState = freshness.mergeDartSharedState(sharedState, state)
++        applySharedState()
++    }
++
++    /// Applies one compact batch from the core's native measurement bridge. It is
++    /// independent of Flutter: stale generations/profiles and old-route readings
++    /// are rejected here, a new physical record advances the internal identity even
++    /// when its value matches the displayed one, and one batch rebuilds the
++    /// notification at most once.
++    @Synchronized
++    fun onNativeEvents(events: List<NativeFreshnessEvent>) {
++        if (events.isEmpty()) return
++        if (host.runtime == null && !isRunRequested && !nativeListenerActive) return
++        var notificationChanged = false
++        var persistServer: String? = null
++        var persistLatency: String? = null
++        val failureText = host.loadSharedState().pingFailedText.ifBlank { PING_FAILED_MESSAGE }
++        for (event in events) {
++            val decision = freshness.acceptScope(event.scope)
++            if (!decision.accepted) continue
++            if (decision.clearPing) {
++                sharedState = freshness.clearForScopeChange(sharedState)
++                pingError = ""
++                persistLatency = ""
++                notificationChanged = true
++            }
++            when (event) {
++                is NativeFreshnessEvent.Scope -> Unit
++                is NativeFreshnessEvent.Route -> {
++                    val updated = freshness.applyRoutePicks(sharedState, event.picks) ?: continue
++                    sharedState = updated
++                    pingError = ""
++                    persistServer = updated.currentServer
++                    persistLatency = updated.latency
++                    notificationChanged = true
++                }
++
++                is NativeFreshnessEvent.Measure -> {
++                    val outcome = freshness.applyMeasurement(sharedState, event, failureText)
++                    if (!outcome.accepted) continue
++                    sharedState = outcome.state
++                    outcome.errorText?.let { pingError = it }
++                    outcome.persistedLatency?.let { persistLatency = it }
++                    notificationChanged = true
++                }
++            }
++        }
++        if (!notificationChanged) return
++        if (persistServer != null || persistLatency != null) {
++            host.persistNotificationState(currentServer = persistServer, latency = persistLatency)
++        }
++        applySharedState()
++    }
++
++    /// Records the simple portal's committed native node after a successful
++    /// Next Server cycle: the notification names what the child really runs and
++    /// the previous node's milliseconds are cleared instead of shown as fresh.
++    @Synchronized
++    fun commitNativeRoute(selectedName: String) {
++        if (selectedName.isBlank()) return
++        if (host.runtime == null && !isRunRequested) return
++        val updated = freshness.commitServer(sharedState, selectedName)
++        if (updated == sharedState && updated.latency.isEmpty()) return
++        sharedState = updated
++        pingError = ""
++        host.persistNotificationState(currentServer = updated.currentServer, latency = "")
++        applySharedState()
++    }
++
++    /// Marks the compact native listener as owned by a live Mihomo preparation/run.
++    /// Preparation can publish its first scope/route before the service runtime exists;
++    /// when the listener is removed the flag turns off and direct callbacks are ignored.
++    @Synchronized
++    fun onNativeListenerState(active: Boolean) {
++        nativeListenerActive = active
++        resetNativeFreshness()
++    }
++
++    /// Resets the bridge's run/scope caches when the Mihomo service listener is
++    /// installed, stopped, failed, or replaced by Xray. Old in-flight callbacks
++    /// and pings carry the previous run generation and are rejected.
++    @Synchronized
++    fun resetNativeFreshness() {
++        if (pendingPingIdentity != null || pingInFlight.get()) {
++            pingResultInvalidated = true
++        }
++        freshness.resetForRun()
++        pendingPingIdentity = null
++        pingInFlight.set(false)
++        pingError = ""
+         applySharedState()
+     }
+ 
+@@ -220,20 +321,53 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+     /// localized line Dart carried (or a safe generic, never a raw RPC reason that may embed a
+     /// test URL or secret) and re-posts the notification; a success clears the pending line and
+     /// writes the measured number back so the shade shows the same latest result the dashboard's
+-    /// three-slot trail holds.
+-    fun reportPingResult(ok: Boolean, latency: Int? = null) {
++    /// three-slot trail holds. The completion must match the run/scope/route identity captured
++    /// when the ping started, so an old result cannot repoint the notification after a switch.
++    @Synchronized
++    fun reportPingResult(
++        ok: Boolean,
++        latency: Int? = null,
++        recordId: String? = null,
++        leaf: String? = null,
++    ) {
++        if (pendingPingIdentity == null && pingResultInvalidated) {
++            pingResultInvalidated = false
++            pingInFlight.set(false)
++            applySharedState()
++            return
++        }
++        val identity = pendingPingIdentity ?: freshness.pingIdentity()
++        pendingPingIdentity = null
+         pingInFlight.set(false)
+-        pingError = if (ok) {
+-            ""
+-        } else {
+-            host.loadSharedState().pingFailedText.ifBlank { PING_FAILED_MESSAGE }
++        val targetLeaf = leaf?.trim().orEmpty()
++        val currentLeaf = selectedLeafOf(sharedState)
++        if (!freshness.isPingCompletionCurrent(identity, targetLeaf, currentLeaf)) {
++            applySharedState()
++            return
+         }
+-        // A successful native measurement carries its number; a timeout (<= 0) or a failure
+-        // leaves the last value instead of blanking it.
+-        if (ok && latency != null && latency > 0) {
++        val failed = !ok || (latency != null && latency <= 0)
++        if (failed) {
++            pingError = host.loadSharedState().pingFailedText.ifBlank { PING_FAILED_MESSAGE }
++            sharedState = freshness.recordNativeFailure(sharedState)
++            host.persistNotificationState(latency = "")
++        } else {
++            pingError = ""
++        }
++        // A successful native measurement carries its number; a timeout (<= 0) or a
++        // failure surfaces the existing failure line and clears the stale number, never
++        // leaving old milliseconds looking like a fresh reading.
++        if (!failed && latency != null && latency > 0) {
++            val beforeServer = sharedState.currentServer
++            if (targetLeaf.isNotEmpty() && targetLeaf != currentLeaf) {
++                sharedState = freshness.commitServer(sharedState, targetLeaf)
++            }
+             val line = "⚡ $latency ms"
+-            sharedState = sharedState.copy(latency = line)
+-            GlobalState.applicationOrNull?.saveSharedStateLatency(line)
++            sharedState = freshness.recordNativeLatency(sharedState, line)
++            freshness.markRecordSeen(recordId)
++            host.persistNotificationState(
++                currentServer = if (sharedState.currentServer != beforeServer) sharedState.currentServer else null,
++                latency = line,
++            )
+         }
+         applySharedState()
+     }
+@@ -241,10 +375,13 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+     /// Starts a shade Test if none is already in flight: claims the fence, posts the spinner
+     /// and answers whether the caller owns the request. A repeat tap is refused here — before
+     /// any native RPC — so only one Test can be pending at a time.
++    @Synchronized
+     fun beginPing(): Boolean {
+         if (!pingInFlight.compareAndSet(false, true)) {
+             return false
+         }
++        pingResultInvalidated = false
++        pendingPingIdentity = freshness.pingIdentity()
+         applySharedState()
+         return true
+     }
+@@ -288,7 +425,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+     // toggles this start off instead of racing a second setup against it.
+     private suspend fun startFromPreferences() {
+         val request = createRequest(running = true)
+-        sharedState = host.loadSharedState()
++        sharedState = freshness.mergeDartSharedState(sharedState, host.loadSharedState())
+         if (sharedState.setupParams == null || sharedState.vpnOptions == null) {
+             host.showToast(MISSING_CONFIG_MESSAGE)
+             abandon(request)
+@@ -317,16 +454,19 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+         return result
+     }
+ 
++    @Synchronized
+     private fun applySharedState() {
+-        host.updateNotificationParams(
+-            notificationParams(
+-                sharedState,
+-                pingError,
+-                pingInFlight.get(),
+-                startedAtMillis = host.runtime?.startedAtMillis
+-                    ?.takeIf { isRunRequested } ?: 0L,
+-            ),
++        host.updateNativeSubscription(sharedState)
++        val params = notificationParams(
++            sharedState,
++            pingError,
++            pingInFlight.get(),
++            startedAtMillis = host.runtime?.startedAtMillis
++                ?.takeIf { isRunRequested } ?: 0L,
+         )
++        if (params == lastNotificationParams) return
++        lastNotificationParams = params
++        host.updateNotificationParams(params)
+     }
+ 
+     /// Whether this machine already holds options, from the app's own push or an earlier load.
+@@ -344,6 +484,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+     /// start is then refused as a mismatch ("the service published a child tunnel while the
+     /// engine was asked for one"), with `startListener` left unanswered behind it. Whoever
+     /// starts the service knows which core carries it, so it says so here first.
++    @Synchronized
+     fun pointTunnelAt(child: Boolean) {
+         val options = sharedState.vpnOptions ?: return
+         if (options.xrayTun == child) return
+@@ -357,7 +498,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+     /// path used is run here from the shared state: without it the engine has no config, the
+     /// service comes up with a tunnel nothing reads, and the record would call that `Active`.
+     suspend fun prepareCore(): Boolean {
+-        sharedState = host.loadSharedState()
++        sharedState = freshness.mergeDartSharedState(sharedState, host.loadSharedState())
+         if (sharedState.setupParams == null) return false
+         return setupCore()
+     }
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/models/State.kt b/android/app/src/main/kotlin/com/follow/clashx/models/State.kt
+index f4d2392f838608e1dbba88ef970fb07dccf0727d..0c4e0e4b639043eaab3489c75542b34c1da747ca 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/models/State.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/models/State.kt
+@@ -25,6 +25,13 @@ data class SharedState(
+     val stats: String = "",
+     val vpnOptions: VpnOptions? = null,
+     val setupParams: SetupParams? = null,
++    /// Explicit native-notification identity carried by Flutter's shared-state
++    /// sync. Numeric profile/route/state revisions, never display strings, let
++    /// the native layer reject a delayed snapshot and accept a new selection or
++    /// profile even when the server name is identical.
++    val profileId: Long? = null,
++    val routeRevision: Long? = null,
++    val stateRevision: Long? = null,
+ )
+ 
+ data class SetupParams(
+diff --git a/android/core/src/main/java/com/follow/clashx/core/Core.kt b/android/core/src/main/java/com/follow/clashx/core/Core.kt
+index bae8d08807d171e49073a7208b7bc0f79a6c2169..ed514645607c578c9c72d9f6f29910c35d6ae4d3 100644
+--- a/android/core/src/main/java/com/follow/clashx/core/Core.kt
++++ b/android/core/src/main/java/com/follow/clashx/core/Core.kt
+@@ -77,6 +77,22 @@ object Core {
+         )
+     }
+ 
++    fun updateNativeEventListener(
++        callback: ((result: ByteArray) -> Unit)?,
++    ) {
++        Mobile.setNativeEventListener(
++            callback?.let { ResultHandler { result -> it(result ?: ByteArray(0)) } },
++        )
++    }
++
++    fun setNativeSubscription(
++        group: String,
++        leaf: String,
++        testUrl: String,
++    ) {
++        Mobile.setNativeSubscription(group, leaf, testUrl)
++    }
++
+     fun quickSetup(
+         initParamsString: String,
+         setupParamsString: String,
+diff --git a/android/tests/app/NativeNotificationFreshnessTest.kt b/android/tests/app/NativeNotificationFreshnessTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..65a16a818f3b24edfd9d76fec43200682af8b9e4
+--- /dev/null
++++ b/android/tests/app/NativeNotificationFreshnessTest.kt
+@@ -0,0 +1,721 @@
++package com.follow.clashx
++
++import com.follow.clashx.models.SetupParams
++import com.follow.clashx.models.SharedState
++import com.follow.clashx.service.models.NotificationParams
++import com.follow.clashx.service.models.VpnOptions
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Job
++import org.junit.After
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++private const val FRESH_STARTED_AT = 1_700_000_000_000L
++
++private class FreshnessHost : ServiceStateHost {
++    override val scope: CoroutineScope = CoroutineScope(Job())
++    override var runtime: ServiceRuntime? = ServiceRuntime(vpn = true, startedAtMillis = FRESH_STARTED_AT)
++    override val homeDirPath: String = "/tmp/freshness"
++    override val sdkInt: Int = 34
++
++    var storedSharedState = SharedState()
++    val notificationParams = mutableListOf<NotificationParams>()
++    val persisted = mutableListOf<Pair<String?, String?>>()
++    val nativeSubscriptions = mutableListOf<NativeSubscription>()
++
++    override fun log(message: String) {}
++    override fun showToast(message: String) {}
++    override fun updateNotificationParams(params: NotificationParams) {
++        notificationParams += params
++    }
++
++    override fun loadSharedState(): SharedState = storedSharedState
++    override fun updateNativeSubscription(state: SharedState) {
++        nativeSubscriptions += nativeSubscriptionOf(state)
++    }
++
++    override fun persistNotificationState(currentServer: String?, latency: String?) {
++        persisted += currentServer to latency
++    }
++
++    override fun isVpnPermissionGranted(): Boolean = true
++    override fun isLocalNetworkPermissionGranted(): Boolean = true
++    override fun tile(): TileGateway? = null
++    override fun app(): AppGateway? = null
++    override fun notifyStopped() {}
++    override fun notifyStopRequested() {}
++    override suspend fun quickSetup(initParams: String, setupParams: String): Result<String> =
++        Result.success("")
++
++    override suspend fun startService(options: VpnOptions): Boolean = true
++    override suspend fun stopService() {}
++}
++
++private fun freshnessState(
++    nextAction: Boolean = false,
++    currentServer: String = "VPN-Main · ⚡ Auto - node-a",
++    pingServers: List<String> = listOf("node-a"),
++    pingGroup: String = "Auto",
++    latency: String = "⚡ 214 ms",
++    pingFailedText: String = "Сбой",
++    profileId: Long? = 7L,
++    routeRevision: Long? = 10L,
++    stateRevision: Long? = 100L,
++) = SharedState(
++    currentServer = currentServer,
++    pingServers = pingServers,
++    pingGroup = pingGroup,
++    nextAction = nextAction,
++    latency = latency,
++    pingFailedText = pingFailedText,
++    setupParams = SetupParams(testUrl = "https://example.test", selectedMap = emptyMap()),
++    vpnOptions = VpnOptions(
++        enable = true,
++        port = 7890,
++        ipv6 = false,
++        dnsHijacking = false,
++        accessControlProps = com.follow.clashx.service.models.AccessControlProps(
++            enable = false,
++            mode = com.follow.clashx.common.AccessControlMode.ACCEPT_SELECTED,
++            acceptList = emptyList(),
++            rejectList = emptyList(),
++        ),
++        allowBypass = false,
++        systemProxy = true,
++        bypassDomain = emptyList(),
++        stack = "gvisor",
++        routeAddress = emptyList(),
++    ),
++    profileId = profileId,
++    routeRevision = routeRevision,
++    stateRevision = stateRevision,
++)
++
++private fun scopeOf(generation: Long = 2, profile: Long? = 7, historyScope: String = "apply-2") =
++    NativeCoreScope(generation, profile, historyScope)
++
++private fun measureEvent(
++    name: String,
++    delay: Int,
++    ok: Boolean = true,
++    record: String = "https://example.test@$delay@1",
++    scope: NativeCoreScope = scopeOf(),
++) = NativeFreshnessEvent.Measure(scope, name, delay, ok, record)
++
++private class FakeNativeCoreBridge : NativeCoreBridge {
++    val listeners = mutableListOf<(ByteArray) -> Unit>()
++    var bindCalls = 0
++    var unbindCalls = 0
++    val subscriptions = mutableListOf<NativeSubscription?>()
++
++    override fun bind(listener: (ByteArray) -> Unit) {
++        bindCalls++
++        listeners += listener
++    }
++
++    override fun unbind() {
++        unbindCalls++
++    }
++
++    override fun subscribe(subscription: NativeSubscription?) {
++        subscriptions += subscription
++    }
++}
++
++class NativeNotificationFreshnessTest {
++    @Test
++    fun queuedEventIsRejectedAfterListenerRestart() {
++        val oldCore = NativeNotificationBridge.core
++        val fake = FakeNativeCoreBridge()
++        val queued = mutableListOf<() -> Unit>()
++        var delivered = 0
++        try {
++            NativeNotificationBridge.stopForMihomo()
++            NativeNotificationBridge.core = fake
++            NativeNotificationBridge.dispatcher = { queued += it }
++            NativeNotificationBridge.sink = { delivered++ }
++            NativeNotificationBridge.installForMihomo()
++            fake.listeners.last()("""{"generation":1,"events":[{"kind":"scope"}]}""".toByteArray())
++            assertEquals(1, queued.size)
++            NativeNotificationBridge.stopForMihomo()
++            NativeNotificationBridge.installForMihomo()
++            queued.single().invoke()
++            assertEquals("Old queued events cannot enter a new run", 0, delivered)
++        } finally {
++            NativeNotificationBridge.stopForMihomo()
++            NativeNotificationBridge.core = oldCore
++        }
++    }
++
++    @Test
++    fun nativeDisplayOwnershipDoesNotVetoNewVpnSettings() {
++        val freshness = NativeNotificationFreshness()
++        val original = freshnessState()
++        freshness.mergeDartSharedState(SharedState(), original)
++        val measured = freshness.recordNativeLatency(original, "⚡ 99 ms")
++        val incoming = original.copy(
++            stateRevision = 101L,
++            vpnOptions = original.vpnOptions!!.copy(port = 7891),
++            setupParams = original.setupParams!!.copy(testUrl = "https://other.example.test"),
++        )
++        val merged = freshness.mergeDartSharedState(measured, incoming)
++        assertEquals("Native ownership applies to presentation, not core options", 7891, merged.vpnOptions!!.port)
++        assertEquals("https://other.example.test", merged.setupParams!!.testUrl)
++        assertEquals("⚡ 99 ms", merged.latency)
++    }
++
++    @After
++    fun resetBridge() {
++        NativeNotificationBridge.stopForMihomo()
++        NativeNotificationBridge.sink = null
++        NativeNotificationBridge.dispatcher = null
++    }
++
++    private fun machineWith(state: SharedState): Pair<ServiceStateMachine, FreshnessHost> {
++        val host = FreshnessHost()
++        host.storedSharedState = state
++        val machine = ServiceStateMachine(host)
++        machine.syncSharedState(state)
++        host.notificationParams.clear()
++        host.persisted.clear()
++        return machine to host
++    }
++
++    @Test
++    fun `a completed automatic measurement updates the notification while ui is absent`() {
++        val (machine, host) = machineWith(freshnessState())
++
++        machine.onNativeEvents(
++            listOf(
++                NativeFreshnessEvent.Scope(scopeOf()),
++                measureEvent("node-a", 88, record = "https://example.test@88@1"),
++            ),
++        )
++
++        val params = host.notificationParams.last()
++        assertEquals("⚡ 88 ms", params.latency)
++        assertEquals("", params.pingError)
++        assertEquals("⚡ Auto - node-a", params.server)
++        assertTrue(host.persisted.any { it.second == "⚡ 88 ms" })
++    }
++
++    @Test
++    fun `the compact core payload parses into the native sink path`() {
++        val payload = """
++            {"generation":2,"profile":7,"scope":"apply-2","events":[
++              {"kind":"scope"},
++              {"kind":"route","picks":{"Auto":"node-a"}},
++              {"kind":"measure","name":"node-a","delay":123,"ok":true,"record":"https://x@1"}
++            ]}
++        """.trimIndent().toByteArray()
++
++        val events = NativeNotificationParser.parse(payload)
++
++        assertNotNull(events)
++        assertEquals(3, events!!.size)
++        assertEquals(NativeFreshnessEvent.Scope::class, events[0]::class)
++        assertEquals(mapOf("Auto" to "node-a"), (events[1] as NativeFreshnessEvent.Route).picks)
++        val measured = events[2] as NativeFreshnessEvent.Measure
++        assertEquals("node-a", measured.name)
++        assertEquals(123, measured.delay)
++        assertEquals("https://x@1", measured.recordId)
++
++        val (machine, host) = machineWith(freshnessState())
++        machine.onNativeEvents(events)
++        assertEquals("⚡ 123 ms", host.notificationParams.last().latency)
++    }
++
++    @Test
++    fun `the bridge delivers parsed events without a Flutter engine channel`() {
++        val delivered = mutableListOf<NativeFreshnessEvent>()
++        NativeNotificationBridge.dispatcher = { it() }
++        NativeNotificationBridge.sink = { delivered += it }
++        val payload = """
++            {"generation":2,"profile":7,"scope":"apply-2","events":[
++              {"kind":"measure","name":"node-a","delay":77,"ok":true,"record":"r"}
++            ]}
++        """.trimIndent().toByteArray()
++
++        NativeNotificationBridge.onPayload(payload)
++
++        assertEquals(1, delivered.size)
++        assertEquals(77, (delivered.single() as NativeFreshnessEvent.Measure).delay)
++        assertEquals(null, com.follow.clashx.plugins.ServicePlugin.appChannel)
++    }
++
++    @Test
++    fun `stale generations and profiles cannot overwrite a newer native measurement`() {
++        val (machine, host) = machineWith(freshnessState())
++        machine.onNativeEvents(
++            listOf(
++                NativeFreshnessEvent.Scope(scopeOf(generation = 5, profile = 7, historyScope = "s5")),
++                measureEvent("node-a", 70, record = "r5", scope = scopeOf(5, 7, "s5")),
++            ),
++        )
++        assertEquals("⚡ 70 ms", host.notificationParams.last().latency)
++
++        machine.onNativeEvents(
++            listOf(measureEvent("node-a", 99, record = "r-old", scope = scopeOf(4, 7, "s4"))),
++        )
++        assertEquals("⚡ 70 ms", host.notificationParams.last().latency)
++
++        machine.onNativeEvents(
++            listOf(
++                NativeFreshnessEvent.Scope(scopeOf(generation = 6, profile = 8, historyScope = "s6")),
++            ),
++        )
++        assertEquals("", host.notificationParams.last().latency)
++
++        machine.onNativeEvents(
++            listOf(measureEvent("node-a", 55, record = "r-old2", scope = scopeOf(5, 7, "s5"))),
++        )
++        assertEquals("", host.notificationParams.last().latency)
++
++        machine.onNativeEvents(
++            listOf(measureEvent("node-a", 45, record = "r6", scope = scopeOf(6, 8, "s6"))),
++        )
++        assertEquals("⚡ 45 ms", host.notificationParams.last().latency)
++    }
++
++    @Test
++    fun `a measurement for an old route leaf is rejected and a committed leaf updates the server line`() {
++        val (machine, host) = machineWith(freshnessState())
++
++        machine.onNativeEvents(listOf(measureEvent("node-b", 50, record = "rb")))
++        assertTrue("an old-route reading must not rebuild the notification", host.notificationParams.isEmpty())
++
++        machine.onNativeEvents(
++            listOf(
++                NativeFreshnessEvent.Route(scopeOf(), mapOf("Auto" to "node-b")),
++            ),
++        )
++        val routeParams = host.notificationParams.last()
++        assertEquals("⚡ Auto - node-b", routeParams.server)
++        assertEquals("", routeParams.latency)
++        assertTrue(host.persisted.any { it.first == "VPN-Main · ⚡ Auto - node-b" })
++
++        machine.onNativeEvents(listOf(measureEvent("node-a", 40, record = "ra")))
++        assertEquals("", host.notificationParams.last().latency)
++
++        machine.onNativeEvents(listOf(measureEvent("node-b", 41, record = "rb2")))
++        assertEquals("⚡ 41 ms", host.notificationParams.last().latency)
++    }
++
++    @Test
++    fun `duplicate record ids are ignored while equal-valued new records advance internally without a rebuild`() {
++        val (machine, host) = machineWith(freshnessState())
++
++        machine.onNativeEvents(listOf(measureEvent("node-a", 100, record = "r1")))
++        assertEquals("⚡ 100 ms", host.notificationParams.last().latency)
++        val postsAfterFirst = host.notificationParams.size
++        val persistedAfterFirst = host.persisted.size
++
++        machine.onNativeEvents(listOf(measureEvent("node-a", 100, record = "r1")))
++        assertEquals("a duplicate record must not persist or rebuild", persistedAfterFirst, host.persisted.size)
++        assertEquals("a duplicate record must not rebuild", postsAfterFirst, host.notificationParams.size)
++
++        machine.onNativeEvents(listOf(measureEvent("node-a", 100, record = "r2")))
++        assertEquals("an equal-valued physical record is accepted internally", persistedAfterFirst + 1, host.persisted.size)
++        assertEquals("an equal displayed value is not posted again", postsAfterFirst, host.notificationParams.size)
++    }
++
++    @Test
++    fun `a failed or timed-out measurement shows the existing failure line instead of stale milliseconds`() {
++        val (machine, host) = machineWith(freshnessState())
++
++        machine.onNativeEvents(
++            listOf(measureEvent("node-a", 0, ok = false, record = "fail-1")),
++        )
++
++        val failed = host.notificationParams.last()
++        assertEquals("Сбой", failed.pingError)
++        assertEquals("", failed.latency)
++
++        machine.onNativeEvents(listOf(measureEvent("node-a", 66, record = "ok-2")))
++        val recovered = host.notificationParams.last()
++        assertEquals("", recovered.pingError)
++        assertEquals("⚡ 66 ms", recovered.latency)
++    }
++
++    @Test
++    fun `stale ui sync cannot overwrite newer native latency or route`() {
++        val base = freshnessState()
++        val (machine, host) = machineWith(base)
++        machine.onNativeEvents(listOf(measureEvent("node-a", 88, record = "rn1")))
++        assertEquals("⚡ 88 ms", host.notificationParams.last().latency)
++
++        machine.syncSharedState(base)
++        assertEquals("native latency survives an older Dart snapshot", "⚡ 88 ms", host.notificationParams.last().latency)
++
++        machine.onNativeEvents(listOf(NativeFreshnessEvent.Route(scopeOf(), mapOf("Auto" to "node-b"))))
++        assertEquals("⚡ Auto - node-b", host.notificationParams.last().server)
++        assertEquals("", host.notificationParams.last().latency)
++
++        machine.syncSharedState(base.copy(latency = "⚡ 150 ms"))
++        assertEquals("native route survives an older Dart snapshot", "⚡ Auto - node-b", host.notificationParams.last().server)
++        assertEquals("old milliseconds must not return after the route changed", "", host.notificationParams.last().latency)
++
++        val fresh = base.copy(
++            currentServer = "VPN-Main · ⚡ Auto - node-c",
++            pingServers = listOf("node-c"),
++            latency = "⚡ 300 ms",
++            routeRevision = 11,
++            stateRevision = 101,
++        )
++        machine.syncSharedState(fresh)
++        assertEquals("a newer Dart route is accepted", "⚡ Auto - node-c", host.notificationParams.last().server)
++        assertEquals("a newer Dart latency is accepted", "⚡ 300 ms", host.notificationParams.last().latency)
++    }
++
++    @Test
++    fun `a committed simple portal node replaces the server name and clears the wrong-node ping`() {
++        val base = freshnessState(
++            nextAction = true,
++            currentServer = "old-node",
++            pingServers = emptyList(),
++            pingGroup = "",
++            latency = "⚡ 120 ms",
++        )
++        val (machine, host) = machineWith(base)
++
++        machine.commitNativeRoute("new-node")
++
++        val committed = host.notificationParams.last()
++        assertEquals("", committed.filter)
++        assertEquals("new-node", committed.server)
++        assertEquals("", committed.latency)
++        assertEquals("", committed.pingError)
++        assertTrue(host.persisted.any { it.first == "new-node" })
++
++        machine.syncSharedState(base)
++        assertEquals("old Dart name must not overwrite the committed native node", "new-node", host.notificationParams.last().server)
++        assertEquals("old-node ping must not return", "", host.notificationParams.last().latency)
++    }
++
++    @Test
++    fun `a successful manual group result commits its leaf and its core echo is deduped by record id`() {
++        val (machine, host) = machineWith(freshnessState())
++
++        machine.beginPing()
++        assertTrue(host.notificationParams.last().pingInFlight)
++
++        machine.reportPingResult(
++            ok = true,
++            latency = 42,
++            recordId = "https://example.test@42@1",
++            leaf = "node-b",
++        )
++        val params = host.notificationParams.last()
++        assertEquals("⚡ Auto - node-b", params.server)
++        assertEquals("⚡ 42 ms", params.latency)
++        assertEquals("", params.pingError)
++        assertFalse(params.pingInFlight)
++        val posts = host.notificationParams.size
++
++        machine.onNativeEvents(
++            listOf(measureEvent("node-b", 42, record = "https://example.test@42@1")),
++        )
++        assertEquals("the bridge echo must not rebuild the notification", posts, host.notificationParams.size)
++    }
++
++    @Test
++    fun `the native subscription follows the selected group leaf and test url`() {
++        val (machine, host) = machineWith(freshnessState())
++        assertEquals(
++            NativeSubscription("Auto", "node-a", "https://example.test"),
++            host.nativeSubscriptions.last(),
++        )
++
++        machine.onNativeEvents(
++            listOf(NativeFreshnessEvent.Route(scopeOf(), mapOf("Auto" to "node-b"))),
++        )
++        assertEquals(
++            NativeSubscription("Auto", "node-b", "https://example.test"),
++            host.nativeSubscriptions.last(),
++        )
++    }
++
++    @Test
++    fun `a new generation with the same profile clears dedupe and ping`() {
++        val (machine, host) = machineWith(freshnessState())
++        val firstScope = scopeOf(generation = 2, profile = 7, historyScope = "apply-same")
++        machine.onNativeEvents(
++            listOf(
++                NativeFreshnessEvent.Scope(firstScope),
++                measureEvent("node-a", 100, record = "r1", scope = firstScope),
++            ),
++        )
++        assertEquals("⚡ 100 ms", host.notificationParams.last().latency)
++
++        val nextScope = scopeOf(generation = 3, profile = 7, historyScope = "apply-same")
++        machine.onNativeEvents(listOf(NativeFreshnessEvent.Scope(nextScope)))
++        assertEquals("a new run must clear the old ping", "", host.notificationParams.last().latency)
++
++        machine.onNativeEvents(
++            listOf(measureEvent("node-a", 100, record = "r1", scope = nextScope)),
++        )
++        assertEquals("the new scope must clear the dedupe cache", "⚡ 100 ms", host.notificationParams.last().latency)
++    }
++
++    @Test
++    fun `an old manual ping result cannot repoint the notification after a route change`() {
++        val (machine, host) = machineWith(freshnessState())
++        assertTrue(machine.beginPing())
++        machine.onNativeEvents(listOf(NativeFreshnessEvent.Route(scopeOf(), mapOf("Auto" to "node-b"))))
++        assertEquals("⚡ Auto - node-b", host.notificationParams.last().server)
++
++        machine.reportPingResult(
++            ok = true,
++            latency = 42,
++            recordId = "old-ping-record",
++            leaf = "node-a",
++        )
++
++        assertEquals("an old ping must not repoint to the previous leaf", "⚡ Auto - node-b", host.notificationParams.last().server)
++        assertEquals("an old ping must not write milliseconds for another route", "", host.notificationParams.last().latency)
++    }
++
++    @Test
++    fun `an old dart snapshot and a legitimate same-name ui route are told apart by revision`() {
++        val base = freshnessState()
++        val (machine, host) = machineWith(base)
++        machine.onNativeEvents(listOf(NativeFreshnessEvent.Route(scopeOf(), mapOf("Auto" to "node-b"))))
++        assertEquals("⚡ Auto - node-b", host.notificationParams.last().server)
++
++        machine.syncSharedState(base.copy(latency = "⚡ 150 ms", stateRevision = 101))
++        assertEquals("the old dart route must not return", "⚡ Auto - node-b", host.notificationParams.last().server)
++        assertEquals("the old dart ping must not return", "", host.notificationParams.last().latency)
++
++        val legitimate = base.copy(
++            currentServer = "VPN-Main · ⚡ Auto - node-a",
++            pingServers = listOf("node-a"),
++            latency = "⚡ 40 ms",
++            routeRevision = 11,
++            stateRevision = 102,
++        )
++        machine.syncSharedState(legitimate)
++        assertEquals("a new explicit ui selection of the same server name must be accepted", "⚡ Auto - node-a", host.notificationParams.last().server)
++        assertEquals("the legitimate selection carries its own fresh ping", "⚡ 40 ms", host.notificationParams.last().latency)
++    }
++
++    @Test
++    fun `malformed native payload fields never escape the event bridge`() {
++        val delivered = mutableListOf<List<NativeFreshnessEvent>>()
++        NativeNotificationBridge.dispatcher = { it() }
++        NativeNotificationBridge.sink = { delivered += it }
++        val mixed = """
++            {"generation":2,"profile":7,"scope":"apply-2","events":[
++              {"kind":"route","picks":"not-an-object"},
++              {"kind":"measure","name":["not-a-string"]},
++              {"kind":"measure","name":"node-a","delay":"oops","ok":true,"record":"r"},
++              {"kind":"measure","name":123,"delay":10,"ok":true,"record":"r"}
++            ]}
++        """.trimIndent().toByteArray()
++
++        NativeNotificationBridge.onPayload(mixed)
++
++        val events = delivered.flatten()
++        assertTrue("malformed fields must not crash the bridge", events.isEmpty() || events.all { it is NativeFreshnessEvent.Measure })
++
++        NativeNotificationBridge.onPayload("""{"generation":"not-a-number","events":[{"kind":"scope"}]}""".toByteArray())
++        NativeNotificationBridge.onPayload("""{"generation":3,"events":"not-an-array"}""".toByteArray())
++        NativeNotificationBridge.onPayload("""{"generation":3,"events":[{"kind":"measure","name":"node-a","delay":5,"ok":true,"record":null}]}""".toByteArray())
++        assertTrue(delivered.flatten().none { it is NativeFreshnessEvent.Route })
++    }
++
++    @Test
++    fun `preparation callbacks are accepted only while the native listener owns the run`() {
++        val host = FreshnessHost()
++        host.runtime = null
++        host.storedSharedState = freshnessState()
++        val machine = ServiceStateMachine(host)
++        machine.syncSharedState(host.storedSharedState)
++        host.notificationParams.clear()
++
++        machine.onNativeEvents(listOf(measureEvent("node-a", 88, record = "ignored")))
++        assertTrue("a callback with no owned listener must be ignored", host.notificationParams.isEmpty())
++
++        machine.onNativeListenerState(active = true)
++        machine.onNativeEvents(listOf(measureEvent("node-a", 88, record = "prepared")))
++        assertEquals("⚡ 88 ms", host.notificationParams.last().latency)
++
++        machine.onNativeListenerState(active = false)
++        val posts = host.notificationParams.size
++        machine.onNativeEvents(listOf(measureEvent("node-a", 99, record = "stopped")))
++        assertEquals("a callback after the listener stopped must be ignored", posts, host.notificationParams.size)
++        assertEquals("⚡ 88 ms", host.notificationParams.last().latency)
++    }
++
++    @Test
++    fun `a mihomo run installs once and stop detaches without loading core when never installed`() {
++        val previousCore = NativeNotificationBridge.core
++        val fake = FakeNativeCoreBridge()
++        NativeNotificationBridge.core = fake
++        try {
++            NativeNotificationBridge.stopForMihomo()
++            NativeNotificationBridge.stopForMihomo()
++            assertTrue("stop on an uninstalled bridge must not touch the core", fake.listeners.isEmpty())
++            assertEquals(0, fake.unbindCalls)
++            assertEquals(0, fake.subscriptions.size)
++
++            var resets = 0
++            NativeNotificationBridge.installForMihomo("prepare") { resets++ }
++            NativeNotificationBridge.installForMihomo("start") { resets++ }
++            assertEquals("prepare and start belong to one run", 1, fake.bindCalls)
++            assertEquals(1, resets)
++            assertTrue(NativeNotificationBridge.isInstalled)
++
++            NativeNotificationBridge.stopForMihomo("stopped") { resets++ }
++            assertFalse(NativeNotificationBridge.isInstalled)
++            assertEquals(1, fake.unbindCalls)
++            assertEquals(2, resets)
++            NativeNotificationBridge.stopForMihomo("stopped-again")
++            assertEquals("a stopped run never unbinds twice", 1, fake.unbindCalls)
++        } finally {
++            NativeNotificationBridge.stopForMihomo()
++            NativeNotificationBridge.core = previousCore
++        }
++    }
++
++    @Test
++    fun `callbacks from a replaced run are rejected and the stored subscription follows a new run`() {
++        val previousCore = NativeNotificationBridge.core
++        val fake = FakeNativeCoreBridge()
++        NativeNotificationBridge.core = fake
++        val delivered = mutableListOf<NativeFreshnessEvent>()
++        NativeNotificationBridge.dispatcher = { it() }
++        NativeNotificationBridge.sink = { delivered += it }
++        val payload = """{"generation":2,"profile":7,"scope":"s","events":[{"kind":"measure","name":"node-a","delay":55,"ok":true,"record":"r"}]}"""
++            .toByteArray()
++        try {
++            NativeNotificationBridge.stopForMihomo()
++            NativeNotificationBridge.updateSubscription(NativeSubscription("Auto", "node-a", "https://test/204"))
++            assertTrue("a stopped bridge stores the subscription without touching the core", fake.subscriptions.isEmpty())
++
++            NativeNotificationBridge.installForMihomo()
++            assertEquals(NativeSubscription("Auto", "node-a", "https://test/204"), fake.subscriptions.last())
++            val oldCallback = fake.listeners.last()
++            NativeNotificationBridge.stopForMihomo()
++            NativeNotificationBridge.installForMihomo()
++            val freshCallback = fake.listeners.last()
++
++            oldCallback(payload)
++            assertTrue("an old run's callback must be dropped", delivered.isEmpty())
++            freshCallback(payload)
++            assertEquals(1, delivered.size)
++            assertEquals(55, (delivered.single() as NativeFreshnessEvent.Measure).delay)
++        } finally {
++            NativeNotificationBridge.stopForMihomo()
++            NativeNotificationBridge.core = previousCore
++        }
++    }
++
++    @Test
++    fun `a new run reset clears dedupe and rejects an old manual ping`() {
++        val (machine, host) = machineWith(freshnessState())
++        machine.onNativeEvents(
++            listOf(
++                NativeFreshnessEvent.Scope(scopeOf(generation = 2, profile = 7, historyScope = "apply-2")),
++                measureEvent("node-a", 77, record = "same-record"),
++            ),
++        )
++        assertEquals("⚡ 77 ms", host.notificationParams.last().latency)
++        assertTrue(machine.beginPing())
++
++        machine.resetNativeFreshness()
++        machine.reportPingResult(ok = true, latency = 91, recordId = "old-run", leaf = "node-a")
++        assertEquals("an old run's ping must not write a number", "⚡ 77 ms", host.notificationParams.last().latency)
++
++        machine.onNativeEvents(
++            listOf(
++                NativeFreshnessEvent.Scope(scopeOf(generation = 2, profile = 7, historyScope = "apply-2")),
++                measureEvent("node-a", 77, record = "same-record"),
++            ),
++        )
++        assertEquals("the run reset must clear the record dedupe", "⚡ 77 ms", host.notificationParams.last().latency)
++    }
++
++    @Test
++    fun `a first dart snapshot arriving after a native route cannot overwrite it`() {
++        val legacyBase = freshnessState(
++            profileId = null,
++            routeRevision = null,
++            stateRevision = null,
++        )
++        val (machine, host) = machineWith(legacyBase)
++        machine.onNativeEvents(listOf(NativeFreshnessEvent.Route(scopeOf(), mapOf("Auto" to "node-b"))))
++        assertEquals("⚡ Auto - node-b", host.notificationParams.last().server)
++
++        machine.syncSharedState(freshnessState())
++        assertEquals("an unproven first versioned dart snapshot must not replace the native route", "⚡ Auto - node-b", host.notificationParams.last().server)
++        assertEquals("", host.notificationParams.last().latency)
++
++        machine.syncSharedState(
++            freshnessState(
++                currentServer = "VPN-Main · ⚡ Auto - node-c",
++                pingServers = listOf("node-c"),
++                latency = "⚡ 44 ms",
++                routeRevision = 11,
++                stateRevision = 101,
++            ),
++        )
++        assertEquals("a later explicit UI selection is still ordered after the rejected snapshot", "⚡ Auto - node-c", host.notificationParams.last().server)
++        assertEquals("⚡ 44 ms", host.notificationParams.last().latency)
++    }
++
++    @Test
++    fun `a new profile with the same server name is accepted by explicit profile identity`() {
++        val base = freshnessState()
++        val (machine, host) = machineWith(base)
++        machine.onNativeEvents(listOf(NativeFreshnessEvent.Route(scopeOf(), mapOf("Auto" to "node-b"))))
++        assertEquals("⚡ Auto - node-b", host.notificationParams.last().server)
++
++        machine.syncSharedState(
++            base.copy(
++                latency = "⚡ 150 ms",
++                stateRevision = 101,
++            ),
++        )
++        assertEquals("the old profile snapshot must not overwrite", "⚡ Auto - node-b", host.notificationParams.last().server)
++
++        machine.syncSharedState(
++            base.copy(
++                latency = "⚡ 33 ms",
++                profileId = 8,
++                routeRevision = 11,
++                stateRevision = 102,
++            ),
++        )
++        assertEquals("a new profile with the same server name is accepted", "⚡ Auto - node-a", host.notificationParams.last().server)
++        assertEquals("⚡ 33 ms", host.notificationParams.last().latency)
++    }
++
++    @Test
++    fun `a successful manual ping after a route switch uses the captured new run identity`() {
++        val (machine, host) = machineWith(freshnessState())
++        assertTrue(machine.beginPing())
++        machine.onNativeEvents(listOf(NativeFreshnessEvent.Route(scopeOf(), mapOf("Auto" to "node-b"))))
++        machine.reportPingResult(ok = true, latency = 42, recordId = "old", leaf = "node-a")
++        assertEquals("⚡ Auto - node-b", host.notificationParams.last().server)
++        assertEquals("", host.notificationParams.last().latency)
++
++        assertTrue(machine.beginPing())
++        machine.reportPingResult(ok = true, latency = 61, recordId = "new", leaf = "node-b")
++        assertEquals("⚡ Auto - node-b", host.notificationParams.last().server)
++        assertEquals("⚡ 61 ms", host.notificationParams.last().latency)
++    }
++
++    @Test
++    fun `timed out manual results use the existing failure semantics`() {
++        val (machine, host) = machineWith(freshnessState(latency = "⚡ 214 ms"))
++
++        machine.reportPingResult(ok = true, latency = -1)
++
++        assertEquals("Сбой", host.notificationParams.last().pingError)
++        assertEquals("", host.notificationParams.last().latency)
++        assertFalse(host.notificationParams.last().pingError.isEmpty())
++    }
++}
+diff --git a/android/tests/app/PortalRuntimeCoordinatorGroupTest.kt b/android/tests/app/PortalRuntimeCoordinatorGroupTest.kt
+index d125d9ee1733532a0a0b583f62df1e5106885a82..8d3220cea38622babb02f3bd47d7fca13bc5c4e9 100644
+--- a/android/tests/app/PortalRuntimeCoordinatorGroupTest.kt
++++ b/android/tests/app/PortalRuntimeCoordinatorGroupTest.kt
+@@ -69,4 +69,47 @@ class PortalRuntimeCoordinatorGroupTest {
+         assertEquals(828, outcome.latency)
+         assertEquals("https://x@456", outcome.recordId)
+     }
++
++    @Test
++    fun `the scoped group result prefers the core leaf field over to and from`() = runTest {
++        PortalRuntimeCoordinator.loadState = {
++            SharedState(pingGroup = "Auto", pingServers = emptyList())
++        }
++        PortalRuntimeCoordinator.invoke = { _, callback ->
++            callback(
++                """{"result":{"measured":true,"repicked":true,"from":"from-node","to":"to-node","leaf":"leaf-node","delay":42,"record-id":"https://x@123"}}"""
++                    .toByteArray(),
++            )
++            Result.success(Unit)
++        }
++
++        val outcome = PortalRuntimeCoordinator.ping()
++
++        assertTrue(outcome.ok)
++        assertEquals("leaf-node", outcome.settledLeaf)
++    }
++
++    @Test
++    fun `a failed next-server cycle commits neither the native name nor the Dart pick`() {
++        val native = mutableListOf<String>()
++        val dart = mutableListOf<String>()
++
++        PortalRuntimeCoordinator.finishNextServerCommit(
++            PortalOutcome(ok = false, reason = "refused"),
++            "node-b",
++            commitNative = { native += it },
++            notifyDart = { dart += it },
++        )
++        assertTrue(native.isEmpty())
++        assertTrue(dart.isEmpty())
++
++        PortalRuntimeCoordinator.finishNextServerCommit(
++            PortalOutcome(ok = true),
++            "node-b",
++            commitNative = { native += it },
++            notifyDart = { dart += it },
++        )
++        assertEquals(listOf("node-b"), native)
++        assertEquals(listOf("node-b"), dart)
++    }
+ }
+diff --git a/android/tests/app/ServiceStateMachineTest.kt b/android/tests/app/ServiceStateMachineTest.kt
+index 90011ac8e560329034d2ce1eb358537bf9882941..3241e8500f8eea4070c2729c5b367620c639dea1 100644
+--- a/android/tests/app/ServiceStateMachineTest.kt
++++ b/android/tests/app/ServiceStateMachineTest.kt
+@@ -351,14 +351,19 @@ class ServiceStateMachineTest {
+     }
+ 
+     @Test
+-    fun `a timed-out shade test leaves the latency alone`() = runTest {
++    fun `a timed-out shade test surfaces the failure instead of stale milliseconds`() = runTest {
+         val host = FakeHost(backgroundScope)
++        host.storedSharedState = configuredState().copy(
++            latency = "⚡ 214 ms",
++            pingFailedText = "Сбой",
++        )
+         val machine = ServiceStateMachine(host)
+-        machine.syncSharedState(configuredState().copy(latency = "⚡ 214 ms"))
++        machine.syncSharedState(host.storedSharedState)
+ 
+         machine.reportPingResult(ok = true, latency = -1)
+ 
+-        assertEquals("⚡ 214 ms", host.notificationParams.last().latency)
++        assertEquals("Сбой", host.notificationParams.last().pingError)
++        assertEquals("", host.notificationParams.last().latency)
+     }
+ 
+     @Test
+diff --git a/android/tests/app/SharedStateTest.kt b/android/tests/app/SharedStateTest.kt
+index 42eb4401bb5c2f372271779154e0d1294484cdfc..d60bd7190045cd9038699cc0e39759825464219c 100644
+--- a/android/tests/app/SharedStateTest.kt
++++ b/android/tests/app/SharedStateTest.kt
+@@ -98,6 +98,18 @@ class SharedStateTest {
+         assertNull(defaults.setupParams)
+     }
+ 
++    @Test
++    fun `explicit native notification identity round-trips through gson`() {
++        val state = gson.fromJson(
++            """{"currentServer":"VPN · Auto - node-a","profileId":7,"routeRevision":11,"stateRevision":102}""",
++            SharedState::class.java,
++        )
++
++        assertEquals(7L, state.profileId)
++        assertEquals(11L, state.routeRevision)
++        assertEquals(102L, state.stateRevision)
++    }
++
+     @Test
+     fun `an empty document still yields the declared defaults`() {
+         // Every SharedState parameter has a default, so Kotlin emits a no-arg constructor
+diff --git a/core/delay_watch.go b/core/delay_watch.go
+index 3aba4666f0da8cab977c211a6d99a050dfcebfcf..ab65a0e77742aa0785652d86eea1400394f402ae 100644
+--- a/core/delay_watch.go
++++ b/core/delay_watch.go
+@@ -44,6 +44,8 @@ func startDelayWatch() {
+ 	delayWatcher.mu.Lock()
+ 	defer delayWatcher.mu.Unlock()
+ 	delayWatcher.stopLocked()
++	delayWatcher.generation = delayGeneration.Add(1)
++	notifyNativeScopeChanged()
+ 	if !hostActive.Load() {
+ 		return
+ 	}
+@@ -62,7 +64,6 @@ func startDelayWatch() {
+ 	if scope == "" || scope != delayWatcher.historyScope || !sameProfile {
+ 		delayWatcher.seen = nil
+ 	}
+-	delayWatcher.generation = delayGeneration.Add(1)
+ 	delayWatcher.profileID = profile
+ 	delayWatcher.historyScope = scope
+ 	delayWatcher.cancel = cancel
+diff --git a/core/mobile/mobile.go b/core/mobile/mobile.go
+index 80a1aca744e3e0e614a3453ff2599d2794905981..f6f387da27b1965bbb6e228e14ccec7a930e97cd 100644
+--- a/core/mobile/mobile.go
++++ b/core/mobile/mobile.go
+@@ -68,6 +68,25 @@ func SetEventListener(handler ResultHandler) {
+ 	})
+ }
+ 
++// SetNativeEventListener registers the service-owned compact notification
++// listener. It stays installed independently of the Flutter event bridge and
++// Flutter host visibility, and belongs to the service's actual Mihomo run.
++func SetNativeEventListener(handler ResultHandler) {
++	if handler == nil {
++		core.SetNativeEventListener(nil)
++		return
++	}
++	core.SetNativeEventListener(func(data []byte) {
++		_ = handler.OnResult(data)
++	})
++}
++
++// SetNativeSubscription scopes the compact notification bridge to the selected
++// group, physical leaf and test URL.
++func SetNativeSubscription(group, leaf, testURL string) {
++	core.SetNativeSubscription(group, leaf, testURL)
++}
++
+ func StopTun() {
+ 	core.StopTun()
+ }
+diff --git a/core/native_freshness.go b/core/native_freshness.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..19965a9613792d981d239a71e04eae7f97194d7a
+--- /dev/null
++++ b/core/native_freshness.go
+@@ -0,0 +1,481 @@
++package core
++
++import (
++	"encoding/json"
++	"maps"
++	"sync"
++	"sync/atomic"
++	"time"
++
++	"github.com/metacubex/mihomo/adapter"
++	"github.com/metacubex/mihomo/adapter/outboundgroup"
++	"github.com/metacubex/mihomo/constant"
++)
++
++// The compact native notification bridge is independent of the Flutter event
++// stream and of Flutter's host visibility: it carries only completed physical
++// measurements and committed route changes for the notification's selected
++// group/leaf/test URL while a service-owned listener is registered. The
++// URLTest observer only snapshots and enqueues; resolving group picks runs
++// later on the bridge's own goroutine, never inside a group's cache lock.
++
++const nativeBridgePendingLimit = 512
++
++type nativeScope struct {
++	Generation uint64 `json:"generation"`
++	Profile    *int64 `json:"profile,omitempty"`
++	Scope      string `json:"scope,omitempty"`
++}
++
++func (s nativeScope) equal(other nativeScope) bool {
++	if s.Generation != other.Generation || s.Scope != other.Scope {
++		return false
++	}
++	if (s.Profile == nil) != (other.Profile == nil) {
++		return false
++	}
++	return s.Profile == nil || *s.Profile == *other.Profile
++}
++
++func nativeScopeNow() nativeScope {
++	scope := nativeScope{Generation: delayGeneration.Load()}
++	if profile := delayProfileID.Load(); profile != nil {
++		value := *profile
++		scope.Profile = &value
++	}
++	if current := delayHistoryScope.Load(); current != nil {
++		scope.Scope = *current
++	}
++	return scope
++}
++
++// nativeSubscription is the notification's selected scope. Measurements outside
++// it are rejected by the start observer before any queue, JSON or JNI work.
++type nativeSubscription struct {
++	Group   string
++	Leaf    string
++	TestURL string
++}
++
++func (s nativeSubscription) empty() bool {
++	return s.Group == "" && s.Leaf == "" && s.TestURL == ""
++}
++
++func (s nativeSubscription) matchesMeasurement(name, url string) bool {
++	if s.empty() || s.Leaf == "" || name != s.Leaf {
++		return false
++	}
++	return s.TestURL == "" || s.TestURL == url
++}
++
++type nativeObservation struct {
++	kind     string
++	proxy    constant.Proxy
++	name     string
++	url      string
++	delay    int32
++	ok       bool
++	record   string
++	scope    nativeScope
++	subEpoch uint64
++}
++
++type nativeMeasurementToken struct {
++	scope    nativeScope
++	subEpoch uint64
++	proxy    constant.Proxy
++	name     string
++	url      string
++}
++
++type nativeBridgeEvent struct {
++	Kind   string            `json:"kind"`
++	Name   string            `json:"name,omitempty"`
++	Delay  int32             `json:"delay,omitempty"`
++	Ok     bool              `json:"ok,omitempty"`
++	Record string            `json:"record,omitempty"`
++	Picks  map[string]string `json:"picks,omitempty"`
++}
++
++type nativeBridgePayload struct {
++	Generation uint64              `json:"generation"`
++	Profile    *int64              `json:"profile,omitempty"`
++	Scope      string              `json:"scope,omitempty"`
++	Events     []nativeBridgeEvent `json:"events"`
++}
++
++type nativeFreshnessBridge struct {
++	mu           sync.Mutex
++	listenerMu   sync.RWMutex
++	listener     func([]byte)
++	listenerSet  atomic.Bool
++	epoch        uint64
++	pending      []nativeObservation
++	routeDirty   bool
++	scopeDirty   bool
++	subscription nativeSubscription
++	subEpoch     uint64
++	lastPicks    map[string]string
++	lastScope    *nativeScope
++	wake         chan struct{}
++	started      bool
++}
++
++var nativeBridge = &nativeFreshnessBridge{wake: make(chan struct{}, 1)}
++
++func init() {
++	adapter.SetURLTestStartObserver(observeNativeURLTestStart)
++	adapter.SetURLTestObserver(observeNativeURLTest)
++	outboundgroup.SetURLTestSelectionObserver(observeNativeSelection)
++}
++
++// SetNativeEventListener registers the service-owned native listener. It is
++// separate from the Flutter event listener. Installing or clearing it resets
++// pending work, route/scope caches and the subscription, and advances an epoch
++// so a delivery already in flight for the old listener cannot escape.
++func SetNativeEventListener(listener func([]byte)) {
++	bridge := nativeBridge
++	bridge.listenerMu.Lock()
++	bridge.mu.Lock()
++	bridge.listener = listener
++	bridge.listenerSet.Store(listener != nil)
++	bridge.epoch++
++	bridge.pending = nil
++	bridge.routeDirty = false
++	bridge.scopeDirty = false
++	bridge.subscription = nativeSubscription{}
++	bridge.subEpoch++
++	bridge.lastPicks = nil
++	bridge.lastScope = nil
++	start := false
++	if listener != nil && !bridge.started {
++		bridge.started = true
++		start = true
++	}
++	bridge.mu.Unlock()
++	bridge.listenerMu.Unlock()
++	if start {
++		go bridge.run()
++	}
++	bridge.signal()
++}
++
++// SetNativeSubscription scopes the bridge to the notification's selected group,
++// physical leaf and test URL. Measurements outside this scope never create a
++// token or enter the queue; a changed selection drops queued old-leaf results.
++func SetNativeSubscription(group, leaf, testURL string) {
++	bridge := nativeBridge
++	next := nativeSubscription{Group: group, Leaf: leaf, TestURL: testURL}
++	bridge.mu.Lock()
++	if bridge.subscription == next {
++		bridge.mu.Unlock()
++		return
++	}
++	bridge.subscription = next
++	bridge.subEpoch++
++	bridge.pending = nil
++	bridge.mu.Unlock()
++	if !next.empty() {
++		bridge.signal()
++	}
++}
++
++func (b *nativeFreshnessBridge) signal() {
++	select {
++	case b.wake <- struct{}{}:
++	default:
++	}
++}
++
++func (b *nativeFreshnessBridge) run() {
++	for range b.wake {
++		for {
++			b.mu.Lock()
++			if b.listener == nil || (len(b.pending) == 0 && !b.routeDirty && !b.scopeDirty) {
++				b.mu.Unlock()
++				break
++			}
++			pending := b.pending
++			b.pending = nil
++			routeDirty := b.routeDirty
++			b.routeDirty = false
++			scopeDirty := b.scopeDirty
++			b.scopeDirty = false
++			listener := b.listener
++			epoch := b.epoch
++			b.mu.Unlock()
++			if listener == nil {
++				continue
++			}
++			b.deliver(epoch, pending, routeDirty, scopeDirty, listener)
++		}
++	}
++}
++
++func (b *nativeFreshnessBridge) active(epoch uint64) bool {
++	b.mu.Lock()
++	defer b.mu.Unlock()
++	return b.listener != nil && b.epoch == epoch
++}
++
++func (b *nativeFreshnessBridge) deliver(
++	epoch uint64,
++	pending []nativeObservation,
++	routeDirty bool,
++	scopeDirty bool,
++	listener func([]byte),
++) {
++	if !b.active(epoch) {
++		return
++	}
++	current := nativeScopeNow()
++	events := make([]nativeBridgeEvent, 0, len(pending)+2)
++
++	b.mu.Lock()
++	if b.listener == nil || b.epoch != epoch {
++		b.mu.Unlock()
++		return
++	}
++	scopeChanged := b.lastScope == nil || !b.lastScope.equal(current)
++	needScope := scopeDirty || scopeChanged
++	if scopeChanged {
++		b.lastPicks = nil
++	}
++	if needScope {
++		events = append(events, nativeBridgeEvent{Kind: "scope"})
++	}
++	subscription := b.subscription
++	subEpoch := b.subEpoch
++	b.mu.Unlock()
++
++	measures := make([]nativeObservation, 0, len(pending))
++	for _, observation := range pending {
++		if observation.kind != "measure" {
++			continue
++		}
++		if !observation.scope.equal(current) {
++			continue
++		}
++		if observation.subEpoch != subEpoch || !subscription.matchesMeasurement(observation.name, observation.url) {
++			continue
++		}
++		if lookupProxy(observation.name) != observation.proxy {
++			continue
++		}
++		measures = append(measures, observation)
++	}
++
++	if routeDirty || len(measures) > 0 || needScope {
++		picks := readNativeRoutePicks(subscription)
++		if picks != nil {
++			b.mu.Lock()
++			if b.listener == nil || b.epoch != epoch ||
++				b.subscription != subscription || b.subEpoch != subEpoch {
++				b.mu.Unlock()
++				return
++			}
++			changed := make(map[string]string)
++			for name, leaf := range picks {
++				if previous, ok := b.lastPicks[name]; !ok || previous != leaf {
++					changed[name] = leaf
++				}
++			}
++			updatedLeaf := ""
++			if len(picks) > 0 && subscription.Group != "" {
++				if leaf, ok := picks[subscription.Group]; ok && leaf != "" && leaf != subscription.Leaf {
++					b.subscription.Leaf = leaf
++					b.subEpoch++
++					updatedLeaf = leaf
++					b.pending = nil
++				}
++			}
++			if updatedLeaf != "" || !maps.Equal(picks, b.lastPicks) {
++				b.lastPicks = maps.Clone(picks)
++				b.mu.Unlock()
++				if len(changed) > 0 {
++					events = append(events, nativeBridgeEvent{Kind: "route", Picks: changed})
++				}
++			} else {
++				b.mu.Unlock()
++			}
++		}
++	}
++
++	for _, observation := range measures {
++		events = append(events, nativeBridgeEvent{
++			Kind:   "measure",
++			Name:   observation.name,
++			Delay:  observation.delay,
++			Ok:     observation.ok,
++			Record: observation.record,
++		})
++	}
++	if len(events) == 0 {
++		return
++	}
++	payload := nativeBridgePayload{
++		Generation: current.Generation,
++		Profile:    current.Profile,
++		Scope:      current.Scope,
++		Events:     events,
++	}
++	data, err := json.Marshal(payload)
++	if err != nil {
++		return
++	}
++	b.listenerMu.RLock()
++	defer b.listenerMu.RUnlock()
++	b.mu.Lock()
++	active := b.listener != nil && b.epoch == epoch
++	if active && needScope {
++		delivered := current
++		b.lastScope = &delivered
++	}
++	b.mu.Unlock()
++	if !active {
++		return
++	}
++	listener(data)
++}
++
++// resolveNativePickLeaf walks a committed selection through nested groups to the
++// physical node, reading the live group view each step (dynamic providers are
++// picked up by their current members) and guarding against cycles.
++func resolveNativePickLeaf(name string) string {
++	if name == "" {
++		return ""
++	}
++	visited := map[string]bool{}
++	current := name
++	proxy := lookupProxy(current)
++	for depth := 0; depth < 32; depth++ {
++		if current == "" || proxy == nil || visited[current] {
++			return ""
++		}
++		visited[current] = true
++		group, ok := adapterAs[outboundgroup.ProxyGroup](proxy)
++		if !ok || !isProxyGroupType(proxy.Type()) {
++			return proxy.Name()
++		}
++		next := group.Now()
++		if next == "" || next == current {
++			return ""
++		}
++		var nextProxy constant.Proxy = lookupProxy(next)
++		if nextProxy == nil {
++			for _, member := range group.Proxies() {
++				if member.Name() == next {
++					nextProxy = member
++					break
++				}
++			}
++		}
++		current = next
++		proxy = nextProxy
++	}
++	return ""
++}
++
++func readNativeRoutePicks(subscription nativeSubscription) map[string]string {
++	if subscription.Group == "" {
++		return nil
++	}
++	leaf := resolveNativePickLeaf(subscription.Group)
++	if leaf == "" {
++		return nil
++	}
++	return map[string]string{subscription.Group: leaf}
++}
++
++func observeNativeURLTestStart(proxy constant.Proxy, name, url string) any {
++	bridge := nativeBridge
++	if !bridge.listenerSet.Load() {
++		return nil
++	}
++	bridge.mu.Lock()
++	defer bridge.mu.Unlock()
++	if bridge.listener == nil || !bridge.subscription.matchesMeasurement(name, url) {
++		return nil
++	}
++	return &nativeMeasurementToken{
++		scope:    nativeScopeNow(),
++		subEpoch: bridge.subEpoch,
++		proxy:    proxy,
++		name:     name,
++		url:      url,
++	}
++}
++
++func observeNativeURLTest(
++	proxy constant.Proxy,
++	name string,
++	url string,
++	delay uint16,
++	ok bool,
++	at time.Time,
++	token any,
++) {
++	bridge := nativeBridge
++	if !bridge.listenerSet.Load() {
++		return
++	}
++	started, _ := token.(*nativeMeasurementToken)
++	if started == nil || started.proxy != proxy || started.name != name || started.url != url {
++		return
++	}
++	observation := nativeObservation{
++		kind:     "measure",
++		proxy:    proxy,
++		name:     name,
++		url:      url,
++		delay:    int32(delay),
++		ok:       ok && delay > 0,
++		record:   delayRecordID(url, at),
++		scope:    started.scope,
++		subEpoch: started.subEpoch,
++	}
++	bridge.mu.Lock()
++	if bridge.listener == nil || bridge.subEpoch != started.subEpoch ||
++		!bridge.subscription.matchesMeasurement(name, url) ||
++		len(bridge.pending) >= nativeBridgePendingLimit {
++		bridge.mu.Unlock()
++		return
++	}
++	bridge.pending = append(bridge.pending, observation)
++	bridge.mu.Unlock()
++	bridge.signal()
++}
++
++func observeNativeSelection(_, _ string) {
++	markNativeRouteDirty()
++}
++
++func markNativeRouteDirty() {
++	bridge := nativeBridge
++	if !bridge.listenerSet.Load() {
++		return
++	}
++	bridge.mu.Lock()
++	if bridge.listener == nil {
++		bridge.mu.Unlock()
++		return
++	}
++	bridge.routeDirty = true
++	bridge.mu.Unlock()
++	bridge.signal()
++}
++
++func notifyNativeScopeChanged() {
++	bridge := nativeBridge
++	if !bridge.listenerSet.Load() {
++		return
++	}
++	bridge.mu.Lock()
++	if bridge.listener == nil {
++		bridge.mu.Unlock()
++		return
++	}
++	bridge.scopeDirty = true
++	bridge.mu.Unlock()
++	bridge.signal()
++}
+diff --git a/core/native_freshness_test.go b/core/native_freshness_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..d18da3036e38512c9568eec3364c96a4eabf3a02
+--- /dev/null
++++ b/core/native_freshness_test.go
+@@ -0,0 +1,785 @@
++package core
++
++import (
++	"context"
++	"encoding/json"
++	"net/http"
++	"net/http/httptest"
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/metacubex/mihomo/adapter"
++	"github.com/metacubex/mihomo/adapter/outboundgroup"
++	"github.com/metacubex/mihomo/adapter/provider"
++	"github.com/metacubex/mihomo/common/utils"
++	"github.com/metacubex/mihomo/component/pingconfig"
++	"github.com/metacubex/mihomo/constant"
++	cp "github.com/metacubex/mihomo/constant/provider"
++	"github.com/metacubex/mihomo/tunnel"
++)
++
++type nativePayloadEvent struct {
++	Kind   string            `json:"kind"`
++	Name   string            `json:"name,omitempty"`
++	Delay  int32             `json:"delay,omitempty"`
++	Ok     bool              `json:"ok,omitempty"`
++	Record string            `json:"record,omitempty"`
++	Picks  map[string]string `json:"picks,omitempty"`
++}
++
++type nativePayload struct {
++	Generation uint64               `json:"generation"`
++	Profile    *int64               `json:"profile,omitempty"`
++	Scope      string               `json:"scope,omitempty"`
++	Events     []nativePayloadEvent `json:"events"`
++}
++
++func decodeNativePayload(t *testing.T, data []byte) nativePayload {
++	t.Helper()
++	var payload nativePayload
++	if err := json.Unmarshal(data, &payload); err != nil {
++		t.Fatalf("native payload is not valid JSON: %v: %s", err, data)
++	}
++	return payload
++}
++
++func setNativeTestScope(t *testing.T, generation uint64, profileID int64, scope string) {
++	t.Helper()
++	oldGeneration := delayGeneration.Load()
++	oldProfile := delayProfileID.Load()
++	oldScope := delayHistoryScope.Load()
++	t.Cleanup(func() {
++		delayGeneration.Store(oldGeneration)
++		delayProfileID.Store(oldProfile)
++		delayHistoryScope.Store(oldScope)
++	})
++	delayGeneration.Store(generation)
++	delayProfileID.Store(&profileID)
++	delayHistoryScope.Store(&scope)
++}
++
++func subscribeNativeForTest(t *testing.T, group, leaf, testURL string) {
++	t.Helper()
++	SetNativeSubscription(group, leaf, testURL)
++	t.Cleanup(func() { SetNativeSubscription("", "", "") })
++}
++
++func nativeTestListener(t *testing.T) chan []byte {
++	t.Helper()
++	received := make(chan []byte, 32)
++	SetNativeEventListener(func(data []byte) {
++		received <- append([]byte(nil), data...)
++	})
++	t.Cleanup(func() { SetNativeEventListener(nil) })
++	return received
++}
++
++func blockingNativeTestListener(t *testing.T) (received chan []byte, entered chan struct{}, release chan struct{}) {
++	t.Helper()
++	received = make(chan []byte, 32)
++	entered = make(chan struct{}, 1)
++	release = make(chan struct{})
++	SetNativeEventListener(func(data []byte) {
++		received <- append([]byte(nil), data...)
++		select {
++		case entered <- struct{}{}:
++		default:
++		}
++		<-release
++	})
++	t.Cleanup(func() {
++		SetNativeEventListener(nil)
++		select {
++		case <-release:
++		default:
++			close(release)
++		}
++	})
++	return received, entered, release
++}
++
++func waitNativePayload(t *testing.T, received <-chan []byte, timeout time.Duration) nativePayload {
++	t.Helper()
++	select {
++	case data := <-received:
++		return decodeNativePayload(t, data)
++	case <-time.After(timeout):
++		t.Fatal("native listener received no payload")
++		return nativePayload{}
++	}
++}
++
++func TestCompletedURLTestReachesNativeListener(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	proxy := namedProxy("node")
++	tunnel.UpdateProxies(map[string]constant.Proxy{"node": proxy}, nil)
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	setNativeTestScope(t, 42, 17, "apply-42")
++	received := nativeTestListener(t)
++	subscribeNativeForTest(t, "", "node", server.URL)
++
++	urlTest(t, proxy, server.URL)
++
++	payload := waitNativePayload(t, received, 2*time.Second)
++	if payload.Generation != 42 || payload.Profile == nil || *payload.Profile != 17 ||
++		payload.Scope != "apply-42" {
++		t.Fatalf("payload scope = %+v, want generation 42 profile 17 scope apply-42", payload)
++	}
++	var measured *nativePayloadEvent
++	for index := range payload.Events {
++		event := &payload.Events[index]
++		if event.Kind == "measure" {
++			measured = event
++		}
++	}
++	if measured == nil {
++		t.Fatalf("completed URLTest produced no measure event: %+v", payload.Events)
++	}
++	if measured.Name != "node" || !measured.Ok || measured.Delay <= 0 {
++		t.Fatalf("measure event = %+v, want positive node delay", measured)
++	}
++	if measured.Record != delayRecordID(server.URL, latestDelayRecordTime(proxy, server.URL)) {
++		t.Fatalf("measure record = %q, want the physical history record", measured.Record)
++	}
++}
++
++func TestNativeBridgeDropsResultWhoseScopeChangedBeforeDelivery(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	proxy := namedProxy("node")
++	tunnel.UpdateProxies(map[string]constant.Proxy{"node": proxy}, nil)
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	setNativeTestScope(t, 1, 5, "old-scope")
++	received, entered, release := blockingNativeTestListener(t)
++	subscribeNativeForTest(t, "", "node", server.URL)
++
++	urlTest(t, proxy, server.URL)
++	select {
++	case <-entered:
++	case <-time.After(2 * time.Second):
++		t.Fatal("first native callback did not start")
++	}
++	if first := <-received; len(first) == 0 {
++		t.Fatal("first payload was empty")
++	}
++
++	urlTest(t, proxy, server.URL)
++	staleRecord := delayRecordID(server.URL, latestDelayRecordTime(proxy, server.URL))
++	delayGeneration.Store(2)
++	newScope := "new-scope"
++	delayHistoryScope.Store(&newScope)
++	close(release)
++
++	deadline := time.After(300 * time.Millisecond)
++	for {
++		select {
++		case data := <-received:
++			payload := decodeNativePayload(t, data)
++			for _, event := range payload.Events {
++				if event.Kind == "measure" && event.Record == staleRecord {
++					t.Fatalf("stale measurement was delivered after its scope changed: %+v", event)
++				}
++			}
++		case <-deadline:
++			return
++		}
++	}
++}
++
++func TestNativeBridgeCoalescesBurstAndKeepsDistinctRecords(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	proxy := namedProxy("node")
++	tunnel.UpdateProxies(map[string]constant.Proxy{"node": proxy}, nil)
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	setNativeTestScope(t, 3, 9, "burst-scope")
++	received, entered, release := blockingNativeTestListener(t)
++	subscribeNativeForTest(t, "", "node", server.URL)
++
++	urlTest(t, proxy, server.URL)
++	select {
++	case <-entered:
++	case <-time.After(2 * time.Second):
++		t.Fatal("first native callback did not start")
++	}
++	<-received // the first payload is delivered while the callback is blocked
++
++	const burst = 4
++	for range burst {
++		urlTest(t, proxy, server.URL)
++	}
++	close(release)
++
++	payload := waitNativePayload(t, received, 2*time.Second)
++	records := map[string]bool{}
++	measures := 0
++	for _, event := range payload.Events {
++		if event.Kind != "measure" {
++			continue
++		}
++		measures++
++		if event.Name != "node" || !event.Ok || event.Delay <= 0 {
++			t.Fatalf("burst measure = %+v", event)
++		}
++		if event.Record == "" || records[event.Record] {
++			t.Fatalf("burst measure record is missing or repeated: %+v", payload.Events)
++		}
++		records[event.Record] = true
++	}
++	if measures != burst {
++		t.Fatalf("one coalesced callback carried %d measures, want %d: %+v", measures, burst, payload.Events)
++	}
++}
++
++func TestUrlTestSelectionChangeReachesNativeListener(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	nodeA := gatedProxy("node-a", lagging(25*time.Millisecond))
++	nodeB := gatedProxy("node-b", lagging(1*time.Millisecond))
++	pd, err := provider.NewCompatibleProvider(
++		"auto-provider",
++		[]constant.Proxy{nodeA, nodeB},
++		provider.NewHealthCheck([]constant.Proxy{nodeA, nodeB}, server.URL, 5000, 0, false, nil),
++	)
++	if err != nil {
++		t.Fatal(err)
++	}
++	group, err := outboundgroup.NewURLTest(
++		outboundgroup.GroupCommonOption{Name: "Auto", URL: server.URL},
++		outboundgroup.URLTestOption{},
++		namedProxy("DIRECT"),
++		[]cp.ProxyProvider{pd},
++	)
++	if err != nil {
++		t.Fatal(err)
++	}
++	groupProxy := adapter.NewProxy(group)
++	tunnel.UpdateProxies(map[string]constant.Proxy{
++		"node-a": nodeA, "node-b": nodeB, "Auto": groupProxy,
++	}, map[string]cp.ProxyProvider{"auto-provider": pd})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	setNativeTestScope(t, 5, 1, "selection-scope")
++	received := nativeTestListener(t)
++	subscribeNativeForTest(t, "Auto", "node-a", server.URL)
++
++	if first := groupNow(t, groupProxy); first == "" {
++		t.Fatal("URLTest group has no initial pick")
++	}
++	urlTest(t, nodeA, server.URL)
++	urlTest(t, nodeB, server.URL)
++	group.ForceSet("")
++	if picked := groupNow(t, groupProxy); picked != "node-b" {
++		t.Fatalf("URLTest group picked %q after measuring a faster node-b", picked)
++	}
++
++	deadline := time.After(2 * time.Second)
++	for {
++		select {
++		case data := <-received:
++			payload := decodeNativePayload(t, data)
++			for _, event := range payload.Events {
++				if event.Kind == "route" && event.Picks["Auto"] == "node-b" {
++					return
++				}
++			}
++		case <-deadline:
++			t.Fatal("lazy URLTest selection change never reached the native listener")
++		}
++	}
++}
++
++func TestInactiveHostApplyStillAdvancesMeasurementGeneration(t *testing.T) {
++	oldActive := hostActive.Swap(false)
++	t.Cleanup(func() {
++		hostActive.Store(oldActive)
++		stopDelayWatch()
++	})
++	stopDelayWatch()
++	before := delayGeneration.Load()
++	startDelayWatch()
++	if delayGeneration.Load() <= before {
++		t.Fatalf("inactive apply left generation at %d, want it advanced", before)
++	}
++}
++
++func TestCommittedSelectorSelectionReachesNativeListener(t *testing.T) {
++	group := selectorGroup(t, "group", "node-a", "node-b")
++	tunnel.UpdateProxies(map[string]constant.Proxy{"group": group}, nil)
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	setNativeTestScope(t, 9, 3, "selector-scope")
++	received := nativeTestListener(t)
++	subscribeNativeForTest(t, "group", "node-a", "")
++
++	result := handleChangeProxy(&ChangeProxyParams{GroupName: "group", ProxyName: "node-b"})
++	if result.Message != "" || !result.Changed {
++		t.Fatalf("selector change result = %+v, want a committed change", result)
++	}
++
++	deadline := time.After(2 * time.Second)
++	for {
++		select {
++		case data := <-received:
++			payload := decodeNativePayload(t, data)
++			for _, event := range payload.Events {
++				if event.Kind == "route" && event.Picks["group"] == "node-b" {
++					return
++				}
++			}
++		case <-deadline:
++			t.Fatal("committed selector route change never reached the native listener")
++		}
++	}
++}
++
++func TestNativeBridgeScopesLargeIrrelevantSweepAndDeliversSelected(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	const irrelevant = 32
++	proxies := make(map[string]constant.Proxy, irrelevant+1)
++	for i := range irrelevant {
++		name := "irrelevant-" + string(rune('a'+i%26)) + string(rune('a'+i/26))
++		proxies[name] = namedProxy(name)
++	}
++	selected := namedProxy("selected-node")
++	proxies["selected-node"] = selected
++	tunnel.UpdateProxies(proxies, nil)
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	setNativeTestScope(t, 61, 3, "sweep-scope")
++	received := nativeTestListener(t)
++	subscribeNativeForTest(t, "", "selected-node", server.URL)
++
++	otherServer := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer otherServer.Close()
++	urlTest(t, selected, otherServer.URL)
++	select {
++	case data := <-received:
++		t.Fatalf("a reading for another test URL produced a callback: %s", data)
++	case <-time.After(100 * time.Millisecond):
++	}
++
++	for name, proxy := range proxies {
++		if name == "selected-node" {
++			continue
++		}
++		urlTest(t, proxy, server.URL)
++	}
++	select {
++	case data := <-received:
++		t.Fatalf("irrelevant sweep produced a native callback: %s", data)
++	case <-time.After(100 * time.Millisecond):
++	}
++
++	urlTest(t, selected, server.URL)
++	payload := waitNativePayload(t, received, 2*time.Second)
++	measures := 0
++	for _, event := range payload.Events {
++		if event.Kind != "measure" {
++			continue
++		}
++		measures++
++		if event.Name != "selected-node" || event.Delay <= 0 || !event.Ok || event.Record == "" {
++			t.Fatalf("selected measure = %+v", event)
++		}
++	}
++	if measures != 1 {
++		t.Fatalf("selected reading delivered %d measures, want 1: %+v", measures, payload.Events)
++	}
++}
++
++func TestNativeBridgeScopeResetResendsRouteCacheForSameProfile(t *testing.T) {
++	group := selectorGroup(t, "ScopeGroup", "node-a", "node-b")
++	tunnel.UpdateProxies(map[string]constant.Proxy{"ScopeGroup": group}, nil)
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	setNativeTestScope(t, 91, 3, "same-profile-scope")
++	received := nativeTestListener(t)
++	subscribeNativeForTest(t, "ScopeGroup", "node-a", "")
++
++	handleChangeProxy(&ChangeProxyParams{GroupName: "ScopeGroup", ProxyName: "node-b"})
++	seenRoute := func() bool {
++		deadline := time.After(2 * time.Second)
++		for {
++			select {
++			case data := <-received:
++				payload := decodeNativePayload(t, data)
++				for _, event := range payload.Events {
++					if event.Kind == "route" && event.Picks["ScopeGroup"] == "node-b" {
++						return true
++					}
++				}
++			case <-deadline:
++				return false
++			}
++		}
++	}
++	if !seenRoute() {
++		t.Fatal("first route change never reached the listener")
++	}
++
++	delayGeneration.Add(1)
++	notifyNativeScopeChanged()
++	deadline := time.After(2 * time.Second)
++	for {
++		select {
++		case data := <-received:
++			payload := decodeNativePayload(t, data)
++			gotScope := false
++			gotRoute := false
++			for _, event := range payload.Events {
++				if event.Kind == "scope" {
++					gotScope = true
++				}
++				if event.Kind == "route" && event.Picks["ScopeGroup"] == "node-b" {
++					gotRoute = true
++				}
++			}
++			if gotScope && gotRoute {
++				return
++			}
++		case <-deadline:
++			t.Fatal("a new generation with the same profile did not resend its scope/route")
++		}
++	}
++}
++
++func TestNativeBridgeResolvesNestedGroupToPhysicalLeaf(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	nodeA := namedProxy("node-a")
++	nodeB := namedProxy("node-b")
++	pd, err := provider.NewCompatibleProvider(
++		"nested-provider",
++		[]constant.Proxy{nodeA, nodeB},
++		provider.NewHealthCheck([]constant.Proxy{nodeA, nodeB}, server.URL, 5000, 60, false, nil),
++	)
++	if err != nil {
++		t.Fatal(err)
++	}
++	auto, err := outboundgroup.NewURLTest(
++		outboundgroup.GroupCommonOption{Name: "Auto", URL: server.URL},
++		outboundgroup.URLTestOption{},
++		namedProxy("DIRECT"),
++		[]cp.ProxyProvider{pd},
++	)
++	if err != nil {
++		t.Fatal(err)
++	}
++	autoProxy := adapter.NewProxy(auto)
++	outerProvider, err := provider.NewCompatibleProvider(
++		"outer-provider",
++		[]constant.Proxy{autoProxy},
++		provider.NewHealthCheck([]constant.Proxy{autoProxy}, "", 0, 0, false, nil),
++	)
++	if err != nil {
++		t.Fatal(err)
++	}
++	outer, err := outboundgroup.NewSelector(
++		outboundgroup.GroupCommonOption{Name: "Filter"},
++		outboundgroup.SelectorOption{DefaultSelected: "Auto"},
++		namedProxy("DIRECT"),
++		[]cp.ProxyProvider{outerProvider},
++	)
++	if err != nil {
++		t.Fatal(err)
++	}
++	outerProxy := adapter.NewProxy(outer)
++	tunnel.UpdateProxies(map[string]constant.Proxy{
++		"node-a": nodeA, "node-b": nodeB, "Auto": autoProxy, "Filter": outerProxy,
++	}, map[string]cp.ProxyProvider{"nested-provider": pd, "outer-provider": outerProvider})
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	setNativeTestScope(t, 62, 3, "nested-scope")
++	received := nativeTestListener(t)
++	subscribeNativeForTest(t, "Filter", "node-a", server.URL)
++
++	markNativeRouteDirty()
++
++	deadline := time.After(2 * time.Second)
++	for {
++		select {
++		case data := <-received:
++			payload := decodeNativePayload(t, data)
++			for _, event := range payload.Events {
++				if event.Kind != "route" {
++					continue
++				}
++				if leaf := event.Picks["Filter"]; leaf == "node-a" || leaf == "node-b" {
++					return
++				}
++				t.Fatalf("route picks did not resolve Filter to a physical leaf: %+v", event.Picks)
++			}
++		case <-deadline:
++			t.Fatal("nested route change never reached the native listener")
++		}
++	}
++}
++
++func TestNativeBridgeRejectsMeasurementStartedBeforeScopeChange(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	defer server.Close()
++	entered := make(chan struct{}, 1)
++	release := make(chan struct{})
++	gate := func(ctx context.Context) error {
++		select {
++		case entered <- struct{}{}:
++		default:
++		}
++		select {
++		case <-release:
++			return nil
++		case <-ctx.Done():
++			return ctx.Err()
++		}
++	}
++	proxy := gatedProxy("node", gate)
++	tunnel.UpdateProxies(map[string]constant.Proxy{"node": proxy}, nil)
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	setNativeTestScope(t, 71, 5, "before-scope")
++	received := nativeTestListener(t)
++	subscribeNativeForTest(t, "", "node", server.URL)
++
++	done := make(chan struct{})
++	go func() {
++		urlTest(t, proxy, server.URL)
++		close(done)
++	}()
++	select {
++	case <-entered:
++	case <-time.After(2 * time.Second):
++		t.Fatal("URLTest did not start")
++	}
++	delayGeneration.Store(72)
++	newScope := "after-scope"
++	delayHistoryScope.Store(&newScope)
++	close(release)
++	<-done
++
++	select {
++	case data := <-received:
++		payload := decodeNativePayload(t, data)
++		for _, event := range payload.Events {
++			if event.Kind == "measure" {
++				t.Fatalf("a measurement started under an old scope was delivered under the new one: %+v", event)
++			}
++		}
++	case <-time.After(200 * time.Millisecond):
++	}
++}
++
++type blockingRouteGroup struct {
++	*outboundgroup.Selector
++	entered chan struct{}
++	release chan struct{}
++	once    sync.Once
++}
++
++func (g *blockingRouteGroup) Now() string {
++	g.once.Do(func() {
++		close(g.entered)
++		<-g.release
++	})
++	return g.Selector.Now()
++}
++
++func TestNativeBridgeRejectsInFlightDeliveryAfterListenerReplacement(t *testing.T) {
++	group := selectorGroup(t, "Filter", "node-a")
++	selector, ok := group.(*adapter.Proxy).ProxyAdapter.(*outboundgroup.Selector)
++	if !ok {
++		t.Fatal("selector test group is not a Selector")
++	}
++	blocking := &blockingRouteGroup{
++		Selector: selector,
++		entered:  make(chan struct{}),
++		release:  make(chan struct{}),
++	}
++	blockingProxy := adapter.NewProxy(blocking)
++	tunnel.UpdateProxies(map[string]constant.Proxy{"Filter": blockingProxy}, nil)
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	setNativeTestScope(t, 81, 6, "replace-scope")
++
++	var oldCalls atomicInt
++	SetNativeEventListener(func([]byte) { oldCalls.add(1) })
++	t.Cleanup(func() { SetNativeEventListener(nil) })
++	subscribeNativeForTest(t, "Filter", "node-a", "")
++
++	markNativeRouteDirty()
++	select {
++	case <-blocking.entered:
++	case <-time.After(2 * time.Second):
++		t.Fatal("route delivery did not read the pick")
++	}
++	newReceived := make(chan []byte, 4)
++	SetNativeEventListener(func(data []byte) {
++		newReceived <- append([]byte(nil), data...)
++	})
++	close(blocking.release)
++	time.Sleep(150 * time.Millisecond)
++	if oldCalls.load() != 0 {
++		t.Fatalf("old listener received %d callbacks after replacement", oldCalls.load())
++	}
++	select {
++	case <-newReceived:
++	default:
++	}
++}
++
++type atomicInt struct {
++	mu sync.Mutex
++	n  int
++}
++
++func (a *atomicInt) add(delta int) {
++	a.mu.Lock()
++	a.n += delta
++	a.mu.Unlock()
++}
++
++func (a *atomicInt) load() int {
++	a.mu.Lock()
++	defer a.mu.Unlock()
++	return a.n
++}
++
++type cycleRouteGroup struct {
++	*outboundgroup.Selector
++	next string
++}
++
++func (g *cycleRouteGroup) Now() string {
++	return g.next
++}
++
++func TestNativePickResolutionGuardsCyclesAndReadsDynamicProviders(t *testing.T) {
++	selectorGroupA, err := outboundgroup.NewSelector(
++		outboundgroup.GroupCommonOption{Name: "CycleA"},
++		outboundgroup.SelectorOption{},
++		namedProxy("DIRECT"),
++		nil,
++	)
++	if err != nil {
++		t.Fatal(err)
++	}
++	selectorGroupB, err := outboundgroup.NewSelector(
++		outboundgroup.GroupCommonOption{Name: "CycleB"},
++		outboundgroup.SelectorOption{},
++		namedProxy("DIRECT"),
++		nil,
++	)
++	if err != nil {
++		t.Fatal(err)
++	}
++	cycleA := adapter.NewProxy(&cycleRouteGroup{Selector: selectorGroupA, next: "CycleB"})
++	cycleB := adapter.NewProxy(&cycleRouteGroup{Selector: selectorGroupB, next: "CycleA"})
++	tunnel.UpdateProxies(map[string]constant.Proxy{"CycleA": cycleA, "CycleB": cycleB}, nil)
++	if leaf := resolveNativePickLeaf("CycleA"); leaf != "" {
++		t.Fatalf("cyclic groups resolved to %q, want empty", leaf)
++	}
++
++	dynamic := &dynamicProxyProvider{name: "dynamic"}
++	nodeA := namedProxy("node-a")
++	nodeB := namedProxy("node-b")
++	dynamic.set([]constant.Proxy{nodeA})
++	group, err := outboundgroup.NewSelector(
++		outboundgroup.GroupCommonOption{Name: "Dynamic"},
++		outboundgroup.SelectorOption{DefaultSelected: "node-a"},
++		namedProxy("DIRECT"),
++		[]cp.ProxyProvider{dynamic},
++	)
++	if err != nil {
++		t.Fatal(err)
++	}
++	groupProxy := adapter.NewProxy(group)
++	tunnel.UpdateProxies(
++		map[string]constant.Proxy{"Dynamic": groupProxy, "node-a": nodeA, "node-b": nodeB},
++		map[string]cp.ProxyProvider{"dynamic": dynamic},
++	)
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	if leaf := resolveNativePickLeaf("Dynamic"); leaf != "node-a" {
++		t.Fatalf("initial dynamic leaf = %q, want node-a", leaf)
++	}
++	dynamic.set([]constant.Proxy{nodeA, nodeB})
++	group.ForceSet("node-b")
++	if leaf := resolveNativePickLeaf("Dynamic"); leaf != "node-b" {
++		t.Fatalf("updated dynamic leaf = %q, want node-b", leaf)
++	}
++}
++
++type dynamicProxyProvider struct {
++	mu      sync.Mutex
++	name    string
++	proxies []constant.Proxy
++	version uint32
++}
++
++func (p *dynamicProxyProvider) set(proxies []constant.Proxy) {
++	p.mu.Lock()
++	p.proxies = proxies
++	p.version++
++	p.mu.Unlock()
++}
++
++func (p *dynamicProxyProvider) Name() string                { return p.name }
++func (p *dynamicProxyProvider) VehicleType() cp.VehicleType { return cp.Compatible }
++func (p *dynamicProxyProvider) Type() cp.ProviderType       { return cp.Proxy }
++func (p *dynamicProxyProvider) Initial() error              { return nil }
++func (p *dynamicProxyProvider) Update() error               { return nil }
++func (p *dynamicProxyProvider) Proxies() []constant.Proxy {
++	p.mu.Lock()
++	defer p.mu.Unlock()
++	return append([]constant.Proxy(nil), p.proxies...)
++}
++func (p *dynamicProxyProvider) Count() int {
++	p.mu.Lock()
++	defer p.mu.Unlock()
++	return len(p.proxies)
++}
++func (p *dynamicProxyProvider) Touch()       {}
++func (p *dynamicProxyProvider) HealthCheck() {}
++func (p *dynamicProxyProvider) Version() uint32 {
++	p.mu.Lock()
++	defer p.mu.Unlock()
++	return p.version
++}
++func (p *dynamicProxyProvider) RegisterHealthCheckTask(string, utils.IntRanges[uint16], string, uint) {
++}
++func (p *dynamicProxyProvider) HealthCheckURL() string { return "" }
++
++func TestOfflineConnectivityCheckDoesNotEmitFakeFailure(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
++	url := server.URL
++	server.Close()
++	profile := &pingconfig.Profile{
++		URL:          url,
++		Destination:  url,
++		Method:       pingconfig.MethodHEAD,
++		Interval:     10 * time.Second,
++		Sampling:     1,
++		Timeout:      200 * time.Millisecond,
++		Connectivity: "http://127.0.0.1:1/generate_204",
++	}
++	registry := pingconfig.NewRegistry()
++	if kept, conflict := registry.Add(profile); kept == nil || conflict {
++		t.Fatalf("ping profile registration = %v conflict=%v", kept, conflict)
++	}
++	pingconfig.SetActive(registry)
++	t.Cleanup(func() { pingconfig.SetActive(nil) })
++	proxy := namedProxy("node")
++	tunnel.UpdateProxies(map[string]constant.Proxy{"node": proxy}, nil)
++	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
++	setNativeTestScope(t, 11, 4, "offline-scope")
++	received := nativeTestListener(t)
++	subscribeNativeForTest(t, "", "node", url)
++
++	urlTest(t, proxy, url)
++
++	select {
++	case data := <-received:
++		payload := decodeNativePayload(t, data)
++		for _, event := range payload.Events {
++			if event.Kind == "measure" {
++				t.Fatalf("an offline connectivity check emitted a fake failure: %+v", event)
++			}
++		}
++	case <-time.After(250 * time.Millisecond):
++	}
++}
+diff --git a/core/route.go b/core/route.go
+index 48b297a89d199c75b4e09e857fff51a98b8f2d37..5ba0880daff94992a6d483d1091e60ea67cbfa3d 100644
+--- a/core/route.go
++++ b/core/route.go
+@@ -116,10 +116,12 @@ func refreshRouteLocked(change routeChange) {
+ 	currentRoute.version++
+ 	if !currentRoute.watched {
+ 		currentRoute.mu.Unlock()
++		markNativeRouteDirty()
+ 		return
+ 	}
+ 	state := routeStateLocked()
+ 	currentRoute.mu.Unlock()
++	markNativeRouteDirty()
+ 	publishRoute(state)
+ }
+ 
+diff --git a/core/third_party/prizrak-core/adapter/adapter.go b/core/third_party/prizrak-core/adapter/adapter.go
+index b599344f590e23899df21da57007d9479012b1d8..e9bc9fa0afe65f6426ae8799b3cdca5643ea871e 100644
+--- a/core/third_party/prizrak-core/adapter/adapter.go
++++ b/core/third_party/prizrak-core/adapter/adapter.go
+@@ -9,6 +9,7 @@ import (
+ 	"net"
+ 	"net/url"
+ 	"strings"
++	"sync"
+ 	"time"
+ 
+ 	"github.com/metacubex/mihomo/adapter/outbound"
+@@ -31,6 +32,59 @@ import (
+ 
+ var UnifiedDelay = atomic.NewBool(false)
+ 
++// URLTestObserver sees every completed physical URLTest record after it has
++// been stored in the proxy's histories. It runs on the measuring goroutine and
++// must not block or take group locks. The token is the value returned by the
++// start observer when the measurement began, so completion carries the scope
++// captured at initiation rather than at completion.
++type URLTestObserver func(proxy C.Proxy, name, url string, delay uint16, ok bool, at time.Time, token any)
++
++// URLTestStartObserver runs when a physical URLTest begins. A non-nil token is
++// passed back to the completion observer; returning nil tells the completion
++// observer that the measurement is outside its scope.
++type URLTestStartObserver func(proxy C.Proxy, name, url string) any
++
++var (
++	urlTestObserverMu    sync.RWMutex
++	urlTestObserver      URLTestObserver
++	urlTestStartObserver URLTestStartObserver
++)
++
++// SetURLTestObserver installs the completion observer for all proxy URLTest
++// runs. It is independent of the proxy histories and never schedules work.
++func SetURLTestObserver(observer URLTestObserver) {
++	urlTestObserverMu.Lock()
++	urlTestObserver = observer
++	urlTestObserverMu.Unlock()
++}
++
++// SetURLTestStartObserver installs the initiation observer for all proxy
++// URLTest runs.
++func SetURLTestStartObserver(observer URLTestStartObserver) {
++	urlTestObserverMu.Lock()
++	urlTestStartObserver = observer
++	urlTestObserverMu.Unlock()
++}
++
++func notifyURLTestStart(proxy C.Proxy, name, url string) any {
++	urlTestObserverMu.RLock()
++	observer := urlTestStartObserver
++	urlTestObserverMu.RUnlock()
++	if observer == nil {
++		return nil
++	}
++	return observer(proxy, name, url)
++}
++
++func notifyURLTestObserver(proxy C.Proxy, name, url string, delay uint16, ok bool, at time.Time, token any) {
++	urlTestObserverMu.RLock()
++	observer := urlTestObserver
++	urlTestObserverMu.RUnlock()
++	if observer != nil {
++		observer(proxy, name, url, delay, ok, at, token)
++	}
++}
++
+ var (
+ 	banStatus = map[int]bool{
+ 		http.StatusForbidden:          true, // 403
+@@ -195,6 +249,7 @@ func (p *Proxy) MarshalJSON() ([]byte, error) {
+ // there in time fails the test. With the profile's connectivity set, a
+ // failure while the device itself is offline is not recorded.
+ func (p *Proxy) URLTest(ctx context.Context, url string, expectedStatus utils.IntRanges[uint16]) (t uint16, err error) {
++	token := notifyURLTestStart(p, p.Name(), url)
+ 	// marked, so that a proxy can tell the test from traffic: xdrive keeps
+ 	// its spare sessions warm for traffic only
+ 	ctx = C.WithHealthCheck(ctx)
+@@ -252,6 +307,7 @@ func (p *Proxy) URLTest(ctx context.Context, url string, expectedStatus utils.In
+ 		if profile != nil {
+ 			log.Debugln("%s", check.line(p.Name(), url, profile, err, passed, online, alive))
+ 		}
++		notifyURLTestObserver(p, p.Name(), url, record.Delay, passed && record.Delay > 0, record.Time, token)
+ 	}()
+ 
+ 	unifiedDelay := UnifiedDelay.Load()
+diff --git a/core/third_party/prizrak-core/adapter/outboundgroup/selection_observer.go b/core/third_party/prizrak-core/adapter/outboundgroup/selection_observer.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..5f8cfbb17bf25b0bbd4f43b81edcae638701c834
+--- /dev/null
++++ b/core/third_party/prizrak-core/adapter/outboundgroup/selection_observer.go
+@@ -0,0 +1,28 @@
++package outboundgroup
++
++import "sync"
++
++// URLTestSelectionObserver sees a URLTest group's selected leaf only after its
++// cache lookup has finished. It runs on the calling goroutine and must only
++// enqueue or coalesce; resolving groups again here would re-enter their locks.
++type URLTestSelectionObserver func(group, leaf string)
++
++var (
++	urlTestSelectionObserverMu sync.RWMutex
++	urlTestSelectionObserver   URLTestSelectionObserver
++)
++
++func SetURLTestSelectionObserver(observer URLTestSelectionObserver) {
++	urlTestSelectionObserverMu.Lock()
++	urlTestSelectionObserver = observer
++	urlTestSelectionObserverMu.Unlock()
++}
++
++func notifyURLTestSelection(group, leaf string) {
++	urlTestSelectionObserverMu.RLock()
++	observer := urlTestSelectionObserver
++	urlTestSelectionObserverMu.RUnlock()
++	if observer != nil {
++		observer(group, leaf)
++	}
++}
+diff --git a/core/third_party/prizrak-core/adapter/outboundgroup/urltest.go b/core/third_party/prizrak-core/adapter/outboundgroup/urltest.go
+index 4838152af8ff9613412125d09d5d085d11af1d1e..3a602c8245890e07f31308c4da8e8dc0137de472 100644
+--- a/core/third_party/prizrak-core/adapter/outboundgroup/urltest.go
++++ b/core/third_party/prizrak-core/adapter/outboundgroup/urltest.go
+@@ -4,6 +4,7 @@ import (
+ 	"context"
+ 	"encoding/json"
+ 	"errors"
++	"sync"
+ 	"time"
+ 
+ 	"github.com/metacubex/mihomo/common/callback"
+@@ -27,6 +28,8 @@ type URLTest struct {
+ 	disableUDP     bool
+ 	fastNode       C.Proxy
+ 	fastSingle     *singledo.Single[C.Proxy]
++	selectionMu    sync.Mutex
++	reportedLeaf   string
+ }
+ 
+ func (u *URLTest) Now() string {
+@@ -145,6 +148,18 @@ func (u *URLTest) fast(touch bool) C.Proxy {
+ 		u.Touch()
+ 	}
+ 
++	if elm != nil {
++		leaf := elm.Name()
++		u.selectionMu.Lock()
++		changed := u.reportedLeaf != leaf
++		if changed {
++			u.reportedLeaf = leaf
++		}
++		u.selectionMu.Unlock()
++		if changed {
++			notifyURLTestSelection(u.Name(), leaf)
++		}
++	}
+ 	return elm
+ }
+ 
+diff --git a/lib/core/lib.dart b/lib/core/lib.dart
+index 5fda9532b175d0f0875d4fdba9ac5464f7850d3e..7862b8373478546206a817b084dbd4d6baeb39d7 100644
+--- a/lib/core/lib.dart
++++ b/lib/core/lib.dart
+@@ -56,11 +56,12 @@ class CoreLib extends CoreHandlerInterface {
+     }
+     await globalState.container.read(vpnOptionsProvider.future);
+     _connectedCompleter.complete(true);
+-    final syncError =
+-        await _service?.syncState(
+-          globalState.container.read(sharedStateProvider),
+-        ) ??
+-        '';
++    final state = globalState.container.read(sharedStateProvider);
++    SharedStateSyncTracker.record(
++      state,
++      profileId: globalState.container.read(currentProfileIdProvider),
++    );
++    final syncError = await _service?.syncState(state) ?? '';
+     if (syncError.isNotEmpty) {
+       _connectedCompleter = Completer<bool>();
+       await _service?.shutdown();
+diff --git a/lib/manager/android_manager.dart b/lib/manager/android_manager.dart
+index d90174ce26a316044e51dccd053f20813d7c5f27..453e8ee5b517a70a0710e167dab30a5af831dd93 100644
+--- a/lib/manager/android_manager.dart
++++ b/lib/manager/android_manager.dart
+@@ -80,7 +80,12 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
+           await preferences.saveShareState(next);
+         }, duration: const Duration(seconds: 1));
+         if (prev?.needSyncSharedState != next.needSyncSharedState) {
+-          service?.syncState(next.needSyncSharedState);
++          final synced = next.needSyncSharedState;
++          SharedStateSyncTracker.record(
++            synced,
++            profileId: ref.read(currentProfileIdProvider),
++          );
++          service?.syncState(synced);
+         }
+       }
+     });
+diff --git a/lib/plugins/service.dart b/lib/plugins/service.dart
+index 00cabbd348d55b3602ac42e8c36f500b3b517db4..e6b6e63e9d8a9f556ffc06746fdb09ef0c0b5712 100644
+--- a/lib/plugins/service.dart
++++ b/lib/plugins/service.dart
+@@ -10,6 +10,77 @@ import 'package:fl_clash/models/models.dart';
+ import 'package:flutter/foundation.dart';
+ import 'package:flutter/services.dart';
+ 
++/// Explicit numeric identity for one shared-state snapshot. The native side
++/// decides freshness by these numbers, never by matching server-name text, so a
++/// delayed snapshot cannot overwrite a newer native route/ping and a genuinely
++/// new selection or profile is accepted even when the server name is identical.
++class SharedStateSyncIdentity {
++  const SharedStateSyncIdentity({
++    required this.profileId,
++    required this.routeRevision,
++    required this.stateRevision,
++  });
++
++  final int? profileId;
++  final int routeRevision;
++  final int stateRevision;
++}
++
++class SharedStateSyncTracker {
++  static int _routeRevision = 0;
++  static int _stateRevision = 0;
++  static String? _lastRouteKey;
++  static String? _lastStateKey;
++  static final Map<SharedState, SharedStateSyncIdentity> _identities = {};
++
++  static SharedStateSyncIdentity record(SharedState state, {int? profileId}) {
++    final routeKey = json.encode({
++      'profileId': profileId,
++      'profile': state.currentProfileName,
++      'server': state.currentServer,
++      'pingServers': state.pingServers,
++      'pingGroup': state.pingGroup,
++      'nextAction': state.nextAction,
++      'selectedMap': state.setupParams?.selectedMap ?? const <String, String>{},
++    });
++    if (_routeRevision == 0) {
++      _routeRevision = DateTime.now().microsecondsSinceEpoch;
++    }
++    if (_lastRouteKey != null && routeKey != _lastRouteKey) {
++      _routeRevision++;
++    }
++    _lastRouteKey = routeKey;
++    final stateKey = json.encode(state.toJson());
++    if (_stateRevision == 0) {
++      _stateRevision = DateTime.now().microsecondsSinceEpoch;
++    }
++    if (_lastStateKey != null && stateKey != _lastStateKey) {
++      _stateRevision++;
++    }
++    _lastStateKey = stateKey;
++    final identity = SharedStateSyncIdentity(
++      profileId: profileId,
++      routeRevision: _routeRevision,
++      stateRevision: _stateRevision,
++    );
++    _identities[state] = identity;
++    while (_identities.length > 64) {
++      _identities.remove(_identities.keys.first);
++    }
++    return identity;
++  }
++
++  static Map<String, Object?> encode(SharedState state, {int? profileId}) {
++    final identity = _identities[state] ?? record(state, profileId: profileId);
++    return {
++      ...state.toJson(),
++      'profileId': identity.profileId,
++      'routeRevision': identity.routeRevision,
++      'stateRevision': identity.stateRevision,
++    };
++  }
++}
++
+ final _utf8JsonDecoder = utf8.decoder.fuse(json.decoder);
+ 
+ Object? _decodeUtf8Json(Uint8List data) => _utf8JsonDecoder.convert(data);
+@@ -175,7 +246,7 @@ class Service {
+   Future<String> syncState(SharedState state) async {
+     return await methodChannel.invokeMethod<String>(
+           'syncState',
+-          json.encode(state),
++          json.encode(SharedStateSyncTracker.encode(state)),
+         ) ??
+         '';
+   }
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index 6c896fcbb256225a8f3abb7750989d5e57d1ccad..56d1218698ec29b36ce88a9615a1ff8a5db0b4ab 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -725,7 +725,12 @@ class SetupAction extends _$SetupAction {
+   Future<void> _syncPortalOptions() async {
+     if (!system.isAndroid) return;
+     await ref.read(vpnOptionsProvider.future);
+-    await service?.syncState(ref.read(sharedStateProvider).needSyncSharedState);
++    final synced = ref.read(sharedStateProvider).needSyncSharedState;
++    SharedStateSyncTracker.record(
++      synced,
++      profileId: ref.read(currentProfileIdProvider),
++    );
++    await service?.syncState(synced);
+   }
+ 
+   Future<void> _startCoreRunning(_RunRequest request) async {
+diff --git a/test/plugins/service_test.dart b/test/plugins/service_test.dart
+index eabea49adccdbb7d44e49027ec706624b9c37930..79c9fc8841a8f960a40e6817cb9e87c805c7227d 100644
+--- a/test/plugins/service_test.dart
++++ b/test/plugins/service_test.dart
+@@ -186,6 +186,50 @@ void main() {
+       expect(sent['currentProfileName'], 'profile');
+       expect(sent['showStopAction'], isFalse);
+     });
++
++    test('syncState carries explicit numeric identity and advances route only on route changes', () async {
++      mockChannel((_) async => 'ok');
++      const base = SharedState(
++        stopTip: 'stopTip',
++        startTip: 'startTip',
++        localNetworkTip: 'localNetworkTip',
++        currentProfileName: 'profile',
++        stopText: 'stop',
++        currentServer: 'VPN-Main · ⚡ Auto - node-a',
++        pingServers: ['node-a'],
++        pingGroup: 'Auto',
++        latency: '⚡ 100 ms',
++      );
++      SharedStateSyncTracker.record(base, profileId: 7);
++      await Service().syncState(base);
++      final first = json.decode(calls.last.arguments as String) as Map;
++      expect(first['profileId'], 7);
++      expect(first['routeRevision'], isA<int>());
++      expect(first['stateRevision'], isA<int>());
++
++      final latencyOnly = base.copyWith(latency: '⚡ 120 ms');
++      SharedStateSyncTracker.record(latencyOnly, profileId: 7);
++      await Service().syncState(latencyOnly);
++      final second = json.decode(calls.last.arguments as String) as Map;
++      expect(second['routeRevision'], first['routeRevision']);
++      expect(second['stateRevision'] as int, greaterThan(first['stateRevision'] as int));
++
++      final routeB = base.copyWith(
++        currentServer: 'VPN-Main · ⚡ Auto - node-b',
++        pingServers: ['node-b'],
++        latency: '',
++      );
++      SharedStateSyncTracker.record(routeB, profileId: 7);
++      await Service().syncState(routeB);
++      final third = json.decode(calls.last.arguments as String) as Map;
++      expect(third['routeRevision'] as int, greaterThan(second['routeRevision'] as int));
++
++      SharedStateSyncTracker.record(base, profileId: 8);
++      await Service().syncState(base);
++      final fourth = json.decode(calls.last.arguments as String) as Map;
++      expect(fourth['profileId'], 8);
++      expect(fourth['routeRevision'] as int, greaterThan(third['routeRevision'] as int));
++    });
+   });
+ 
+   group('stop reports', () {

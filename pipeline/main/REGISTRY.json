@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "871a1406b6ba21e1953ea7b070e2826fbe054a67",
+  "product_tree": "c27ab74595144db0d91a453284b22173b00f9b8c",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -435,6 +435,37 @@
         "test/views/tutorial_gestures_test.dart"
       ],
       "requirement": "Stop the tutorial 16 ms visual timer for inactive, hidden, paused and detached lifecycle states; resume a single timer and dispose it without changing pages, controls or gestures."
+    },
+    {
+      "file": "28-native-notification-freshness.patch",
+      "title": "Scoped native notification freshness independent of Flutter",
+      "id": "native-notification-freshness",
+      "sha256": "34571514e2cfbbe1133568681885e94c9250e8d3ada458734f57a29f57319a15",
+      "bytes": 139390,
+      "paths": [
+        "android/app/src/main/kotlin/com/follow/clashx/Ext.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/NativeNotificationFreshness.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceController.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceState.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceStateHost.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/models/State.kt",
+        "android/core/src/main/java/com/follow/clashx/core/Core.kt",
+        "android/tests/app/NativeNotificationFreshnessTest.kt",
+        "android/tests/app/PortalRuntimeCoordinatorGroupTest.kt",
+        "android/tests/app/ServiceStateMachineTest.kt",
+        "android/tests/app/SharedStateTest.kt",
+        "core/delay_watch.go", "core/mobile/mobile.go",
+        "core/native_freshness.go", "core/native_freshness_test.go", "core/route.go",
+        "core/third_party/prizrak-core/adapter/adapter.go",
+        "core/third_party/prizrak-core/adapter/outboundgroup/selection_observer.go",
+        "core/third_party/prizrak-core/adapter/outboundgroup/urltest.go",
+        "lib/core/lib.dart", "lib/manager/android_manager.dart", "lib/plugins/service.dart",
+        "lib/providers/actions/setup.dart", "test/plugins/service_test.dart"
+      ],
+      "requirement": "R-MAIN-019: Deliver scoped native Mihomo measurements and selected-route events independently of Flutter; detach on stop, reject stale runs and preserve operational settings. Retain native uptime and existing Xray manual paths; automatic Xray freshness is not claimed."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
