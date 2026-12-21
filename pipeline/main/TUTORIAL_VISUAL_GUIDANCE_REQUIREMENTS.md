@@ -18,6 +18,10 @@ Add a compact generic Android schematic showing shade pull-down, the edit/pencil
 
 The animation must stop outside resumed/visible lifecycle, honor reduced motion with a useful static sequence, dispose all controllers, and avoid network requests or periodic background timers. Keep text localized, meaningful to screen readers, and usable with narrow layouts and large text.
 
+## Final tile drag (owner correction)
+
+The third step must show the Portal tile marked with Cyrillic «П» being dragged upward from the available tiles into the active grid, never a plus-tap. The lower slot and the upper destination stay visible; the tile and the fingertip share one trajectory. The step label follows the gesture in every shipped locale (RU: «Перетащите П наверх»).
+
 ## Verification and integration
 
 - Behavioral RED/GREEN for actual selector hitboxes and actions, scrolled target reveal, Access lesson ordering, animation progression, reduced motion, lifecycle suspension, disposal, and layout.

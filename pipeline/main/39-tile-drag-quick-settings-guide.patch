@@ -1,0 +1,525 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 6e82d7910536ed0729f7d778b78fc2e65ffc38c9..20e0bc3e1eb7a2cf18a9867bfbc32b3747b9a70f 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1213,6 +1213,6 @@
+   "presetRegionUs": "US",
+   "quickSettingsGuidePull": "Pull down the shade",
+   "quickSettingsGuidePencil": "Tap the pencil",
+-  "quickSettingsGuideAdd": "Add Portal",
++  "quickSettingsGuideAdd": "Drag the П tile up",
+   "quickSettingsGuideDeviceNote": "The exact steps vary by phone."
+ }
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 82b24b539df9e15a0c160151b1b15bfa31906909..cc4414cbf27d6ed07c53485a65efdddc53cdd9c0 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1199,6 +1199,6 @@
+   "trafficLine": "Tráfico: {value}",
+   "quickSettingsGuidePull": "Baja la cortina",
+   "quickSettingsGuidePencil": "Toca el lápiz",
+-  "quickSettingsGuideAdd": "Añade Portal",
++  "quickSettingsGuideAdd": "Arrastra la ficha П arriba",
+   "quickSettingsGuideDeviceNote": "Los pasos varían según el teléfono."
+ }
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index d79ff8138a172363cd0ed1d68f17f9e37bf85550..4725b941be9d1d8d6fe299907c4ca493a77dddbf 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1199,6 +1199,6 @@
+   "trafficLine": "Trafic : {value}",
+   "quickSettingsGuidePull": "Ouvrez le volet",
+   "quickSettingsGuidePencil": "Touchez le crayon",
+-  "quickSettingsGuideAdd": "Ajoutez Portal",
++  "quickSettingsGuideAdd": "Glissez la tuile П vers le haut",
+   "quickSettingsGuideDeviceNote": "Les étapes varient selon le téléphone."
+ }
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 4b10e5ed6819944d56c86fb593b02a0a102c909e..a41514fbdc2fb37974e410220ee2374af74bbd31 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1199,6 +1199,6 @@
+   "trafficLine": "トラフィック: {value}",
+   "quickSettingsGuidePull": "シェードを開く",
+   "quickSettingsGuidePencil": "鉛筆をタップ",
+-  "quickSettingsGuideAdd": "Portal を追加",
++  "quickSettingsGuideAdd": "П タイルを上へドラッグ",
+   "quickSettingsGuideDeviceNote": "手順は機種によって異なります。"
+ }
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index ed0a2c77459e32634b169df30481568c77ed1f9f..08c98d95e9981ca7ea99f9f0e3efd207b843762e 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1199,6 +1199,6 @@
+   "trafficLine": "트래픽: {value}",
+   "quickSettingsGuidePull": "알림창 내리기",
+   "quickSettingsGuidePencil": "연필 누르기",
+-  "quickSettingsGuideAdd": "Portal 추가",
++  "quickSettingsGuideAdd": "П 타일을 위로 드래그",
+   "quickSettingsGuideDeviceNote": "정확한 단계는 휴대폰마다 다릅니다."
+ }
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 8356566d34a3e093455f65e8c7c0deacdb567842..c6f8f561b350acffbf56b709c471bbbba5992307 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1241,6 +1241,6 @@
+   "presetRegionUs": "США",
+   "quickSettingsGuidePull": "Откройте шторку",
+   "quickSettingsGuidePencil": "Нажмите карандаш",
+-  "quickSettingsGuideAdd": "Добавьте Portal",
++  "quickSettingsGuideAdd": "Перетащите П наверх",
+   "quickSettingsGuideDeviceNote": "Точные шаги зависят от модели телефона."
+ }
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 418d46969d0365c5180403642d6df7832b1be6f0..de783eecf204cc5fc878c90ab714ce8fdd544183 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1213,6 +1213,6 @@
+   "presetRegionUs": "美国",
+   "quickSettingsGuidePull": "下拉通知栏",
+   "quickSettingsGuidePencil": "点击铅笔",
+-  "quickSettingsGuideAdd": "添加 Portal",
++  "quickSettingsGuideAdd": "将 П 磁贴拖到上方",
+   "quickSettingsGuideDeviceNote": "具体步骤因手机而异。"
+ }
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index bc6d645868e9fe1ca98c4ca2227aac8ab60b9ec4..d1497923e67c502bf8588abd34a699d4a56548ce 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -1630,7 +1630,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "quickActions": MessageLookupByLibrary.simpleMessage("Quick actions"),
+     "quickEdit": MessageLookupByLibrary.simpleMessage("Quick edit"),
+-    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("Add Portal"),
++    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
++      "Drag the П tile up",
++    ),
+     "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
+       "The exact steps vary by phone.",
+     ),
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 535008905fe15db5b322e24cfa970ec3c124b6c1..0440fbaa5f1b25b6d79842a3a667a818038724a4 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -1727,7 +1727,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "quickActions": MessageLookupByLibrary.simpleMessage("Acciones rápidas"),
+     "quickEdit": MessageLookupByLibrary.simpleMessage("Edición rápida"),
+     "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
+-      "Añade Portal",
++      "Arrastra la ficha П arriba",
+     ),
+     "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
+       "Los pasos varían según el teléfono.",
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index ce6b22129b0a7982a287f6393bebd7e19814ed53..32d46704d95e5e23497ea978be51e0753ee9f71f 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -1727,7 +1727,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "quickActions": MessageLookupByLibrary.simpleMessage("Actions rapides"),
+     "quickEdit": MessageLookupByLibrary.simpleMessage("Modification rapide"),
+     "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
+-      "Ajoutez Portal",
++      "Glissez la tuile П vers le haut",
+     ),
+     "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
+       "Les étapes varient selon le téléphone.",
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index 5080bbaa1c79bae96b6d3adbc52f609ec7a7dd69..7253b907318ad14434fb99f21a3d335c9ea198b2 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -1386,7 +1386,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "quickActions": MessageLookupByLibrary.simpleMessage("クイック操作"),
+     "quickEdit": MessageLookupByLibrary.simpleMessage("クイック編集"),
+-    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("Portal を追加"),
++    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
++      "П タイルを上へドラッグ",
++    ),
+     "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
+       "手順は機種によって異なります。",
+     ),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index 2459ba5e0ecf3bf09666dde5eaaac5d33dd058ae..dc61d00a0813334fa4babfffd4661b1be3115071 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -1361,7 +1361,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "quickActions": MessageLookupByLibrary.simpleMessage("빠른 작업"),
+     "quickEdit": MessageLookupByLibrary.simpleMessage("빠른 편집"),
+-    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("Portal 추가"),
++    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
++      "П 타일을 위로 드래그",
++    ),
+     "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
+       "정확한 단계는 휴대폰마다 다릅니다.",
+     ),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 08adb28e668cd784d721da3a828fe74d85fb5cd0..77e28a137d9fa5ea0e252e4938afa428f841557e 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -1695,7 +1695,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "quickActions": MessageLookupByLibrary.simpleMessage("Быстрые действия"),
+     "quickEdit": MessageLookupByLibrary.simpleMessage("Быстрое редактирование"),
+     "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
+-      "Добавьте Portal",
++      "Перетащите П наверх",
+     ),
+     "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
+       "Точные шаги зависят от модели телефона.",
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index bfd16c05a6d723d3f6f7423be4a9edbd63e3e4fb..224fc84033258feee012547b8251fac3253fbf17 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -1280,7 +1280,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "quickActions": MessageLookupByLibrary.simpleMessage("快捷操作"),
+     "quickEdit": MessageLookupByLibrary.simpleMessage("快速编辑"),
+-    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("添加 Portal"),
++    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("将 П 磁贴拖到上方"),
+     "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
+       "具体步骤因手机而异。",
+     ),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index d930f4a22c9c22f720782061b4c7659e1e175638..80536aab2bec9092714a5a2d331f090e82b6d0e6 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -10076,10 +10076,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `Add Portal`
++  /// `Drag the П tile up`
+   String get quickSettingsGuideAdd {
+     return Intl.message(
+-      'Add Portal',
++      'Drag the П tile up',
+       name: 'quickSettingsGuideAdd',
+       desc: '',
+       args: [],
+diff --git a/lib/views/tutorial/quick_settings_guide.dart b/lib/views/tutorial/quick_settings_guide.dart
+index b95eac535517545f4737462a44113b56d6eddccf..b26a32d4a119e9a7166e92720317fa401a41a3b3 100644
+--- a/lib/views/tutorial/quick_settings_guide.dart
++++ b/lib/views/tutorial/quick_settings_guide.dart
+@@ -359,7 +359,7 @@ class _StepLabel extends StatelessWidget {
+ }
+ 
+ /// Paints the generic phone, its shade gesture, and the three-symbol sequence
+-/// (pull down, pencil, add tile). Every coordinate is in a 168 x 106 logical canvas that is
++/// (pull down, pencil, drag tile up). Every coordinate is in a 168 x 106 logical canvas that is
+ /// scaled to fit the available slot, so the drawing stays sharp at any card width.
+ @visibleForTesting
+ class QuickSettingsGuidePainter extends CustomPainter {
+@@ -632,83 +632,57 @@ class QuickSettingsGuidePainter extends CustomPainter {
+       }
+     }
+ 
+-    final portalRect = Rect.fromLTWH(
+-      portalCenter.dx - tileWidth / 2,
+-      gridTop,
+-      tileWidth,
+-      tileHeight,
++    final destination = Rect.fromCenter(
++      center: portalCenter,
++      width: tileWidth,
++      height: tileHeight,
+     );
+-    final portalHighlight = staticAllSteps || active == 2;
+-    var pop = 1.0;
+-    if (!staticAllSteps && active == 2) {
+-      pop = Curves.easeOutBack.transform(
+-        ((local - 0.16) / 0.34).clamp(0.0, 1.0),
++    final source = destination.shift(const Offset(0, 40));
++    final separatorY = gridTop + 34;
++    canvas.drawLine(
++      Offset(gridLeft, separatorY),
++      Offset(shadeRect.right - 4.5, separatorY),
++      _stroke(lineColor.withValues(alpha: 0.35), 0.8),
++    );
++    for (final slot in [source, destination]) {
++      canvas.drawRSuperellipse(
++        RSuperellipse.fromRectAndRadius(slot, const Radius.circular(2.6)),
++        _stroke(lineColor.withValues(alpha: 0.4), 0.8),
+       );
+     }
+-    final portalScale = (!staticAllSteps && active == 2)
+-        ? 0.72 + 0.28 * pop
+-        : 1.0;
+-    final scaledPortal = Rect.fromCenter(
+-      center: portalRect.center,
+-      width: portalRect.width * portalScale,
+-      height: portalRect.height * portalScale,
++    final center = _dragCenter(portalCenter, active, local);
++    final tile = Rect.fromCenter(
++      center: center,
++      width: tileWidth,
++      height: tileHeight,
+     );
+-    final portalShape = RSuperellipse.fromRectAndRadius(
+-      scaledPortal,
+-      const Radius.circular(2.6),
++    canvas.drawRSuperellipse(
++      RSuperellipse.fromRectAndRadius(tile, const Radius.circular(2.6)),
++      _fill(accentColor),
+     );
+-    final ringRadius = math.min(scaledPortal.width, scaledPortal.height) * 0.22;
+-    if (portalHighlight) {
+-      canvas.drawRSuperellipse(portalShape, _fill(accentColor));
+-      canvas.drawCircle(
+-        scaledPortal.center,
+-        ringRadius,
+-        _stroke(onAccentColor, 1.4),
+-      );
+-    } else {
+-      canvas.drawRSuperellipse(
+-        portalShape,
+-        _fill(accentColor.withValues(alpha: 0.14)),
+-      );
+-      canvas.drawRSuperellipse(
+-        portalShape,
+-        _stroke(accentColor.withValues(alpha: 0.75), 1.1),
+-      );
+-      canvas.drawCircle(
+-        scaledPortal.center,
+-        ringRadius,
+-        _stroke(accentColor.withValues(alpha: 0.85), 1.3),
++    _paintPortalLetter(canvas, center, 4.6, onAccentColor, 1.2);
++    if (staticAllSteps) {
++      _paintPortalLetter(canvas, source.center, 4.6, accentColor, 1.2);
++      _paintUpArrow(
++        canvas,
++        Offset(portalCenter.dx, portalCenter.dy + 20),
++        accentColor,
++        24,
+       );
+     }
++  }
+ 
+-    if (portalHighlight) {
+-      final badgeAlpha = (!staticAllSteps && active == 2)
+-          ? ((local - 0.42) / 0.16).clamp(0.0, 1.0)
+-          : 1.0;
+-      if (badgeAlpha > 0.01) {
+-        final badgeCenter = Offset(
+-          scaledPortal.right - 0.5,
+-          scaledPortal.top + 0.5,
+-        );
+-        canvas.drawCircle(
+-          badgeCenter,
+-          3.6,
+-          _fill(screenColor.withValues(alpha: badgeAlpha)),
+-        );
+-        canvas.drawCircle(
+-          badgeCenter,
+-          3.6,
+-          _stroke(accentColor.withValues(alpha: badgeAlpha), 1.1),
+-        );
+-        _paintPlus(
+-          canvas,
+-          badgeCenter,
+-          3.2,
+-          accentColor.withValues(alpha: badgeAlpha),
+-          1.3,
+-        );
+-      }
+-    }
++  // Hold the lower tile, drag it upward, then release it in the active grid.
++  // Both tile and fingertip use the same trajectory.
++  Offset _dragCenter(Offset destination, int active, double local) {
++    final t = staticAllSteps
++        ? 1.0
++        : active == 2
++        ? Curves.easeInOutCubic.transform(
++            ((local - 0.20) / 0.48).clamp(0.0, 1.0),
++          )
++        : 0.0;
++    return destination + Offset(0, 40 * (1 - t));
+   }
+ 
+   void _paintFinger(
+@@ -743,12 +717,11 @@ class QuickSettingsGuidePainter extends CustomPainter {
+       rippleCenter = pencilCenter;
+       rippleT = ((local - 0.34) / 0.36).clamp(-1.0, 1.0);
+     } else {
+-      finger = portalCenter + const Offset(2.8, 5.0);
++      finger =
++          _dragCenter(portalCenter, active, local) + const Offset(2.8, 5.0);
+       alpha =
+-          ((local - 0.12) / 0.10).clamp(0.0, 1.0) *
+-          (1 - ((local - 0.68) / 0.16).clamp(0.0, 1.0));
+-      rippleCenter = portalCenter;
+-      rippleT = ((local - 0.28) / 0.36).clamp(-1.0, 1.0);
++          ((local - 0.04) / 0.10).clamp(0.0, 1.0) *
++          (1 - ((local - 0.72) / 0.12).clamp(0.0, 1.0));
+     }
+ 
+     if (alpha <= 0.01) {
+@@ -897,33 +870,42 @@ class QuickSettingsGuidePainter extends CustomPainter {
+   }
+ 
+   void _paintAddTile(Canvas canvas, Offset center, Color color) {
+-    final rect = Rect.fromCenter(center: center, width: 16, height: 16);
++    final tileCenter = center + const Offset(-3, 3);
++    final rect = Rect.fromCenter(center: tileCenter, width: 12, height: 12);
+     canvas.drawRSuperellipse(
+-      RSuperellipse.fromRectAndRadius(rect, const Radius.circular(4)),
+-      _stroke(color, 1.8),
++      RSuperellipse.fromRectAndRadius(rect, const Radius.circular(3)),
++      _stroke(color, 1.5),
+     );
+-    _paintPlus(canvas, center, 5.6, color, 1.8);
++    _paintPortalLetter(canvas, tileCenter, 6, color, 1.5);
++    _paintUpArrow(canvas, center + const Offset(7, -1), color, 14);
+   }
+ 
+-  void _paintPlus(
++  // Cyrillic capital Pe, drawn as a vector so it stays legible at tile scale.
++  void _paintPortalLetter(
+     Canvas canvas,
+     Offset center,
+     double size,
+     Color color,
+     double strokeWidth,
+   ) {
+-    final paint = _stroke(color, strokeWidth);
+     final half = size / 2;
+-    canvas.drawLine(
+-      Offset(center.dx - half, center.dy),
+-      Offset(center.dx + half, center.dy),
+-      paint,
+-    );
+-    canvas.drawLine(
+-      Offset(center.dx, center.dy - half),
+-      Offset(center.dx, center.dy + half),
+-      paint,
+-    );
++    final path = Path()
++      ..moveTo(center.dx - half, center.dy + half)
++      ..lineTo(center.dx - half, center.dy - half)
++      ..lineTo(center.dx + half, center.dy - half)
++      ..lineTo(center.dx + half, center.dy + half);
++    canvas.drawPath(path, _stroke(color, strokeWidth));
++  }
++
++  void _paintUpArrow(Canvas canvas, Offset center, Color color, double height) {
++    final top = center.dy - height / 2;
++    final path = Path()
++      ..moveTo(center.dx, center.dy + height / 2)
++      ..lineTo(center.dx, top)
++      ..moveTo(center.dx - 3, top + 3)
++      ..lineTo(center.dx, top)
++      ..lineTo(center.dx + 3, top + 3);
++    canvas.drawPath(path, _stroke(color, 1.3));
+   }
+ 
+   void _drawDashedLine(Canvas canvas, Offset from, Offset to, Paint paint) {
+diff --git a/test/views/quick_settings_guide_test.dart b/test/views/quick_settings_guide_test.dart
+index 8f0166985c7e3df911d8036eb815d30ed43b8b83..0aa5229f322fff5ff12b55c4f4c8e10437476d9b 100644
+--- a/test/views/quick_settings_guide_test.dart
++++ b/test/views/quick_settings_guide_test.dart
+@@ -15,30 +15,30 @@ const _expected = <String, List<String>>{
+   'en': [
+     'Pull down the shade',
+     'Tap the pencil',
+-    'Add Portal',
++    'Drag the П tile up',
+     'The exact steps vary by phone.',
+   ],
+   'ru': [
+     'Откройте шторку',
+     'Нажмите карандаш',
+-    'Добавьте Portal',
++    'Перетащите П наверх',
+     'Точные шаги зависят от модели телефона.',
+   ],
+-  'zh_CN': ['下拉通知栏', '点击铅笔', '添加 Portal', '具体步骤因手机而异。'],
++  'zh_CN': ['下拉通知栏', '点击铅笔', '将 П 磁贴拖到上方', '具体步骤因手机而异。'],
+   'es': [
+     'Baja la cortina',
+     'Toca el lápiz',
+-    'Añade Portal',
++    'Arrastra la ficha П arriba',
+     'Los pasos varían según el teléfono.',
+   ],
+   'fr': [
+     'Ouvrez le volet',
+     'Touchez le crayon',
+-    'Ajoutez Portal',
++    'Glissez la tuile П vers le haut',
+     'Les étapes varient selon le téléphone.',
+   ],
+-  'ja': ['シェードを開く', '鉛筆をタップ', 'Portal を追加', '手順は機種によって異なります。'],
+-  'ko': ['알림창 내리기', '연필 누르기', 'Portal 추가', '정확한 단계는 휴대폰마다 다릅니다.'],
++  'ja': ['シェードを開く', '鉛筆をタップ', 'П タイルを上へドラッグ', '手順は機種によって異なります。'],
++  'ko': ['알림창 내리기', '연필 누르기', 'П 타일을 위로 드래그', '정확한 단계는 휴대폰마다 다릅니다.'],
+ };
+ 
+ Locale _localeOf(String tag) =>
+diff --git a/test/views/quick_settings_tile_drag_test.dart b/test/views/quick_settings_tile_drag_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..f3c91002ffe08e2a79bec89e1c469e8d3e8d8358
+--- /dev/null
++++ b/test/views/quick_settings_tile_drag_test.dart
+@@ -0,0 +1,63 @@
++import 'dart:ui' as ui;
++
++import 'package:fl_clash/views/tutorial/quick_settings_guide.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++Future<double> _tileY(double phase) async {
++  final recorder = ui.PictureRecorder();
++  final canvas = Canvas(recorder)..scale(4);
++  QuickSettingsGuidePainter(
++    progress: (2 + phase) / 3,
++    staticAllSteps: false,
++    lineColor: Colors.black,
++    accentColor: const Color(0xffff00ff),
++    onAccentColor: Colors.white,
++    screenColor: Colors.white,
++    tileColor: const Color(0xffdddddd),
++  ).paint(canvas, QuickSettingsGuidePainter.logicalSize);
++  final picture = recorder.endRecording();
++  final image = await picture.toImage(672, 424);
++  final bytes = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
++  var count = 0;
++  var sumY = 0.0;
++  // Only the phone's right-hand tile column; exclude the pencil and legend.
++  for (var y = 20 * 4; y < 73 * 4; y++) {
++    for (var x = 59 * 4; x < 76 * 4; x++) {
++      final i = (y * image.width + x) * 4;
++      if (bytes.getUint8(i) > 240 &&
++          bytes.getUint8(i + 1) < 20 &&
++          bytes.getUint8(i + 2) > 240 &&
++          bytes.getUint8(i + 3) > 240) {
++        count++;
++        sumY += y / 4;
++      }
++    }
++  }
++  image.dispose();
++  picture.dispose();
++  expect(count, greaterThan(100), reason: 'a visible filled Portal tile');
++  return sumY / count;
++}
++
++void main() {
++  testWidgets('Portal tile is dragged from available tiles to the upper grid', (
++    tester,
++  ) async {
++    await tester.runAsync(() async {
++      final start = await _tileY(0.08);
++      final finish = await _tileY(0.78);
++      expect(
++        start,
++        greaterThan(50),
++        reason: 'starts in the lower available list',
++      );
++      expect(finish, lessThan(35), reason: 'ends in the upper active grid');
++      expect(
++        start - finish,
++        greaterThan(20),
++        reason: 'moves upward, not a plus tap',
++      );
++    });
++  });
++}

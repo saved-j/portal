@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "4bac57bc75836d234088db7efe7bb0f2782b6da0",
+  "product_tree": "93091ba5a8a10ecc133eeb6344b0be0321022e86",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -605,7 +605,13 @@
       "id": "tutorial-control-spotlights-and-access-reveal",
       "sha256": "93601e54ba3d190f57aae434afb0fbca2648ed8716785966fc1ce5774f59dd13",
       "bytes": 82771,
-      "paths": ["lib/views/tutorial/portal_tutorial.dart", "lib/views/tutorial/tutorial_bus.dart", "lib/views/dashboard/portal_controls.dart", "lib/views/proxies/list.dart", "test/views/tutorial_spotlight_access_scroll_test.dart"],
+      "paths": [
+        "lib/views/tutorial/portal_tutorial.dart",
+        "lib/views/tutorial/tutorial_bus.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "lib/views/proxies/list.dart",
+        "test/views/tutorial_spotlight_access_scroll_test.dart"
+      ],
       "requirement": "Displayed stages 4/5 dim around a real visible filter selector with a cutout/arrow, preserving hit testing, real handlers and scrolling. Reveal the actual Access shortcut before its introduction, including after scrolled stage 7; the real Access lesson remains non-dimming."
     },
     {
@@ -615,9 +621,25 @@
       "sha256": "e77547b4b4f598ddc0c361dd7461cdd2333159b7c0ac9f0ab7871d48f66153c4",
       "bytes": 64103,
       "paths": [
-        "arb/intl_en.arb", "arb/intl_es.arb", "arb/intl_fr.arb", "arb/intl_ja.arb", "arb/intl_ko.arb", "arb/intl_ru.arb", "arb/intl_zh_CN.arb",
-        "lib/l10n/l10n.dart", "lib/l10n/intl/messages_en.dart", "lib/l10n/intl/messages_es.dart", "lib/l10n/intl/messages_fr.dart", "lib/l10n/intl/messages_ja.dart", "lib/l10n/intl/messages_ko.dart", "lib/l10n/intl/messages_ru.dart", "lib/l10n/intl/messages_zh_CN.dart",
-        "lib/views/tutorial/portal_tutorial.dart", "lib/views/tutorial/quick_settings_guide.dart", "test/views/quick_settings_guide_test.dart", "test/views/tutorial_final_guide_integration_test.dart"
+        "arb/intl_en.arb",
+        "arb/intl_es.arb",
+        "arb/intl_fr.arb",
+        "arb/intl_ja.arb",
+        "arb/intl_ko.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/l10n/l10n.dart",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_es.dart",
+        "lib/l10n/intl/messages_fr.dart",
+        "lib/l10n/intl/messages_ja.dart",
+        "lib/l10n/intl/messages_ko.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/views/tutorial/portal_tutorial.dart",
+        "lib/views/tutorial/quick_settings_guide.dart",
+        "test/views/quick_settings_guide_test.dart",
+        "test/views/tutorial_final_guide_integration_test.dart"
       ],
       "requirement": "Final Android tutorial shows a localized animated shade/edit/add-tile schematic with immediate OK. Stop animation outside visible resumed lifecycle; provide a static reduced-motion sequence, accessible transcript and large-text-safe layout without new dependencies or system actions."
     },
@@ -627,8 +649,39 @@
       "id": "one-shot-screen-spotlights",
       "sha256": "0c532bce0352ae53e66cb3926932401ce7e7272614d8b56a99bca59b4b3aa11a",
       "bytes": 7939,
-      "paths": ["lib/views/tutorial/portal_tutorial.dart", "test/views/tutorial_spotlight_access_scroll_test.dart"],
+      "paths": [
+        "lib/views/tutorial/portal_tutorial.dart",
+        "test/views/tutorial_spotlight_access_scroll_test.dart"
+      ],
       "requirement": "For displayed stages 4/5, hide the mask and arrow after the first screen tap or accessible control action, retain the normal hint and controls, and never restore the spotlight during scrolling in that lesson."
+    },
+    {
+      "file": "39-tile-drag-quick-settings-guide.patch",
+      "title": "Drag the П tile upward in the Quick Settings guide",
+      "id": "tile-drag-quick-settings-guide",
+      "sha256": "ef059fd2eb2498cf18d68950a8f8ed514aee6344f5ac4b405500cd750fd58af4",
+      "bytes": 21808,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_es.arb",
+        "arb/intl_fr.arb",
+        "arb/intl_ja.arb",
+        "arb/intl_ko.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_es.dart",
+        "lib/l10n/intl/messages_fr.dart",
+        "lib/l10n/intl/messages_ja.dart",
+        "lib/l10n/intl/messages_ko.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/views/tutorial/quick_settings_guide.dart",
+        "test/views/quick_settings_guide_test.dart",
+        "test/views/quick_settings_tile_drag_test.dart"
+      ],
+      "requirement": "Owner final tutorial touch: show the Portal tile being dragged upward from available tiles into the active grid instead of a plus tap. Update the localized step label accordingly; keep reduced-motion, transcript, energy-aware animation and compact layout."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
