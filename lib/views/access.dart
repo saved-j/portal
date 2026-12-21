@@ -8,6 +8,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/navigation.dart';
+import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -471,32 +472,53 @@ class _AccessViewState extends ConsumerState<AccessView>
         iconActions: [?selectAllAction],
         menuItems: _buildMenuItems(context, accessControl: accessControl),
         body: AppBarClearance(
-          child: needsInstalledAppsPermission
-              ? _buildInstalledAppsPermissionStatus()
-              : FloatingFootBar(
-                  bar: _AccessStatus(
+          child: Column(
+            children: [
+              // The tour's exceptions lesson is taught on this real page: a
+              // non-dimming banner explains the bottom Allow selector and offers
+              // the country presets through the same draft this page saves.
+              ValueListenableBuilder<bool>(
+                valueListenable: tutorialAccessLessonActive,
+                builder: (context, lessonActive, _) {
+                  if (!lessonActive) return const SizedBox.shrink();
+                  return _AccessTutorialGuidance(
                     accessControl: accessControl,
-                    onEnable: () => _handleEnable(true),
-                    onModeChanged: _handleModeChanged,
-                  ),
-                  body: Column(
-                    children: [
-                      if (notice != null) _AccessNotice(notice),
-                      Expanded(
-                        child: DisabledMask(
-                          status: !accessControl.enable,
-                          child: _buildContent(
-                            packages: viewPackages,
-                            selected: valueList.toSet(),
-                            isSearching: query.isNotEmpty,
-                            enabled: accessControl.enable,
-                            mode: accessControl.mode,
-                          ),
+                    platform: _accessPlatform,
+                    onToggleRegion: _toggleSmartRegion,
+                    onDone: () => unawaited(_handleBack(hasChanges)),
+                  );
+                },
+              ),
+              Expanded(
+                child: needsInstalledAppsPermission
+                    ? _buildInstalledAppsPermissionStatus()
+                    : FloatingFootBar(
+                        bar: _AccessStatus(
+                          accessControl: accessControl,
+                          onEnable: () => _handleEnable(true),
+                          onModeChanged: _handleModeChanged,
+                        ),
+                        body: Column(
+                          children: [
+                            if (notice != null) _AccessNotice(notice),
+                            Expanded(
+                              child: DisabledMask(
+                                status: !accessControl.enable,
+                                child: _buildContent(
+                                  packages: viewPackages,
+                                  selected: valueList.toSet(),
+                                  isSearching: query.isNotEmpty,
+                                  enabled: accessControl.enable,
+                                  mode: accessControl.mode,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -564,6 +586,132 @@ class _AccessStatus extends StatelessWidget {
         ],
         value: accessControl.mode,
         onChanged: onModeChanged,
+      ),
+    );
+  }
+}
+
+/// The tour's exceptions lesson, shown on the real apps screen without a mask.
+///
+/// It offers the Chinese and Russian services through the same smart-selection
+/// draft toggle the page menu uses; nothing is persisted until the owner saves.
+class _AccessTutorialGuidance extends StatelessWidget {
+  const _AccessTutorialGuidance({
+    required this.accessControl,
+    required this.platform,
+    required this.onToggleRegion,
+    required this.onDone,
+  });
+
+  final AccessControlProps accessControl;
+  final AccessPlatform platform;
+  final ValueChanged<AccessPresetRegion> onToggleRegion;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final colorScheme = context.colorScheme;
+    return Container(
+      key: const Key('tutorial-access-guidance'),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: colorScheme.primary.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            l.tutorialTitle10,
+            style: AppTextStyle.subheadline
+                .of(context)
+                .copyWith(color: colorScheme.onSurface, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l.tutorialAccessHint,
+            style: AppTextStyle.footnote
+                .of(context)
+                .copyWith(color: colorScheme.onSurfaceVariant, height: 1.3),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 16,
+            runSpacing: 4,
+            children: [
+              for (final region in const [
+                AccessPresetRegion.china,
+                AccessPresetRegion.russia,
+              ])
+                _AccessTutorialRegionRow(
+                  label: switch (region) {
+                    AccessPresetRegion.china => l.presetRegionChina,
+                    AccessPresetRegion.russia => l.presetRegionRussia,
+                    AccessPresetRegion.eu => l.presetRegionEu,
+                    AccessPresetRegion.us => l.presetRegionUs,
+                  },
+                  checked: regionPresetSelected(
+                    accessControl,
+                    platform,
+                    region,
+                  ),
+                  onTap: () => onToggleRegion(region),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              onPressed: onDone,
+              child: Text(l.tutorialOk),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccessTutorialRegionRow extends StatelessWidget {
+  const _AccessTutorialRegionRow({
+    required this.label,
+    required this.checked,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool checked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              checked ? Icons.check_box : Icons.check_box_outline_blank,
+              size: 22,
+              color: checked
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Text(label, style: theme.textTheme.bodyMedium),
+          ],
+        ),
       ),
     );
   }

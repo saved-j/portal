@@ -1107,6 +1107,7 @@
   "tutorialTitle9": "Tuile dans le volet",
   "tutorialBody8": "Le chiffre d'un serveur est sa latence réelle à travers le tunnel. Maintenez une ligne enfoncée pour mesurer celle-là seulement.",
   "tutorialBody9": "La tuile lance le portail depuis n'importe quel écran : ouvrez le volet, touchez le crayon, faites défiler jusqu'à vos applications et ajoutez « Portal ».",
+  "tutorialAccessHint": "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
   "tutorialChipOff": "Le filtre est désactivé. Touchez la tuile pour le réactiver.",
   "accessControlAllow": "Allow",
   "accessControlDeny": "Deny",

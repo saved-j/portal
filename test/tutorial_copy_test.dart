@@ -173,8 +173,32 @@ void main() {
     }
   });
 
+  test('the access lesson guidance is localized with accurate Allow wording', () async {
+    final en = await AppLocalizations.load(const Locale('en'));
+    expect(en.tutorialAccessHint, contains('Smart selection'));
+    expect(en.tutorialAccessHint, contains('ONLY for the selected apps'));
+    expect(en.tutorialAccessHint.split('\n'), hasLength(3));
+    expect(en.tutorialBody10, contains('ONLY the selected apps'));
+    expect(en.tutorialBody10, isNot(contains('Tick the regions')));
+
+    final ru = await AppLocalizations.load(const Locale('ru'));
+    expect(ru.tutorialAccessHint, contains('Умный выбор'));
+    expect(ru.tutorialAccessHint, contains('ТОЛЬКО выбранные приложения'));
+    expect(ru.tutorialAccessHint, contains('Разрешить'));
+    expect(ru.tutorialAccessHint, contains('Запретить'));
+    expect(ru.tutorialAccessHint.split('\n'), hasLength(3));
+    expect(ru.tutorialBody10, contains('ТОЛЬКО выбранные приложения'));
+
+    final zh = await AppLocalizations.load(const Locale('zh', 'CN'));
+    expect(zh.tutorialAccessHint, contains('智能选择'));
+    expect(zh.tutorialAccessHint, contains('Allow'));
+    expect(zh.tutorialAccessHint, contains('Deny'));
+    expect(zh.tutorialAccessHint.split('\n'), hasLength(3));
+    expect(zh.tutorialBody10, contains('Allow'));
+  });
+
   test('stage 6 reads the phone copy on mobile and the desktop copy on desktop', () async {
-    expect(tutorialVersion, 63);
+    expect(tutorialVersion, 64);
     final step = tutorialSteps.firstWhere((s) => s.number == 6);
     expect(step.number, 6);
 

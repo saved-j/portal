@@ -1107,6 +1107,7 @@
   "tutorialTitle9": "알림창 타일",
   "tutorialBody8": "서버의 숫자는 터널을 통한 실제 지연입니다. 해당 행을 길게 눌러 그 서버만 측정하세요.",
   "tutorialBody9": "타일로 어느 화면에서든 포털을 시작할 수 있습니다. 알림창을 열고 연필을 누른 뒤 내 앱까지 스크롤하여 'Portal'을 추가하세요.",
+  "tutorialAccessHint": "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
   "tutorialChipOff": "필터가 꺼졌습니다. 타일을 탭하여 켜세요.",
   "accessControlAllow": "Allow",
   "accessControlDeny": "Deny",

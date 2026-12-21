@@ -2206,11 +2206,14 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "turnOff": MessageLookupByLibrary.simpleMessage("Turn off"),
     "turnOn": MessageLookupByLibrary.simpleMessage("Turn on"),
+    "tutorialAccessHint": MessageLookupByLibrary.simpleMessage(
+      "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+    ),
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "The portal network splits traffic, sending different apps through different countries. That is dynamic split tunnelling.\n\nIf you do not need it, the app works in the “simple mode”, where almost all traffic goes through one country.\n\nSwitch the mode here.",
     ),
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
-      "Deny — the selected apps will NOT be tunneled.\nAllow — the tunnel will be ONLY FOR the selected apps.\n\nTick the regions whose services should bypass the VPN:",
+      "Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.",
     ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.",

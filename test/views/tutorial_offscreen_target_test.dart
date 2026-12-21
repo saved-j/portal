@@ -5,8 +5,13 @@
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/app_glyphs.dart';
+import 'package:fl_clash/ui/icons/glyph.dart';
+import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/dashboard/hero.dart' show tourScrollLocked;
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
     show portalAvailabilityProvider;
@@ -22,17 +27,72 @@ const _screen = Size(430, 920);
 const _safePadding = EdgeInsets.only(top: 32, bottom: 24);
 const _safeViewport = Rect.fromLTRB(0, 32, 430, 896);
 
+class _TestSystemAction extends SystemAction {
+  @override
+  Future<List<Package>> getPackages() async => ref.read(packagesProvider);
+
+  @override
+  Future<bool> isInstalledAppsPermissionGranted() async => true;
+
+  @override
+  Future<bool> requestInstalledAppsPermission() async => true;
+}
+
+NavigationItem _navItem(PageLabel label, Glyph glyph) => NavigationItem(
+  glyph: glyph,
+  label: label,
+  builder: (_) => const SizedBox.shrink(),
+);
+
 ProviderContainer _container() {
-  return ProviderContainer(
+  final container = ProviderContainer(
     overrides: [
+      systemActionProvider.overrideWith(_TestSystemAction.new),
       portalAvailabilityProvider.overrideWith(
         (ref) => (
           engine: (available: true, strikes: const FeedStrikes(), reason: ''),
           xray: (available: true, strikes: const FeedStrikes(), reason: ''),
         ),
       ),
+      navigationStateProvider.overrideWithValue(
+        NavigationState(
+          pageLabel: PageLabel.dashboard,
+          navigationItems: [
+            _navItem(PageLabel.dashboard, AppGlyphs.dashboard),
+            _navItem(PageLabel.access, AppGlyphs.appsList),
+          ],
+          viewMode: ViewMode.mobile,
+          locale: null,
+          currentIndex: 0,
+        ),
+      ),
     ],
   );
+  container.read(packagesProvider.notifier).value = const [
+    Package(
+      packageName: 'com.example.browser',
+      label: 'Browser',
+      system: false,
+      internet: true,
+      lastUpdateTime: 0,
+    ),
+  ];
+  return container;
+}
+
+class _TourHost extends ConsumerWidget {
+  const _TourHost({required this.controller});
+
+  final ScrollController controller;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final page = ref.watch(currentPageLabelProvider);
+    if (page == PageLabel.access) {
+      return const Scaffold(body: SafeArea(child: AccessView()));
+    }
+    return _host(controller);
+  }
 }
 
 int _exceptionsIndex() {
@@ -100,7 +160,7 @@ Future<void> _pumpTour(
         ),
         child: Stack(
           children: [
-            _host(controller),
+            _TourHost(controller: controller),
             PortalTutorial(fromStep: _exceptionsIndex(), onDone: onDone),
           ],
         ),
@@ -142,6 +202,7 @@ void main() {
     tutorialScreenOpened.value = 0;
     tutorialScreenClosed.value = 0;
     tutorialScreenCloser = null;
+    tutorialAccessLessonActive.value = false;
     tourSimulatesSimple.value = false;
     tourScrollLocked.value = false;
     tourResetTiles.value = 0;
@@ -155,6 +216,7 @@ void main() {
     tutorialScreenOpened.value = 0;
     tutorialScreenClosed.value = 0;
     tutorialScreenCloser = null;
+    tutorialAccessLessonActive.value = false;
     tourSimulatesSimple.value = false;
     tourScrollLocked.value = false;
     tourResetTiles.value = 0;
@@ -217,9 +279,24 @@ void main() {
       _expectInsideSafeViewport(laterRect, 'Later');
       _expectInsideSafeViewport(addRect, 'Add');
 
-      // Tap the real button; it must advance to Android's final tile page.
+      final stepBefore = container.read(appSettingProvider).tutorialStep;
+      // Tap the real button; it enters the real Access screen first and must
+      // not advance to Android's final tile page yet.
       await tester.tap(later);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(find.byType(AccessView), findsOneWidget);
+      expect(done, 0);
+      expect(find.text('Tile in the shade'), findsNothing);
+      expect(find.byKey(tutorialCardKey), findsNothing);
+      expect(container.read(appSettingProvider).tutorialStep, stepBefore);
+
+      final accessOk = find.widgetWithText(FilledButton, 'OK');
+      expect(accessOk, findsOneWidget);
+      await tester.tap(accessOk);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
 
       expect(done, 0);
       expect(find.text('Tile in the shade'), findsOneWidget);

@@ -76,3 +76,10 @@ final tourSimulatesSimple = ValueNotifier<bool>(false);
 /// restart" tip must hold its tongue while that one transaction runs, or the owner sees a
 /// restart prompt the very switch he is making already answers.
 final portalModeSwitching = ValueNotifier<bool>(false);
+
+/// True while the tour's exceptions lesson is open on the real Access page.
+///
+/// The Access screen reads this to draw its own non-dimming lesson banner:
+/// explanations and the China/Russia smart-selection offers live on the page,
+/// not in an overlay that would cover the app list or the Allow selector.
+final tutorialAccessLessonActive = ValueNotifier<bool>(false);

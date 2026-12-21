@@ -10011,11 +10011,21 @@ class AppLocalizations {
     );
   }
 
-  /// `Deny — the selected apps will NOT be tunneled.\nAllow — the tunnel will be ONLY FOR the selected apps.\n\nTick the regions whose services should bypass the VPN:`
+  /// `Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.`
   String get tutorialBody10 {
     return Intl.message(
-      'Deny — the selected apps will NOT be tunneled.\nAllow — the tunnel will be ONLY FOR the selected apps.\n\nTick the regions whose services should bypass the VPN:',
+      'Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.',
       name: 'tutorialBody10',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.`
+  String get tutorialAccessHint {
+    return Intl.message(
+      'Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.',
+      name: 'tutorialAccessHint',
       desc: '',
       args: [],
     );

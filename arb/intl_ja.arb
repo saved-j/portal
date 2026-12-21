@@ -1107,6 +1107,7 @@
   "tutorialTitle9": "通知シェードのタイル",
   "tutorialBody8": "サーバーの数字はトンネルを通した実際の遅延です。その行を長押しすると、そのサーバーだけを測ります。",
   "tutorialBody9": "タイルを使えばどの画面からでも起動できます。シェードを開き、鉛筆を押し、自分のアプリまでスクロールして「Portal」を追加します。",
+  "tutorialAccessHint": "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
   "tutorialChipOff": "フィルターはオフです。タイルをタップしてオンにしてください。",
   "accessControlAllow": "Allow",
   "accessControlDeny": "Deny",

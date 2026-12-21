@@ -248,12 +248,21 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
                     // user reaches for while looking at the server list.
                     tooltip: context.appLocalizations.accessControl,
                     key: tutorialKeys[TutorialTarget.accessControl],
-                    onPressed: () => openRootDestination(
-                      context,
-                      ref,
-                      PageLabel.access,
-                      (_) => const AccessView(),
-                    ),
+                    onPressed: () {
+                      // The tour hides while the apps list is up and advances only
+                      // when the owner closes that screen.
+                      tutorialScreenPushed(
+                        closeRootDestination(context, ref, PageLabel.access),
+                      );
+                      unawaited(
+                        openRootDestination(
+                          context,
+                          ref,
+                          PageLabel.access,
+                          (_) => const AccessView(),
+                        ).whenComplete(tutorialScreenPopped),
+                      );
+                    },
                     icon: const GlyphIcon(AppGlyphs.appsList, size: 22),
                   ),
                 ],

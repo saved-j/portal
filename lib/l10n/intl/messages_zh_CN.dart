@@ -1730,11 +1730,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "tunStartFailed": MessageLookupByLibrary.simpleMessage("虚拟网卡启动失败，已关闭。"),
     "turnOff": MessageLookupByLibrary.simpleMessage("关闭"),
     "turnOn": MessageLookupByLibrary.simpleMessage("开启"),
+    "tutorialAccessHint": MessageLookupByLibrary.simpleMessage(
+      "如有需要请添加例外：可在下方通过「智能选择」标记中国和俄罗斯服务，也可在列表中选择应用。\nDeny — 选中的应用不走 VPN。\nAllow — VPN 仅用于选中的应用。",
+    ),
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "门户网络可以拆分流量，让不同应用走不同国家。这就是动态分流（split tunnelling）。\n\n如果不需要，可以使用「简单模式」：几乎所有流量都经由一个国家。\n\n在此切换模式。",
     ),
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
-      "Deny — 选中的应用不经过隧道。\nAllow — 隧道仅用于选中的应用。\n\n勾选需要绕过 VPN 的地区服务：",
+      "部分应用无法通过隧道工作。打开应用列表：可以在其中添加例外，通过「智能选择」标记中国或俄罗斯服务，或手动选择应用。底部的 Allow 仅将选中的应用送入 VPN。",
     ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",
