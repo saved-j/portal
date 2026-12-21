@@ -130,9 +130,9 @@ class TutorialStep {
 /// is compared against it when the app starts.
 const tutorialVersion = 63;
 
-/// The page that offers the Russian-services exceptions preset. It is last on
-/// purpose: an owner who already walked an older tour is started on the last
-/// page, so the one page added since plays alone and then stamps the version.
+/// The page that offers the Russian-services exceptions preset. It sits just
+/// before the Android-only Quick Settings page, so a desktop walks it last and
+/// an Android owner can still finish on the final tile page without adding it.
 const tutorialExceptionsStep = 10;
 
 /// Which stage-6 body a platform reads. Stage 6 is the only step whose words differ
@@ -193,19 +193,21 @@ const tutorialSteps = <TutorialStep>[
     target: TutorialTarget.autoPing,
     number: 7,
   ),
-  // Adding the portal tile to the quick settings through the pencil on Android.
-  TutorialStep(
-    target: null,
-    number: 8,
-    androidOnly: true,
-    needsMode: false,
-  ),
   // Some apps refuse to work through a tunnel. The arrow points at the Access
   // control button: the card explains Deny and Allow and offers the Russian
   // and Chinese smart-selection regions.
   TutorialStep(
     target: TutorialTarget.accessControl,
     number: tutorialExceptionsStep,
+    needsMode: false,
+  ),
+  // Adding the portal tile to the quick settings through the pencil on Android.
+  // Always last so the walk ends on a finishable page even when the owner does
+  // not add the tile.
+  TutorialStep(
+    target: null,
+    number: 8,
+    androidOnly: true,
     needsMode: false,
   ),
 ];
@@ -222,9 +224,9 @@ List<TutorialStep> tutorialStepsFor({
 
 /// The index the tour opens on for a stored tutorial state.
 ///
-/// A first run starts at the beginning; an owner who already finished an older
-/// tour gets only the last page — the one added since — instead of replaying
-/// the whole tour. A stored checkpoint is honoured for the current version.
+/// A first run starts at the beginning; an unfinished current-version first
+/// run resumes where it stopped. A completed tour has no automatic upgrade
+/// page and starts from page one when opened manually.
 int tutorialStartStep({
   required bool seen,
   required int version,
@@ -233,9 +235,8 @@ int tutorialStartStep({
 }) {
   if (visibleSteps <= 0) return 0;
   final clamped = step.clamp(0, visibleSteps - 1);
-  if (!seen) return version >= tutorialVersion ? clamped : 0;
-  if (version < tutorialVersion) return visibleSteps - 1;
-  return clamped;
+  if (seen) return 0;
+  return version >= tutorialVersion ? clamped : 0;
 }
 
 /// Counts the actions that unlock the two practice pages.
@@ -270,16 +271,10 @@ class PortalTutorial extends ConsumerStatefulWidget {
     super.key,
     required this.onDone,
     this.fromStep = 0,
-    this.upgradeOnly = false,
   });
 
   final VoidCallback onDone;
   final int fromStep;
-
-  /// The owner already completed an older tour: only the last page (the one
-  /// added since) is shown, and it stays the last page even when the engine
-  /// availability settles after the overlay opened.
-  final bool upgradeOnly;
 
   @override
   ConsumerState<PortalTutorial> createState() => _PortalTutorialState();
@@ -398,8 +393,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     // indexes past the end of the pages that exist.
     _index = _steps.isEmpty
         ? 0
-        : widget.upgradeOnly
-        ? _steps.length - 1
         : widget.fromStep.clamp(0, _steps.length - 1);
     // A screen left open by a previous run must not count against this one: start from the
     // current balance, not from zero, so a stale counter cannot fast-forward an opensScreen page.
@@ -414,13 +407,15 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
         _exceptionRegions.add(region);
       }
     }
-    // The arrow on the last page points at the Access control button: once the
-    // owner opens that page the lesson is over and the tour must get out of the way.
+    // The arrow on the exceptions page points at the Access control button: once
+    // the owner opens that page the exceptions lesson is over. Advance through
+    // the normal path so Android still reaches its final tile page, while a
+    // desktop finishes because exceptions is its last page.
     _pageSub = ref.listenManual(currentPageLabelProvider, (previous, next) {
       if (next == PageLabel.access &&
           _steps.isNotEmpty &&
           _steps[_index].number == tutorialExceptionsStep) {
-        _finish();
+        _next();
       }
     });
     TutorialBus.last.addListener(_onAction);
@@ -960,11 +955,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     if (_screens > 0) return const SizedBox.shrink();
     // No runnable engine means no page to teach; render nothing rather than index past the list.
     if (_steps.isEmpty) return const SizedBox.shrink();
-    // The list can settle a frame after the overlay opened (engine availability
-    // arrives late): an upgraded owner stays on the last page, the one added since.
-    if (widget.upgradeOnly) {
-      _index = _steps.length - 1;
-    }
     if (_served && _steps[_index].opensScreen) return const SizedBox.shrink();
     final step = _steps[_index];
     // PortalModeSwitch hides the bolt along with the mode switch when there is
@@ -1556,13 +1546,6 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async 
   if (system.isTV) return;
   tourIsShowing = true;
   tourSimulatesSimple.value = true;
-  // An owner who already finished an older tour gets only the last page (the
-  // one added since); the list can still be short until engine availability
-  // settles, so the overlay keeps them on that page itself.
-  final settings = ProviderScope.containerOf(context, listen: false)
-      .read(appSettingProvider);
-  final upgradeOnly =
-      settings.tutorialSeen && settings.tutorialVersion < tutorialVersion;
   // A press made before the tour opened (the owner switched to the simple portal, or any
   // control fired an event) left `last` holding it. `ValueNotifier` only notifies on change,
   // so the tour's own switch press would then be a silent no-op. Forget it so that press is heard.
@@ -1571,7 +1554,7 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async 
   // simple mode before the tour opens — whatever launched the tour (the first run or the
   // settings item). Forced here, in the one shared entry point, and the `tourSimulatesSimple`
   // flag keeps a `noglobal` panel from pushing the rule mode back over it mid-tour.
-  if (fromStep == 0 && !upgradeOnly) {
+  if (fromStep == 0) {
     final container = ProviderScope.containerOf(context, listen: false);
     container
         .read(patchClashConfigProvider.notifier)
@@ -1588,7 +1571,6 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async 
     maintainState: true,
     builder: (_) => PortalTutorial(
       fromStep: fromStep,
-      upgradeOnly: upgradeOnly,
       onDone: () {
         if (_tourEntry != null && _tourEntry!.mounted) _tourEntry!.remove();
         if (identical(_tourEntry, entry)) _tourEntry = null;

@@ -73,34 +73,31 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
     });
   }
 
-  /// Shows the tour once a profile exists to point at and it has not been seen. Called on the
-  /// first frame and whenever the profile list changes — a subscription imported after launch
-  /// (the normal first run: install, then import) still starts the tour instead of being
-  /// missed by a one-shot check that ran before the list was populated.
+  /// Shows the tour once a profile exists to point at, but only on the first
+  /// launch before the owner has completed it. Called on the first frame and
+  /// whenever the profile list changes — a subscription imported after launch
+  /// (the normal first run: install, then import) still starts the tour instead
+  /// of being missed by a one-shot check that ran before the list was populated.
+  ///
+  /// A completed tour is never auto-started again, neither on later startups
+  /// nor after an upgrade; the Settings item remains the manual replay entry.
   void _maybeShowTutorial() {
     if (!mounted || _tourRequested) return;
     final setting = ref.read(appSettingProvider);
-    if (setting.tutorialSeen && setting.tutorialVersion >= tutorialVersion) {
-      return;
-    }
-    // A completed older tour is not replayed: the owner starts on the one page
-    // added since (the last one), so only it is shown before the version is stamped.
-    final upgradeOnly = setting.tutorialSeen;
-    // A desktop never opens the first-run tour on its own; a returning desktop
-    // owner still gets the one new page, the same as on a phone.
-    if (!system.isMobile && !upgradeOnly) return;
+    if (setting.tutorialSeen) return;
+    // A desktop never opens the first-run tour on its own; it stays manual in Settings.
+    if (!system.isMobile) return;
     if (ref.read(profilesProvider).isEmpty) return;
     // There is nothing to teach without a network subscription: the tour is about the mode
     // switch, the filter strip and the tile layout, and those are the engine's. A user who only
     // has an xray subscription keeps `tutorialSeen` false, so if a network subscription arrives
-    // later the tour starts then — exactly when the mode becomes teachable. The upgrade page
-    // needs no engine, so a returning owner sees it anyway.
+    // later the tour starts then — exactly when the mode becomes teachable.
     final engineReady = ref.watch(
       portalAvailabilityProvider.select((state) => state.engine.available),
     );
-    if (!engineReady && !upgradeOnly) return;
-    // A fresh tour starts from the beginning; a completed older tour starts on the last page;
-    // an interrupted tour of the current version resumes where it stopped.
+    if (!engineReady) return;
+    // A fresh tour starts from the beginning; an interrupted first-run tour of
+    // the current version resumes where it stopped.
     final visibleSteps = tutorialStepsFor(
       isAndroid: system.isAndroid,
       engineAvailable: engineReady,

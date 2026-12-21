@@ -33,7 +33,6 @@ Future<void> _pumpTour(
   ProviderContainer container, {
   required int fromStep,
   required VoidCallback onDone,
-  bool upgradeOnly = false,
 }) async {
   globalState.container = container;
   await tester.pumpWidget(
@@ -46,7 +45,6 @@ Future<void> _pumpTour(
             const Scaffold(body: SizedBox.expand()),
             PortalTutorial(
               fromStep: fromStep,
-              upgradeOnly: upgradeOnly,
               onDone: onDone,
             ),
           ],
@@ -65,6 +63,11 @@ Future<void> _teardownTour(
   container.dispose();
   await tester.pump(const Duration(milliseconds: 1));
 }
+
+Finder get _ok => find.widgetWithText(FilledButton, 'OK');
+
+int _indexOf(List<TutorialStep> steps, int number) =>
+    steps.indexWhere((step) => step.number == number);
 
 void main() {
   setUp(() {
@@ -87,24 +90,34 @@ void main() {
     TutorialBus.last.value = null;
   });
 
-  test('upgraded owner starts only on the exceptions page; new owner starts at page one', () {
+  test('Android ends on the tile page; desktop ends on exceptions; first run starts fresh and resumes', () {
+    const desktopNumbers = [1, 3, 4, 2, 5, 6, 7, 10];
+    const androidNumbers = [1, 3, 4, 2, 5, 6, 7, 10, 8];
+    expect(
+      tutorialStepsFor(isAndroid: false, engineAvailable: true)
+          .map((s) => s.number)
+          .toList(),
+      desktopNumbers,
+    );
+    expect(
+      tutorialStepsFor(isAndroid: true, engineAvailable: true)
+          .map((s) => s.number)
+          .toList(),
+      androidNumbers,
+    );
     for (final isAndroid in [false, true]) {
       final visible = tutorialStepsFor(
         isAndroid: isAndroid,
         engineAvailable: true,
       );
-      // The exceptions page is last, so starting on the last index plays it alone.
-      expect(visible.last.number, tutorialExceptionsStep);
-      expect(visible.where((s) => s.number == tutorialExceptionsStep), hasLength(1));
-
+      expect(visible.last.number, isAndroid ? 8 : tutorialExceptionsStep);
       expect(
-        tutorialStartStep(
-          seen: true,
-          version: tutorialVersion - 1,
-          step: 3,
-          visibleSteps: visible.length,
-        ),
-        visible.length - 1,
+        visible.where((s) => s.number == tutorialExceptionsStep),
+        hasLength(1),
+      );
+      expect(
+        visible.where((s) => s.number == 8).length,
+        isAndroid ? 1 : 0,
       );
       expect(
         tutorialStartStep(
@@ -115,116 +128,81 @@ void main() {
         ),
         0,
       );
+      expect(
+        tutorialStartStep(
+          seen: false,
+          version: tutorialVersion,
+          step: 3,
+          visibleSteps: visible.length,
+        ),
+        3,
+        reason: 'an unfinished first-run tour resumes at its stored step',
+      );
+      expect(
+        tutorialStartStep(
+          seen: true,
+          version: tutorialVersion - 1,
+          step: 3,
+          visibleSteps: visible.length,
+        ),
+        0,
+        reason: 'a completed tour has no automatic upgrade-only page',
+      );
     }
+    // Even without a runnable engine, the Android tile page remains last.
     expect(
-      tutorialStepsFor(isAndroid: false, engineAvailable: true)
+      tutorialStepsFor(isAndroid: true, engineAvailable: false)
           .map((s) => s.number)
           .toList(),
-      [1, 3, 4, 2, 5, 6, 7, 10],
+      [tutorialExceptionsStep, 8],
     );
     expect(
-      tutorialStepsFor(isAndroid: true, engineAvailable: true)
+      tutorialStepsFor(isAndroid: false, engineAvailable: false)
           .map((s) => s.number)
           .toList(),
-      [1, 3, 4, 2, 5, 6, 7, 8, 10],
+      [tutorialExceptionsStep],
     );
   });
 
-  testWidgets('an old-version owner sees only the new exceptions page', (
+  testWidgets('Android final tile page finishes with OK without adding the tile', (
     tester,
   ) async {
     system.setAndroidForTesting(true);
     final container = _container();
     addTearDown(container.dispose);
-    container.read(appSettingProvider.notifier).update(
-      (state) => state.copyWith(
-        tutorialSeen: true,
-        tutorialVersion: tutorialVersion - 1,
-        tutorialStep: 3,
-      ),
-    );
+    final settingsSub = container.listen(appSettingProvider, (_, _) {});
+    addTearDown(settingsSub.close);
     final visible = tutorialStepsFor(
       isAndroid: true,
       engineAvailable: true,
     );
-    final start = tutorialStartStep(
-      seen: true,
-      version: tutorialVersion - 1,
-      step: 3,
-      visibleSteps: visible.length,
-    );
+    expect(visible.last.number, 8);
     var done = 0;
     await _pumpTour(
       tester,
       container,
-      fromStep: start,
+      fromStep: visible.length - 1,
       onDone: () => done++,
     );
 
-    expect(find.text('Adding exceptions'), findsOneWidget);
-    expect(find.text('Portal network'), findsNothing);
-    expect(
-      find.text('${start + 1} of ${visible.length}'),
-      findsOneWidget,
-    );
-    expect(find.widgetWithText(TextButton, 'Later'), findsOneWidget);
-
-    await _teardownTour(tester, container);
+    expect(find.text('Tile in the shade'), findsOneWidget);
+    expect(find.text('9 of 9'), findsOneWidget);
+    expect(_ok, findsOneWidget);
     expect(done, 0);
-  });
 
-  testWidgets(
-    'an upgraded owner stays on the exceptions page whatever index the caller passed',
-    (tester) async {
-      system.setAndroidForTesting(true);
-      final container = _container();
-      addTearDown(container.dispose);
-      // The hero can compute its index while the engine list is still short (1);
-      // the overlay must resolve the upgraded owner onto the last page itself.
-      await _pumpTour(
-        tester,
-        container,
-        fromStep: 1,
-        upgradeOnly: true,
-        onDone: () {},
-      );
+    await tester.tap(_ok);
+    await tester.pump();
 
-      expect(find.text('Adding exceptions'), findsOneWidget);
-      expect(find.text('Portal network'), findsNothing);
-      expect(find.text('9 of 9'), findsOneWidget);
-
-      await _teardownTour(tester, container);
-    },
-  );
-
-  testWidgets('a new owner walks the full tour that includes the exceptions page', (
-    tester,
-  ) async {
-    system.setAndroidForTesting(true);
-    final container = _container();
-    addTearDown(container.dispose);
-    final visible = tutorialStepsFor(
-      isAndroid: true,
-      engineAvailable: true,
-    );
-    expect(visible.last.number, tutorialExceptionsStep);
-    final start = tutorialStartStep(
-      seen: false,
-      version: 1,
-      step: 0,
-      visibleSteps: visible.length,
-    );
-    expect(start, 0);
-    await _pumpTour(tester, container, fromStep: start, onDone: () {});
-
-    expect(find.text('Portal network'), findsOneWidget);
-    expect(find.text('1 of ${visible.length}'), findsOneWidget);
-    expect(find.text('Adding exceptions'), findsNothing);
+    final settings = container.read(appSettingProvider);
+    expect(settings.tutorialSeen, isTrue);
+    expect(settings.tutorialVersion, tutorialVersion);
+    expect(settings.tutorialStep, 0);
+    expect(done, 1);
 
     await _teardownTour(tester, container);
   });
 
-  testWidgets('accepting merges the Russian preset and enables access control', (
+  testWidgets('Android Later on exceptions advances to the final tile page, then OK finishes', (
     tester,
   ) async {
     system.setAndroidForTesting(true);
@@ -245,11 +223,69 @@ void main() {
       isAndroid: true,
       engineAvailable: true,
     );
+    final exceptionsIndex = _indexOf(visible, tutorialExceptionsStep);
+    expect(exceptionsIndex, visible.length - 2);
     var done = 0;
     await _pumpTour(
       tester,
       container,
-      fromStep: visible.length - 1,
+      fromStep: exceptionsIndex,
+      onDone: () => done++,
+    );
+
+    expect(find.text('Adding exceptions'), findsOneWidget);
+    expect(find.text('8 of 9'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Later'));
+    await tester.pump();
+
+    expect(done, 0, reason: 'Android still has the final tile page ahead');
+    expect(find.text('Tile in the shade'), findsOneWidget);
+    expect(find.text('9 of 9'), findsOneWidget);
+    expect(_ok, findsOneWidget);
+    expect(container.read(vpnSettingProvider).accessControlProps, initial);
+    var settings = container.read(appSettingProvider);
+    expect(settings.tutorialSeen, isFalse);
+    expect(settings.tutorialStep, visible.length - 1);
+
+    await tester.tap(_ok);
+    await tester.pump();
+
+    settings = container.read(appSettingProvider);
+    expect(settings.tutorialSeen, isTrue);
+    expect(settings.tutorialVersion, tutorialVersion);
+    expect(settings.tutorialStep, 0);
+    expect(done, 1);
+
+    await _teardownTour(tester, container);
+  });
+
+  testWidgets('Android Add on exceptions merges the preset and advances to the final tile page', (
+    tester,
+  ) async {
+    system.setAndroidForTesting(true);
+    final container = _container();
+    addTearDown(container.dispose);
+    final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
+    addTearDown(vpnSub.close);
+    final settingsSub = container.listen(appSettingProvider, (_, _) {});
+    addTearDown(settingsSub.close);
+    const initial = AccessControlProps(
+      enable: false,
+      rejectList: ['Existing'],
+    );
+    container.read(vpnSettingProvider.notifier).update(
+      (state) => state.copyWith(accessControlProps: initial),
+    );
+    final visible = tutorialStepsFor(
+      isAndroid: true,
+      engineAvailable: true,
+    );
+    final exceptionsIndex = _indexOf(visible, tutorialExceptionsStep);
+    var done = 0;
+    await _pumpTour(
+      tester,
+      container,
+      fromStep: exceptionsIndex,
       onDone: () => done++,
     );
 
@@ -261,6 +297,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pump();
 
+    expect(done, 0, reason: 'Android still has the final tile page ahead');
     final props = container.read(vpnSettingProvider).accessControlProps;
     expect(props.enable, isTrue);
     expect(props.mode, AccessControlMode.rejectSelected);
@@ -270,6 +307,58 @@ void main() {
       expect(props.rejectList, contains(name));
     }
     expect(props.rejectList, [...props.rejectList]..sort());
+    expect(find.text('Tile in the shade'), findsOneWidget);
+    expect(find.text('9 of 9'), findsOneWidget);
+    expect(_ok, findsOneWidget);
+    var settings = container.read(appSettingProvider);
+    expect(settings.tutorialSeen, isFalse);
+    expect(settings.tutorialStep, visible.length - 1);
+
+    await tester.tap(_ok);
+    await tester.pump();
+
+    settings = container.read(appSettingProvider);
+    expect(settings.tutorialSeen, isTrue);
+    expect(settings.tutorialVersion, tutorialVersion);
+    expect(settings.tutorialStep, 0);
+    expect(done, 1);
+
+    await _teardownTour(tester, container);
+  });
+
+  testWidgets('Android opening Access from exceptions advances to the final tile page, then OK finishes', (
+    tester,
+  ) async {
+    system.setAndroidForTesting(true);
+    final container = _container();
+    addTearDown(container.dispose);
+    final settingsSub = container.listen(appSettingProvider, (_, _) {});
+    addTearDown(settingsSub.close);
+    final visible = tutorialStepsFor(
+      isAndroid: true,
+      engineAvailable: true,
+    );
+    final exceptionsIndex = _indexOf(visible, tutorialExceptionsStep);
+    var done = 0;
+    await _pumpTour(
+      tester,
+      container,
+      fromStep: exceptionsIndex,
+      onDone: () => done++,
+    );
+
+    expect(find.text('Adding exceptions'), findsOneWidget);
+    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.access);
+    await tester.pump();
+
+    expect(done, 0, reason: 'open Access must advance, not finish, on Android');
+    expect(find.text('Tile in the shade'), findsOneWidget);
+    expect(find.text('9 of 9'), findsOneWidget);
+    expect(container.read(appSettingProvider).tutorialSeen, isFalse);
+
+    await tester.tap(_ok);
+    await tester.pump();
+
     final settings = container.read(appSettingProvider);
     expect(settings.tutorialSeen, isTrue);
     expect(settings.tutorialVersion, tutorialVersion);
@@ -279,43 +368,55 @@ void main() {
     await _teardownTour(tester, container);
   });
 
-  testWidgets('declining the exceptions page changes nothing', (tester) async {
-    system.setAndroidForTesting(true);
-    final container = _container();
-    addTearDown(container.dispose);
-    final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
-    addTearDown(vpnSub.close);
-    final settingsSub = container.listen(appSettingProvider, (_, _) {});
-    addTearDown(settingsSub.close);
-    const initial = AccessControlProps(
-      enable: false,
-      rejectList: ['Existing'],
-    );
-    container.read(vpnSettingProvider.notifier).update(
-      (state) => state.copyWith(accessControlProps: initial),
-    );
-    final visible = tutorialStepsFor(
-      isAndroid: true,
-      engineAvailable: true,
-    );
-    var done = 0;
-    await _pumpTour(
-      tester,
-      container,
-      fromStep: visible.length - 1,
-      onDone: () => done++,
-    );
+  testWidgets('desktop exceptions page finishes the tour on Later and on Add', (
+    tester,
+  ) async {
+    system.setAndroidForTesting(false);
+    for (final accept in [false, true]) {
+      final container = _container();
+      addTearDown(container.dispose);
+      final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
+      addTearDown(vpnSub.close);
+      final settingsSub = container.listen(appSettingProvider, (_, _) {});
+      addTearDown(settingsSub.close);
+      final visible = tutorialStepsFor(
+        isAndroid: false,
+        engineAvailable: true,
+      );
+      expect(visible.last.number, tutorialExceptionsStep);
+      var done = 0;
+      await _pumpTour(
+        tester,
+        container,
+        fromStep: visible.length - 1,
+        onDone: () => done++,
+      );
+      expect(find.text('Adding exceptions'), findsOneWidget);
+      expect(find.text('8 of 8'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Later'));
-    await tester.pump();
+      if (accept) {
+        await tester.ensureVisible(find.text('Russia'));
+        await tester.pump();
+        await tester.tap(find.text('Russia'));
+        await tester.pump();
+        await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      } else {
+        await tester.tap(find.widgetWithText(TextButton, 'Later'));
+      }
+      await tester.pump();
 
-    expect(container.read(vpnSettingProvider).accessControlProps, initial);
-    final settings = container.read(appSettingProvider);
-    expect(settings.tutorialSeen, isTrue);
-    expect(settings.tutorialVersion, tutorialVersion);
-    expect(settings.tutorialStep, 0);
-    expect(done, 1);
-
-    await _teardownTour(tester, container);
+      expect(done, 1);
+      final settings = container.read(appSettingProvider);
+      expect(settings.tutorialSeen, isTrue);
+      expect(settings.tutorialVersion, tutorialVersion);
+      expect(settings.tutorialStep, 0);
+      if (accept) {
+        expect(
+          container.read(vpnSettingProvider).accessControlProps.enable,
+          isTrue,
+        );
+      }
+      await _teardownTour(tester, container);
+    }
   });
 }
