@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "59235bef43cb82a11b001589562afaede3faaa6c",
+  "product_tree": "b26dd168ed24f7ccf1ac3304254a9004b6be30eb",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -215,6 +215,40 @@
         "pubspec.yaml"
       ],
       "requirement": "Bump pubspec to 0.7.86+2026122001 for the v0.7.86 release."
+    },
+    {
+      "file": "16-xray-loopback-preflight.patch",
+      "title": "Recognize Xray loopback service outbounds",
+      "id": "xray-loopback-preflight",
+      "sha256": "9bde0a0fb484fa741b4f5c7844149e0e5c573c336971d518feca8ea990248cd0",
+      "bytes": 10633,
+      "paths": [
+        "lib/core/subscription_health.dart",
+        "test/core/subscription_health_test.dart",
+        "test/views/profiles/loopback_selection_test.dart"
+      ],
+      "requirement": "R-MAIN-016: Accept valid Xray loopback service outbounds without modifying subscription routing; reject malformed inboundTag and invalid actual nodes, and keep valid Xray assignments selectable."
+    },
+    {
+      "file": "17-android-native-notification-uptime.patch",
+      "title": "Native Android notification uptime without background Dart ticks",
+      "id": "android-native-notification-uptime",
+      "sha256": "1213d31b44ef9e9f3661876fb079044a1c0beea0ebe1c6b8aae4bd47879966c9",
+      "bytes": 21831,
+      "paths": [
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt",
+        "android/service/src/main/java/com/follow/clashx/service/models/NotificationParams.kt",
+        "android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt",
+        "android/service/src/main/java/com/follow/clashx/service/modules/NotificationUptime.kt",
+        "android/service/src/main/res/layout/notification_portal.xml",
+        "android/tests/app/ServiceStateMachineTest.kt",
+        "android/tests/service/NotificationLayoutContractTest.kt",
+        "android/tests/service/NotificationUptimeTest.kt",
+        "lib/providers/actions/setup.dart",
+        "lib/providers/state/system.dart",
+        "test/providers/setup_action_test.dart"
+      ],
+      "requirement": "R-MAIN-017: Use native Chronometer uptime and event-driven notification updates; stop background Dart runtime ticks while preserving foreground traffic, macOS tray behavior, cold tile start, UI attach and stop/restart."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
