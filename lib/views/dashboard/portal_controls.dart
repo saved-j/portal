@@ -498,6 +498,10 @@ class PortalBypassNotifier extends Notifier<Map<String, String?>> {
   /// A single tap: bring the filter into the portal, undoing a bypass. A filter already
   /// on is left as it is — the tap never switches it off.
   void activate(WidgetRef ref, Group group) {
+    // Use the same resolved selection as the list power action and its display.
+    // The raw core snapshot can lag behind a saved DIRECT choice.
+    final selected =
+        ref.read(selectedProxyNameProvider(group.name)) ?? group.now ?? '';
     String? effective;
     if (state.containsKey(group.name)) {
       // The remembered server, unless it is gone or built-in: then the same rule as a fresh
@@ -506,7 +510,7 @@ class PortalBypassNotifier extends Notifier<Map<String, String?>> {
       effective = _usableIn(restore, group)
           ? restore
           : _priorOrFallbackFor(ref, group);
-    } else if (_isBuiltinOutbound(group.now ?? '')) {
+    } else if (_isBuiltinOutbound(selected)) {
       effective = _priorOrFallbackFor(ref, group);
     }
     // The bypass ends either way: the tap brings the filter back into the portal.
