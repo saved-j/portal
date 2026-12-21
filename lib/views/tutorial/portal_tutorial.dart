@@ -961,53 +961,71 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     // only one mode. Keep a way forward without changing saved step indices.
     final size = MediaQuery.sizeOf(context);
     final screen = size;
+    final padding = MediaQuery.paddingOf(context);
     final rect = _targetRect(step.target);
     // The card fills the larger free gap beside the thing it points at, and never leaves the
     // screen: the gap is the card's height limit, and the page scrolls inside it when the text is
     // larger than the gap.
     const margin = 16.0;
     const gap = 24.0;
-    // Four gaps around the control, measured, not guessed: below, above, right, left. The card
-    // takes the roomiest one that can hold a readable page, so the same tour works on a phone, on
-    // a wide window, with the largest text and with a control that sits at the top or the bottom.
+    // Visible safe bounds: keep every candidate gap, and therefore the card and
+    // its buttons, below the status bar and above the navigation/gesture area.
+    // A target scrolled past an edge used to leave a negative gap on the other
+    // side (or an unclipped room extending under the system bars), so the card
+    // could be anchored outside the screen with its actions untappable.
+    final safeLeft = (padding.left + margin).clamp(0.0, screen.width);
+    final safeTop = (padding.top + margin).clamp(0.0, screen.height);
+    final safeRight = (screen.width - padding.right - margin).clamp(
+      safeLeft,
+      screen.width,
+    );
+    final safeBottom = (screen.height - padding.bottom - margin).clamp(
+      safeTop,
+      screen.height,
+    );
+    // Four gaps around the control, measured, not guessed: below, above, right, left. Each gap
+    // is clipped to the safe viewport, so an offscreen target yields an empty gap on its side
+    // instead of a negative rectangle. The card takes the roomiest one that can hold a readable
+    // page, so the same tour works on a phone, on a wide window, with the largest text and with a
+    // control that sits at the top, the bottom, or beyond either edge.
     final gaps = <({String side, Rect room})>[
       if (rect == null)
-        (side: 'free', room: Rect.fromLTWH(margin, margin, screen.width - 2 * margin, screen.height - 2 * margin))
+        (side: 'free', room: Rect.fromLTRB(safeLeft, safeTop, safeRight, safeBottom))
       else ...[
         (
           side: 'below',
           room: Rect.fromLTRB(
-            margin,
-            rect.bottom + gap,
-            screen.width - margin,
-            screen.height - margin,
+            safeLeft,
+            (rect.bottom + gap).clamp(safeTop, safeBottom),
+            safeRight,
+            safeBottom,
           ),
         ),
         (
           side: 'above',
           room: Rect.fromLTRB(
-            margin,
-            margin,
-            screen.width - margin,
-            rect.top - gap,
+            safeLeft,
+            safeTop,
+            safeRight,
+            (rect.top - gap).clamp(safeTop, safeBottom),
           ),
         ),
         (
           side: 'right',
           room: Rect.fromLTRB(
-            rect.right + gap,
-            margin,
-            screen.width - margin,
-            screen.height - margin,
+            (rect.right + gap).clamp(safeLeft, safeRight),
+            safeTop,
+            safeRight,
+            safeBottom,
           ),
         ),
         (
           side: 'left',
           room: Rect.fromLTRB(
-            margin,
-            margin,
-            rect.left - gap,
-            screen.height - margin,
+            safeLeft,
+            safeTop,
+            (rect.left - gap).clamp(safeLeft, safeRight),
+            safeBottom,
           ),
         ),
       ],
