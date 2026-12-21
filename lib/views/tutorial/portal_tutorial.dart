@@ -10,6 +10,7 @@ import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/navigation.dart';
 
 import 'tutorial_bus.dart';
+import 'quick_settings_guide.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/haptics.dart';
 import 'package:fl_clash/ui/metrics.dart' show pageToolbarHeight;
@@ -1520,6 +1521,10 @@ class _TutorialCard extends StatelessWidget {
             style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
+          if (step.number == 8) ...[
+            const QuickSettingsGuide(),
+            const SizedBox(height: 8),
+          ],
           Text(
             bodyOverride ?? step.body(context.appLocalizations),
             style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),

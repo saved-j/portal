@@ -1196,5 +1196,9 @@
   "subscriptionFormatUnusable": "Aucun serveur utilisable dans ce format enregistré.",
   "tilePortal": "Portail",
   "timeoutLabel": "délai d'attente",
-  "trafficLine": "Trafic : {value}"
+  "trafficLine": "Trafic : {value}",
+  "quickSettingsGuidePull": "Ouvrez le volet",
+  "quickSettingsGuidePencil": "Touchez le crayon",
+  "quickSettingsGuideAdd": "Ajoutez Portal",
+  "quickSettingsGuideDeviceNote": "Les étapes varient selon le téléphone."
 }

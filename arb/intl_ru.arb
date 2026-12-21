@@ -1238,5 +1238,9 @@
   "presetRegionRussia": "Россия",
   "presetRegionChina": "Китай",
   "presetRegionEu": "ЕС",
-  "presetRegionUs": "США"
+  "presetRegionUs": "США",
+  "quickSettingsGuidePull": "Откройте шторку",
+  "quickSettingsGuidePencil": "Нажмите карандаш",
+  "quickSettingsGuideAdd": "Добавьте Portal",
+  "quickSettingsGuideDeviceNote": "Точные шаги зависят от модели телефона."
 }

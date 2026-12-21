@@ -10055,6 +10055,46 @@ class AppLocalizations {
   String get presetRegionUs {
     return Intl.message('US', name: 'presetRegionUs', desc: '', args: []);
   }
+
+  /// `Pull down the shade`
+  String get quickSettingsGuidePull {
+    return Intl.message(
+      'Pull down the shade',
+      name: 'quickSettingsGuidePull',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Tap the pencil`
+  String get quickSettingsGuidePencil {
+    return Intl.message(
+      'Tap the pencil',
+      name: 'quickSettingsGuidePencil',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Add Portal`
+  String get quickSettingsGuideAdd {
+    return Intl.message(
+      'Add Portal',
+      name: 'quickSettingsGuideAdd',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The exact steps vary by phone.`
+  String get quickSettingsGuideDeviceNote {
+    return Intl.message(
+      'The exact steps vary by phone.',
+      name: 'quickSettingsGuideDeviceNote',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

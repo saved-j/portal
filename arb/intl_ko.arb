@@ -1196,5 +1196,9 @@
   "subscriptionFormatUnusable": "이 저장된 형식에 사용 가능한 서버가 없습니다.",
   "tilePortal": "포털",
   "timeoutLabel": "시간 초과",
-  "trafficLine": "트래픽: {value}"
+  "trafficLine": "트래픽: {value}",
+  "quickSettingsGuidePull": "알림창 내리기",
+  "quickSettingsGuidePencil": "연필 누르기",
+  "quickSettingsGuideAdd": "Portal 추가",
+  "quickSettingsGuideDeviceNote": "정확한 단계는 휴대폰마다 다릅니다."
 }

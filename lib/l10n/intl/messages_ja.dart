@@ -1386,6 +1386,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "quickActions": MessageLookupByLibrary.simpleMessage("クイック操作"),
     "quickEdit": MessageLookupByLibrary.simpleMessage("クイック編集"),
+    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("Portal を追加"),
+    "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
+      "手順は機種によって異なります。",
+    ),
+    "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage("鉛筆をタップ"),
+    "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage("シェードを開く"),
     "recentRequests": MessageLookupByLibrary.simpleMessage("最近のリクエスト"),
     "recommendedIcons": MessageLookupByLibrary.simpleMessage("おすすめ"),
     "recordType": MessageLookupByLibrary.simpleMessage("レコードタイプ"),

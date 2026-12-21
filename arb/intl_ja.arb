@@ -1196,5 +1196,9 @@
   "subscriptionFormatUnusable": "この保存形式には使用可能なサーバーがありません。",
   "tilePortal": "ポータル",
   "timeoutLabel": "タイムアウト",
-  "trafficLine": "トラフィック: {value}"
+  "trafficLine": "トラフィック: {value}",
+  "quickSettingsGuidePull": "シェードを開く",
+  "quickSettingsGuidePencil": "鉛筆をタップ",
+  "quickSettingsGuideAdd": "Portal を追加",
+  "quickSettingsGuideDeviceNote": "手順は機種によって異なります。"
 }

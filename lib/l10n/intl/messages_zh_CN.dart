@@ -1280,6 +1280,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "quickActions": MessageLookupByLibrary.simpleMessage("快捷操作"),
     "quickEdit": MessageLookupByLibrary.simpleMessage("快速编辑"),
+    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("添加 Portal"),
+    "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
+      "具体步骤因手机而异。",
+    ),
+    "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage("点击铅笔"),
+    "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage("下拉通知栏"),
     "recentRequests": MessageLookupByLibrary.simpleMessage("最近请求"),
     "recommendedIcons": MessageLookupByLibrary.simpleMessage("推荐"),
     "recordType": MessageLookupByLibrary.simpleMessage("记录类型"),

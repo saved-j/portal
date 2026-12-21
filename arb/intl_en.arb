@@ -1210,5 +1210,9 @@
   "presetRegionRussia": "Russia",
   "presetRegionChina": "China",
   "presetRegionEu": "EU",
-  "presetRegionUs": "US"
+  "presetRegionUs": "US",
+  "quickSettingsGuidePull": "Pull down the shade",
+  "quickSettingsGuidePencil": "Tap the pencil",
+  "quickSettingsGuideAdd": "Add Portal",
+  "quickSettingsGuideDeviceNote": "The exact steps vary by phone."
 }

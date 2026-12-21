@@ -1210,5 +1210,9 @@
   "presetRegionRussia": "俄罗斯",
   "presetRegionChina": "中国",
   "presetRegionEu": "欧盟",
-  "presetRegionUs": "美国"
+  "presetRegionUs": "美国",
+  "quickSettingsGuidePull": "下拉通知栏",
+  "quickSettingsGuidePencil": "点击铅笔",
+  "quickSettingsGuideAdd": "添加 Portal",
+  "quickSettingsGuideDeviceNote": "具体步骤因手机而异。"
 }

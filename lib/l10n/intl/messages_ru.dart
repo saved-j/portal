@@ -1694,6 +1694,18 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "quickActions": MessageLookupByLibrary.simpleMessage("Быстрые действия"),
     "quickEdit": MessageLookupByLibrary.simpleMessage("Быстрое редактирование"),
+    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
+      "Добавьте Portal",
+    ),
+    "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
+      "Точные шаги зависят от модели телефона.",
+    ),
+    "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage(
+      "Нажмите карандаш",
+    ),
+    "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage(
+      "Откройте шторку",
+    ),
     "recentRequests": MessageLookupByLibrary.simpleMessage("Последние запросы"),
     "recommendedIcons": MessageLookupByLibrary.simpleMessage("Рекомендуемые"),
     "recordType": MessageLookupByLibrary.simpleMessage("Тип записи"),

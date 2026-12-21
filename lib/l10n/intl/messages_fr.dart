@@ -1726,6 +1726,18 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "quickActions": MessageLookupByLibrary.simpleMessage("Actions rapides"),
     "quickEdit": MessageLookupByLibrary.simpleMessage("Modification rapide"),
+    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage(
+      "Ajoutez Portal",
+    ),
+    "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
+      "Les étapes varient selon le téléphone.",
+    ),
+    "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage(
+      "Touchez le crayon",
+    ),
+    "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage(
+      "Ouvrez le volet",
+    ),
     "recentRequests": MessageLookupByLibrary.simpleMessage("Requêtes récentes"),
     "recommendedIcons": MessageLookupByLibrary.simpleMessage("Suggestions"),
     "recordType": MessageLookupByLibrary.simpleMessage("Type d’enregistrement"),

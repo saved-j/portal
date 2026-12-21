@@ -1630,6 +1630,16 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "quickActions": MessageLookupByLibrary.simpleMessage("Quick actions"),
     "quickEdit": MessageLookupByLibrary.simpleMessage("Quick edit"),
+    "quickSettingsGuideAdd": MessageLookupByLibrary.simpleMessage("Add Portal"),
+    "quickSettingsGuideDeviceNote": MessageLookupByLibrary.simpleMessage(
+      "The exact steps vary by phone.",
+    ),
+    "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage(
+      "Tap the pencil",
+    ),
+    "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage(
+      "Pull down the shade",
+    ),
     "recentRequests": MessageLookupByLibrary.simpleMessage("Recent requests"),
     "recommendedIcons": MessageLookupByLibrary.simpleMessage("Suggested"),
     "recordType": MessageLookupByLibrary.simpleMessage("Record type"),

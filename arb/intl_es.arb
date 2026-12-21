@@ -1196,5 +1196,9 @@
   "subscriptionFormatUnusable": "No hay servidores utilizables en este formato guardado.",
   "tilePortal": "Portal",
   "timeoutLabel": "tiempo de espera",
-  "trafficLine": "Tráfico: {value}"
+  "trafficLine": "Tráfico: {value}",
+  "quickSettingsGuidePull": "Baja la cortina",
+  "quickSettingsGuidePencil": "Toca el lápiz",
+  "quickSettingsGuideAdd": "Añade Portal",
+  "quickSettingsGuideDeviceNote": "Los pasos varían según el teléfono."
 }
