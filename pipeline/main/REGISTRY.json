@@ -973,8 +973,8 @@
       "file": "50-xray-ping-native-httping-fallback.patch",
       "title": "Restore launch auto-ping; normal ping via native HTTPing, fallbacks; beautiful via core dialer + OS ICMP",
       "id": "xray-ping-native-httping-fallback",
-      "sha256": "1716997d02b9178b9398b2536a3e4a9ad1d9759d52332bd1cfb366d332b7123c",
-      "bytes": 139394,
+      "sha256": "5e6626d17b03e0dd2bc8ddb4ccb1056585fd702e1968543010c350821cbc1452",
+      "bytes": 840072,
       "paths": [
         "android/app/build.gradle.kts",
         "arb/intl_en.arb",
