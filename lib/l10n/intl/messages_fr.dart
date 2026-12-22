@@ -2412,7 +2412,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
     ),
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
-      "Le réseau des portails répartit le trafic et fait sortir chaque application par un pays différent. C\'est le tunnel divisé dynamique.\n\nSi vous n\'en avez pas besoin, l\'application fonctionne en « mode simple », où presque tout le trafic passe par un seul pays.\n\nChangez de mode ici.",
+      "L’application Portal vous permet de profiter du MEILLEUR des DEUX mondes.\n\nMode simple (X-Ray) - prend en charge des méthodes plus modernes de contournement des blocages.\nRéseau de Portails (Mihomo/Prizrak) - permet de répartir le trafic en faisant passer différentes applications par des tunnels via différents pays. C’est ce qu’on appelle le \"split tunneling dynamique\".\n\nL’abonnement portal prend en charge les deux modes. D’autres abonnements peuvent n’en prendre en charge qu’un seul.",
     ),
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
       "Maintenir le bouton éclair ouvre les options qui règlent la mesure de la latence des serveurs.\n\nCertaines applications ne fonctionnent pas via un tunnel. Ouvrez la liste des applications pour ajouter des exceptions, cocher les services chinois ou russes avec Sélection intelligente, ou choisir les applications manuellement. En bas, Autoriser fait passer UNIQUEMENT les applications sélectionnées par le VPN.",

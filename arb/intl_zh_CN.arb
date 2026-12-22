@@ -1116,7 +1116,7 @@
   "engineFormatUnusable": "无法下载订阅：{reason}",
   "engineFormatStale": "订阅未更新，门户将继续使用已保存的规则运行。",
   "tutorialTitle1": "门户网络",
-  "tutorialBody1": "门户网络可以拆分流量，让不同应用走不同国家。这就是动态分流（split tunnelling）。\n\n如果不需要，可以使用「简单模式」：几乎所有流量都经由一个国家。\n\n在此切换模式。",
+  "tutorialBody1": "Portal 应用让您兼得【两个】世界的【最佳】之处。\n\n简单模式 (X-Ray) - 支持更先进的封锁绕过方法。\n门户网络 (Mihomo/Prizrak) - 可拆分流量，让不同应用通过不同国家的隧道。这称为“动态分流隧道”。\n\nportal 订阅支持这两种模式。其他订阅可能只支持其中一种。",
   "tutorialTitle2": "筛选器列表",
   "tutorialBody2": "磁贴行左侧的按钮打开筛选器列表。在这里可以关闭不需要的筛选器，把它们从列表中移除。",
   "tutorialTitle3": "点击开启筛选器",

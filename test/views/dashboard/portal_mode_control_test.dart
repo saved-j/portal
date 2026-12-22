@@ -37,6 +37,13 @@ Group _group() => const Group(
 /// the mode is the only thing this test needs to see move.
 class _RecordingSetupAction extends SetupAction {
   int picks = 0;
+  final autoPingReapplies = <bool>[];
+
+  @override
+  Future<bool> reapplyPortalDocument() async {
+    autoPingReapplies.add(ref.read(autoPingProvider).enabled);
+    return true;
+  }
 
   @override
   Future<PortalCoreResult> pickMode(Mode mode, {bool ask = true}) async {
@@ -90,14 +97,12 @@ ProviderContainer _container({
   container
       .read(patchClashConfigProvider.notifier)
       .update((state) => state.copyWith(mode: mode));
-  container
-      .read(portalProfileSlotsProvider.notifier)
-      .restore((
-        networkProfileId: 1,
-        simpleProfileId: 1,
-        simpleProfileFormat: SimplePortalFormat.xray,
-        simpleProfileVariantId: null,
-      ));
+  container.read(portalProfileSlotsProvider.notifier).restore((
+    networkProfileId: 1,
+    simpleProfileId: 1,
+    simpleProfileFormat: SimplePortalFormat.xray,
+    simpleProfileVariantId: null,
+  ));
   container
       .read(appSettingProvider.notifier)
       .update(
@@ -470,15 +475,74 @@ void main() {
     );
     await _pump(tester, container);
     expect(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!), findsNothing);
+    final auto = find.byKey(const ValueKey('portal-xray-auto'));
+    expect(auto, findsOneWidget);
+    final autoRect = tester.getRect(auto);
 
     container
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: Mode.rule));
     await tester.pump();
     expect(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!), findsOneWidget);
+    expect(auto, findsNothing);
+    final globeRect = tester.getRect(
+      find.byKey(tutorialKeys[TutorialTarget.modeLabel]!),
+    );
+    expect(globeRect, autoRect, reason: 'both modes use the same action slot');
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('AUTO glows green and shares the interval dialog Off setting', (
+    tester,
+  ) async {
+    final container = _container(
+      mode: Mode.global,
+      engineAvailable: true,
+      xrayAvailable: true,
+    );
+    await _pump(tester, container);
+    container.read(runTimeProvider.notifier).value = 1;
+    final setup =
+        container.read(setupActionProvider.notifier) as _RecordingSetupAction;
+    Text autoLabel() => tester.widget<Text>(find.text('AUTO'));
+    expect(autoLabel().style!.shadows, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
+    await tester.pumpAndSettle();
+    expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
+    expect(container.read(autoPingProvider).enabled, isTrue);
+    expect(autoLabel().style!.color, const Color(0xFF00F5A0));
+    expect(autoLabel().style!.shadows, isNotEmpty);
+    expect(container.read(appSettingProvider).portalPingRulesEnabled, isFalse);
+    expect(setup.autoPingReapplies, [true]);
+
+    await tester.longPress(find.byKey(const ValueKey('portal-test-all')));
+    await tester.pumpAndSettle();
+    tester.widget<Slider>(find.byType(Slider)).onChanged!(0);
+    await tester.pumpAndSettle();
+    expect(container.read(appSettingProvider).portalPingXrayEnabled, isFalse);
+    expect(container.read(autoPingProvider).enabled, isFalse);
+    expect(autoLabel().style!.shadows, isEmpty);
+    Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+    await tester.pumpAndSettle();
+    expect(setup.autoPingReapplies, [true, false]);
+
+    // Moving away from Off enables the same AUTO control immediately.
+    await tester.longPress(find.byKey(const ValueKey('portal-test-all')));
+    await tester.pumpAndSettle();
+    tester.widget<Slider>(find.byType(Slider)).onChanged!(4);
+    await tester.pumpAndSettle();
+    expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
+    expect(autoLabel().style!.color, const Color(0xFF00F5A0));
+    Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
+    await tester.pumpAndSettle();
+    expect(container.read(appSettingProvider).portalPingXrayEnabled, isFalse);
+    expect(autoLabel().style!.shadows, isEmpty);
+    expect(setup.autoPingReapplies, [true, false, true, false]);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('an unavailable Portal network refuses instead of moving', (
@@ -810,7 +874,9 @@ void main() {
     },
   );
 
-  testWidgets('the two-line labels center their ink in the pill', (tester) async {
+  testWidgets('the two-line labels center their ink in the pill', (
+    tester,
+  ) async {
     for (final (locale, labels) in [
       (const Locale('en'), const ['Simple\nmode', 'Portal\nnetwork']),
       (const Locale('ru'), const ['Простой\nрежим', 'Сеть\nпорталов']),
@@ -847,7 +913,8 @@ void main() {
           expect(
             style.style.height,
             isNull,
-            reason: '$locale / $label @ scale $scale: the label must not force '
+            reason:
+                '$locale / $label @ scale $scale: the label must not force '
                 'a line height, or its ink will not center on Android',
           );
 

@@ -1054,7 +1054,7 @@
   "updateErrorPermission": "Autorisez l'installation d'apps depuis cette source, puis touchez à nouveau Installer.",
   "updateErrorInstall": "La mise à jour n'a pas pu être installée.",
   "tutorialTitle1": "Réseau des portails",
-  "tutorialBody1": "Le réseau des portails répartit le trafic et fait sortir chaque application par un pays différent. C'est le tunnel divisé dynamique.\n\nSi vous n'en avez pas besoin, l'application fonctionne en « mode simple », où presque tout le trafic passe par un seul pays.\n\nChangez de mode ici.",
+  "tutorialBody1": "L’application Portal vous permet de profiter du MEILLEUR des DEUX mondes.\n\nMode simple (X-Ray) - prend en charge des méthodes plus modernes de contournement des blocages.\nRéseau de Portails (Mihomo/Prizrak) - permet de répartir le trafic en faisant passer différentes applications par des tunnels via différents pays. C’est ce qu’on appelle le \"split tunneling dynamique\".\n\nL’abonnement portal prend en charge les deux modes. D’autres abonnements peuvent n’en prendre en charge qu’un seul.",
   "tutorialTitle2": "La liste des filtres",
   "tutorialBody2": "Le bouton à gauche de la rangée de tuiles ouvre la liste des filtres. Vous pouvez y désactiver les filtres inutiles en les retirant de la liste.",
   "tutorialTitle3": "Touchez pour activer un filtre",

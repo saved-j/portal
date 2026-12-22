@@ -2252,7 +2252,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
     ),
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
-      "The portal network splits traffic, sending different apps through different countries. That is dynamic split tunnelling.\n\nIf you do not need it, the app works in the “simple mode”, where almost all traffic goes through one country.\n\nSwitch the mode here.",
+      "The Portal app lets you get the BEST of BOTH worlds.\n\nSimple mode (X-Ray) - supports more modern methods of bypassing blocks.\nPortal Network (Mihomo/Prizrak) - lets you split traffic, tunnelling different apps through different countries. This is called \"dynamic split tunnelling\".\n\nThe portal subscription supports both modes. Other subscriptions may support only one.",
     ),
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
       "Holding the lightning button opens the options that configure how delay to servers is measured.\n\nSome apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.",

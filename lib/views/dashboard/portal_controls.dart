@@ -1459,10 +1459,8 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
                     ),
                   ),
                 ),
-                // The Portals page is its own destination; the globe opens it from the
-                // working screen. It exists only in the network mode — the simple portal
-                // draws one tunnel and has no groups to choose between. It sits against
-                // the selector because it belongs to the mode, not to the list.
+                // Each mode's action sits against the selector: the network's
+                // Portals page, or automatic server selection for the child.
                 if (network) ...[
                   const SizedBox(width: _modeActionGap),
                   IconButton(
@@ -1486,6 +1484,44 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
                       );
                     },
                     icon: const GlyphIcon(AppGlyphs.globe, size: 20),
+                  ),
+                ] else if (simple) ...[
+                  const SizedBox(width: _modeActionGap),
+                  Semantics(
+                    toggled: autoPing.enabled,
+                    child: IconButton(
+                      key: const ValueKey('portal-xray-auto'),
+                      tooltip: 'AUTO',
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        final auto = ref.read(autoPingProvider.notifier);
+                        auto.setEnabled(!auto.current.enabled);
+                        _reapplyXrayAutoPing(ref);
+                      },
+                      icon: SizedBox(
+                        width: 24,
+                        child: FittedBox(
+                          child: Text(
+                            'AUTO',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: autoPing.enabled
+                                  ? const Color(0xFF00F5A0)
+                                  : theme.colorScheme.onSurfaceVariant
+                                        .withValues(alpha: 0.4),
+                              shadows: autoPing.enabled
+                                  ? const [
+                                      Shadow(
+                                        color: Color(0x9900F5A0),
+                                        blurRadius: 8,
+                                      ),
+                                    ]
+                                  : const [],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
                 // Sorting and the delay test act on the list the mode chooses; they keep
@@ -2030,7 +2066,7 @@ class _ServerEnterState extends State<_ServerEnter> {
 /// line otherwise. A refused node leaves nothing of the previous one alive, so the caller
 /// must put the previous pick back — this function only reports what happened.
 Future<PortalRuntimeAnswer> _restartChildOn(
-  WidgetRef ref,
+  Ref ref,
   XrayServerConfig server,
 ) async {
   // The tap is one entry of the same transaction the mode switch takes: the coordinator
@@ -2075,7 +2111,7 @@ Future<PortalRuntimeAnswer> _restartChildOn(
 /// pick the child never ran, which is what made a refused selection look applied. A refused
 /// node is not left standing alone either: the node that was confirmed before it is started
 /// again, and the reason is reported either way.
-Future<void> _startFromList(WidgetRef ref, XrayServerConfig server) async {
+Future<void> _startFromList(Ref ref, XrayServerConfig server) async {
   final profileId = ref.read(currentProfileIdProvider);
   final previous = ref.read(portalSelectionProvider).xray;
   // A closed portal has no child to restart, but the tap still chooses the node the next open
@@ -2089,6 +2125,11 @@ Future<void> _startFromList(WidgetRef ref, XrayServerConfig server) async {
     return;
   }
   final started = await _restartChildOn(ref, server);
+  if (!ref.mounted ||
+      ref.read(currentProfileIdProvider) != profileId ||
+      ref.read(patchClashConfigProvider).mode != Mode.global) {
+    return;
+  }
   if (started.ok) {
     ref
         .read(portalSelectionProvider.notifier)
@@ -2107,7 +2148,7 @@ Future<void> _startFromList(WidgetRef ref, XrayServerConfig server) async {
 }
 
 /// Starts the node that was confirmed before a refused one, so the portal keeps carrying.
-Future<bool> _restoreXrayNode(WidgetRef ref, String name) async {
+Future<bool> _restoreXrayNode(Ref ref, String name) async {
   if (name.isEmpty) return false;
   final servers =
       ref.read(xrayServersProvider).value ?? const <XrayServerConfig>[];
@@ -2116,6 +2157,14 @@ Future<bool> _restoreXrayNode(WidgetRef ref, String name) async {
   final restored = await _restartChildOn(ref, server);
   return restored.ok;
 }
+
+// The selection transaction outlives the AUTO widget: turning AUTO off during
+// a core restart must still commit the node the child actually acknowledged.
+final xrayServerSelectionProvider =
+    Provider<Future<void> Function(XrayServerConfig)>(
+      (ref) =>
+          (server) => _startFromList(ref, server),
+    );
 
 /// The failure as a sentence, in the app's own log and on the screen.
 void _reportPortalFailure(String reason) {
@@ -2140,6 +2189,19 @@ final xrayStartupSweepProvider =
           ),
     );
 
+/// A scheduled sweep must honour even intervals shorter than the cache's
+/// freshness window. The child observatory is used instead while it is running.
+final xrayIntervalSweepProvider =
+    Provider<Future<void> Function(List<XrayServerConfig>)>(
+      (ref) =>
+          (servers) => testDelayWithChild(
+            ref.read,
+            servers,
+            wasRunning: ref.read(runTimeProvider) != null,
+            force: true,
+          ),
+    );
+
 final xrayObservatoryReaderProvider =
     Provider<Future<({bool ok, String message, String rows})> Function()>(
       (ref) => system.isDesktop
@@ -2160,8 +2222,11 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   /// What the last read said, so the log carries changes instead of a pulse.
   String _lastObservatoryNote = '';
   DateTime? _lastObservatoryRead;
-  bool _readingObservatory = false;
+  Future<Set<String>>? _observatoryRead;
   bool _starting = false;
+  bool _started = false;
+  Timer? _autoTimer;
+  int _generation = 0;
   final _observatoryRecords = <String, String>{};
 
   /// Tags the core reported that this list cannot name, reported once each.
@@ -2170,14 +2235,32 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   @override
   void initState() {
     super.initState();
-    portalModeSwitching.addListener(_queueStart);
+    portalModeSwitching.addListener(_modeSwitchChanged);
+    _scheduleAuto();
     _queueStart();
   }
 
   @override
   void didUpdateWidget(covariant _TcpDelaySweep oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.servers, widget.servers)) {
+      _generation++;
+      _started = false;
+    }
     _queueStart();
+  }
+
+  void _modeSwitchChanged() {
+    _generation++;
+    _started = false;
+    _queueStart();
+  }
+
+  void _scheduleAuto() {
+    _autoTimer?.cancel();
+    final auto = ref.read(autoPingProvider);
+    if (!auto.enabled) return;
+    _autoTimer = Timer.periodic(auto.interval, (_) => _start(interval: true));
   }
 
   void _queueStart() {
@@ -2188,76 +2271,128 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
 
   @override
   void dispose() {
-    portalModeSwitching.removeListener(_queueStart);
+    _autoTimer?.cancel();
+    portalModeSwitching.removeListener(_modeSwitchChanged);
     super.dispose();
   }
 
-  /// Import existing samples, then fill unmeasured rows with one launch sweep.
-  Future<void> _readOrSweep() async {
+  /// Import the core's current measurements, or measure the list while closed.
+  /// Only a completed, still-current round may change the selected server.
+  Future<void> _readOrSweep({required bool interval}) async {
     final profile = ref.read(currentProfileIdProvider);
     final algorithm = ref.read(appSettingProvider).portalPingXrayAlgorithm;
-    await _readObservatory();
-    if (!mounted ||
-        portalModeSwitching.value ||
-        !ref.read(autoPingProvider).enabled ||
-        ref.read(patchClashConfigProvider).mode != Mode.global ||
-        ref.read(currentProfileIdProvider) != profile ||
-        ref.read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
-      return;
+    final generation = _generation;
+    bool current() =>
+        mounted &&
+        generation == _generation &&
+        !portalModeSwitching.value &&
+        ref.read(autoPingProvider).enabled &&
+        ref.read(patchClashConfigProvider).mode == Mode.global &&
+        ref.read(currentProfileIdProvider) == profile &&
+        ref.read(appSettingProvider).portalPingXrayAlgorithm == algorithm;
+
+    final before = ref.read(tcpDelayProvider);
+    final observed = await _readObservatory();
+    if (!current()) return;
+    final delay = ref.read(tcpDelayProvider.notifier);
+    delay.ledger.markStarted(
+      Mode.global,
+      widget.servers.map((server) => server.name).join('\u0000'),
+    );
+    if (!interval || observed.isEmpty) {
+      // A partial observer answer must not suppress the startup sweep.
+      // At launch, only unmeasured rows are requested; each interval is fresh.
+      await ref.read(
+        interval ? xrayIntervalSweepProvider : xrayStartupSweepProvider,
+      )(widget.servers);
     }
-    // A partial observer answer must not suppress the rest of the startup sweep.
-    // testDelayWithChild skips individual rows already recorded as fresh.
-    ref
-        .read(tcpDelayProvider.notifier)
-        .ledger
-        .markStarted(
-          Mode.global,
-          widget.servers.map((server) => server.name).join('\u0000'),
-        );
-    await ref.read(xrayStartupSweepProvider)(widget.servers);
+    if (!current()) return;
+    final after = ref.read(tcpDelayProvider);
+    await _pickBest(
+      candidates: interval
+          ? {
+              ...observed,
+              for (final name in after.keys)
+                if (!identical(before[name], after[name])) name,
+            }
+          : null,
+    );
   }
+
+  Future<void> _pickBest({Set<String>? candidates}) async {
+    final selected = ref.read(portalSelectionProvider).xray;
+    final delays = ref.read(tcpDelayProvider);
+    final notifier = ref.read(tcpDelayProvider.notifier);
+    XrayServerConfig? best;
+    int? fastest;
+    final names = <String, int>{};
+    for (final server in widget.servers) {
+      names.update(server.name, (count) => count + 1, ifAbsent: () => 1);
+    }
+    for (final server in widget.servers) {
+      final ms = newestDelay(delays[server.name]);
+      if (ms == null || ms <= 0) continue;
+      if (candidates != null
+          ? !candidates.contains(server.name)
+          : !notifier.isFresh(server.name)) {
+        continue;
+      }
+      // Ambiguous row names cannot be attributed to a single child server.
+      if (names[server.name] != 1) continue;
+      if (fastest == null ||
+          ms < fastest ||
+          (ms == fastest && server.name == selected)) {
+        best = server;
+        fastest = ms;
+      }
+    }
+    if (best == null || best.name == selected) return;
+    await ref.read(xrayServerSelectionProvider)(best);
+  }
+
+  Future<Set<String>> _readObservatory() => _observatoryRead ??=
+      _importObservatory().whenComplete(() => _observatoryRead = null);
 
   /// Writes what the child core has already timed into the Xray map.
   ///
   /// A row with no delay yet is skipped, not written as a dash: the core says "not measured
   /// yet" for a node it has not reached, and blanking a number it did produce would be a lie
   /// about the node, not about the clock.
-  Future<void> _readObservatory() async {
+  Future<Set<String>> _importObservatory() async {
     if (portalModeSwitching.value ||
         ref.read(patchClashConfigProvider).mode != Mode.global) {
-      return;
+      return const {};
     }
-    if (!ref.read(autoPingProvider).enabled) return;
+    if (!ref.read(autoPingProvider).enabled) return const {};
+    final generation = _generation;
     final profile = ref.read(currentProfileIdProvider);
     final algorithm = ref.read(appSettingProvider).portalPingXrayAlgorithm;
-    if (_readingObservatory) return;
-    _readingObservatory = true;
-    final answer = await ref
-        .read(xrayObservatoryReaderProvider)()
-        .whenComplete(() => _readingObservatory = false);
+    final answer = await ref.read(xrayObservatoryReaderProvider)();
     if (!mounted ||
+        generation != _generation ||
+        !ref.read(autoPingProvider).enabled ||
         portalModeSwitching.value ||
         ref.read(patchClashConfigProvider).mode != Mode.global ||
         ref.read(currentProfileIdProvider) != profile ||
         ref.read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
-      return;
+      return const {};
     }
-    if (!answer.ok || answer.rows.isEmpty) return;
+    if (!answer.ok || answer.rows.isEmpty) return const {};
     List<Map<Object?, Object?>> rows;
     try {
       final decoded = jsonDecode(answer.rows);
-      if (decoded is! Map) return;
+      if (decoded is! Map) return const {};
       if (!matchesXrayPingAlgorithm(decoded['algorithm'], algorithm)) {
-        return;
+        return const {};
       }
       final list = decoded['rows'];
-      if (list is! List) return;
+      if (list is! List) return const {};
       rows = [
         for (final item in list)
           if (item is Map) item.cast<Object?, Object?>(),
       ];
     } catch (_) {
-      return;
+      return const {};
     }
     final notifier = ref.read(tcpDelayProvider.notifier);
     var written = 0;
@@ -2280,7 +2415,8 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
       if (isAlive) alive++;
       // A node the core has not reached yet has no delay; writing a dash for it would report
       // the clock as if it were the node's.
-      if (delay is! num || (algorithm == PingAlgorithm.native && delay < 0)) {
+      if (delay is! num ||
+          (algorithm == PingAlgorithm.native && delay < 0 && record == '0')) {
         continue;
       }
       final name = portalNameForTag(widget.servers, tag);
@@ -2316,10 +2452,12 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
       _lastObservatoryNote = note;
       commonPrint.log('portal observatory: $note');
     }
+    return readings.keys.toSet();
   }
 
-  void _start() {
+  void _start({bool interval = false}) {
     if (_starting ||
+        (!interval && _started) ||
         portalModeSwitching.value ||
         !ref.read(autoPingProvider).enabled ||
         ref.read(patchClashConfigProvider).mode != Mode.global) {
@@ -2329,13 +2467,34 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
     if (names.isEmpty) return;
     final ledger = ref.read(tcpDelayProvider.notifier).ledger;
     final key = names.join('\u0000');
-    if (!ledger.shouldStart(Mode.global, key)) return;
+    final cached = !interval && !ledger.shouldStart(Mode.global, key);
+    _started = true;
     _starting = true;
-    unawaited(_readOrSweep().whenComplete(() => _starting = false));
+    unawaited(
+      (cached ? _pickBest() : _readOrSweep(interval: interval))
+          .catchError((Object error, StackTrace stack) {
+            commonPrint.log(
+              'portal AUTO failed: $error',
+              logLevel: LogLevel.warning,
+            );
+          })
+          .whenComplete(() {
+            _starting = false;
+            if (mounted && !_started) _queueStart();
+          }),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(autoPingProvider, (previous, next) {
+      if (previous?.enabled == next.enabled &&
+          previous?.interval == next.interval) {
+        return;
+      }
+      _generation++;
+      _scheduleAuto();
+    });
     ref.listen(runTimeProvider, (_, next) {
       if (next == null) return;
       final now = DateTime.now();
@@ -2344,7 +2503,7 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
         return;
       }
       _lastObservatoryRead = now;
-      unawaited(_readObservatory());
+      if (!_starting) unawaited(_readObservatory());
     });
     return const SizedBox.shrink();
   }
@@ -2792,7 +2951,11 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
     }
     return;
   }
-  // Xray uses a child document on an active portal, not Mihomo's native timer.
+  _reapplyXrayAutoPing(ref);
+}
+
+void _reapplyXrayAutoPing(WidgetRef ref) {
+  // Both the AUTO button and the interval dialog update the running child.
   final status = ref.read(portalStatusProvider);
   if ((status.active && status.owner == PortalOwner.xray) ||
       (system.isDesktop && DesktopXrayChild.running)) {
@@ -4006,7 +4169,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                   // The simple portal's list is the child's, and a tap there is the child's
                   // business: keep the pick and restart the child on it. The engine is not asked
                   // to change a proxy it does not have — it has none in this mode.
-                  unawaited(_startFromList(ref, server));
+                  unawaited(ref.read(xrayServerSelectionProvider)(server));
                   return;
                 }
                 // The filter the owner has chosen is the one this pick belongs to. A list drawn

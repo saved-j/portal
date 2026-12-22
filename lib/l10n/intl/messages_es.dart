@@ -2408,7 +2408,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
     ),
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
-      "La red de portales reparte el tráfico y hace que distintas aplicaciones salgan por distintos países. Eso se llama túnel dividido dinámico.\n\nSi no lo necesitas, la aplicación funciona en el «modo simple», cuando casi todo el tráfico sale por un solo país.\n\nCambia el modo aquí.",
+      "La aplicación Portal te permite aprovechar lo MEJOR de DOS mundos.\n\nModo simple (X-Ray) - admite métodos más modernos para eludir bloqueos.\nRed de Portales (Mihomo/Prizrak) - permite dividir el tráfico, enviando distintas aplicaciones por túneles a través de distintos países. Esto se llama \"tunelización dividida dinámica\".\n\nLa suscripción portal admite ambos modos. Otras suscripciones pueden admitir solo uno.",
     ),
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
       "Mantener pulsado el botón del rayo abre las opciones que configuran cómo se mide la latencia de los servidores.\n\nAlgunas aplicaciones no funcionan a través de un túnel. Abre la lista de aplicaciones: puedes añadir excepciones, marcar servicios chinos o rusos con Selección inteligente o elegir aplicaciones manualmente. Abajo, Permitir envía SOLO las aplicaciones seleccionadas por la VPN.",

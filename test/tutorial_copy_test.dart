@@ -7,6 +7,29 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test(
+    'step 1 explains both cores and subscription support in all locales',
+    () async {
+      const russian =
+          'Приложение Portal даёт возможность взять ЛУЧШЕЕ от ДВУХ миров.\n\n'
+          'Простой режим (X-Ray) - поддерживает более современные методы обхода блокировок.\n'
+          'Сеть Порталов (Mihomo/Prizrak) - даёт возможность разделять трафик, туннелируя разные приложения через разные страны. Это называется "динамическое сплит-туннелирование".\n\n'
+          'Подписка portal поддерживает оба режима. Другие подписки могут поддерживать только один.';
+      for (final locale in AppLocalizations.delegate.supportedLocales) {
+        final l10n = await AppLocalizations.load(locale);
+        final body = tutorialSteps.first.body(l10n);
+        expect(body, contains('Portal'));
+        expect(body, contains('portal'));
+        expect(body, contains('(X-Ray)'));
+        expect(body, contains('(Mihomo/Prizrak)'));
+        expect(body.split('\n\n'), hasLength(3), reason: '$locale paragraphs');
+        expect(body, isNot(contains(r'\n')));
+        if (locale.languageCode == 'ru') expect(body, russian);
+        if (locale.languageCode == 'en') expect(body, contains('BEST of BOTH'));
+      }
+    },
+  );
+
   test('stage 5 and 7 gates require the owner interactions', () {
     final gate = TutorialInteractionGate();
     expect(gate.stage5Ok, isFalse);

@@ -1764,7 +1764,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "如有需要请添加例外：可在下方通过「智能选择」标记中国和俄罗斯服务，也可在列表中选择应用。\nDeny — 选中的应用不走 VPN。\nAllow — VPN 仅用于选中的应用。",
     ),
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
-      "门户网络可以拆分流量，让不同应用走不同国家。这就是动态分流（split tunnelling）。\n\n如果不需要，可以使用「简单模式」：几乎所有流量都经由一个国家。\n\n在此切换模式。",
+      "Portal 应用让您兼得【两个】世界的【最佳】之处。\n\n简单模式 (X-Ray) - 支持更先进的封锁绕过方法。\n门户网络 (Mihomo/Prizrak) - 可拆分流量，让不同应用通过不同国家的隧道。这称为“动态分流隧道”。\n\nportal 订阅支持这两种模式。其他订阅可能只支持其中一种。",
     ),
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
       "长按闪电按钮可打开用于配置服务器延迟测量方式的选项。\n\n部分应用无法通过隧道工作。打开应用列表：可以在其中添加例外，通过「智能选择」标记中国或俄罗斯服务，或手动选择应用。底部的 Allow 仅将选中的应用送入 VPN。",

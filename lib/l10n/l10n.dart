@@ -9376,10 +9376,10 @@ class AppLocalizations {
     );
   }
 
-  /// `The portal network splits traffic, sending different apps through different countries. That is dynamic split tunnelling.\n\nIf you do not need it, the app works in the “simple mode”, where almost all traffic goes through one country.\n\nSwitch the mode here.`
+  /// `The Portal app lets you get the BEST of BOTH worlds.\n\nSimple mode (X-Ray) - supports more modern methods of bypassing blocks.\nPortal Network (Mihomo/Prizrak) - lets you split traffic, tunnelling different apps through different countries. This is called "dynamic split tunnelling".\n\nThe portal subscription supports both modes. Other subscriptions may support only one.`
   String get tutorialBody1 {
     return Intl.message(
-      'The portal network splits traffic, sending different apps through different countries. That is dynamic split tunnelling.\n\nIf you do not need it, the app works in the “simple mode”, where almost all traffic goes through one country.\n\nSwitch the mode here.',
+      'The Portal app lets you get the BEST of BOTH worlds.\n\nSimple mode (X-Ray) - supports more modern methods of bypassing blocks.\nPortal Network (Mihomo/Prizrak) - lets you split traffic, tunnelling different apps through different countries. This is called "dynamic split tunnelling".\n\nThe portal subscription supports both modes. Other subscriptions may support only one.',
       name: 'tutorialBody1',
       desc: '',
       args: [],

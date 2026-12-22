@@ -1054,7 +1054,7 @@
   "updateErrorPermission": "Permite instalar apps de este origen y vuelve a tocar Instalar.",
   "updateErrorInstall": "No se pudo instalar la actualización.",
   "tutorialTitle1": "Red de portales",
-  "tutorialBody1": "La red de portales reparte el tráfico y hace que distintas aplicaciones salgan por distintos países. Eso se llama túnel dividido dinámico.\n\nSi no lo necesitas, la aplicación funciona en el «modo simple», cuando casi todo el tráfico sale por un solo país.\n\nCambia el modo aquí.",
+  "tutorialBody1": "La aplicación Portal te permite aprovechar lo MEJOR de DOS mundos.\n\nModo simple (X-Ray) - admite métodos más modernos para eludir bloqueos.\nRed de Portales (Mihomo/Prizrak) - permite dividir el tráfico, enviando distintas aplicaciones por túneles a través de distintos países. Esto se llama \"tunelización dividida dinámica\".\n\nLa suscripción portal admite ambos modos. Otras suscripciones pueden admitir solo uno.",
   "tutorialTitle2": "La lista de filtros",
   "tutorialBody2": "El botón a la izquierda de la fila de mosaicos abre la lista de filtros. Aquí puedes apagar los filtros que no necesitas quitándolos de la lista.",
   "tutorialTitle3": "Toca para activar un filtro",

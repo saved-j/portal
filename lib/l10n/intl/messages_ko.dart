@@ -1919,7 +1919,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
     ),
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
-      "포털 네트워크는 트래픽을 나누어 앱마다 다른 국가를 거치게 합니다. 이를 동적 분할 터널링이라고 합니다.\n\n필요 없다면 \'간단 모드\'로 사용할 수 있으며, 거의 모든 트래픽이 한 국가를 거칩니다.\n\n여기에서 모드를 전환하세요.",
+      "Portal 앱에서는 【두】 세계의 【최고】 장점을 누릴 수 있습니다.\n\n간단 모드 (X-Ray) - 더 최신의 차단 우회 방식을 지원합니다.\n포털 네트워크 (Mihomo/Prizrak) - 앱마다 서로 다른 국가를 거치는 터널을 통해 트래픽을 분리할 수 있습니다. 이를 \"동적 분할 터널링\"이라고 합니다.\n\nportal 구독은 두 모드를 모두 지원합니다. 다른 구독은 한 가지 모드만 지원할 수 있습니다.",
     ),
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
       "번개 버튼을 길게 누르면 서버 지연 측정 방식을 설정하는 옵션이 열립니다.\n\n일부 앱은 터널을 통해 작동하지 않습니다. 앱 목록을 열어 예외를 추가하거나 스마트 선택으로 중국 또는 러시아 서비스를 표시하거나 앱을 직접 선택할 수 있습니다. 하단의 허용을 선택하면 선택한 앱만 VPN을 사용합니다.",
