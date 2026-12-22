@@ -1,0 +1,40 @@
+diff --git a/lib/views/dashboard/portal_gateway.dart b/lib/views/dashboard/portal_gateway.dart
+index 28f1fba8..fb9a12fe 100644
+--- a/lib/views/dashboard/portal_gateway.dart
++++ b/lib/views/dashboard/portal_gateway.dart
+@@ -112,7 +112,12 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
+   void _syncTicker() {
+     final ticker = _ticker;
+     if (ticker == null) return;
++    // The page's own TickerMode is the authority on whether this subtree is
++    // visible: a kept-alive dashboard tab wrapped in TickerMode(enabled: false)
++    // must not keep a frame clock running off screen.
++    final tickerEnabled = TickerMode.getValuesNotifier(context).value.enabled;
+     final wanted =
++        tickerEnabled &&
+         !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) &&
+         (widget.isStart || _igniting() || _collapse() < 1.0);
+     if (wanted && !ticker.isActive) {
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index 9e813743..35cc2ce9 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -457,7 +457,17 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+       return;
+     }
+     _follow ??= Timer.periodic(const Duration(milliseconds: 16), (_) {
+-      if (mounted) setState(() {});
++      if (!mounted) return;
++      // A screen the tour opened may still carry a spotlight that has to follow a
++      // real control on it; once that spotlight is gone too (or the tour is done
++      // hiding, `_screens > 0` with nothing left to point at) the card is not
++      // drawn, so the frame clock is a no-op cost and stops until the screen closes.
++      if (_screens > 0 && _screenSpotlightTargetFor(_steps[_index].number) == null) {
++        _follow?.cancel();
++        _follow = null;
++        return;
++      }
++      setState(() {});
+     });
+   }
+ 
