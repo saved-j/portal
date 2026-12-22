@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "e4d4ef3f8bf1a6ebb2f81f75db18de4e2f50ac19",
+  "product_tree": "e24b5916a64fd5a1ceb522d4c7132bc545d623ad",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -727,6 +727,38 @@
         "pubspec.yaml"
       ],
       "requirement": "Bump pubspec version to 0.7.88."
+    },
+    {
+      "file": "42-check-ip-toggle.patch",
+      "title": "Optional check-my-IP toggle; egress probe off by default",
+      "id": "check-ip-toggle",
+      "sha256": "8eb65f1d70a81963e5d9ccb5de63a808054c6dbe11ef61754485638eaeddaf8f",
+      "bytes": 139102,
+      "paths": [
+        "android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt",
+        "android/common/src/main/java/com/follow/clashx/common/PortalTelemetry.kt",
+        "arb/intl_en.arb",
+        "arb/intl_es.arb",
+        "arb/intl_fr.arb",
+        "arb/intl_ja.arb",
+        "arb/intl_ko.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_es.dart",
+        "lib/l10n/intl/messages_fr.dart",
+        "lib/l10n/intl/messages_ja.dart",
+        "lib/l10n/intl/messages_ko.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/models/config.dart",
+        "lib/models/generated/config.freezed.dart",
+        "lib/models/generated/config.g.dart",
+        "lib/plugins/portal_runtime.dart",
+        "lib/providers/actions/setup.dart",
+        "lib/views/config/general.dart"
+      ]
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
