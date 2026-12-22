@@ -1,0 +1,310 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 160ccbbe..5dd46998 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -110,6 +110,7 @@
+   "themeMode": "Appearance",
+   "themeStyle": "Theme mode",
+   "themeStyleOriginal": "Original",
++  "autoPingEnabled": "Auto-ping",
+   "autoPingPeriod": "Auto-ping interval",
+   "autoPingPeriodNote": "The shorter the interval, the more battery it costs: every server is asked in every period.",
+   "portalBypassFilter": "Straight out, past the portal",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 5ef02fe0..fd9f552d 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1141,6 +1141,7 @@
+   "autoPingDefault": "Predeterminado",
+   "autoPingHoldHint": "Mantén el dedo sobre un servidor para probar su latencia ahora mismo.",
+   "autoPingOff": "Apagado",
++  "autoPingEnabled": "Auto-ping",
+   "autoPingPeriod": "Intervalo de auto-ping",
+   "autoPingPeriodNote": "Cuanto más corto es el intervalo, más batería consume: cada servidor se consulta en cada periodo.",
+   "closePortal": "Cerrar portal",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 61134aa1..39b95597 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1141,6 +1141,7 @@
+   "autoPingDefault": "Par défaut",
+   "autoPingHoldHint": "Maintenez le doigt sur un serveur pour tester sa latence immédiatement.",
+   "autoPingOff": "Désactivé",
++  "autoPingEnabled": "Auto-ping",
+   "autoPingPeriod": "Intervalle de ping auto",
+   "autoPingPeriodNote": "Plus l'intervalle est court, plus la batterie est sollicitée : chaque serveur est interrogé à chaque période.",
+   "closePortal": "Fermer le portail",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 73a969a8..720ae0bb 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1141,6 +1141,7 @@
+   "autoPingDefault": "デフォルト",
+   "autoPingHoldHint": "サーバーを長押しすると、そのサーバーだけをすぐにテストできます。",
+   "autoPingOff": "オフ",
++  "autoPingEnabled": "自動ピング",
+   "autoPingPeriod": "自動ping間隔",
+   "autoPingPeriodNote": "間隔が短いほどバッテリーを消費します。各周期で全サーバーに問い合わせます。",
+   "closePortal": "ポータルを閉じる",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index 66fbe764..6708f113 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1141,6 +1141,7 @@
+   "autoPingDefault": "기본값",
+   "autoPingHoldHint": "서버를 길게 눌러 해당 서버만 바로 테스트할 수 있습니다.",
+   "autoPingOff": "꺼짐",
++  "autoPingEnabled": "자동 핑",
+   "autoPingPeriod": "자동 ping 간격",
+   "autoPingPeriodNote": "간격이 짧을수록 배터리를 더 많이 소모합니다. 각 주기마다 모든 서버에 요청합니다.",
+   "closePortal": "포털 닫기",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index a505b10b..bf3ca7c0 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -110,6 +110,7 @@
+   "themeMode": "Оформление",
+   "themeStyle": "Режим темы",
+   "themeStyleOriginal": "Оригинальный",
++  "autoPingEnabled": "Авто-пинг",
+   "autoPingPeriod": "Интервал автопинга",
+   "autoPingPeriodNote": "Чем короче интервал, тем больше расход батареи: каждый сервер опрашивается в каждом периоде.",
+   "portalBypassFilter": "Напрямую, мимо портала",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index e38d1339..8e9017e2 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -116,6 +116,7 @@
+   "themeMode": "外观",
+   "themeStyle": "主题模式",
+   "themeStyleOriginal": "原版",
++  "autoPingEnabled": "自动测速",
+   "autoPingPeriod": "自动测试间隔",
+   "autoPingPeriodNote": "间隔越短，耗电越多：每个周期都会询问每个服务器。",
+   "portalBypassFilter": "直接连接，不经门户",
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index 91f41e86..fca6f151 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -454,6 +454,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "As in the subscription",
+     ),
+     "autoPingDefault": MessageLookupByLibrary.simpleMessage("Default"),
++    "autoPingEnabled": MessageLookupByLibrary.simpleMessage("Auto-ping"),
+     "autoPingExplainedBody": MessageLookupByLibrary.simpleMessage(
+       "Please read this carefully.\n\nUnlike other apps, ours measures the real delay through the tunnel instead of giving you pretty numbers.\n\nPing is only how fast a server answers, and it says nothing about THROUGHPUT. A server can answer fast and still have a very narrow channel: the ping looks great and there is no speed.\n\nSo do not dismiss servers with a less pretty delay — try them too.",
+     ),
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 34a514d5..a5f1f711 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -465,6 +465,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Como en la suscripción",
+     ),
+     "autoPingDefault": MessageLookupByLibrary.simpleMessage("Predeterminado"),
++    "autoPingEnabled": MessageLookupByLibrary.simpleMessage("Auto-ping"),
+     "autoPingExplainedBody": MessageLookupByLibrary.simpleMessage(
+       "Léelo con atención.\n\nA diferencia de otras aplicaciones, la nuestra mide la latencia real a través del túnel, no solo te da cifras bonitas.\n\nEl ping es solo la velocidad de respuesta del servidor y no refleja el ANCHO DE BANDA. Un servidor puede responder rápido y tener un canal muy estrecho: el ping se ve bien y no hay velocidad.\n\nAsí que no descartes los servidores con una latencia menos bonita: pruébalos también.",
+     ),
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index d25f98f9..6597db38 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -467,6 +467,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Comme dans l\'abonnement",
+     ),
+     "autoPingDefault": MessageLookupByLibrary.simpleMessage("Par défaut"),
++    "autoPingEnabled": MessageLookupByLibrary.simpleMessage("Auto-ping"),
+     "autoPingExplainedBody": MessageLookupByLibrary.simpleMessage(
+       "Lisez ceci attentivement.\n\nContrairement à d\'autres applications, la nôtre mesure la latence réelle à travers le tunnel, au lieu de vous donner de jolis chiffres.\n\nLe ping n\'est que la vitesse de réponse d\'un serveur et ne dit rien du DÉBIT. Un serveur peut répondre vite avec un canal très étroit : le ping est beau et la vitesse absente.\n\nN\'écartez donc pas les serveurs dont la latence est moins belle — essayez-les aussi.",
+     ),
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index 9b4e5251..c5d11d32 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -383,6 +383,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "サブスクリプションに従う",
+     ),
+     "autoPingDefault": MessageLookupByLibrary.simpleMessage("デフォルト"),
++    "autoPingEnabled": MessageLookupByLibrary.simpleMessage("自動ピング"),
+     "autoPingExplainedBody": MessageLookupByLibrary.simpleMessage(
+       "よくお読みください。\n\n他のアプリと違い、当アプリはトンネルを通した実際の遅延を測ります。見栄えの良い数字を作るのではありません。\n\nPing はサーバーの応答速度にすぎず、スループットを示すものではありません。応答が速くても回線が極端に細いサーバーはあります。Ping は良くても速度が出ません。\n\n遅延の数字が良くないサーバーも、ぜひ試してみてください。",
+     ),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index 8cd38fa5..c0e28d15 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -382,6 +382,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "구독 설정과 동일",
+     ),
+     "autoPingDefault": MessageLookupByLibrary.simpleMessage("기본값"),
++    "autoPingEnabled": MessageLookupByLibrary.simpleMessage("자동 핑"),
+     "autoPingExplainedBody": MessageLookupByLibrary.simpleMessage(
+       "주의 깊게 읽어 주세요.\n\n다른 앱과 달리 저희 앱은 터널을 통한 실제 지연을 측정합니다. 보기 좋은 숫자를 만들어 내지 않습니다.\n\n핑은 서버의 응답 속도일 뿐이며 처리량을 의미하지 않습니다. 응답은 빠르지만 대역폭이 매우 좁은 서버도 있습니다. 핑은 좋아도 속도가 나지 않습니다.\n\n지연 숫자가 좋지 않은 서버도 포기하지 말고 시험해 보세요.",
+     ),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index b2c5d52a..5d51f93f 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -466,6 +466,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Как в подписке",
+     ),
+     "autoPingDefault": MessageLookupByLibrary.simpleMessage("По умолчанию"),
++    "autoPingEnabled": MessageLookupByLibrary.simpleMessage("Авто-пинг"),
+     "autoPingExplainedBody": MessageLookupByLibrary.simpleMessage(
+       "Прочтите это внимательно.\n\nВ отличие от других приложений, наше замеряет реальную задержку через тоннель, а не просто даёт вам красивые цифры.\n\nДело в том, что пинг (задержка) — это просто скорость отклика сервера, не отражающая ПРОПУСКНУЮ СПОСОБНОСТЬ. Сервер может откликаться быстро, но иметь неприлично узкий канал с низкой пропускной способностью: пинг красивый, а скорости нет.\n\nПоэтому не стоит брезговать серверами, у которых не самая красивая задержка, — пробуйте и их.",
+     ),
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index 0fe7ee0a..b93c5e43 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -378,6 +378,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "autoLaunch": MessageLookupByLibrary.simpleMessage("自启动"),
+     "autoPingAsInSubscription": MessageLookupByLibrary.simpleMessage("与订阅一致"),
+     "autoPingDefault": MessageLookupByLibrary.simpleMessage("默认"),
++    "autoPingEnabled": MessageLookupByLibrary.simpleMessage("自动测速"),
+     "autoPingExplainedBody": MessageLookupByLibrary.simpleMessage(
+       "请仔细阅读。\n\n与其他应用不同，我们通过隧道测量真实延迟，而不是只给你好看的数字。\n\nPing 只是服务器的响应速度，并不代表吞吐量。服务器可能响应很快，但通道非常窄：延迟好看，速度却没有。\n\n所以不要因为某些服务器延迟不好看就放弃它们——也试试它们。",
+     ),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index b3956f32..1d3137ca 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -900,6 +900,16 @@ class AppLocalizations {
+     );
+   }
+ 
++  /// `Auto-ping`
++  String get autoPingEnabled {
++    return Intl.message(
++      'Auto-ping',
++      name: 'autoPingEnabled',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `Auto-ping interval`
+   String get autoPingPeriod {
+     return Intl.message(
+diff --git a/lib/models/config.dart b/lib/models/config.dart
+index 0d37e689..f4b4c608 100644
+--- a/lib/models/config.dart
++++ b/lib/models/config.dart
+@@ -290,14 +290,16 @@ abstract class AppSettingProps with _$AppSettingProps {
+     @Default(1) int portalDisplay,
+ 
+     /// Auto-ping, per mode: two switches and two periods, stored apart.
+-    /// Off by default on both modes: an explicit owner choice turns it on.
+-    /// A fresh install must not sweep every node every minute in the background. The owner sees one
++    /// The engine (mihomo) times its nodes natively and cannot be turned off; the rules
++    /// switch only chooses whether the owner's interval overrides the subscription's own.
++    /// The simple portal's child (Xray) has its observable period set by this app, so its
++    /// switch defaults to on. Both periods default to two minutes. The owner sees one
+     /// control per list, and each list remembers its own number — a period chosen for the
+     /// engine must not become the child's, and vice versa.
+     @Default(false) bool portalPingRulesEnabled,
+     @Default(120) int portalPingRulesInterval,
+     @Default(false) bool portalPingRulesAsInSubscription,
+-    @Default(false) bool portalPingXrayEnabled,
++    @Default(true) bool portalPingXrayEnabled,
+     @Default(120) int portalPingXrayInterval,
+ 
+     /// The server picked in each mode, kept apart for the same reason the order is: the
+diff --git a/lib/models/generated/config.freezed.dart b/lib/models/generated/config.freezed.dart
+index 0d5d1d44..784f1ff0 100644
+--- a/lib/models/generated/config.freezed.dart
++++ b/lib/models/generated/config.freezed.dart
+@@ -316,8 +316,10 @@ mixin _$AppSettingProps implements DiagnosticableTreeMixin {
+ /// a view the owner chose is a choice, not a session: it comes back after a restart
+ /// instead of falling back to the default while nobody is looking.
+  int get portalDisplay;/// Auto-ping, per mode: two switches and two periods, stored apart.
+-/// Off by default on both modes: an explicit owner choice turns it on.
+-/// A fresh install must not sweep every node every minute in the background. The owner sees one
++/// The engine (mihomo) times its nodes natively and cannot be turned off; the rules
++/// switch only chooses whether the owner's interval overrides the subscription's own.
++/// The simple portal's child (Xray) has its observable period set by this app, so its
++/// switch defaults to on. Both periods default to two minutes. The owner sees one
+ /// control per list, and each list remembers its own number — a period chosen for the
+ /// engine must not become the child's, and vice versa.
+  bool get portalPingRulesEnabled; int get portalPingRulesInterval; bool get portalPingRulesAsInSubscription; bool get portalPingXrayEnabled; int get portalPingXrayInterval;/// The server picked in each mode, kept apart for the same reason the order is: the
+@@ -625,7 +627,7 @@ return $default(_that.locale,_that.dashboardWidgets,_that.dashboardWidgetsChosen
+ @JsonSerializable()
+ 
+ class _AppSettingProps with DiagnosticableTreeMixin implements AppSettingProps {
+-  const _AppSettingProps({this.locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets = defaultDashboardWidgets, @JsonKey(readValue: _readDashboardWidgetsChosen) this.dashboardWidgetsChosen = false, this.onlyStatisticsProxy = false, this.showNotificationStopAction = true, this.autoLaunch = false, this.silentLaunch = false, this.autoRun = false, this.openLogs = false, this.closeConnections = true, this.requestFeed = RequestFeed.live, this.testUrl = defaultTestUrl, this.delayTestTimeout = defaultDelayTestTimeout, this.portalSortRules = '', this.portalSortXray = '',  List<String> portalHiddenFiltersRules = const [],  List<String> portalHiddenFiltersXray = const [],  List<String> portalFilterOrderRules = const [],  List<String> portalFilterOrderXray = const [], this.portalGroupRules = '', this.portalGroupXray = '', this.portalGroupRulesProfile = '', this.portalGroupXrayProfile = '', this.portalDisplay = 1, this.portalPingRulesEnabled = false, this.portalPingRulesInterval = 120, this.portalPingRulesAsInSubscription = false, this.portalPingXrayEnabled = false, this.portalPingXrayInterval = 120,  Map<String, String> portalXrayPicks = const {},  Map<String, Map<String, String>> portalRulesPicks = const {},  Map<String, Map<String, String>> portalRuleFallbacks = const {},  Map<String, String> portalSelectionRules = const {}, this.portalSelectionXray = '', @JsonKey(readValue: _readTabAnimation) this.tabAnimation = TabAnimation.fade, @JsonKey(includeFromJson: false, includeToJson: false) this.floatingNavigationBar = true, this.autoCheckUpdate = true, this.portalCheckIp = false, this.portalTelemetryEnabled = false, this.hiddenUpdate, this.delayExplained = false, this.tutorialSeen = false, this.tutorialVersion = 1, this.tutorialStep = 0, @JsonKey(readValue: _readSidebarExpanded) this.sidebarExpanded = true, this.acceptedDisclaimerVersion = 0, this.minimizeOnExit = false, this.menuBarMode = false, this.hidden = false, this.developerMode = false, this.restoreStrategy = RestoreStrategy.compatible, this.showTrayTitle = true, this.monochromeTrayIcon = true, @JsonKey(includeFromJson: false, includeToJson: false) this.checkCertificate = true,  List<Filter> filters = defaultFilters, this.hideIp = false, this.vibration = true, this.editorLineWrap = false, this.editorFontSize = EditorFontSize.standard,  List<String> serviceOrder = const [],  List<String> disabledServices = const [],  Map<String, Map<String, double>> tableColumnWidths = const {},  Map<String, int> subscriptionNotices = const {},  Set<String> ownedSettings = const {},  Set<String> panelSetSettings = const {}, this.appliedHeadersUpdate}): _dashboardWidgets = dashboardWidgets,_portalHiddenFiltersRules = portalHiddenFiltersRules,_portalHiddenFiltersXray = portalHiddenFiltersXray,_portalFilterOrderRules = portalFilterOrderRules,_portalFilterOrderXray = portalFilterOrderXray,_portalXrayPicks = portalXrayPicks,_portalRulesPicks = portalRulesPicks,_portalRuleFallbacks = portalRuleFallbacks,_portalSelectionRules = portalSelectionRules,_filters = filters,_serviceOrder = serviceOrder,_disabledServices = disabledServices,_tableColumnWidths = tableColumnWidths,_subscriptionNotices = subscriptionNotices,_ownedSettings = ownedSettings,_panelSetSettings = panelSetSettings;
++  const _AppSettingProps({this.locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets = defaultDashboardWidgets, @JsonKey(readValue: _readDashboardWidgetsChosen) this.dashboardWidgetsChosen = false, this.onlyStatisticsProxy = false, this.showNotificationStopAction = true, this.autoLaunch = false, this.silentLaunch = false, this.autoRun = false, this.openLogs = false, this.closeConnections = true, this.requestFeed = RequestFeed.live, this.testUrl = defaultTestUrl, this.delayTestTimeout = defaultDelayTestTimeout, this.portalSortRules = '', this.portalSortXray = '',  List<String> portalHiddenFiltersRules = const [],  List<String> portalHiddenFiltersXray = const [],  List<String> portalFilterOrderRules = const [],  List<String> portalFilterOrderXray = const [], this.portalGroupRules = '', this.portalGroupXray = '', this.portalGroupRulesProfile = '', this.portalGroupXrayProfile = '', this.portalDisplay = 1, this.portalPingRulesEnabled = false, this.portalPingRulesInterval = 120, this.portalPingRulesAsInSubscription = false, this.portalPingXrayEnabled = true, this.portalPingXrayInterval = 120,  Map<String, String> portalXrayPicks = const {},  Map<String, Map<String, String>> portalRulesPicks = const {},  Map<String, Map<String, String>> portalRuleFallbacks = const {},  Map<String, String> portalSelectionRules = const {}, this.portalSelectionXray = '', @JsonKey(readValue: _readTabAnimation) this.tabAnimation = TabAnimation.fade, @JsonKey(includeFromJson: false, includeToJson: false) this.floatingNavigationBar = true, this.autoCheckUpdate = true, this.portalCheckIp = false, this.portalTelemetryEnabled = false, this.hiddenUpdate, this.delayExplained = false, this.tutorialSeen = false, this.tutorialVersion = 1, this.tutorialStep = 0, @JsonKey(readValue: _readSidebarExpanded) this.sidebarExpanded = true, this.acceptedDisclaimerVersion = 0, this.minimizeOnExit = false, this.menuBarMode = false, this.hidden = false, this.developerMode = false, this.restoreStrategy = RestoreStrategy.compatible, this.showTrayTitle = true, this.monochromeTrayIcon = true, @JsonKey(includeFromJson: false, includeToJson: false) this.checkCertificate = true,  List<Filter> filters = defaultFilters, this.hideIp = false, this.vibration = true, this.editorLineWrap = false, this.editorFontSize = EditorFontSize.standard,  List<String> serviceOrder = const [],  List<String> disabledServices = const [],  Map<String, Map<String, double>> tableColumnWidths = const {},  Map<String, int> subscriptionNotices = const {},  Set<String> ownedSettings = const {},  Set<String> panelSetSettings = const {}, this.appliedHeadersUpdate}): _dashboardWidgets = dashboardWidgets,_portalHiddenFiltersRules = portalHiddenFiltersRules,_portalHiddenFiltersXray = portalHiddenFiltersXray,_portalFilterOrderRules = portalFilterOrderRules,_portalFilterOrderXray = portalFilterOrderXray,_portalXrayPicks = portalXrayPicks,_portalRulesPicks = portalRulesPicks,_portalRuleFallbacks = portalRuleFallbacks,_portalSelectionRules = portalSelectionRules,_filters = filters,_serviceOrder = serviceOrder,_disabledServices = disabledServices,_tableColumnWidths = tableColumnWidths,_subscriptionNotices = subscriptionNotices,_ownedSettings = ownedSettings,_panelSetSettings = panelSetSettings;
+   factory _AppSettingProps.fromJson(Map<String, dynamic> json) => _$AppSettingPropsFromJson(json);
+ 
+ @override final  String? locale;
+@@ -698,8 +700,10 @@ class _AppSettingProps with DiagnosticableTreeMixin implements AppSettingProps {
+ /// instead of falling back to the default while nobody is looking.
+ @override@JsonKey() final  int portalDisplay;
+ /// Auto-ping, per mode: two switches and two periods, stored apart.
+-/// Off by default on both modes: an explicit owner choice turns it on.
+-/// A fresh install must not sweep every node every minute in the background. The owner sees one
++/// The engine (mihomo) times its nodes natively and cannot be turned off; the rules
++/// switch only chooses whether the owner's interval overrides the subscription's own.
++/// The simple portal's child (Xray) has its observable period set by this app, so its
++/// switch defaults to on. Both periods default to two minutes. The owner sees one
+ /// control per list, and each list remembers its own number — a period chosen for the
+ /// engine must not become the child's, and vice versa.
+ @override@JsonKey() final  bool portalPingRulesEnabled;
+diff --git a/lib/models/generated/config.g.dart b/lib/models/generated/config.g.dart
+index b429a57c..1e0bf8f4 100644
+--- a/lib/models/generated/config.g.dart
++++ b/lib/models/generated/config.g.dart
+@@ -70,7 +70,7 @@ _AppSettingProps _$AppSettingPropsFromJson(
+       (json['portalPingRulesInterval'] as num?)?.toInt() ?? 120,
+   portalPingRulesAsInSubscription:
+       json['portalPingRulesAsInSubscription'] as bool? ?? false,
+-  portalPingXrayEnabled: json['portalPingXrayEnabled'] as bool? ?? false,
++  portalPingXrayEnabled: json['portalPingXrayEnabled'] as bool? ?? true,
+   portalPingXrayInterval:
+       (json['portalPingXrayInterval'] as num?)?.toInt() ?? 120,
+   portalXrayPicks:
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 5321e9b8..1835cd88 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1501,16 +1501,11 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+                     // the core measures by itself. Nothing here raises or lowers a tunnel.
+ 
+                     return GestureDetector(
+-                      // A long press sets the period, in this mode only: the number of requests a
++                      // A long press sets the period in both modes: the number of requests a
+                       // minute is a decision about the phone's battery, so it is the owner's to make.
+-                      // The period menu is the engine's url-test override, so it exists in the
+-                      // network mode only. In the simple portal a long press has nothing to say and
+-                      // must not open a dialog about a timer that does not exist.
++                      // In the network mode it is the engine's url-test override; in the simple
++                      // portal it is the child document's observatory interval (and its on/off).
+                       onLongPress: () {
+-                        if (ref.read(patchClashConfigProvider).mode ==
+-                            Mode.global) {
+-                          return;
+-                        }
+                         HapticFeedback.heavyImpact();
+                         unawaited(_showAutoPingPeriod(context, ref));
+                       },
+@@ -2842,6 +2837,20 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
+           mainAxisSize: MainAxisSize.min,
+           crossAxisAlignment: CrossAxisAlignment.start,
+           children: [
++            if (widget.simple)
++              SwitchListTile(
++                contentPadding: EdgeInsets.zero,
++                title: Text(l10n.autoPingEnabled),
++                value: _enabled,
++                onChanged: (value) {
++                  setState(() => _enabled = value);
++                  widget.onChanged(
++                    enabled: value,
++                    interval: _interval,
++                    asInSubscription: false,
++                  );
++                },
++              ),
+             if (!widget.simple)
+               Align(
+                 alignment: Alignment.centerLeft,
