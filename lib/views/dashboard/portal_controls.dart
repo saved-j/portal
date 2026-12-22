@@ -2971,33 +2971,6 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SegmentedControl<PingAlgorithm>(
-                key: const ValueKey('ping-algorithm'),
-                labelFontSize: 12,
-                segments: [
-                  (PingAlgorithm.beautiful, l10n.pingBeautiful),
-                  (PingAlgorithm.normal, l10n.pingNormal),
-                  (PingAlgorithm.native, l10n.pingTrue),
-                ],
-                value: _algorithm,
-                onChanged: !widget.simple
-                    ? null
-                    : (value) {
-                        setState(() => _algorithm = value);
-                        widget.onAlgorithmChanged(value);
-                      },
-              ),
-              const SizedBox(height: 12),
-              Text(switch (_algorithm) {
-                PingAlgorithm.beautiful => l10n.pingBeautifulDescription,
-                PingAlgorithm.normal => l10n.pingNormalDescription,
-                PingAlgorithm.native => l10n.pingTrueDescription,
-              }, style: meta),
-              if (_algorithm != PingAlgorithm.native) ...[
-                const SizedBox(height: 8),
-                Text(l10n.pingAlternativeWarning, style: meta),
-              ],
-              const SizedBox(height: 20),
               Text(l10n.autoPingPeriod, style: theme.textTheme.titleMedium),
               Align(
                 alignment: Alignment.centerLeft,
@@ -3058,6 +3031,33 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
               Text(widget.hints.hold, style: meta),
               const SizedBox(height: 6),
               Text(widget.hints.battery, style: meta),
+              const SizedBox(height: 20),
+              SegmentedControl<PingAlgorithm>(
+                key: const ValueKey('ping-algorithm'),
+                labelFontSize: 12,
+                segments: [
+                  (PingAlgorithm.beautiful, l10n.pingBeautiful),
+                  (PingAlgorithm.normal, l10n.pingNormal),
+                  (PingAlgorithm.native, l10n.pingTrue),
+                ],
+                value: _algorithm,
+                onChanged: !widget.simple
+                    ? null
+                    : (value) {
+                        setState(() => _algorithm = value);
+                        widget.onAlgorithmChanged(value);
+                      },
+              ),
+              const SizedBox(height: 12),
+              Text(switch (_algorithm) {
+                PingAlgorithm.beautiful => l10n.pingBeautifulDescription,
+                PingAlgorithm.normal => l10n.pingNormalDescription,
+                PingAlgorithm.native => l10n.pingTrueDescription,
+              }, style: meta),
+              if (_algorithm != PingAlgorithm.native) ...[
+                const SizedBox(height: 8),
+                Text(l10n.pingAlternativeWarning, style: meta),
+              ],
             ],
           ),
         ),
