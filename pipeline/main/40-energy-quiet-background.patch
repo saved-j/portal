@@ -1,0 +1,1050 @@
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/FlClashApplication.kt b/android/app/src/main/kotlin/com/follow/clashx/FlClashApplication.kt
+index ecc1acd86bd062f208198fb62cec990e075f69b0..59af1ed19f933331c0cd629dafe11899bf239f94 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/FlClashApplication.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/FlClashApplication.kt
+@@ -25,6 +25,8 @@ class FlClashApplication : Application() {
+             // profile never named one: the probe answers with those that really listen.
+             listOfNotNull(options?.port) + listOf(10810, 7890, 9090)
+         }
+-        PortalTelemetry.start()
++        // The record is an in-process diagnostic, off unless the owner turns on
++        // developer mode; nothing here sends anything off the device.
++        // start() is called again from the portal plugin when the setting changes.
+     }
+ }
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt b/android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt
+index 4abacf4901a3be3c33bcf15f26caf36e6d7ebb41..91f54b3bb62856a2313930906ffff9528d0a4975 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt
+@@ -155,6 +155,16 @@ class PortalRuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+ 
+             "status" -> result.success(PortalRuntimeCoordinator.status())
+ 
++            // The in-process record (portal-status.log / portal-transitions.log) is a
++            // diagnostics aid: it runs only while the owner has developer mode on and
++            // never sends anything off the device.
++            "setTelemetry" -> {
++                val enabled = call.argument<Boolean>("enabled") ?: false
++                PortalTelemetry.setEnabled(enabled)
++                if (enabled) PortalTelemetry.start()
++                result.success(null)
++            }
++
+             // The switch's own clock: the tap starts it here, and the record's hook writes
+             // `phase=active` when the new owner acknowledges; the screen writes `phase=list`
+             // when it has rows to draw. Both lines land in portal-transitions.log.
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt b/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt
+index d9afb0c8883fc77a84e1efba4f51ba8a4d907b5f..e89ac7186dc99a12844a49d2312ed3a647e4e629 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt
+@@ -345,10 +345,11 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
+             XrayTunHolder.clear()
+             return failure("the tunnel descriptor is closed: nothing to read")
+         }
+-        // The core's own log, in the directory adb can read: `filesDir` is unreadable on a
+-        // release build, which is why a refused start on the phone could only be described.
+-        // Named in full on purpose: this file's only business with the telemetry is this path.
+-        val logFile = com.follow.clashx.common.PortalTelemetry.xrayFile
++        // The core's own log, in the app's private files directory: the plugin reads it for
++        // the start acknowledgement. Deliberately NOT the diagnostics path PortalTelemetry
++        // owns — the record is off unless developer mode is on, and a start must not depend
++        // on that. The file is truncated at every start.
++        val logFile = File(appContext.filesDir, LOG_NAME)
+         val document = runCatching { tunDocument(config, tun, logFile) }.getOrElse { error ->
+             return failure("the node's config cannot take a tun inbound: ${error.message}")
+         }
+diff --git a/android/common/src/main/java/com/follow/clashx/common/PortalTelemetry.kt b/android/common/src/main/java/com/follow/clashx/common/PortalTelemetry.kt
+index 635e6956495c4ae0bcfde54df9b55e5ec66583e3..6d6975eadd22c70516d8517918915f75cd673d05 100644
+--- a/android/common/src/main/java/com/follow/clashx/common/PortalTelemetry.kt
++++ b/android/common/src/main/java/com/follow/clashx/common/PortalTelemetry.kt
+@@ -2,8 +2,6 @@ package com.follow.clashx.common
+ 
+ import android.os.Process
+ import java.io.File
+-import java.net.HttpURLConnection
+-import java.net.URL
+ import java.text.SimpleDateFormat
+ import java.util.Date
+ import java.util.Locale
+@@ -19,8 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean
+  * stays exactly as it was.
+  *
+  *  - [STATUS_FILE] — a heartbeat every five seconds: owner, generation, tunnel epoch, phase,
+- *    whether the engine runs, the app's own listening ports, and the last egress address
+- *    seen by the probe;
++ *    whether the engine runs, and the app's own listening ports;
+  *  - [TRANSITIONS_FILE] — one line per transition: time, from → to, generation, why, result;
+  *  - [XRAY_FILE] — the core's own log, the same file the tun document names.
+  *
+@@ -37,18 +34,13 @@ object PortalTelemetry {
+     const val LEGACY_DIR = "xray-assets"
+ 
+     private const val HEARTBEAT_MS = 5_000L
+-    private const val EGRESS_EVERY_TICKS = 6
+     private const val MAX_LINES = 600
+-    private const val EGRESS_TIMEOUT_MS = 4_000
+     private const val PORT_PROBE_MS = 200
+ 
+     private val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US)
+ 
+     private val started = AtomicBoolean(false)
+ 
+-    @Volatile
+-    private var lastEgress = "unknown"
+-
+     /// When the owner tapped the switch, and where the portal was going.
+     ///
+     /// A switch is measured from the tap, and only the record can say when the owner that
+@@ -91,7 +83,19 @@ object PortalTelemetry {
+     val transitionsFile: File get() = File(logDir, TRANSITIONS_FILE)
+     val xrayFile: File get() = File(logDir, XRAY_FILE)
+ 
++    /// Whether the heartbeat thread is allowed to run.
++    ///
++    /// The record is an in-process diagnostic for whoever holds the phone; it is not sent
++    /// anywhere. It used to start on every process (including a tile-only start and a
++    /// stopped VPN), waking every five seconds and making an HTTPS request every thirty.
++    /// It is now opened only from the developer option, which the app sets when the
++    /// owner enables it, and it never touches the network.
++    @Volatile
++    var enabled: Boolean = false
++        private set
++
+     fun start() {
++        if (!enabled) return
+         if (!started.compareAndSet(false, true)) return
+         // The one line per transition comes from the record, which is what makes it true
+         // for every entry instead of only for the ones that remembered to write it.
+@@ -103,16 +107,15 @@ object PortalTelemetry {
+         GlobalState.log("PortalTelemetry writing to ${logDir.absolutePath}")
+     }
+ 
++    /// Called by the app module when the owner turns developer mode on.
++    fun setEnabled(value: Boolean) {
++        enabled = value
++    }
++
+     private fun loop() {
+-        var tick = 0L
+         while (true) {
+             runCatching { writeStatus() }
+                 .onFailure { GlobalState.log("PortalTelemetry heartbeat failed: $it") }
+-            if (tick % EGRESS_EVERY_TICKS == 0L) {
+-                runCatching { probeEgress() }
+-                    .onFailure { GlobalState.log("PortalTelemetry egress probe failed: $it") }
+-            }
+-            tick++
+             runCatching { Thread.sleep(HEARTBEAT_MS) }
+         }
+     }
+@@ -120,6 +123,7 @@ object PortalTelemetry {
+     /// One heartbeat line, always in the same shape: the owner first, because that is the
+     /// question every defect on this device came back to.
+     fun writeStatus() {
++        if (!enabled) return
+         val runtime = PortalRuntimeState.current()
+         val owner = runtime.owner?.label ?: "Off"
+         val engine = if (engineProbe()) "running" else "stopped"
+@@ -132,8 +136,7 @@ object PortalTelemetry {
+         }
+         val line = "time=${stamp.format(Date())} owner=$owner generation=${runtime.generation} " +
+             "fdEpoch=${runtime.fdEpoch} phase=${runtime.phase} engine=$engine " +
+-            "child=$child " +
+-            "listeners=${listeners()} egress=$lastEgress"
++            "child=$child listeners=${listeners()}"
+         append(statusFile, line)
+     }
+ 
+@@ -143,6 +146,7 @@ object PortalTelemetry {
+     /// entry can move the tunnel without appearing here. A refusal of an older generation
+     /// never reaches this: `publish` returns before it.
+     fun noteTransition(seen: PortalRuntime, next: PortalRuntime, why: String) {
++        if (!enabled) return
+         val result = when (next) {
+             is PortalRuntime.Failed -> "failed: ${next.reason}"
+             is PortalRuntime.Active -> "ok fdEpoch=${next.fdEpoch}"
+@@ -159,6 +163,7 @@ object PortalTelemetry {
+ 
+     /// The tap, from the screen that owns it: where the portal is going and when it started.
+     fun noteSwitchStart(to: String) {
++        if (!enabled) return
+         switchTo = to
+         switchFrom = PortalRuntimeState.current().owner?.label ?: "Off"
+         switchClickAt.set(System.nanoTime())
+@@ -171,6 +176,7 @@ object PortalTelemetry {
+     /// a wait for a config. `0` means the tap was never registered — a transition from Quick
+     /// Settings or a revoke — and those keep the plain line above and nothing invented.
+     private fun noteSwitchConfirmed(next: PortalRuntime.Active) {
++        if (!enabled) return
+         val click = switchClickAt.getAndSet(0L)
+         if (click == 0L) return
+         val elapsedMs = (System.nanoTime() - click) / 1_000_000L
+@@ -189,6 +195,7 @@ object PortalTelemetry {
+     /// the last non-empty group the list drew (`source=held`), or the profile's `proxies:`
+     /// (`source=profile`). The three are different facts and only the first is the new owner's.
+     fun noteSwitchTiming(phase: String, durationMs: Long, detail: String) {
++        if (!enabled) return
+         val to = switchTo
+         append(
+             transitionsFile,
+@@ -198,10 +205,6 @@ object PortalTelemetry {
+         )
+     }
+ 
+-    fun noteEgress(value: String) {
+-        lastEgress = value
+-    }
+-
+     /// A delay test that had to raise a tunnel, and how long that took.
+     ///
+     /// The test is a measurement, and a measurement needs a tunnel to be carried through: the
+@@ -314,41 +317,21 @@ object PortalTelemetry {
+         return "$address:$port"
+     }
+ 
+-    /// The last public address this app's own traffic left by, or `unknown`.
+-    ///
+-    /// A probe from the app, so in the simple portal it leaves *outside* the tunnel by
+-    /// design (the service keeps this uid out of it) — it answers "is there egress at all,
+-    /// and where", not "which node is the portal on". A device-side `curl` is what proves
+-    /// the node's own address.
+-    private fun probeEgress() {
+-        val connection = runCatching {
+-            (URL("https://api.ipify.org").openConnection() as HttpURLConnection).apply {
+-                connectTimeout = EGRESS_TIMEOUT_MS
+-                readTimeout = EGRESS_TIMEOUT_MS
+-                requestMethod = "GET"
+-            }
+-        }.getOrNull() ?: return
+-        try {
+-            if (connection.responseCode !in 200..299) return
+-            val body = connection.inputStream.bufferedReader().use { it.readText() }.trim()
+-            if (body.isNotEmpty() && body.length <= 64) lastEgress = body
+-        } catch (_: Exception) {
+-            // Kept as the last value that answered: an unanswered probe is not a fact.
+-        } finally {
+-            runCatching { connection.disconnect() }
+-        }
+-    }
+-
+     private fun append(file: File, line: String) {
++        if (!enabled) return
+         synchronized(this) {
+             runCatching {
+                 val parent = file.parentFile
+                 if (parent != null && !parent.exists()) parent.mkdirs()
+-                file.appendText(line + "\n", Charsets.UTF_8)
+                 // A log that grows without a bound is a file nobody can pull: the last
+-                // [MAX_LINES] lines are what a device check reads anyway.
+-                val lines = file.readLines()
+-                if (lines.size > MAX_LINES) {
++                // [MAX_LINES] lines are what a device check reads anyway. Counting lines
++                // with a streaming pass and rewriting only at the cap keeps a write from
++                // reading the whole file twice for every single line.
++                file.appendText(line + "\n", Charsets.UTF_8)
++                var count = 0
++                file.forEachLine { count++ }
++                if (count > MAX_LINES) {
++                    val lines = file.readLines()
+                     file.writeText(lines.takeLast(MAX_LINES).joinToString("\n") + "\n")
+                 }
+             }
+diff --git a/core/common_test.go b/core/common_test.go
+index 48f73a0facbb7404ec14c17f10f6fc154b0425b0..90cab8221227a7bf05d9e8970e421feff98c5aeb 100644
+--- a/core/common_test.go
++++ b/core/common_test.go
+@@ -256,6 +256,7 @@ func (f *fakeProxyProvider) Version() uint32             { return 0 }
+ func (f *fakeProxyProvider) RegisterHealthCheckTask(string, utils.IntRanges[uint16], string, uint) {
+ }
+ func (f *fakeProxyProvider) HealthCheckURL() string { return "" }
++func (f *fakeProxyProvider) SetHealthChecksPaused(bool) {}
+ 
+ type fakeRuleProvider struct {
+ 	name    string
+diff --git a/core/delay_watch.go b/core/delay_watch.go
+index ab65a0e77742aa0785652d86eea1400394f402ae..e13ed0b3f08773ae49f3ddd61241c8d8dc70e127 100644
+--- a/core/delay_watch.go
++++ b/core/delay_watch.go
+@@ -15,7 +15,9 @@ import (
+ // are read instead, often while records arrive and seldom once they stop.
+ const (
+ 	delayWatchFastInterval = time.Second
+-	delayWatchSlowInterval = 5 * time.Second
++	// The slow tick is a fallback for measurements nobody pushed as events;
++	// at 5 s it kept the core waking for a headless tile process as well.
++	delayWatchSlowInterval = 15 * time.Second
+ 	delayWatchQuietAfter   = 10 * time.Second
+ )
+ 
+@@ -46,7 +48,10 @@ func startDelayWatch() {
+ 	delayWatcher.stopLocked()
+ 	delayWatcher.generation = delayGeneration.Add(1)
+ 	notifyNativeScopeChanged()
+-	if !hostActive.Load() {
++	// Headless tile process: no Flutter listener means every Delay message is
++	// dropped after the whole scan was already paid for. Only a host that can
++	// receive them, and is visible, gets the watcher.
++	if !hostWantsEvents() {
+ 		return
+ 	}
+ 	ctx, cancel := context.WithCancel(context.Background())
+diff --git a/core/health_pause.go b/core/health_pause.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..f3e167c8d2014accce9d9150a830250487dcb2ab
+--- /dev/null
++++ b/core/health_pause.go
+@@ -0,0 +1,21 @@
++package core
++
++import "github.com/metacubex/mihomo/tunnel"
++
++// setHealthChecksPaused pauses or resumes the automatic health-check cycle of
++// every provider the applied config holds. A stopped portal keeps its providers
++// and their histories (the next Start reuses them), but nothing is probed on an
++// interval while the tunnel is down. Re-applies a fresh config each Start.
++func setHealthChecksPaused(paused bool) {
++	for _, provider := range tunnel.Providers() {
++		provider.SetHealthChecksPaused(paused)
++	}
++}
++
++// touchAllProviders lets the first lazy check run: on Start the providers are
++// reused from the previous apply, and a lazy scheduler needs the touch.
++func touchAllProviders() {
++	for _, provider := range tunnel.Providers() {
++		provider.Touch()
++	}
++}
+diff --git a/core/host_active.go b/core/host_active.go
+index 35394a02b4c5a684b9ab26aa17bfce25a9956986..f13921d7cd6ec6bdbc584ffc31a6233a56375bda 100644
+--- a/core/host_active.go
++++ b/core/host_active.go
+@@ -25,7 +25,7 @@ func handleSetHostActive(active bool) bool {
+ 		stopDelayWatch()
+ 		return true
+ 	}
+-	if isRunning.Load() {
++	if isRunning.Load() && hasEventListener() {
+ 		startDelayWatch()
+ 	}
+ 	statistic.DefaultManager.Range(func(tracker statistic.Tracker) bool {
+diff --git a/core/host_active_test.go b/core/host_active_test.go
+index aeb951f77af170cb6ec3e0fa27098bcffb7ad6f7..86e189cb2d804d030f06236c0e1230b24ec99e12 100644
+--- a/core/host_active_test.go
++++ b/core/host_active_test.go
+@@ -1,3 +1,5 @@
++//go:build android
++
+ package core
+ 
+ import "testing"
+@@ -34,3 +36,26 @@ func TestAnInactiveHostGetsNoConnectionStreamAndNoDelayWatch(t *testing.T) {
+ 		t.Fatal("an active host wants events again")
+ 	}
+ }
++
++func TestAHeadlessHostGetsNoDelayWatch(t *testing.T) {
++	// A tile-only process has no Flutter listener: every Delay message would be
++	// dropped after the scan was paid for, so the watcher must not start at all.
++	oldListener := listening.Load()
++	listening.Store(false)
++	t.Cleanup(func() {
++		listening.Store(oldListener)
++		stopDelayWatch()
++	})
++	stopDelayWatch()
++	waitForDelayWatches(t, 0, "before the headless start")
++	startDelayWatch()
++	if runningDelayWatches() != 0 {
++		t.Fatal("the delay watch runs for a headless host")
++	}
++	delayWatcher.mu.Lock()
++	running := delayWatcher.cancel != nil
++	delayWatcher.mu.Unlock()
++	if running {
++		t.Fatal("the delay watch was cancelled only after starting")
++	}
++}
+diff --git a/core/lifecycle.go b/core/lifecycle.go
+index 70a5def1d049a5c593a9544dede0ac26d711b247..fbf48027553fd3a3c51444ffef9176057f181c8a 100644
+--- a/core/lifecycle.go
++++ b/core/lifecycle.go
+@@ -51,6 +51,10 @@ func handleStartListener() bool {
+ 	configMu.Lock()
+ 	defer configMu.Unlock()
+ 	isRunning.Store(true)
++	// A portal that was stopped paused its providers' automatic checks; the
++	// same providers are reused here, so the schedule resumes with the tunnel.
++	setHealthChecksPaused(false)
++	touchAllProviders()
+ 	updateListeners(currentConfig)
+ 	resolver.ResetConnection()
+ 	// A probe already out left before the TUN routes and over the DNS
+@@ -69,6 +73,13 @@ func handleStopListener() bool {
+ 	handleCloseConnections()
+ 	closeOpenInbound()
+ 	resolver.ResetConnection()
++	// A stopped portal has nothing new to read: the watcher would tick for a
++	// core that is not carrying traffic. The same goes for the automatic node
++	// checks: mihomo keeps a provider's HealthCheck goroutine alive for as long
++	// as the applied config holds the providers, so a Stop would otherwise keep
++	// every node probed on the configured interval.
++	stopDelayWatch()
++	setHealthChecksPaused(true)
+ 	return true
+ }
+ 
+diff --git a/core/native_freshness_test.go b/core/native_freshness_test.go
+index d18da3036e38512c9568eec3364c96a4eabf3a02..dfae7655d846c2bcd3faddf73c2dfa3812b4a987 100644
+--- a/core/native_freshness_test.go
++++ b/core/native_freshness_test.go
+@@ -743,6 +743,7 @@ func (p *dynamicProxyProvider) Version() uint32 {
+ func (p *dynamicProxyProvider) RegisterHealthCheckTask(string, utils.IntRanges[uint16], string, uint) {
+ }
+ func (p *dynamicProxyProvider) HealthCheckURL() string { return "" }
++func (p *dynamicProxyProvider) SetHealthChecksPaused(bool) {}
+ 
+ func TestOfflineConnectivityCheckDoesNotEmitFakeFailure(t *testing.T) {
+ 	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))
+diff --git a/core/profile_auto_ping.go b/core/profile_auto_ping.go
+index 4d8fae89e2ff7774d2ff6886358b14d29d56297e..e6ea7db76f3b57a229079429eb546fe5346cd5b7 100644
+--- a/core/profile_auto_ping.go
++++ b/core/profile_auto_ping.go
+@@ -32,7 +32,8 @@ func applyMergedAutoPingInterval(root *yaml.Node, seconds int) error {
+ 			continue
+ 		}
+ 		setNativePingScalar(group, "interval", strconv.Itoa(seconds), "!!int")
+-		setNativePingScalar(group, "lazy", "false", "!!bool")
++		// A group the subscription declared lazy stays lazy: the owner's period
++		// must not make the core sweep every node while the portal is unused.
+ 		use := resolveAlias(mappingValue(group, "use"))
+ 		if use == nil || use.Kind != yaml.SequenceNode {
+ 			continue
+@@ -71,7 +72,6 @@ func applyMergedAutoPingInterval(root *yaml.Node, seconds int) error {
+ 		}
+ 		setNativePingScalar(health, "enable", "true", "!!bool")
+ 		setNativePingScalar(health, "interval", strconv.Itoa(seconds), "!!int")
+-		setNativePingScalar(health, "lazy", "false", "!!bool")
+ 	}
+ 	return nil
+ }
+diff --git a/core/profile_base_test.go b/core/profile_base_test.go
+index 7121af351d26fc51e779d40d9ee0da3d27335cc4..fc8b4cfe4027844199e4fb1b053fa45ca666c833 100644
+--- a/core/profile_base_test.go
++++ b/core/profile_base_test.go
+@@ -244,13 +244,13 @@ proxy-groups:
+ 			}
+ 			continue
+ 		}
+-		if group["interval"] != 60 || group["lazy"] != false {
+-			t.Fatalf("merged group did not receive the chosen native period: %v", group["name"])
++		if group["interval"] != 60 || group["lazy"] != true {
++			t.Fatalf("merged group did not receive the chosen native period (lazy kept): %v", group["name"])
+ 		}
+ 	}
+ 	providers := built["proxy-providers"].(map[string]any)
+ 	health := providers["nodes"].(map[string]any)["health-check"].(map[string]any)
+-	if health["enable"] != true || health["interval"] != 60 || health["lazy"] != false ||
++	if health["enable"] != true || health["interval"] != 60 || health["lazy"] != true ||
+ 		health["url"] != "https://example.test/native" {
+ 		t.Fatalf("merged provider did not receive the chosen native period: %+v", health)
+ 	}
+diff --git a/core/third_party/prizrak-core/adapter/provider/healthcheck.go b/core/third_party/prizrak-core/adapter/provider/healthcheck.go
+index cd30e067bd2f81d7a8658df3610fbde62531b811..928069a2968c02c1210b9916772db548f223f22c 100644
+--- a/core/third_party/prizrak-core/adapter/provider/healthcheck.go
++++ b/core/third_party/prizrak-core/adapter/provider/healthcheck.go
+@@ -46,6 +46,10 @@ type HealthCheck struct {
+ 	singleDo    *singledo.Single[struct{}]
+ 	scheduledDo *singledo.Single[struct{}]
+ 	timeout     time.Duration
++	// paused is set while the portal is stopped: the automatic cycle keeps
++	// its goroutine but skips ticks, so a Stop does not leave every node
++	// being probed on its interval with the tunnel down.
++	pausedFlag atomic.Bool
+ }
+ 
+ // process runs the automatic schedule at the configured interval, with the
+@@ -138,6 +142,10 @@ func (hc *HealthCheck) check() {
+ // provider that has not been touched within the interval skips its tick, as
+ // in the stock scheduler.
+ func (hc *HealthCheck) scheduledCheck() {
++	if hc.paused() {
++		log.Debugln("Skip health check while the portal is stopped")
++		return
++	}
+ 	lastTouch := hc.lastTouch.Load()
+ 	since := time.Since(lastTouch)
+ 	if !hc.lazy || since < hc.interval {
+@@ -224,6 +232,18 @@ func (hc *HealthCheck) close() {
+ 	hc.ctxCancel()
+ }
+ 
++// paused makes the automatic scheduler skip its ticks without ending the
++// provider: a stopped portal keeps its providers and their histories, and the
++// next Start resumes the same process() goroutine instead of building a new
++// provider. Manual HealthCheck() calls are unaffected.
++func (hc *HealthCheck) paused() bool {
++	return hc.pausedFlag.Load()
++}
++
++func (hc *HealthCheck) setPaused(value bool) {
++	hc.pausedFlag.Store(value)
++}
++
+ func NewHealthCheck(proxies []C.Proxy, url string, timeout uint, interval uint, lazy bool, expectedStatus utils.IntRanges[uint16]) *HealthCheck {
+ 	if url == "" {
+ 		expectedStatus = nil
+diff --git a/core/third_party/prizrak-core/adapter/provider/provider.go b/core/third_party/prizrak-core/adapter/provider/provider.go
+index 171ca583bc2e0902b83b8d1d84a40c2c4ee3fc9f..b6a87dc7703c98b1e34d9da213d9e55cefb51044 100644
+--- a/core/third_party/prizrak-core/adapter/provider/provider.go
++++ b/core/third_party/prizrak-core/adapter/provider/provider.go
+@@ -118,6 +118,12 @@ func (bp *baseProvider) Close() error {
+ 	return nil
+ }
+ 
++// SetHealthChecksPaused pauses or resumes the automatic health-check cycle
++// of this provider without closing it (used when the portal stops/starts).
++func (bp *baseProvider) SetHealthChecksPaused(paused bool) {
++	bp.healthCheck.setPaused(paused)
++}
++
+ // ProxySetProvider for auto gc
+ type ProxySetProvider struct {
+ 	*proxySetProvider
+diff --git a/core/third_party/prizrak-core/constant/provider/interface.go b/core/third_party/prizrak-core/constant/provider/interface.go
+index b4e24b595527201cd634a33342e529ae4c6516b3..a41ef3dd5e48daf2f73a7af9893ad851a139fe31 100644
+--- a/core/third_party/prizrak-core/constant/provider/interface.go
++++ b/core/third_party/prizrak-core/constant/provider/interface.go
+@@ -84,6 +84,8 @@ type ProxyProvider interface {
+ 	Version() uint32
+ 	RegisterHealthCheckTask(url string, expectedStatus utils.IntRanges[uint16], filter string, interval uint)
+ 	HealthCheckURL() string
++	// SetHealthChecksPaused pauses/resumes the automatic schedule without closing the provider.
++	SetHealthChecksPaused(paused bool)
+ }
+ 
+ // RuleProvider interface
+diff --git a/lib/core/auto_ping_interval.dart b/lib/core/auto_ping_interval.dart
+index ed1f315dce7a24ba21a1af7b1998e73e90f572ae..3f0466f7d58ca635fdaea30f862276904ce5f0f3 100644
+--- a/lib/core/auto_ping_interval.dart
++++ b/lib/core/auto_ping_interval.dart
+@@ -23,9 +23,11 @@ int applyAutoPingInterval(Map<String, dynamic> rawConfig, int? seconds) {
+     if (group is! Map) continue;
+     final type = '${group['type'] ?? ''}'.toLowerCase();
+     if (!_timedGroupTypes.contains(type)) continue;
+-    if (group['interval'] != seconds || group['lazy'] != false) {
++    // The owner's period replaces the number, not the subscription's lazy
++    // flag: a lazy group must stay lazy or the core probes every node even
++    // while nothing uses the tunnel.
++    if (group['interval'] != seconds) {
+       group['interval'] = seconds;
+-      group['lazy'] = false;
+       written++;
+     }
+     final use = group['use'];
+@@ -47,7 +49,6 @@ int applyAutoPingInterval(Map<String, dynamic> rawConfig, int? seconds) {
+         : <String, dynamic>{};
+     if (health['enable'] == true &&
+         health['interval'] == seconds &&
+-        health['lazy'] == false &&
+         '${health['url'] ?? ''}'.trim().isNotEmpty) {
+       continue;
+     }
+@@ -56,7 +57,6 @@ int applyAutoPingInterval(Map<String, dynamic> rawConfig, int? seconds) {
+     }
+     health['enable'] = true;
+     health['interval'] = seconds;
+-    health['lazy'] = false;
+     provider['health-check'] = health;
+     written++;
+   }
+diff --git a/lib/models/config.dart b/lib/models/config.dart
+index 42bb76ee3c27f80289af509e8913f5a081a6a4dc..005a1b4596a777ed1edac96b5e292f647c2ba3f4 100644
+--- a/lib/models/config.dart
++++ b/lib/models/config.dart
+@@ -289,14 +289,16 @@ abstract class AppSettingProps with _$AppSettingProps {
+     /// instead of falling back to the default while nobody is looking.
+     @Default(1) int portalDisplay,
+ 
+-    /// Auto-ping, per mode: two switches and two periods, stored apart. The owner sees one
++    /// Auto-ping, per mode: two switches and two periods, stored apart.
++    /// Off by default on both modes: an explicit owner choice turns it on.
++    /// A fresh install must not sweep every node every minute in the background. The owner sees one
+     /// control per list, and each list remembers its own number — a period chosen for the
+     /// engine must not become the child's, and vice versa.
+-    @Default(true) bool portalPingRulesEnabled,
+-    @Default(60) int portalPingRulesInterval,
++    @Default(false) bool portalPingRulesEnabled,
++    @Default(120) int portalPingRulesInterval,
+     @Default(false) bool portalPingRulesAsInSubscription,
+-    @Default(true) bool portalPingXrayEnabled,
+-    @Default(60) int portalPingXrayInterval,
++    @Default(false) bool portalPingXrayEnabled,
++    @Default(120) int portalPingXrayInterval,
+ 
+     /// The server picked in each mode, kept apart for the same reason the order is: the
+     /// rules list names the engine's servers, the simple portal names the child's, and a
+diff --git a/lib/models/generated/config.freezed.dart b/lib/models/generated/config.freezed.dart
+index 6997e13054fc156eb8cd07203480f2edbe3e5a79..4c70d7bd6ed829057559cab84354b781e9cb33a0 100644
+--- a/lib/models/generated/config.freezed.dart
++++ b/lib/models/generated/config.freezed.dart
+@@ -614,7 +614,7 @@ return $default(_that.locale,_that.dashboardWidgets,_that.dashboardWidgetsChosen
+ @JsonSerializable()
+ 
+ class _AppSettingProps with DiagnosticableTreeMixin implements AppSettingProps {
+-  const _AppSettingProps({this.locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets = defaultDashboardWidgets, @JsonKey(readValue: _readDashboardWidgetsChosen) this.dashboardWidgetsChosen = false, this.onlyStatisticsProxy = false, this.showNotificationStopAction = true, this.autoLaunch = false, this.silentLaunch = false, this.autoRun = false, this.openLogs = false, this.closeConnections = true, this.requestFeed = RequestFeed.live, this.testUrl = defaultTestUrl, this.delayTestTimeout = defaultDelayTestTimeout, this.portalSortRules = '', this.portalSortXray = '',  List<String> portalHiddenFiltersRules = const [],  List<String> portalHiddenFiltersXray = const [],  List<String> portalFilterOrderRules = const [],  List<String> portalFilterOrderXray = const [], this.portalGroupRules = '', this.portalGroupXray = '', this.portalGroupRulesProfile = '', this.portalGroupXrayProfile = '', this.portalDisplay = 1, this.portalPingRulesEnabled = true, this.portalPingRulesInterval = 60, this.portalPingRulesAsInSubscription = false, this.portalPingXrayEnabled = true, this.portalPingXrayInterval = 60,  Map<String, String> portalXrayPicks = const {},  Map<String, Map<String, String>> portalRulesPicks = const {},  Map<String, Map<String, String>> portalRuleFallbacks = const {},  Map<String, String> portalSelectionRules = const {}, this.portalSelectionXray = '', @JsonKey(readValue: _readTabAnimation) this.tabAnimation = TabAnimation.fade, @JsonKey(includeFromJson: false, includeToJson: false) this.floatingNavigationBar = true, this.autoCheckUpdate = true, this.hiddenUpdate, this.delayExplained = false, this.tutorialSeen = false, this.tutorialVersion = 1, this.tutorialStep = 0, @JsonKey(readValue: _readSidebarExpanded) this.sidebarExpanded = true, this.acceptedDisclaimerVersion = 0, this.minimizeOnExit = false, this.menuBarMode = false, this.hidden = false, this.developerMode = false, this.restoreStrategy = RestoreStrategy.compatible, this.showTrayTitle = true, this.monochromeTrayIcon = true, @JsonKey(includeFromJson: false, includeToJson: false) this.checkCertificate = true,  List<Filter> filters = defaultFilters, this.hideIp = false, this.vibration = true, this.editorLineWrap = false, this.editorFontSize = EditorFontSize.standard,  List<String> serviceOrder = const [],  List<String> disabledServices = const [],  Map<String, Map<String, double>> tableColumnWidths = const {},  Map<String, int> subscriptionNotices = const {},  Set<String> ownedSettings = const {},  Set<String> panelSetSettings = const {}, this.appliedHeadersUpdate}): _dashboardWidgets = dashboardWidgets,_portalHiddenFiltersRules = portalHiddenFiltersRules,_portalHiddenFiltersXray = portalHiddenFiltersXray,_portalFilterOrderRules = portalFilterOrderRules,_portalFilterOrderXray = portalFilterOrderXray,_portalXrayPicks = portalXrayPicks,_portalRulesPicks = portalRulesPicks,_portalRuleFallbacks = portalRuleFallbacks,_portalSelectionRules = portalSelectionRules,_filters = filters,_serviceOrder = serviceOrder,_disabledServices = disabledServices,_tableColumnWidths = tableColumnWidths,_subscriptionNotices = subscriptionNotices,_ownedSettings = ownedSettings,_panelSetSettings = panelSetSettings;
++  const _AppSettingProps({this.locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets = defaultDashboardWidgets, @JsonKey(readValue: _readDashboardWidgetsChosen) this.dashboardWidgetsChosen = false, this.onlyStatisticsProxy = false, this.showNotificationStopAction = true, this.autoLaunch = false, this.silentLaunch = false, this.autoRun = false, this.openLogs = false, this.closeConnections = true, this.requestFeed = RequestFeed.live, this.testUrl = defaultTestUrl, this.delayTestTimeout = defaultDelayTestTimeout, this.portalSortRules = '', this.portalSortXray = '',  List<String> portalHiddenFiltersRules = const [],  List<String> portalHiddenFiltersXray = const [],  List<String> portalFilterOrderRules = const [],  List<String> portalFilterOrderXray = const [], this.portalGroupRules = '', this.portalGroupXray = '', this.portalGroupRulesProfile = '', this.portalGroupXrayProfile = '', this.portalDisplay = 1, this.portalPingRulesEnabled = false, this.portalPingRulesInterval = 120, this.portalPingRulesAsInSubscription = false, this.portalPingXrayEnabled = false, this.portalPingXrayInterval = 120,  Map<String, String> portalXrayPicks = const {},  Map<String, Map<String, String>> portalRulesPicks = const {},  Map<String, Map<String, String>> portalRuleFallbacks = const {},  Map<String, String> portalSelectionRules = const {}, this.portalSelectionXray = '', @JsonKey(readValue: _readTabAnimation) this.tabAnimation = TabAnimation.fade, @JsonKey(includeFromJson: false, includeToJson: false) this.floatingNavigationBar = true, this.autoCheckUpdate = true, this.hiddenUpdate, this.delayExplained = false, this.tutorialSeen = false, this.tutorialVersion = 1, this.tutorialStep = 0, @JsonKey(readValue: _readSidebarExpanded) this.sidebarExpanded = true, this.acceptedDisclaimerVersion = 0, this.minimizeOnExit = false, this.menuBarMode = false, this.hidden = false, this.developerMode = false, this.restoreStrategy = RestoreStrategy.compatible, this.showTrayTitle = true, this.monochromeTrayIcon = true, @JsonKey(includeFromJson: false, includeToJson: false) this.checkCertificate = true,  List<Filter> filters = defaultFilters, this.hideIp = false, this.vibration = true, this.editorLineWrap = false, this.editorFontSize = EditorFontSize.standard,  List<String> serviceOrder = const [],  List<String> disabledServices = const [],  Map<String, Map<String, double>> tableColumnWidths = const {},  Map<String, int> subscriptionNotices = const {},  Set<String> ownedSettings = const {},  Set<String> panelSetSettings = const {}, this.appliedHeadersUpdate}): _dashboardWidgets = dashboardWidgets,_portalHiddenFiltersRules = portalHiddenFiltersRules,_portalHiddenFiltersXray = portalHiddenFiltersXray,_portalFilterOrderRules = portalFilterOrderRules,_portalFilterOrderXray = portalFilterOrderXray,_portalXrayPicks = portalXrayPicks,_portalRulesPicks = portalRulesPicks,_portalRuleFallbacks = portalRuleFallbacks,_portalSelectionRules = portalSelectionRules,_filters = filters,_serviceOrder = serviceOrder,_disabledServices = disabledServices,_tableColumnWidths = tableColumnWidths,_subscriptionNotices = subscriptionNotices,_ownedSettings = ownedSettings,_panelSetSettings = panelSetSettings;
+   factory _AppSettingProps.fromJson(Map<String, dynamic> json) => _$AppSettingPropsFromJson(json);
+ 
+ @override final  String? locale;
+diff --git a/lib/models/generated/config.g.dart b/lib/models/generated/config.g.dart
+index 64f25511e433a77b78fb0e57976ad56a40dd8b7c..07f60290987551ba15c667a62d95578b5045e970 100644
+--- a/lib/models/generated/config.g.dart
++++ b/lib/models/generated/config.g.dart
+@@ -65,14 +65,14 @@ _AppSettingProps _$AppSettingPropsFromJson(
+   portalGroupRulesProfile: json['portalGroupRulesProfile'] as String? ?? '',
+   portalGroupXrayProfile: json['portalGroupXrayProfile'] as String? ?? '',
+   portalDisplay: (json['portalDisplay'] as num?)?.toInt() ?? 1,
+-  portalPingRulesEnabled: json['portalPingRulesEnabled'] as bool? ?? true,
++  portalPingRulesEnabled: json['portalPingRulesEnabled'] as bool? ?? false,
+   portalPingRulesInterval:
+-      (json['portalPingRulesInterval'] as num?)?.toInt() ?? 60,
++      (json['portalPingRulesInterval'] as num?)?.toInt() ?? 120,
+   portalPingRulesAsInSubscription:
+       json['portalPingRulesAsInSubscription'] as bool? ?? false,
+-  portalPingXrayEnabled: json['portalPingXrayEnabled'] as bool? ?? true,
++  portalPingXrayEnabled: json['portalPingXrayEnabled'] as bool? ?? false,
+   portalPingXrayInterval:
+-      (json['portalPingXrayInterval'] as num?)?.toInt() ?? 60,
++      (json['portalPingXrayInterval'] as num?)?.toInt() ?? 120,
+   portalXrayPicks:
+       (json['portalXrayPicks'] as Map<String, dynamic>?)?.map(
+         (k, e) => MapEntry(k, e as String),
+diff --git a/lib/plugins/portal_runtime.dart b/lib/plugins/portal_runtime.dart
+index 07ff048049b4e969262bb541f40532d689cbf565..30c053e13d5bdbf00978d22855beda5d176577b1 100644
+--- a/lib/plugins/portal_runtime.dart
++++ b/lib/plugins/portal_runtime.dart
+@@ -310,6 +310,20 @@ class PortalRuntime {
+     }
+   }
+ 
++  /// Turns the in-process record on or off (developer mode). Nothing here leaves the device.
++  Future<void> setTelemetry({required bool enabled}) async {
++    try {
++      await _channel.invokeMethod<void>('setTelemetry', {'enabled': enabled});
++    } on MissingPluginException {
++      // Desktop build: no record.
++    } on PlatformException catch (error) {
++      commonPrint.log(
++        'portal telemetry toggle failed: ${error.message}',
++        logLevel: LogLevel.warning,
++      );
++    }
++  }
++
+   Future<PortalRuntimeStatus> refresh() async {
+     try {
+       final result = await _channel.invokeMethod<Map<Object?, Object?>>('status');
+diff --git a/lib/providers/state/auto_ping.dart b/lib/providers/state/auto_ping.dart
+index 244c234dea138b49510289b7022c14c874beaf08..dfb5dd6f79ce142f7004b246959e0e3fc3595182 100644
+--- a/lib/providers/state/auto_ping.dart
++++ b/lib/providers/state/auto_ping.dart
+@@ -39,8 +39,9 @@ class AutoPingState {
+ }
+ 
+ class AutoPingNotifier extends Notifier<AutoPingState> {
+-  Timer? _timer;
+-  VoidCallback? _tick;
++  // No Dart timer here: the scheduler lives in the core (mihomo health-check and
++  // Xray's burstObservatory), and a Dart `Timer.periodic` with a callback nobody
++  // assigns only woke the isolate for nothing every period.
+ 
+   bool get _simple =>
+       ref.read(patchClashConfigProvider.select((s) => s.mode)) == Mode.global;
+@@ -55,7 +56,6 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
+         Mode.global;
+     final settings = ref.watch(appSettingProvider);
+     final mobile = ref.watch(autoPingMobileProvider);
+-    ref.onDispose(() => _timer?.cancel());
+     final stored = Duration(
+       seconds: xray
+           ? settings.portalPingXrayInterval
+@@ -87,14 +87,6 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
+         _persist(built);
+       });
+     }
+-    // A timer cannot be started while the state is still being built, so the first period is
+-    // scheduled for the next microtask.
+-    if (built.enabled) {
+-      Future<void>.microtask(() {
+-        if (!ref.mounted) return;
+-        _restart(built.interval);
+-      });
+-    }
+     return built;
+   }
+ 
+@@ -117,12 +109,6 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
+     }
+     state = next;
+     _persist(next);
+-    if (next.enabled) {
+-      _restart(next.interval);
+-    } else {
+-      _timer?.cancel();
+-      _timer = null;
+-    }
+     commonPrint.log(
+       'portal auto ping (${_simple ? 'xray' : 'engine'}): '
+       '${next.enabled ? 'on' : 'off'} '
+@@ -130,21 +116,18 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
+     );
+   }
+ 
+-  /// Turns the switch on or off; [tick] is the work one period does.
++  /// Turns the switch on or off.
+   void setEnabled(bool value, {VoidCallback? tick}) {
+-    if (tick != null) _tick = tick;
+     apply(enabled: value);
+   }
+ 
+   /// The provider's own value stands; nothing is overridden. Network mode only.
+   void setAsInSubscription({VoidCallback? tick}) {
+-    if (tick != null) _tick = tick;
+     apply(enabled: true, asInSubscription: true);
+   }
+ 
+   /// A period of our own: this is what turns an override on.
+   void setInterval(Duration interval, {VoidCallback? tick}) {
+-    if (tick != null) _tick = tick;
+     apply(interval: interval, asInSubscription: false);
+   }
+ 
+@@ -167,11 +150,6 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
+       ),
+     );
+   }
+-
+-  void _restart(Duration period) {
+-    _timer?.cancel();
+-    _timer = Timer.periodic(period, (_) => _tick?.call());
+-  }
+ }
+ 
+ final autoPingProvider =
+diff --git a/lib/views/dashboard/portal_gateway.dart b/lib/views/dashboard/portal_gateway.dart
+index b6df1592a65d2d16321dfc30ef593c64cde5f28c..28f1fba8d6bdd52804c7adf4ff28411c3b155e72 100644
+--- a/lib/views/dashboard/portal_gateway.dart
++++ b/lib/views/dashboard/portal_gateway.dart
+@@ -70,7 +70,24 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
+     // A late field would only be created on first read — that is, in dispose.
+     _ticker = createTicker((elapsed) {
+       _clock.value = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+-    })..start();
++      // The opening and closing transitions end on the wall clock, not on a
++      // frame count. When the last one has finished and the portal is still
++      // dark, nothing changes any more: repaint once at its final state and
++      // let go of the display-rate clock behind the static black disc.
++      if (widget.isStart) return;
++      if (_igniting() || _collapse() < 1.0) return;
++      _ticker?.stop();
++      setState(() {});
++    });
++    if (widget.isStart || _igniting() || _collapse() < 1.0) {
++      _ticker?.start();
++    }
++  }
++
++  @override
++  void didChangeDependencies() {
++    super.didChangeDependencies();
++    _syncTicker();
+   }
+ 
+   final _SpaceField _space = _SpaceField.generate(math.Random());
+@@ -86,6 +103,23 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
+       // so a delayed engine start still feels alive.
+       HapticFeedback.heavyImpact();
+     }
++    _syncTicker();
++  }
++
++  /// Runs the endless clock only while there is something to animate: a lit
++  /// portal, the opening ignition, or the closing collapse. A dark, idle hole
++  /// is a still picture and must not burn a frame every refresh tick.
++  void _syncTicker() {
++    final ticker = _ticker;
++    if (ticker == null) return;
++    final wanted =
++        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) &&
++        (widget.isStart || _igniting() || _collapse() < 1.0);
++    if (wanted && !ticker.isActive) {
++      ticker.start();
++    } else if (!wanted && ticker.isActive) {
++      ticker.stop();
++    }
+   }
+ 
+   @override
+diff --git a/lib/views/developer.dart b/lib/views/developer.dart
+index df17bc3ab1f1187f04fe63947825c3bdf9da6e87..5b1098cab5f0bd27a516b0f8c5dc92bfca68eae1 100644
+--- a/lib/views/developer.dart
++++ b/lib/views/developer.dart
+@@ -3,6 +3,7 @@ import 'dart:async';
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/common.dart';
++import 'package:fl_clash/plugins/portal_runtime.dart';
+ import 'package:fl_clash/providers/action.dart';
+ import 'package:fl_clash/providers/app.dart';
+ import 'package:fl_clash/providers/config.dart';
+@@ -107,6 +108,9 @@ class DeveloperView extends ConsumerWidget {
+                   ref
+                       .read(appSettingProvider.notifier)
+                       .update((state) => state.copyWith(developerMode: value));
++                  unawaited(
++                    portalRuntime.setTelemetry(enabled: value),
++                  );
+                 },
+               ),
+             ],
+diff --git a/test/core/auto_ping_interval_test.dart b/test/core/auto_ping_interval_test.dart
+index 45b6a91eb74c14d6fc7ab55edaf7b36478c4b0d3..c40f5513fb9032ca29f42b2a1b596339a3417c65 100644
+--- a/test/core/auto_ping_interval_test.dart
++++ b/test/core/auto_ping_interval_test.dart
+@@ -31,7 +31,8 @@ void main() {
+     ]);
+     expect(applyAutoPingInterval(doc, 60), 1);
+     expect(doc['proxy-groups'][0]['interval'], 60);
+-    expect(doc['proxy-groups'][0]['lazy'], false);
++    // The subscription's lazy flag is preserved: the owner overrides the period, not lazy.
++    expect(doc['proxy-groups'][0]['lazy'], true);
+   });
+ 
+   test('a use group applies the selected period to its native provider', () {
+@@ -62,12 +63,12 @@ void main() {
+     final provider = (doc['proxy-providers'] as Map)['nodes'] as Map;
+     final health = provider['health-check'] as Map;
+     expect(group['interval'], 60);
+-    expect(group['lazy'], false);
++    expect(group.containsKey('lazy'), false);
+     expect(group.containsKey('url'), false);
+     expect(health, containsPair('url', 'https://example.test/native'));
+     expect(health, containsPair('enable', true));
+     expect(health, containsPair('interval', 60));
+-    expect(health, containsPair('lazy', false));
++    expect(health, containsPair('lazy', true));
+   });
+ 
+   test('a provider without a health-check gets the engine default URL', () {
+@@ -90,7 +91,7 @@ void main() {
+     expect(health['url'], defaultTestUrl);
+     expect(health['enable'], true);
+     expect(health['interval'], 60);
+-    expect(health['lazy'], false);
++    expect(health.containsKey('lazy'), false);
+   });
+ 
+   test('a select group is left alone: it has no clock', () {
+diff --git a/test/providers/auto_ping_test.dart b/test/providers/auto_ping_test.dart
+index 3e5705370933ff261142e5113429c01b366eaf7d..6239bbebce8ca85f45934b2ea211ed7f1afc0a54 100644
+--- a/test/providers/auto_ping_test.dart
++++ b/test/providers/auto_ping_test.dart
+@@ -33,15 +33,16 @@ void main() {
+       .read(appSettingProvider.notifier)
+       .update((s) => s.copyWith(portalPingRulesInterval: interval.inSeconds));
+ 
+-  test('the out-of-the-box period is a minute on both platforms', () {
++  test('out of the box auto-ping is off and its period is two minutes', () {
+     for (final mobile in [true, false]) {
+       final container = live(mobile: mobile);
+       addTearDown(container.dispose);
++      expect(container.read(autoPingProvider).enabled, isFalse);
+       expect(
+         container.read(autoPingProvider).interval,
+-        const Duration(seconds: 60),
++        const Duration(seconds: 120),
+       );
+-      expect(container.read(appSettingProvider).portalPingRulesInterval, 60);
++      expect(container.read(appSettingProvider).portalPingRulesInterval, 120);
+     }
+   });
+ 
+@@ -117,14 +118,14 @@ void main() {
+         .read(autoPingProvider.notifier)
+         .setInterval(const Duration(seconds: 15));
+     expect(container.read(appSettingProvider).portalPingRulesInterval, 15);
+-    expect(container.read(appSettingProvider).portalPingXrayInterval, 60);
++    expect(container.read(appSettingProvider).portalPingXrayInterval, 120);
+ 
+     container
+         .read(patchClashConfigProvider.notifier)
+         .update((state) => state.copyWith(mode: Mode.global));
+     expect(
+       container.read(autoPingProvider).interval,
+-      const Duration(seconds: 60),
++      const Duration(seconds: 120),
+     );
+ 
+     container
+@@ -142,8 +143,8 @@ void main() {
+     expect(state.asInSubscription, isTrue);
+     expect(state.enabled, isTrue);
+     // The provider's own interval is not ours to round: nothing is stored for it here, so the
+-    // default minute stands.
+-    expect(state.interval, const Duration(seconds: 60));
++    // default two minutes stands.
++    expect(state.interval, const Duration(seconds: 120));
+     expect(
+       container.read(appSettingProvider).portalPingRulesAsInSubscription,
+       isTrue,
+diff --git a/test/views/dashboard/auto_ping_period_test.dart b/test/views/dashboard/auto_ping_period_test.dart
+index e23a87306d16f00dd980a2b931cbe1d9334410d5..c24309b7d2d1a2e6e1fc17eaf5bf18e14940cf1c 100644
+--- a/test/views/dashboard/auto_ping_period_test.dart
++++ b/test/views/dashboard/auto_ping_period_test.dart
+@@ -163,17 +163,24 @@ void main() {
+     final slider = tester.widget<Slider>(find.byType(Slider));
+     // Off plus seven periods, preserving the older four-minute stop.
+     expect(slider.divisions, 7);
+-    expect(slider.value, 2.0);
++    // Off is the first stop while the switch is off, and the period under it is two minutes.
++    expect(slider.value, 0.0);
+     expect(
+       opened.container.read(appSettingProvider).portalPingRulesInterval,
+-      60,
++      120,
+     );
+-    expect(opened.container.read(autoPingProvider).interval.inSeconds, 60);
++    expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
++    expect(opened.container.read(autoPingProvider).enabled, isFalse);
+     expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
++    // Turning it on shows the period stop, at two minutes.
++    final dialog = tester.widget<Slider>(find.byType(Slider));
++    dialog.onChanged!(3.0);
++    await tester.pumpAndSettle();
++    expect(tester.widget<Slider>(find.byType(Slider)).value, 3.0);
+     await close(tester, opened.container);
+   });
+ 
+-  testWidgets('a phone asks before thirty seconds; "not now" keeps the minute', (
++  testWidgets('a phone asks before thirty seconds; "not now" keeps the current period', (
+     tester,
+   ) async {
+     final opened = await openDialog(tester, mobile: true);
+@@ -187,9 +194,9 @@ void main() {
+     // The question is asked before anything is written, run, or restarted.
+     expect(
+       opened.container.read(appSettingProvider).portalPingRulesInterval,
+-      60,
++      120,
+     );
+-    expect(opened.container.read(autoPingProvider).interval.inSeconds, 60);
++    expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+ 
+     await tester.tap(find.text(opened.l10n.autoPingThirtyCancel));
+     await tester.pumpAndSettle();
+@@ -197,10 +204,11 @@ void main() {
+     expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
+     expect(
+       opened.container.read(appSettingProvider).portalPingRulesInterval,
+-      60,
++      120,
+     );
+-    expect(opened.container.read(autoPingProvider).interval.inSeconds, 60);
+-    expect(tester.widget<Slider>(find.byType(Slider)).value, 2.0);
++    expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
++    expect(tester.widget<Slider>(find.byType(Slider)).value, 0.0);
++    expect(opened.container.read(autoPingProvider).enabled, isFalse);
+     await close(tester, opened.container);
+   });
+ 
+@@ -213,7 +221,7 @@ void main() {
+     await tester.pumpAndSettle();
+     expect(
+       opened.container.read(appSettingProvider).portalPingRulesInterval,
+-      60,
++      120,
+     );
+ 
+     await tester.tap(find.text(opened.l10n.autoPingThirtyAccept));
+@@ -240,16 +248,16 @@ void main() {
+     );
+     expect(opened.container.read(autoPingProvider).interval.inSeconds, 30);
+     final slider = tester.widget<Slider>(find.byType(Slider));
+-    expect(slider.value, 1.0);
++    // A stored 30 s period is honored, but off by default, so the thumb rests on Off.
++    expect(slider.value, 0.0);
+     expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
+-    expect(find.text(opened.l10n.secondsCount(30)), findsOneWidget);
+ 
+-    slider.onChanged!(1.0);
++    slider.onChanged!(2.0);
+     await tester.pumpAndSettle();
+     expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
+     expect(
+       opened.container.read(appSettingProvider).portalPingRulesInterval,
+-      30,
++      60,
+     );
+     await close(tester, opened.container);
+   });
+@@ -380,9 +388,9 @@ void main() {
+     await tester.pumpAndSettle();
+     expect(find.textContaining('15 '), findsNothing);
+     final l10n = await AppLocalizations.load(const Locale('en'));
+-    // The value under the thumb is the phone's floor, named with the app's own units.
+-    expect(find.text(l10n.secondsCount(30)), findsOneWidget);
++    // The stored period follows the phone's floor: 15 s becomes 30 s, off by default.
+     expect(container.read(autoPingProvider).interval.inSeconds, 30);
++    expect(container.read(autoPingProvider).enabled, isFalse);
+     await close(tester, container);
+   });
+ }
+diff --git a/test/views/dashboard/portal_gateway_ticker_test.dart b/test/views/dashboard/portal_gateway_ticker_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..6cfb9f317acd70f9670e1ecd7be822114b7383b2
+--- /dev/null
++++ b/test/views/dashboard/portal_gateway_ticker_test.dart
+@@ -0,0 +1,29 @@
++import 'package:fl_clash/views/dashboard/portal_gateway.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++/// An idle, dark portal is a still picture: its endless clock must not run
++/// at the display rate behind a black disc. It runs while the portal is lit
++/// and during the short open/close transitions only.
++void main() {
++  testWidgets('a dark idle portal holds no active ticker', (tester) async {
++    await tester.pumpWidget(
++      const Directionality(
++        textDirection: TextDirection.ltr,
++        child: PortalGatewayCore(isStart: false, suspended: false, runTime: null),
++      ),
++    );
++    await tester.pump(const Duration(milliseconds: 50));
++    expect(tester.binding.hasScheduledFrame, isFalse);
++
++    // A widget that is animating keeps scheduling frames.
++    await tester.pumpWidget(
++      const Directionality(
++        textDirection: TextDirection.ltr,
++        child: PortalGatewayCore(isStart: true, suspended: false, runTime: 0),
++      ),
++    );
++    await tester.pump(const Duration(milliseconds: 16));
++    expect(tester.binding.hasScheduledFrame, isTrue);
++  });
++}
+diff --git a/test/views/dashboard/portal_mode_missing_profile_test.dart b/test/views/dashboard/portal_mode_missing_profile_test.dart
+index 974cb7bc494a6a16e0a3ad0c9e5ffddada1f62c8..8f93fd16d283bfbd11f89c1a898441cd2b2ef756 100644
+--- a/test/views/dashboard/portal_mode_missing_profile_test.dart
++++ b/test/views/dashboard/portal_mode_missing_profile_test.dart
+@@ -86,6 +86,8 @@ ProviderContainer _container({
+         () => TestProfiles(const [_profileA, _profileB]),
+       ),
+       currentProfileIdProvider.overrideWithBuild((_, _) => 1),
++      // Auto-ping defaults are off now; this test is about navigation, not timers.
++      autoPingProvider.overrideWith(() => AutoPingNotifier()),
+       setupActionProvider.overrideWith(() => setup),
+       portalAvailabilityProvider.overrideWith(
+         (ref) => (

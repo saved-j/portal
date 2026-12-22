@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "93091ba5a8a10ecc133eeb6344b0be0321022e86",
+  "product_tree": "cc2307fdb132142f78a43f789283b5b748897272",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -682,6 +682,56 @@
         "test/views/quick_settings_tile_drag_test.dart"
       ],
       "requirement": "Owner final tutorial touch: show the Portal tile being dragged upward from available tiles into the active grid instead of a plus tap. Update the localized step label accordingly; keep reduced-motion, transcript, energy-aware animation and compact layout."
+    },
+    {
+      "file": "40-energy-quiet-background.patch",
+      "title": "Quiet the background: telemetry, auto-ping, delay watch, idle animation",
+      "id": "energy-quiet-background",
+      "sha256": "91eaa27d7a50264e8461003bbc6bb19a3552609fad06f3c5725393787fe064de",
+      "bytes": 54031,
+      "paths": [
+        "android/app/src/main/kotlin/com/follow/clashx/FlClashApplication.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt",
+        "android/common/src/main/java/com/follow/clashx/common/PortalTelemetry.kt",
+        "core/common_test.go",
+        "core/delay_watch.go",
+        "core/health_pause.go",
+        "core/host_active.go",
+        "core/host_active_test.go",
+        "core/lifecycle.go",
+        "core/native_freshness_test.go",
+        "core/profile_auto_ping.go",
+        "core/profile_base_test.go",
+        "core/third_party/prizrak-core/adapter/provider/healthcheck.go",
+        "core/third_party/prizrak-core/adapter/provider/provider.go",
+        "core/third_party/prizrak-core/constant/provider/interface.go",
+        "lib/core/auto_ping_interval.dart",
+        "lib/models/config.dart",
+        "lib/models/generated/config.freezed.dart",
+        "lib/models/generated/config.g.dart",
+        "lib/plugins/portal_runtime.dart",
+        "lib/providers/state/auto_ping.dart",
+        "lib/views/dashboard/portal_gateway.dart",
+        "lib/views/developer.dart",
+        "test/core/auto_ping_interval_test.dart",
+        "test/providers/auto_ping_test.dart",
+        "test/views/dashboard/auto_ping_period_test.dart",
+        "test/views/dashboard/portal_gateway_ticker_test.dart",
+        "test/views/dashboard/portal_mode_missing_profile_test.dart"
+      ],
+      "requirement": "Stop the proven background CPU sources: in-process diagnostics only with developer mode (no egress probe), auto-ping off by default and lazy preserved, delay watch only for a visible listener and stopped on Stop, health checks paused while stopped, gateway ticker only while the portal is lit or transitioning."
+    },
+    {
+      "file": "41-version-0.7.88.patch",
+      "title": "Version 0.7.88",
+      "id": "version-0.7.88",
+      "sha256": "39a148aedfdf2acf03c06b766d9e4f62cea6bf131f127634ddb5d7619ab72835",
+      "bytes": 439,
+      "paths": [
+        "pubspec.yaml"
+      ],
+      "requirement": "Bump pubspec version to 0.7.88."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
