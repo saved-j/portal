@@ -1,0 +1,1125 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index c71e1e22..05a031b6 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1110,7 +1110,7 @@
+   "engineFormatUnusable": "The subscription could not be downloaded: {reason}",
+   "engineFormatStale": "The subscription did not update; the portal keeps running on the rules it already has.",
+   "tutorialTitle1": "Portal network",
+-  "tutorialBody1": "The portal network splits traffic, sending different apps through different countries. That is dynamic split tunnelling.\n\nIf you do not need it, the app works in the “simple mode”, where almost all traffic goes through one country.\n\nSwitch the mode here.",
++  "tutorialBody1": "The Portal app lets you get the BEST of BOTH worlds.\n\nSimple mode (X-Ray) - supports more modern methods of bypassing blocks.\nPortal Network (Mihomo/Prizrak) - lets you split traffic, tunnelling different apps through different countries. This is called \"dynamic split tunnelling\".\n\nThe portal subscription supports both modes. Other subscriptions may support only one.",
+   "tutorialTitle2": "The filter list",
+   "tutorialBody2": "The button on the left opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.",
+   "tutorialTitle3": "Tap to enable a filter",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index daefb76c..87f5b2a5 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1054,7 +1054,7 @@
+   "updateErrorPermission": "Permite instalar apps de este origen y vuelve a tocar Instalar.",
+   "updateErrorInstall": "No se pudo instalar la actualización.",
+   "tutorialTitle1": "Red de portales",
+-  "tutorialBody1": "La red de portales reparte el tráfico y hace que distintas aplicaciones salgan por distintos países. Eso se llama túnel dividido dinámico.\n\nSi no lo necesitas, la aplicación funciona en el «modo simple», cuando casi todo el tráfico sale por un solo país.\n\nCambia el modo aquí.",
++  "tutorialBody1": "La aplicación Portal te permite aprovechar lo MEJOR de DOS mundos.\n\nModo simple (X-Ray) - admite métodos más modernos para eludir bloqueos.\nRed de Portales (Mihomo/Prizrak) - permite dividir el tráfico, enviando distintas aplicaciones por túneles a través de distintos países. Esto se llama \"tunelización dividida dinámica\".\n\nLa suscripción portal admite ambos modos. Otras suscripciones pueden admitir solo uno.",
+   "tutorialTitle2": "La lista de filtros",
+   "tutorialBody2": "El botón a la izquierda de la fila de mosaicos abre la lista de filtros. Aquí puedes apagar los filtros que no necesitas quitándolos de la lista.",
+   "tutorialTitle3": "Toca para activar un filtro",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 08044e5c..8443b77a 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1054,7 +1054,7 @@
+   "updateErrorPermission": "Autorisez l'installation d'apps depuis cette source, puis touchez à nouveau Installer.",
+   "updateErrorInstall": "La mise à jour n'a pas pu être installée.",
+   "tutorialTitle1": "Réseau des portails",
+-  "tutorialBody1": "Le réseau des portails répartit le trafic et fait sortir chaque application par un pays différent. C'est le tunnel divisé dynamique.\n\nSi vous n'en avez pas besoin, l'application fonctionne en « mode simple », où presque tout le trafic passe par un seul pays.\n\nChangez de mode ici.",
++  "tutorialBody1": "L’application Portal vous permet de profiter du MEILLEUR des DEUX mondes.\n\nMode simple (X-Ray) - prend en charge des méthodes plus modernes de contournement des blocages.\nRéseau de Portails (Mihomo/Prizrak) - permet de répartir le trafic en faisant passer différentes applications par des tunnels via différents pays. C’est ce qu’on appelle le \"split tunneling dynamique\".\n\nL’abonnement portal prend en charge les deux modes. D’autres abonnements peuvent n’en prendre en charge qu’un seul.",
+   "tutorialTitle2": "La liste des filtres",
+   "tutorialBody2": "Le bouton à gauche de la rangée de tuiles ouvre la liste des filtres. Vous pouvez y désactiver les filtres inutiles en les retirant de la liste.",
+   "tutorialTitle3": "Touchez pour activer un filtre",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 5ab3103e..0bca4bda 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1054,7 +1054,7 @@
+   "updateErrorPermission": "このソースからのアプリのインストールを許可してから、もう一度「インストール」をタップしてください。",
+   "updateErrorInstall": "アップデートをインストールできませんでした。",
+   "tutorialTitle1": "ポータルネットワーク",
+-  "tutorialBody1": "ポータルネットワークは通信を分割し、アプリごとに別の国を通します。これを動的スプリットトンネリングと呼びます。\n\n必要なければ「シンプルモード」で使えます。ほぼすべての通信が 1 つの国を通ります。\n\nここでモードを切り替えます。",
++  "tutorialBody1": "Portal アプリでは、【2つ】の世界の【最良】の部分を活用できます。\n\nシンプルモード (X-Ray) - より新しいブロック回避手法に対応しています。\nポータルネットワーク (Mihomo/Prizrak) - アプリごとに異なる国を経由するトンネルを使い、通信を分割できます。これは「動的スプリットトンネリング」と呼ばれます。\n\nportal サブスクリプションは両方のモードに対応しています。他のサブスクリプションは片方のみに対応している場合があります。",
+   "tutorialTitle2": "フィルター一覧",
+   "tutorialBody2": "タイル行の左にあるボタンでフィルター一覧が開きます。不要なフィルターはここで一覧から外してオフにできます。",
+   "tutorialTitle3": "タップしてフィルターをオンにする",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index c63694de..efb8a3d2 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1054,7 +1054,7 @@
+   "updateErrorPermission": "이 출처의 앱 설치를 허용한 다음 설치를 다시 탭하세요.",
+   "updateErrorInstall": "업데이트를 설치하지 못했습니다.",
+   "tutorialTitle1": "포털 네트워크",
+-  "tutorialBody1": "포털 네트워크는 트래픽을 나누어 앱마다 다른 국가를 거치게 합니다. 이를 동적 분할 터널링이라고 합니다.\n\n필요 없다면 '간단 모드'로 사용할 수 있으며, 거의 모든 트래픽이 한 국가를 거칩니다.\n\n여기에서 모드를 전환하세요.",
++  "tutorialBody1": "Portal 앱에서는 【두】 세계의 【최고】 장점을 누릴 수 있습니다.\n\n간단 모드 (X-Ray) - 더 최신의 차단 우회 방식을 지원합니다.\n포털 네트워크 (Mihomo/Prizrak) - 앱마다 서로 다른 국가를 거치는 터널을 통해 트래픽을 분리할 수 있습니다. 이를 \"동적 분할 터널링\"이라고 합니다.\n\nportal 구독은 두 모드를 모두 지원합니다. 다른 구독은 한 가지 모드만 지원할 수 있습니다.",
+   "tutorialTitle2": "필터 목록",
+   "tutorialBody2": "타일 줄 왼쪽의 버튼으로 필터 목록이 열립니다. 필요 없는 필터는 여기에서 목록에서 빼서 끌 수 있습니다.",
+   "tutorialTitle3": "탭하여 필터 켜기",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 8207da02..fa1484fb 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1138,7 +1138,7 @@
+   "engineFormatUnusable": "Не удалось скачать подписку: {reason}",
+   "engineFormatStale": "Подписка не обновилась, портал продолжит работать на сохранённых правилах.",
+   "tutorialTitle1": "Сеть порталов",
+-  "tutorialBody1": "Сеть порталов позволяет делить трафик, подключая разные приложения через разные страны. Это называется динамическое сплит-туннелирование.\n\nЕсли вам оно не нужно, приложением можно пользоваться в «простом режиме», когда почти весь трафик заворачивается через одну страну.\n\nПереключите режим здесь.",
++  "tutorialBody1": "Приложение Portal даёт возможность взять ЛУЧШЕЕ от ДВУХ миров.\n\nПростой режим (X-Ray) - поддерживает более современные методы обхода блокировок.\nСеть Порталов (Mihomo/Prizrak) - даёт возможность разделять трафик, туннелируя разные приложения через разные страны. Это называется \"динамическое сплит-туннелирование\".\n\nПодписка portal поддерживает оба режима. Другие подписки могут поддерживать только один.",
+   "tutorialTitle2": "Список фильтров",
+   "tutorialBody2": "Кнопка слева открывает список фильтров. Здесь фильтр можно свернуть или развернуть, отправить в директ и сменить ему страну — приложение само раскроет список и вернётся назад.",
+   "tutorialTitle3": "Нажмите, чтобы включить фильтр",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index e3e26bb2..17d27cac 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1116,7 +1116,7 @@
+   "engineFormatUnusable": "无法下载订阅：{reason}",
+   "engineFormatStale": "订阅未更新，门户将继续使用已保存的规则运行。",
+   "tutorialTitle1": "门户网络",
+-  "tutorialBody1": "门户网络可以拆分流量，让不同应用走不同国家。这就是动态分流（split tunnelling）。\n\n如果不需要，可以使用「简单模式」：几乎所有流量都经由一个国家。\n\n在此切换模式。",
++  "tutorialBody1": "Portal 应用让您兼得【两个】世界的【最佳】之处。\n\n简单模式 (X-Ray) - 支持更先进的封锁绕过方法。\n门户网络 (Mihomo/Prizrak) - 可拆分流量，让不同应用通过不同国家的隧道。这称为“动态分流隧道”。\n\nportal 订阅支持这两种模式。其他订阅可能只支持其中一种。",
+   "tutorialTitle2": "筛选器列表",
+   "tutorialBody2": "磁贴行左侧的按钮打开筛选器列表。在这里可以关闭不需要的筛选器，把它们从列表中移除。",
+   "tutorialTitle3": "点击开启筛选器",
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index 5d53b00c..5b79c082 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -2252,7 +2252,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+     ),
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+-      "The portal network splits traffic, sending different apps through different countries. That is dynamic split tunnelling.\n\nIf you do not need it, the app works in the “simple mode”, where almost all traffic goes through one country.\n\nSwitch the mode here.",
++      "The Portal app lets you get the BEST of BOTH worlds.\n\nSimple mode (X-Ray) - supports more modern methods of bypassing blocks.\nPortal Network (Mihomo/Prizrak) - lets you split traffic, tunnelling different apps through different countries. This is called \"dynamic split tunnelling\".\n\nThe portal subscription supports both modes. Other subscriptions may support only one.",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+       "Holding the lightning button opens the options that configure how delay to servers is measured.\n\nSome apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.",
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index ef100cfb..e7160999 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -2408,7 +2408,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+     ),
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+-      "La red de portales reparte el tráfico y hace que distintas aplicaciones salgan por distintos países. Eso se llama túnel dividido dinámico.\n\nSi no lo necesitas, la aplicación funciona en el «modo simple», cuando casi todo el tráfico sale por un solo país.\n\nCambia el modo aquí.",
++      "La aplicación Portal te permite aprovechar lo MEJOR de DOS mundos.\n\nModo simple (X-Ray) - admite métodos más modernos para eludir bloqueos.\nRed de Portales (Mihomo/Prizrak) - permite dividir el tráfico, enviando distintas aplicaciones por túneles a través de distintos países. Esto se llama \"tunelización dividida dinámica\".\n\nLa suscripción portal admite ambos modos. Otras suscripciones pueden admitir solo uno.",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+       "Mantener pulsado el botón del rayo abre las opciones que configuran cómo se mide la latencia de los servidores.\n\nAlgunas aplicaciones no funcionan a través de un túnel. Abre la lista de aplicaciones: puedes añadir excepciones, marcar servicios chinos o rusos con Selección inteligente o elegir aplicaciones manualmente. Abajo, Permitir envía SOLO las aplicaciones seleccionadas por la VPN.",
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index cfdc73a3..8a1b960c 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -2412,7 +2412,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+     ),
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+-      "Le réseau des portails répartit le trafic et fait sortir chaque application par un pays différent. C\'est le tunnel divisé dynamique.\n\nSi vous n\'en avez pas besoin, l\'application fonctionne en « mode simple », où presque tout le trafic passe par un seul pays.\n\nChangez de mode ici.",
++      "L’application Portal vous permet de profiter du MEILLEUR des DEUX mondes.\n\nMode simple (X-Ray) - prend en charge des méthodes plus modernes de contournement des blocages.\nRéseau de Portails (Mihomo/Prizrak) - permet de répartir le trafic en faisant passer différentes applications par des tunnels via différents pays. C’est ce qu’on appelle le \"split tunneling dynamique\".\n\nL’abonnement portal prend en charge les deux modes. D’autres abonnements peuvent n’en prendre en charge qu’un seul.",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+       "Maintenir le bouton éclair ouvre les options qui règlent la mesure de la latence des serveurs.\n\nCertaines applications ne fonctionnent pas via un tunnel. Ouvrez la liste des applications pour ajouter des exceptions, cocher les services chinois ou russes avec Sélection intelligente, ou choisir les applications manuellement. En bas, Autoriser fait passer UNIQUEMENT les applications sélectionnées par le VPN.",
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index a5020342..f455d066 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -1952,7 +1952,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+     ),
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+-      "ポータルネットワークは通信を分割し、アプリごとに別の国を通します。これを動的スプリットトンネリングと呼びます。\n\n必要なければ「シンプルモード」で使えます。ほぼすべての通信が 1 つの国を通ります。\n\nここでモードを切り替えます。",
++      "Portal アプリでは、【2つ】の世界の【最良】の部分を活用できます。\n\nシンプルモード (X-Ray) - より新しいブロック回避手法に対応しています。\nポータルネットワーク (Mihomo/Prizrak) - アプリごとに異なる国を経由するトンネルを使い、通信を分割できます。これは「動的スプリットトンネリング」と呼ばれます。\n\nportal サブスクリプションは両方のモードに対応しています。他のサブスクリプションは片方のみに対応している場合があります。",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+       "稲妻ボタンを長押しすると、サーバーへの遅延の測定方法を設定するオプションが開きます。\n\nトンネル経由では動作しないアプリがあります。アプリ一覧を開くと、例外の追加、スマート選択による中国やロシアのサービスの指定、アプリの手動選択ができます。下部の「許可」を選ぶと、選択したアプリだけが VPN を経由します。",
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index a5710808..52e99a7b 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -1919,7 +1919,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+     ),
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+-      "포털 네트워크는 트래픽을 나누어 앱마다 다른 국가를 거치게 합니다. 이를 동적 분할 터널링이라고 합니다.\n\n필요 없다면 \'간단 모드\'로 사용할 수 있으며, 거의 모든 트래픽이 한 국가를 거칩니다.\n\n여기에서 모드를 전환하세요.",
++      "Portal 앱에서는 【두】 세계의 【최고】 장점을 누릴 수 있습니다.\n\n간단 모드 (X-Ray) - 더 최신의 차단 우회 방식을 지원합니다.\n포털 네트워크 (Mihomo/Prizrak) - 앱마다 서로 다른 국가를 거치는 터널을 통해 트래픽을 분리할 수 있습니다. 이를 \"동적 분할 터널링\"이라고 합니다.\n\nportal 구독은 두 모드를 모두 지원합니다. 다른 구독은 한 가지 모드만 지원할 수 있습니다.",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+       "번개 버튼을 길게 누르면 서버 지연 측정 방식을 설정하는 옵션이 열립니다.\n\n일부 앱은 터널을 통해 작동하지 않습니다. 앱 목록을 열어 예외를 추가하거나 스마트 선택으로 중국 또는 러시아 서비스를 표시하거나 앱을 직접 선택할 수 있습니다. 하단의 허용을 선택하면 선택한 앱만 VPN을 사용합니다.",
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index dd03a87e..71235fa8 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -2344,7 +2344,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "При необходимости добавьте исключения: сервисы Китая и России можно отметить ниже через «Умный выбор» или выбрать приложения в списке.\nЗапретить — выбранные приложения НЕ идут через VPN.\nРазрешить — через VPN идут ТОЛЬКО выбранные приложения.",
+     ),
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+-      "Сеть порталов позволяет делить трафик, подключая разные приложения через разные страны. Это называется динамическое сплит-туннелирование.\n\nЕсли вам оно не нужно, приложением можно пользоваться в «простом режиме», когда почти весь трафик заворачивается через одну страну.\n\nПереключите режим здесь.",
++      "Приложение Portal даёт возможность взять ЛУЧШЕЕ от ДВУХ миров.\n\nПростой режим (X-Ray) - поддерживает более современные методы обхода блокировок.\nСеть Порталов (Mihomo/Prizrak) - даёт возможность разделять трафик, туннелируя разные приложения через разные страны. Это называется \"динамическое сплит-туннелирование\".\n\nПодписка portal поддерживает оба режима. Другие подписки могут поддерживать только один.",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+       "Удержание кнопки молнии открывает параметры, которые настраивают, как измеряется задержка до серверов.\n\nНекоторые приложения не работают через туннель. Откройте список приложений: там можно добавить исключения, отметить сервисы Китая или России через «Умный выбор» или выбрать приложения вручную. Внизу «Разрешить» отправляет через VPN ТОЛЬКО выбранные приложения.",
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index d1750ce2..bebdbe17 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -1764,7 +1764,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "如有需要请添加例外：可在下方通过「智能选择」标记中国和俄罗斯服务，也可在列表中选择应用。\nDeny — 选中的应用不走 VPN。\nAllow — VPN 仅用于选中的应用。",
+     ),
+     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
+-      "门户网络可以拆分流量，让不同应用走不同国家。这就是动态分流（split tunnelling）。\n\n如果不需要，可以使用「简单模式」：几乎所有流量都经由一个国家。\n\n在此切换模式。",
++      "Portal 应用让您兼得【两个】世界的【最佳】之处。\n\n简单模式 (X-Ray) - 支持更先进的封锁绕过方法。\n门户网络 (Mihomo/Prizrak) - 可拆分流量，让不同应用通过不同国家的隧道。这称为“动态分流隧道”。\n\nportal 订阅支持这两种模式。其他订阅可能只支持其中一种。",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+       "长按闪电按钮可打开用于配置服务器延迟测量方式的选项。\n\n部分应用无法通过隧道工作。打开应用列表：可以在其中添加例外，通过「智能选择」标记中国或俄罗斯服务，或手动选择应用。底部的 Allow 仅将选中的应用送入 VPN。",
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 66a546e4..9b436fb4 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -9376,10 +9376,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `The portal network splits traffic, sending different apps through different countries. That is dynamic split tunnelling.\n\nIf you do not need it, the app works in the “simple mode”, where almost all traffic goes through one country.\n\nSwitch the mode here.`
++  /// `The Portal app lets you get the BEST of BOTH worlds.\n\nSimple mode (X-Ray) - supports more modern methods of bypassing blocks.\nPortal Network (Mihomo/Prizrak) - lets you split traffic, tunnelling different apps through different countries. This is called "dynamic split tunnelling".\n\nThe portal subscription supports both modes. Other subscriptions may support only one.`
+   String get tutorialBody1 {
+     return Intl.message(
+-      'The portal network splits traffic, sending different apps through different countries. That is dynamic split tunnelling.\n\nIf you do not need it, the app works in the “simple mode”, where almost all traffic goes through one country.\n\nSwitch the mode here.',
++      'The Portal app lets you get the BEST of BOTH worlds.\n\nSimple mode (X-Ray) - supports more modern methods of bypassing blocks.\nPortal Network (Mihomo/Prizrak) - lets you split traffic, tunnelling different apps through different countries. This is called "dynamic split tunnelling".\n\nThe portal subscription supports both modes. Other subscriptions may support only one.',
+       name: 'tutorialBody1',
+       desc: '',
+       args: [],
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 59758a1c..11fe44da 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1459,10 +1459,8 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+                     ),
+                   ),
+                 ),
+-                // The Portals page is its own destination; the globe opens it from the
+-                // working screen. It exists only in the network mode — the simple portal
+-                // draws one tunnel and has no groups to choose between. It sits against
+-                // the selector because it belongs to the mode, not to the list.
++                // Each mode's action sits against the selector: the network's
++                // Portals page, or automatic server selection for the child.
+                 if (network) ...[
+                   const SizedBox(width: _modeActionGap),
+                   IconButton(
+@@ -1487,6 +1485,44 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+                     },
+                     icon: const GlyphIcon(AppGlyphs.globe, size: 20),
+                   ),
++                ] else if (simple) ...[
++                  const SizedBox(width: _modeActionGap),
++                  Semantics(
++                    toggled: autoPing.enabled,
++                    child: IconButton(
++                      key: const ValueKey('portal-xray-auto'),
++                      tooltip: 'AUTO',
++                      onPressed: () {
++                        HapticFeedback.selectionClick();
++                        final auto = ref.read(autoPingProvider.notifier);
++                        auto.setEnabled(!auto.current.enabled);
++                        _reapplyXrayAutoPing(ref);
++                      },
++                      icon: SizedBox(
++                        width: 24,
++                        child: FittedBox(
++                          child: Text(
++                            'AUTO',
++                            style: theme.textTheme.labelSmall?.copyWith(
++                              fontWeight: FontWeight.w700,
++                              color: autoPing.enabled
++                                  ? const Color(0xFF00F5A0)
++                                  : theme.colorScheme.onSurfaceVariant
++                                        .withValues(alpha: 0.4),
++                              shadows: autoPing.enabled
++                                  ? const [
++                                      Shadow(
++                                        color: Color(0x9900F5A0),
++                                        blurRadius: 8,
++                                      ),
++                                    ]
++                                  : const [],
++                            ),
++                          ),
++                        ),
++                      ),
++                    ),
++                  ),
+                 ],
+                 // Sorting and the delay test act on the list the mode chooses; they keep
+                 // the right edge of the bar so a thumb finds them where they always are.
+@@ -2030,7 +2066,7 @@ class _ServerEnterState extends State<_ServerEnter> {
+ /// line otherwise. A refused node leaves nothing of the previous one alive, so the caller
+ /// must put the previous pick back — this function only reports what happened.
+ Future<PortalRuntimeAnswer> _restartChildOn(
+-  WidgetRef ref,
++  Ref ref,
+   XrayServerConfig server,
+ ) async {
+   // The tap is one entry of the same transaction the mode switch takes: the coordinator
+@@ -2075,7 +2111,7 @@ Future<PortalRuntimeAnswer> _restartChildOn(
+ /// pick the child never ran, which is what made a refused selection look applied. A refused
+ /// node is not left standing alone either: the node that was confirmed before it is started
+ /// again, and the reason is reported either way.
+-Future<void> _startFromList(WidgetRef ref, XrayServerConfig server) async {
++Future<void> _startFromList(Ref ref, XrayServerConfig server) async {
+   final profileId = ref.read(currentProfileIdProvider);
+   final previous = ref.read(portalSelectionProvider).xray;
+   // A closed portal has no child to restart, but the tap still chooses the node the next open
+@@ -2089,6 +2125,11 @@ Future<void> _startFromList(WidgetRef ref, XrayServerConfig server) async {
+     return;
+   }
+   final started = await _restartChildOn(ref, server);
++  if (!ref.mounted ||
++      ref.read(currentProfileIdProvider) != profileId ||
++      ref.read(patchClashConfigProvider).mode != Mode.global) {
++    return;
++  }
+   if (started.ok) {
+     ref
+         .read(portalSelectionProvider.notifier)
+@@ -2107,7 +2148,7 @@ Future<void> _startFromList(WidgetRef ref, XrayServerConfig server) async {
+ }
+ 
+ /// Starts the node that was confirmed before a refused one, so the portal keeps carrying.
+-Future<bool> _restoreXrayNode(WidgetRef ref, String name) async {
++Future<bool> _restoreXrayNode(Ref ref, String name) async {
+   if (name.isEmpty) return false;
+   final servers =
+       ref.read(xrayServersProvider).value ?? const <XrayServerConfig>[];
+@@ -2117,6 +2158,14 @@ Future<bool> _restoreXrayNode(WidgetRef ref, String name) async {
+   return restored.ok;
+ }
+ 
++// The selection transaction outlives the AUTO widget: turning AUTO off during
++// a core restart must still commit the node the child actually acknowledged.
++final xrayServerSelectionProvider =
++    Provider<Future<void> Function(XrayServerConfig)>(
++      (ref) =>
++          (server) => _startFromList(ref, server),
++    );
++
+ /// The failure as a sentence, in the app's own log and on the screen.
+ void _reportPortalFailure(String reason) {
+   commonPrint.log('portal did not start: $reason', logLevel: LogLevel.error);
+@@ -2140,6 +2189,19 @@ final xrayStartupSweepProvider =
+           ),
+     );
+ 
++/// A scheduled sweep must honour even intervals shorter than the cache's
++/// freshness window. The child observatory is used instead while it is running.
++final xrayIntervalSweepProvider =
++    Provider<Future<void> Function(List<XrayServerConfig>)>(
++      (ref) =>
++          (servers) => testDelayWithChild(
++            ref.read,
++            servers,
++            wasRunning: ref.read(runTimeProvider) != null,
++            force: true,
++          ),
++    );
++
+ final xrayObservatoryReaderProvider =
+     Provider<Future<({bool ok, String message, String rows})> Function()>(
+       (ref) => system.isDesktop
+@@ -2160,8 +2222,11 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
+   /// What the last read said, so the log carries changes instead of a pulse.
+   String _lastObservatoryNote = '';
+   DateTime? _lastObservatoryRead;
+-  bool _readingObservatory = false;
++  Future<Set<String>>? _observatoryRead;
+   bool _starting = false;
++  bool _started = false;
++  Timer? _autoTimer;
++  int _generation = 0;
+   final _observatoryRecords = <String, String>{};
+ 
+   /// Tags the core reported that this list cannot name, reported once each.
+@@ -2170,16 +2235,34 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
+   @override
+   void initState() {
+     super.initState();
+-    portalModeSwitching.addListener(_queueStart);
++    portalModeSwitching.addListener(_modeSwitchChanged);
++    _scheduleAuto();
+     _queueStart();
+   }
+ 
+   @override
+   void didUpdateWidget(covariant _TcpDelaySweep oldWidget) {
+     super.didUpdateWidget(oldWidget);
++    if (!identical(oldWidget.servers, widget.servers)) {
++      _generation++;
++      _started = false;
++    }
++    _queueStart();
++  }
++
++  void _modeSwitchChanged() {
++    _generation++;
++    _started = false;
+     _queueStart();
+   }
+ 
++  void _scheduleAuto() {
++    _autoTimer?.cancel();
++    final auto = ref.read(autoPingProvider);
++    if (!auto.enabled) return;
++    _autoTimer = Timer.periodic(auto.interval, (_) => _start(interval: true));
++  }
++
+   void _queueStart() {
+     WidgetsBinding.instance.addPostFrameCallback((_) {
+       if (mounted) _start();
+@@ -2188,76 +2271,128 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
+ 
+   @override
+   void dispose() {
+-    portalModeSwitching.removeListener(_queueStart);
++    _autoTimer?.cancel();
++    portalModeSwitching.removeListener(_modeSwitchChanged);
+     super.dispose();
+   }
+ 
+-  /// Import existing samples, then fill unmeasured rows with one launch sweep.
+-  Future<void> _readOrSweep() async {
++  /// Import the core's current measurements, or measure the list while closed.
++  /// Only a completed, still-current round may change the selected server.
++  Future<void> _readOrSweep({required bool interval}) async {
+     final profile = ref.read(currentProfileIdProvider);
+     final algorithm = ref.read(appSettingProvider).portalPingXrayAlgorithm;
+-    await _readObservatory();
+-    if (!mounted ||
+-        portalModeSwitching.value ||
+-        !ref.read(autoPingProvider).enabled ||
+-        ref.read(patchClashConfigProvider).mode != Mode.global ||
+-        ref.read(currentProfileIdProvider) != profile ||
+-        ref.read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
+-      return;
++    final generation = _generation;
++    bool current() =>
++        mounted &&
++        generation == _generation &&
++        !portalModeSwitching.value &&
++        ref.read(autoPingProvider).enabled &&
++        ref.read(patchClashConfigProvider).mode == Mode.global &&
++        ref.read(currentProfileIdProvider) == profile &&
++        ref.read(appSettingProvider).portalPingXrayAlgorithm == algorithm;
++
++    final before = ref.read(tcpDelayProvider);
++    final observed = await _readObservatory();
++    if (!current()) return;
++    final delay = ref.read(tcpDelayProvider.notifier);
++    delay.ledger.markStarted(
++      Mode.global,
++      widget.servers.map((server) => server.name).join('\u0000'),
++    );
++    if (!interval || observed.isEmpty) {
++      // A partial observer answer must not suppress the startup sweep.
++      // At launch, only unmeasured rows are requested; each interval is fresh.
++      await ref.read(
++        interval ? xrayIntervalSweepProvider : xrayStartupSweepProvider,
++      )(widget.servers);
+     }
+-    // A partial observer answer must not suppress the rest of the startup sweep.
+-    // testDelayWithChild skips individual rows already recorded as fresh.
+-    ref
+-        .read(tcpDelayProvider.notifier)
+-        .ledger
+-        .markStarted(
+-          Mode.global,
+-          widget.servers.map((server) => server.name).join('\u0000'),
+-        );
+-    await ref.read(xrayStartupSweepProvider)(widget.servers);
++    if (!current()) return;
++    final after = ref.read(tcpDelayProvider);
++    await _pickBest(
++      candidates: interval
++          ? {
++              ...observed,
++              for (final name in after.keys)
++                if (!identical(before[name], after[name])) name,
++            }
++          : null,
++    );
+   }
+ 
++  Future<void> _pickBest({Set<String>? candidates}) async {
++    final selected = ref.read(portalSelectionProvider).xray;
++    final delays = ref.read(tcpDelayProvider);
++    final notifier = ref.read(tcpDelayProvider.notifier);
++    XrayServerConfig? best;
++    int? fastest;
++    final names = <String, int>{};
++    for (final server in widget.servers) {
++      names.update(server.name, (count) => count + 1, ifAbsent: () => 1);
++    }
++    for (final server in widget.servers) {
++      final ms = newestDelay(delays[server.name]);
++      if (ms == null || ms <= 0) continue;
++      if (candidates != null
++          ? !candidates.contains(server.name)
++          : !notifier.isFresh(server.name)) {
++        continue;
++      }
++      // Ambiguous row names cannot be attributed to a single child server.
++      if (names[server.name] != 1) continue;
++      if (fastest == null ||
++          ms < fastest ||
++          (ms == fastest && server.name == selected)) {
++        best = server;
++        fastest = ms;
++      }
++    }
++    if (best == null || best.name == selected) return;
++    await ref.read(xrayServerSelectionProvider)(best);
++  }
++
++  Future<Set<String>> _readObservatory() => _observatoryRead ??=
++      _importObservatory().whenComplete(() => _observatoryRead = null);
++
+   /// Writes what the child core has already timed into the Xray map.
+   ///
+   /// A row with no delay yet is skipped, not written as a dash: the core says "not measured
+   /// yet" for a node it has not reached, and blanking a number it did produce would be a lie
+   /// about the node, not about the clock.
+-  Future<void> _readObservatory() async {
++  Future<Set<String>> _importObservatory() async {
+     if (portalModeSwitching.value ||
+         ref.read(patchClashConfigProvider).mode != Mode.global) {
+-      return;
++      return const {};
+     }
+-    if (!ref.read(autoPingProvider).enabled) return;
++    if (!ref.read(autoPingProvider).enabled) return const {};
++    final generation = _generation;
+     final profile = ref.read(currentProfileIdProvider);
+     final algorithm = ref.read(appSettingProvider).portalPingXrayAlgorithm;
+-    if (_readingObservatory) return;
+-    _readingObservatory = true;
+-    final answer = await ref
+-        .read(xrayObservatoryReaderProvider)()
+-        .whenComplete(() => _readingObservatory = false);
++    final answer = await ref.read(xrayObservatoryReaderProvider)();
+     if (!mounted ||
++        generation != _generation ||
++        !ref.read(autoPingProvider).enabled ||
+         portalModeSwitching.value ||
+         ref.read(patchClashConfigProvider).mode != Mode.global ||
+         ref.read(currentProfileIdProvider) != profile ||
+         ref.read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
+-      return;
++      return const {};
+     }
+-    if (!answer.ok || answer.rows.isEmpty) return;
++    if (!answer.ok || answer.rows.isEmpty) return const {};
+     List<Map<Object?, Object?>> rows;
+     try {
+       final decoded = jsonDecode(answer.rows);
+-      if (decoded is! Map) return;
++      if (decoded is! Map) return const {};
+       if (!matchesXrayPingAlgorithm(decoded['algorithm'], algorithm)) {
+-        return;
++        return const {};
+       }
+       final list = decoded['rows'];
+-      if (list is! List) return;
++      if (list is! List) return const {};
+       rows = [
+         for (final item in list)
+           if (item is Map) item.cast<Object?, Object?>(),
+       ];
+     } catch (_) {
+-      return;
++      return const {};
+     }
+     final notifier = ref.read(tcpDelayProvider.notifier);
+     var written = 0;
+@@ -2280,7 +2415,8 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
+       if (isAlive) alive++;
+       // A node the core has not reached yet has no delay; writing a dash for it would report
+       // the clock as if it were the node's.
+-      if (delay is! num || (algorithm == PingAlgorithm.native && delay < 0)) {
++      if (delay is! num ||
++          (algorithm == PingAlgorithm.native && delay < 0 && record == '0')) {
+         continue;
+       }
+       final name = portalNameForTag(widget.servers, tag);
+@@ -2316,10 +2452,12 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
+       _lastObservatoryNote = note;
+       commonPrint.log('portal observatory: $note');
+     }
++    return readings.keys.toSet();
+   }
+ 
+-  void _start() {
++  void _start({bool interval = false}) {
+     if (_starting ||
++        (!interval && _started) ||
+         portalModeSwitching.value ||
+         !ref.read(autoPingProvider).enabled ||
+         ref.read(patchClashConfigProvider).mode != Mode.global) {
+@@ -2329,13 +2467,34 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
+     if (names.isEmpty) return;
+     final ledger = ref.read(tcpDelayProvider.notifier).ledger;
+     final key = names.join('\u0000');
+-    if (!ledger.shouldStart(Mode.global, key)) return;
++    final cached = !interval && !ledger.shouldStart(Mode.global, key);
++    _started = true;
+     _starting = true;
+-    unawaited(_readOrSweep().whenComplete(() => _starting = false));
++    unawaited(
++      (cached ? _pickBest() : _readOrSweep(interval: interval))
++          .catchError((Object error, StackTrace stack) {
++            commonPrint.log(
++              'portal AUTO failed: $error',
++              logLevel: LogLevel.warning,
++            );
++          })
++          .whenComplete(() {
++            _starting = false;
++            if (mounted && !_started) _queueStart();
++          }),
++    );
+   }
+ 
+   @override
+   Widget build(BuildContext context) {
++    ref.listen(autoPingProvider, (previous, next) {
++      if (previous?.enabled == next.enabled &&
++          previous?.interval == next.interval) {
++        return;
++      }
++      _generation++;
++      _scheduleAuto();
++    });
+     ref.listen(runTimeProvider, (_, next) {
+       if (next == null) return;
+       final now = DateTime.now();
+@@ -2344,7 +2503,7 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
+         return;
+       }
+       _lastObservatoryRead = now;
+-      unawaited(_readObservatory());
++      if (!_starting) unawaited(_readObservatory());
+     });
+     return const SizedBox.shrink();
+   }
+@@ -2792,7 +2951,11 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
+     }
+     return;
+   }
+-  // Xray uses a child document on an active portal, not Mihomo's native timer.
++  _reapplyXrayAutoPing(ref);
++}
++
++void _reapplyXrayAutoPing(WidgetRef ref) {
++  // Both the AUTO button and the interval dialog update the running child.
+   final status = ref.read(portalStatusProvider);
+   if ((status.active && status.owner == PortalOwner.xray) ||
+       (system.isDesktop && DesktopXrayChild.running)) {
+@@ -4006,7 +4169,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+                   // The simple portal's list is the child's, and a tap there is the child's
+                   // business: keep the pick and restart the child on it. The engine is not asked
+                   // to change a proxy it does not have — it has none in this mode.
+-                  unawaited(_startFromList(ref, server));
++                  unawaited(ref.read(xrayServerSelectionProvider)(server));
+                   return;
+                 }
+                 // The filter the owner has chosen is the one this pick belongs to. A list drawn
+diff --git a/test/tutorial_copy_test.dart b/test/tutorial_copy_test.dart
+index 9705feac..987a32b3 100644
+--- a/test/tutorial_copy_test.dart
++++ b/test/tutorial_copy_test.dart
+@@ -7,6 +7,29 @@ import 'package:material_ui/material_ui.dart';
+ void main() {
+   TestWidgetsFlutterBinding.ensureInitialized();
+ 
++  test(
++    'step 1 explains both cores and subscription support in all locales',
++    () async {
++      const russian =
++          'Приложение Portal даёт возможность взять ЛУЧШЕЕ от ДВУХ миров.\n\n'
++          'Простой режим (X-Ray) - поддерживает более современные методы обхода блокировок.\n'
++          'Сеть Порталов (Mihomo/Prizrak) - даёт возможность разделять трафик, туннелируя разные приложения через разные страны. Это называется "динамическое сплит-туннелирование".\n\n'
++          'Подписка portal поддерживает оба режима. Другие подписки могут поддерживать только один.';
++      for (final locale in AppLocalizations.delegate.supportedLocales) {
++        final l10n = await AppLocalizations.load(locale);
++        final body = tutorialSteps.first.body(l10n);
++        expect(body, contains('Portal'));
++        expect(body, contains('portal'));
++        expect(body, contains('(X-Ray)'));
++        expect(body, contains('(Mihomo/Prizrak)'));
++        expect(body.split('\n\n'), hasLength(3), reason: '$locale paragraphs');
++        expect(body, isNot(contains(r'\n')));
++        if (locale.languageCode == 'ru') expect(body, russian);
++        if (locale.languageCode == 'en') expect(body, contains('BEST of BOTH'));
++      }
++    },
++  );
++
+   test('stage 5 and 7 gates require the owner interactions', () {
+     final gate = TutorialInteractionGate();
+     expect(gate.stage5Ok, isFalse);
+diff --git a/test/views/dashboard/portal_mode_control_test.dart b/test/views/dashboard/portal_mode_control_test.dart
+index 9433e26a..abaad737 100644
+--- a/test/views/dashboard/portal_mode_control_test.dart
++++ b/test/views/dashboard/portal_mode_control_test.dart
+@@ -37,6 +37,13 @@ Group _group() => const Group(
+ /// the mode is the only thing this test needs to see move.
+ class _RecordingSetupAction extends SetupAction {
+   int picks = 0;
++  final autoPingReapplies = <bool>[];
++
++  @override
++  Future<bool> reapplyPortalDocument() async {
++    autoPingReapplies.add(ref.read(autoPingProvider).enabled);
++    return true;
++  }
+ 
+   @override
+   Future<PortalCoreResult> pickMode(Mode mode, {bool ask = true}) async {
+@@ -90,14 +97,12 @@ ProviderContainer _container({
+   container
+       .read(patchClashConfigProvider.notifier)
+       .update((state) => state.copyWith(mode: mode));
+-  container
+-      .read(portalProfileSlotsProvider.notifier)
+-      .restore((
+-        networkProfileId: 1,
+-        simpleProfileId: 1,
+-        simpleProfileFormat: SimplePortalFormat.xray,
+-        simpleProfileVariantId: null,
+-      ));
++  container.read(portalProfileSlotsProvider.notifier).restore((
++    networkProfileId: 1,
++    simpleProfileId: 1,
++    simpleProfileFormat: SimplePortalFormat.xray,
++    simpleProfileVariantId: null,
++  ));
+   container
+       .read(appSettingProvider.notifier)
+       .update(
+@@ -470,17 +475,76 @@ void main() {
+     );
+     await _pump(tester, container);
+     expect(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!), findsNothing);
++    final auto = find.byKey(const ValueKey('portal-xray-auto'));
++    expect(auto, findsOneWidget);
++    final autoRect = tester.getRect(auto);
+ 
+     container
+         .read(patchClashConfigProvider.notifier)
+         .update((state) => state.copyWith(mode: Mode.rule));
+     await tester.pump();
+     expect(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!), findsOneWidget);
++    expect(auto, findsNothing);
++    final globeRect = tester.getRect(
++      find.byKey(tutorialKeys[TutorialTarget.modeLabel]!),
++    );
++    expect(globeRect, autoRect, reason: 'both modes use the same action slot');
+ 
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+ 
++  testWidgets('AUTO glows green and shares the interval dialog Off setting', (
++    tester,
++  ) async {
++    final container = _container(
++      mode: Mode.global,
++      engineAvailable: true,
++      xrayAvailable: true,
++    );
++    await _pump(tester, container);
++    container.read(runTimeProvider.notifier).value = 1;
++    final setup =
++        container.read(setupActionProvider.notifier) as _RecordingSetupAction;
++    Text autoLabel() => tester.widget<Text>(find.text('AUTO'));
++    expect(autoLabel().style!.shadows, isEmpty);
++    await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
++    await tester.pumpAndSettle();
++    expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
++    expect(container.read(autoPingProvider).enabled, isTrue);
++    expect(autoLabel().style!.color, const Color(0xFF00F5A0));
++    expect(autoLabel().style!.shadows, isNotEmpty);
++    expect(container.read(appSettingProvider).portalPingRulesEnabled, isFalse);
++    expect(setup.autoPingReapplies, [true]);
++
++    await tester.longPress(find.byKey(const ValueKey('portal-test-all')));
++    await tester.pumpAndSettle();
++    tester.widget<Slider>(find.byType(Slider)).onChanged!(0);
++    await tester.pumpAndSettle();
++    expect(container.read(appSettingProvider).portalPingXrayEnabled, isFalse);
++    expect(container.read(autoPingProvider).enabled, isFalse);
++    expect(autoLabel().style!.shadows, isEmpty);
++    Navigator.of(tester.element(find.byType(AlertDialog))).pop();
++    await tester.pumpAndSettle();
++    expect(setup.autoPingReapplies, [true, false]);
++
++    // Moving away from Off enables the same AUTO control immediately.
++    await tester.longPress(find.byKey(const ValueKey('portal-test-all')));
++    await tester.pumpAndSettle();
++    tester.widget<Slider>(find.byType(Slider)).onChanged!(4);
++    await tester.pumpAndSettle();
++    expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
++    expect(autoLabel().style!.color, const Color(0xFF00F5A0));
++    Navigator.of(tester.element(find.byType(AlertDialog))).pop();
++    await tester.pumpAndSettle();
++    await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
++    await tester.pumpAndSettle();
++    expect(container.read(appSettingProvider).portalPingXrayEnabled, isFalse);
++    expect(autoLabel().style!.shadows, isEmpty);
++    expect(setup.autoPingReapplies, [true, false, true, false]);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
+   testWidgets('an unavailable Portal network refuses instead of moving', (
+     tester,
+   ) async {
+@@ -810,7 +874,9 @@ void main() {
+     },
+   );
+ 
+-  testWidgets('the two-line labels center their ink in the pill', (tester) async {
++  testWidgets('the two-line labels center their ink in the pill', (
++    tester,
++  ) async {
+     for (final (locale, labels) in [
+       (const Locale('en'), const ['Simple\nmode', 'Portal\nnetwork']),
+       (const Locale('ru'), const ['Простой\nрежим', 'Сеть\nпорталов']),
+@@ -847,7 +913,8 @@ void main() {
+           expect(
+             style.style.height,
+             isNull,
+-            reason: '$locale / $label @ scale $scale: the label must not force '
++            reason:
++                '$locale / $label @ scale $scale: the label must not force '
+                 'a line height, or its ink will not center on Android',
+           );
+ 
+diff --git a/test/views/dashboard/xray_auto_ping_start_test.dart b/test/views/dashboard/xray_auto_ping_start_test.dart
+index ecaa6dde..20fe52ed 100644
+--- a/test/views/dashboard/xray_auto_ping_start_test.dart
++++ b/test/views/dashboard/xray_auto_ping_start_test.dart
+@@ -1,8 +1,11 @@
+ import 'dart:async';
++import 'dart:convert';
+ 
++import 'package:fl_clash/core/portal_document.dart';
+ import 'package:fl_clash/core/xray_subscription.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/plugins/portal_runtime.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart';
+@@ -17,6 +20,7 @@ const _servers = [
+   XrayServerConfig(
+     name: 'Node',
+     protocol: 'socks',
++    port: 1080,
+     config: {
+       'outbounds': [
+         {
+@@ -30,8 +34,53 @@ const _servers = [
+       ],
+     },
+   ),
++  XrayServerConfig(
++    name: 'Other',
++    protocol: 'socks',
++    port: 1081,
++    config: {
++      'outbounds': [
++        {
++          'protocol': 'socks',
++          'settings': {
++            'servers': [
++              {'address': 'localhost', 'port': 1081},
++            ],
++          },
++        },
++      ],
++    },
++  ),
+ ];
+ 
++class _RecordingSetup extends SetupAction {
++  final documents = <Map<String, dynamic>>[];
++  Completer<void>? pending;
++  bool failNext = false;
++
++  @override
++  Future<PortalRuntimeAnswer> startPortalChild(String document) async {
++    documents.add(jsonDecode(document) as Map<String, dynamic>);
++    await pending?.future;
++    if (failNext) {
++      failNext = false;
++      return const PortalRuntimeAnswer(
++        ok: false,
++        reason: 'test node refused',
++        status: PortalRuntimeStatus.unknown(),
++      );
++    }
++    return const PortalRuntimeAnswer(
++      ok: true,
++      status: PortalRuntimeStatus(
++        generation: 1,
++        phase: 'Active',
++        owner: PortalOwner.xray,
++      ),
++    );
++  }
++}
++
+ void main() {
+   Future<ProviderContainer> mount(
+     WidgetTester tester, {
+@@ -39,6 +88,8 @@ void main() {
+     required Future<void> Function(List<XrayServerConfig>) sweep,
+     bool enabled = true,
+     Mode mode = Mode.global,
++    _RecordingSetup? setup,
++    Future<void> Function(List<XrayServerConfig>)? intervalSweep,
+     Future<({bool ok, String message, String rows})> Function()? observation,
+   }) async {
+     const profile = Profile(
+@@ -52,6 +103,8 @@ void main() {
+         profilesProvider.overrideWith(() => TestProfiles([profile])),
+         xrayServersProvider.overrideWith((ref) => servers),
+         xrayStartupSweepProvider.overrideWithValue(sweep),
++        xrayIntervalSweepProvider.overrideWithValue(intervalSweep ?? sweep),
++        if (setup != null) setupActionProvider.overrideWith(() => setup),
+         xrayObservatoryReaderProvider.overrideWithValue(
+           observation ?? () async => (ok: false, message: '', rows: ''),
+         ),
+@@ -208,4 +261,217 @@ void main() {
+       expect(container.read(tcpDelayProvider.notifier).isFresh('Node'), isTrue);
+     },
+   );
++
++  testWidgets('AUTO picks the fastest live child again every interval', (
++    tester,
++  ) async {
++    var nodeDelay = 80;
++    var otherDelay = 20;
++    var otherAlive = true;
++    var sweeps = 0;
++    final setup = _RecordingSetup();
++    final container = await mount(
++      tester,
++      servers: Future.value(_servers),
++      setup: setup,
++      observation: () async => (
++        ok: true,
++        message: '',
++        rows: jsonEncode({
++          'rows': [
++            {'tag': 'node:Node', 'alive': true, 'delay': nodeDelay},
++            {'tag': 'node:Other', 'alive': otherAlive, 'delay': otherDelay},
++            {'tag': 'node:Not in this subscription', 'alive': true, 'delay': 1},
++          ],
++        }),
++      ),
++      sweep: (_) async => sweeps++,
++    );
++    expect(container.read(portalSelectionProvider).xray, 'Other');
++    expect(
++      setup.documents,
++      isEmpty,
++      reason: 'closed portal only stores a pick',
++    );
++
++    container.read(runTimeProvider.notifier).value = 1;
++    nodeDelay = 10;
++    await tester.pump(const Duration(seconds: 120));
++    await tester.pumpAndSettle();
++    expect(container.read(portalSelectionProvider).xray, 'Node');
++    expect(setup.documents, hasLength(1));
++    final selected = (setup.documents.single['outbounds'] as List)
++        .cast<Map>()
++        .singleWhere((outbound) => outbound['tag'] == portalSelectedTag);
++    expect(selected['settings']['servers'][0]['port'], 1080);
++
++    // Equal RTTs retain the selected node; a repeated winner is not restarted.
++    otherDelay = 10;
++    await tester.pump(const Duration(seconds: 120));
++    await tester.pumpAndSettle();
++    expect(setup.documents, hasLength(1));
++
++    // An unreachable node must not win even if its reported RTT is lower.
++    otherDelay = -1;
++    otherAlive = false;
++    await tester.pump(const Duration(seconds: 120));
++    await tester.pumpAndSettle();
++    expect(container.read(portalSelectionProvider).xray, 'Node');
++    expect(setup.documents, hasLength(1));
++
++    otherAlive = true;
++    otherDelay = 1;
++    await tester.pump(const Duration(seconds: 120));
++    await tester.pumpAndSettle();
++    expect(container.read(portalSelectionProvider).xray, 'Other');
++    expect(setup.documents, hasLength(2));
++    expect(sweeps, 1, reason: 'the running observatory supplies interval data');
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
++  testWidgets(
++    'closed AUTO follows interval changes and ignores failed samples',
++    (tester) async {
++      var calls = 0;
++      var sample = 0;
++      late ProviderContainer container;
++      container = await mount(
++        tester,
++        servers: Future.value(_servers),
++        sweep: (_) async {},
++        intervalSweep: (_) async {
++          calls++;
++          final delay = container.read(tcpDelayProvider.notifier);
++          if (sample == 0) {
++            delay.record('Node', 30);
++            delay.record('Other', 10);
++          } else if (sample == 1) {
++            delay.record('Node', 5);
++            delay.record('Other', null);
++          } else {
++            delay.record('Node', null);
++            delay.record('Other', -1);
++          }
++        },
++      );
++      container
++          .read(autoPingProvider.notifier)
++          .setInterval(const Duration(seconds: 15));
++      await tester.pump();
++      await tester.pump(const Duration(seconds: 15));
++      await tester.pumpAndSettle();
++      expect(calls, 1);
++      expect(container.read(portalSelectionProvider).xray, 'Other');
++      sample = 1;
++      await tester.pump(const Duration(seconds: 15));
++      await tester.pumpAndSettle();
++      expect(calls, 2, reason: 'interval is shorter than the two-minute cache');
++      expect(container.read(portalSelectionProvider).xray, 'Node');
++      sample = 2;
++      await tester.pump(const Duration(seconds: 15));
++      await tester.pumpAndSettle();
++      expect(container.read(portalSelectionProvider).xray, 'Node');
++      container.read(autoPingProvider.notifier).setEnabled(false);
++      await tester.pumpAndSettle();
++      await tester.pump(const Duration(minutes: 5));
++      expect(calls, 3);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  for (final change in ['off', 'mode', 'profile']) {
++    testWidgets('$change cancels an interval selection awaiting ping results', (
++      tester,
++    ) async {
++      final pending = Completer<void>();
++      var calls = 0;
++      late ProviderContainer container;
++      container = await mount(
++        tester,
++        servers: Future.value(_servers),
++        sweep: (_) async {},
++        intervalSweep: (_) async {
++          calls++;
++          container.read(tcpDelayProvider.notifier).record('Other', 8);
++          await pending.future;
++        },
++      );
++      await tester.pump(const Duration(seconds: 120));
++      expect(calls, 1);
++      switch (change) {
++        case 'off':
++          container.read(autoPingProvider.notifier).setEnabled(false);
++        case 'mode':
++          container
++              .read(patchClashConfigProvider.notifier)
++              .update((s) => s.copyWith(mode: Mode.rule));
++        case 'profile':
++          container.read(currentProfileIdProvider.notifier).value = 2;
++      }
++      pending.complete();
++      await tester.pumpAndSettle();
++      expect(container.read(portalSelectionProvider).xray, isEmpty);
++      await tester.pumpWidget(const SizedBox.shrink());
++    });
++  }
++
++  testWidgets('failed AUTO restart restores the previously confirmed server', (
++    tester,
++  ) async {
++    final setup = _RecordingSetup()..failNext = true;
++    late ProviderContainer container;
++    container = await mount(
++      tester,
++      servers: Future.value(_servers),
++      setup: setup,
++      sweep: (_) async {},
++      intervalSweep: (_) async {
++        container.read(tcpDelayProvider.notifier).record('Other', 10);
++      },
++    );
++    container.read(portalSelectionProvider.notifier).pickXray('Node');
++    container.read(runTimeProvider.notifier).value = 1;
++    await tester.pump(const Duration(seconds: 120));
++    await tester.pumpAndSettle();
++    expect(setup.documents, hasLength(2));
++    expect(container.read(portalSelectionProvider).xray, 'Node');
++    final restored = (setup.documents.last['outbounds'] as List)
++        .cast<Map>()
++        .singleWhere((outbound) => outbound['tag'] == portalSelectedTag);
++    expect(restored['settings']['servers'][0]['port'], 1080);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
++  testWidgets(
++    'Off during an accepted restart keeps the actual child selection',
++    (tester) async {
++      final setup = _RecordingSetup()..pending = Completer<void>();
++      late ProviderContainer container;
++      container = await mount(
++        tester,
++        servers: Future.value(_servers),
++        setup: setup,
++        sweep: (_) async {},
++        intervalSweep: (_) async {
++          container.read(tcpDelayProvider.notifier).record('Other', 10);
++        },
++      );
++      container.read(portalSelectionProvider.notifier).pickXray('Node');
++      container.read(runTimeProvider.notifier).value = 1;
++      await tester.pump(const Duration(seconds: 120));
++      await tester.pump();
++      expect(setup.documents, hasLength(1));
++      expect(container.read(portalSelectionProvider).xray, 'Node');
++      container.read(autoPingProvider.notifier).setEnabled(false);
++      await tester.pumpAndSettle();
++      setup.pending!.complete();
++      await tester.pumpAndSettle();
++      expect(container.read(portalSelectionProvider).xray, 'Other');
++      expect(container.read(appSettingProvider).portalPingXrayEnabled, isFalse);
++      await tester.pump(const Duration(seconds: 120));
++      expect(setup.documents, hasLength(1));
++      expect(tester.takeException(), isNull);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
+ }
