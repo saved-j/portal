@@ -112,7 +112,12 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
   void _syncTicker() {
     final ticker = _ticker;
     if (ticker == null) return;
+    // The page's own TickerMode is the authority on whether this subtree is
+    // visible: a kept-alive dashboard tab wrapped in TickerMode(enabled: false)
+    // must not keep a frame clock running off screen.
+    final tickerEnabled = TickerMode.getValuesNotifier(context).value.enabled;
     final wanted =
+        tickerEnabled &&
         !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) &&
         (widget.isStart || _igniting() || _collapse() < 1.0);
     if (wanted && !ticker.isActive) {

@@ -457,7 +457,17 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
       return;
     }
     _follow ??= Timer.periodic(const Duration(milliseconds: 16), (_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      // A screen the tour opened may still carry a spotlight that has to follow a
+      // real control on it; once that spotlight is gone too (or the tour is done
+      // hiding, `_screens > 0` with nothing left to point at) the card is not
+      // drawn, so the frame clock is a no-op cost and stops until the screen closes.
+      if (_screens > 0 && _screenSpotlightTargetFor(_steps[_index].number) == null) {
+        _follow?.cancel();
+        _follow = null;
+        return;
+      }
+      setState(() {});
     });
   }
 
