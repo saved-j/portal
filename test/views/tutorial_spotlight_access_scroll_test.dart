@@ -37,6 +37,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/app_paths.dart';
+import '../helpers/hand_over.dart' show pixelAt;
 import '../helpers/scratch_temp.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
@@ -137,15 +138,17 @@ class _SpotlightShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final label = ref.watch(currentPageLabelProvider);
+    final mobile = ref.watch(navigationStateProvider).viewMode == ViewMode.mobile;
+    Widget page(Widget child) => mobile ? child : _PageSlot(child: child);
     return Stack(
       children: [
         Offstage(
           offstage: label == PageLabel.proxies,
-          child: const _PageSlot(child: _DashboardPage()),
+          child: page(const _DashboardPage()),
         ),
         Offstage(
           offstage: label != PageLabel.proxies,
-          child: const _PageSlot(child: ProxiesView()),
+          child: page(const ProxiesView()),
         ),
       ],
     );
@@ -458,6 +461,20 @@ bool _rectInsideHole(Rect rect, Rect hole) {
       rect.bottom <= hole.bottom + tolerance;
 }
 
+Future<void> _expectPaintedArrow(WidgetTester tester, Rect hole) async {
+  final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+  final right = width - hole.right >= hole.left;
+  final arrowPoint = Offset(
+    right ? hole.right + 28 : hole.left - 28,
+    hole.center.dy,
+  );
+  expect(
+    await pixelAt(tester, arrowPoint),
+    const Color(0xFFFFD400),
+    reason: 'the yellow arrow must be painted above the opened route',
+  );
+}
+
 void main() {
   setUp(() {
     tourIsShowing = false;
@@ -488,9 +505,72 @@ void main() {
     system.setAndroidForTesting(null);
   });
 
+  for (final viewMode in [ViewMode.mobile, ViewMode.desktop]) {
+    testWidgets(
+      'stage 4 scrolls to the last reordered filter and paints its arrow in $viewMode',
+      (tester) async {
+        system.setAndroidForTesting(viewMode == ViewMode.mobile);
+        final home = scratchTempDir('tutorial-filter-spotlight');
+        addTearDown(() => trashDir(home));
+        await useAppPaths(home);
+        final groups = [
+          for (var i = 0; i < 80; i++)
+            _group(
+              i % 7 == 1 ? 'Filter $i with a longer, wrapping label' : 'Filter $i',
+              ['Node $i'],
+            ),
+        ];
+        final container = _spotlightContainer(
+          groups,
+          viewMode: viewMode,
+        );
+        addTearDown(container.dispose);
+        final order = groups.map((group) => group.name).toList().reversed.toList();
+        container.read(portalFiltersProvider.notifier).reorder(order);
+        await _pumpSpotlightApp(tester, container, size: const Size(390, 844));
+        await _startTour(tester, fromStep: 3);
+        await tester.tap(find.byKey(tutorialKeys[TutorialTarget.filters]!));
+        await tester.pumpAndSettle();
+
+        expect(tutorialScreenOpened.value, 1);
+        expect(find.byKey(tutorialSpotlightKey), findsOneWidget,
+            reason: 'a root route must not cover the spotlight');
+        final hole = _spotlightHole(tester);
+        final hit = _filterSwitchAtHole(tester, hole);
+        expect(hit.name, order.last,
+            reason: 'the lesson must point at the last filter in saved order');
+        expect(_rectInsideHole(hit.rect, hole), isTrue);
+        await _expectPaintedArrow(tester, hole);
+
+        final list = find.byType(ReorderableListView);
+        final scrollable = tester.state<ScrollableState>(
+          find.descendant(of: list, matching: find.byType(Scrollable)).first,
+        );
+        expect(scrollable.position.pixels, greaterThan(0));
+        expect(scrollable.position.extentAfter, closeTo(0, 0.5));
+
+        await tester.tapAt(hole.center);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(tutorialSpotlightKey), findsNothing);
+        expect(container.read(portalFiltersProvider).hidden, {order.last});
+        expect(container.read(portalBypassProvider), isEmpty);
+        await tester.dragFrom(const Offset(195, 320), const Offset(0, 300));
+        await tester.pumpAndSettle();
+        expect(scrollable.position.extentAfter, greaterThan(0),
+            reason: 'automatic reveal must not keep forcing the list to its end');
+        expect(find.byKey(tutorialSpotlightKey), findsNothing,
+            reason: 'scrolling must not restore this stage’s dismissed mask');
+        expect(tester.takeException(), isNull);
+        await _disposeSpotlight(tester, container);
+      },
+    );
+  }
+
   testWidgets('stage 4 dismisses its spotlight on the first screen tap even outside a switch',
       (tester) async {
-    final container = _spotlightContainer([_group('Arbitrary', ['Node'])]);
+    final container = _spotlightContainer([
+      for (var i = 0; i < 30; i++) _group('Arbitrary $i', ['Node $i']),
+    ]);
     addTearDown(container.dispose);
     await _pumpSpotlightApp(tester, container);
     await _startTour(tester, fromStep: 3);
@@ -501,11 +581,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(_spotlightPaint(), findsNothing);
     expect(container.read(portalFiltersProvider).hidden, isEmpty);
+    await tester.dragFrom(const Offset(300, 300), const Offset(0, 200));
+    await tester.pumpAndSettle();
+    expect(_spotlightPaint(), findsNothing,
+        reason: 'scrolling after a tap outside the switch must not restore the mask');
     await _disposeSpotlight(tester, container);
   });
 
   testWidgets(
-    'stage 4 frames a real visibility switch with arbitrary names and a tap through the hole toggles only visibility',
+    'stage 4 frames the last switch of a short list and a tap through the hole toggles only visibility',
     (tester) async {
       // Names deliberately unrelated to any country/panel convention: selection
       // must come from a visible registered control, never a hardcoded name.
@@ -529,7 +613,7 @@ void main() {
       expect(_spotlightPaint(), findsOneWidget);
       final hole = _spotlightHole(tester);
       final hit = _filterSwitchAtHole(tester, hole);
-      expect(groups.map((g) => g.name), contains(hit.name));
+      expect(hit.name, groups.last.name);
       expect(
         _rectInsideHole(hit.rect, hole),
         isTrue,
@@ -594,11 +678,12 @@ void main() {
 
       final beforeHole = _spotlightHole(tester);
       final firstHit = _filterSwitchAtHole(tester, beforeHole);
+      expect(firstHit.name, names.last);
 
       // Scroll the real sheet: the spotlight must not block the drag.
       await tester.drag(
         find.byType(ReorderableListView),
-        const Offset(0, -180),
+        const Offset(0, 180),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
@@ -613,7 +698,7 @@ void main() {
       if (secondHit.name == firstHit.name) {
         expect(
           secondHit.rect.center.dy,
-          lessThan(firstHit.rect.center.dy - 20),
+          greaterThan(firstHit.rect.center.dy + 20),
           reason: 'the cutout must follow the scrolled real hitbox',
         );
       } else {

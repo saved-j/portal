@@ -402,6 +402,15 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
   final Map<TutorialScreenTarget, GlobalKey> _screenTargetKeys = {};
   bool _screenSpotlightDismissed = false;
   final Map<int, Offset> _spotlightTapStarts = {};
+  bool _filterRevealDone = false;
+  bool _filterRevealCheckScheduled = false;
+  int _filterRevealChecks = 0;
+  static const _filterRevealMaxChecks = 60;
+
+  void _refreshSpotlight() {
+    setState(() {});
+    if (_steps[_index].number == 2) _filterHint?.markNeedsBuild();
+  }
 
   // Observe taps without joining the gesture arena or consuming real controls.
   void _onScreenPointer(PointerEvent event) {
@@ -422,7 +431,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     } else if (event is PointerUpEvent &&
         _spotlightTapStarts.remove(event.pointer) != null) {
       _spotlightTapStarts.clear();
-      setState(() => _screenSpotlightDismissed = true);
+      _screenSpotlightDismissed = true;
+      _refreshSpotlight();
     }
   }
 
@@ -446,7 +456,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     _spotlightSyncScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _spotlightSyncScheduled = false;
-      if (mounted) setState(() {});
+      if (mounted) _refreshSpotlight();
     });
   }
 
@@ -467,7 +477,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
         _follow = null;
         return;
       }
-      setState(() {});
+      _refreshSpotlight();
     });
   }
 
@@ -581,10 +591,18 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
       final overlay = Overlay.of(context, rootOverlay: true);
       late final OverlayEntry entry;
       entry = OverlayEntry(
-        builder: (_) => _FilterHint(
-          text: context.appLocalizations.tutorialBody2Off,
-          ok: _filterToggles >= 1,
-          onOk: _closeScreen,
+        // The filter route can cover the original tour entry. Keep its mask
+        // and arrow with the hint, above that route in the root overlay.
+        builder: (_) => Stack(
+          fit: StackFit.expand,
+          children: [
+            _screenSpotlight(TutorialScreenTarget.filterVisibilitySwitch),
+            _FilterHint(
+              text: context.appLocalizations.tutorialBody2Off,
+              ok: _filterToggles >= 1,
+              onOk: _closeScreen,
+            ),
+          ],
         ),
       );
       _filterHint = entry;
@@ -698,10 +716,64 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     _ => null,
   };
 
+  /// The reorderable list builds rows lazily, so its estimated end can move
+  /// after a jump. Recheck after layout until the real end is reached, once
+  /// per lesson; subsequent user scrolling must remain under their control.
+  void _scheduleFilterReveal() {
+    if (_filterRevealCheckScheduled) return;
+    _filterRevealCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _filterRevealCheckScheduled = false;
+      if (!mounted ||
+          !_served ||
+          _steps[_index].number != 2 ||
+          _screenSpotlightDismissed ||
+          _closingScreen) {
+        return;
+      }
+      _filterRevealChecks++;
+      for (final key in tutorialSpotlightRegistry.keysOf(
+        TutorialScreenTarget.filterVisibilitySwitch,
+      )) {
+        if (_tutorialRenderBox(key) == null) continue;
+        final position = Scrollable.maybeOf(key.currentContext!)?.position;
+        if (position == null || !position.hasContentDimensions) continue;
+        if (position.extentAfter > 0.5 &&
+            _filterRevealChecks < _filterRevealMaxChecks) {
+          position.jumpTo(position.maxScrollExtent);
+          return;
+        }
+        _filterRevealDone = true;
+        break;
+      }
+      if (_filterRevealChecks >= _filterRevealMaxChecks) {
+        _filterRevealDone = true;
+      }
+      _refreshSpotlight();
+    });
+  }
+
+  Widget _screenSpotlight(TutorialScreenTarget target) {
+    if (_screenSpotlightDismissed) return const SizedBox.shrink();
+    if (target == TutorialScreenTarget.filterVisibilitySwitch &&
+        !_filterRevealDone) {
+      _scheduleFilterReveal();
+      return const SizedBox.shrink();
+    }
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
+    final rect = _screenSpotlightRect(target, size, padding);
+    if (rect == null) return const SizedBox.shrink();
+    return _buildScreenSpotlight(
+      rect,
+      resolveHole: () => _screenSpotlightRect(target, size, padding)?.inflate(6),
+    );
+  }
+
   /// Measures the visible registered controls and chooses one by geometry, not
-  /// by filter name. Keeping the chosen key while it stays visible makes the
-  /// hole travel with the real hitbox during a scroll; once it leaves, the
-  /// topmost visible registered control replaces it safely.
+  /// by filter name. The filter lesson starts at the last switch after reveal;
+  /// the server lesson starts at the first power button. Keep the chosen key
+  /// while visible so the cutout follows its real hitbox during scrolling.
   Rect? _screenSpotlightRect(
     TutorialScreenTarget target,
     Size screen,
@@ -739,7 +811,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
       final byTop = a.rect.top.compareTo(b.rect.top);
       return byTop != 0 ? byTop : a.rect.left.compareTo(b.rect.left);
     });
-    final next = candidates.first;
+    final next = target == TutorialScreenTarget.filterVisibilitySwitch
+        ? candidates.last
+        : candidates.first;
     _screenTargetKeys[target] = next.key;
     return next.rect;
   }
@@ -1112,6 +1186,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     _screenBase = null;
     _closingScreen = false;
     _screenTargetKeys.clear();
+    _filterRevealDone = false;
+    _filterRevealChecks = 0;
     _accessRevealDone = false;
     _accessRevealScrolling = false;
     _accessRevealChecks = 0;
@@ -1265,15 +1341,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     // of that screen; the Access lesson (step 10) remains non-dimming.
     if (_screens > 0 || (_served && step.opensScreen)) {
       final target = _screenSpotlightTargetFor(step.number);
-      if (_screens > 0 && target != null && !_screenSpotlightDismissed) {
-        final padding = MediaQuery.paddingOf(context);
-        final rect = _screenSpotlightRect(target, size, padding);
-        if (rect == null) return const SizedBox.shrink();
-        return _buildScreenSpotlight(
-          rect,
-          resolveHole: () => _screenSpotlightRect(target, size, padding)
-              ?.inflate(6),
-        );
+      // Stage 4 draws its spotlight in the filter hint's overlay entry.
+      if (_screens > 0 && target != null && step.number != 2) {
+        return _screenSpotlight(target);
       }
       return const SizedBox.shrink();
     }
