@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "820948421d9355890a0949ac6385be9152938ab0",
+  "product_tree": "fa0dff6070c7aef55409df6f707fbb6c9db481da",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -1196,6 +1196,45 @@
       "bytes": 3940,
       "paths": [
         "native/xray/build.py"
+      ]
+    },
+    {
+      "file": "53-tutorial-stages-filters-lightning-quicksettings.patch",
+      "title": "Tutorial: stage 4 last-filter spotlight, stage 5 ON target+OK, close X, stage 7 hold, stage 8 skip+hint, stage 9 pencil flow",
+      "id": "tutorial-stages-filters-lightning-quicksettings",
+      "sha256": "6e6500c8621ab461b8d69fd2fd43c22956881cea7be08277536e9bc1c0882e74",
+      "bytes": 214326,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_es.arb",
+        "arb/intl_fr.arb",
+        "arb/intl_ja.arb",
+        "arb/intl_ko.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_es.dart",
+        "lib/l10n/intl/messages_fr.dart",
+        "lib/l10n/intl/messages_ja.dart",
+        "lib/l10n/intl/messages_ko.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "lib/views/tutorial/portal_tutorial.dart",
+        "lib/views/tutorial/quick_settings_guide.dart",
+        "lib/views/tutorial/tutorial_bus.dart",
+        "test/tutorial_copy_test.dart",
+        "test/views/dashboard/auto_ping_period_test.dart",
+        "test/views/quick_settings_guide_test.dart",
+        "test/views/quick_settings_tile_drag_test.dart",
+        "test/views/tutorial_access_lesson_test.dart",
+        "test/views/tutorial_exceptions_test.dart",
+        "test/views/tutorial_gestures_test.dart",
+        "test/views/tutorial_offscreen_target_test.dart",
+        "test/views/tutorial_overlay_completion_test.dart",
+        "test/views/tutorial_screen_pages_test.dart",
+        "test/views/tutorial_spotlight_access_scroll_test.dart"
       ]
     }
   ],

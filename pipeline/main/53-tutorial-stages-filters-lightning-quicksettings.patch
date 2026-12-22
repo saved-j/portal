@@ -1,0 +1,3553 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 829531ce..c71e1e22 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -1118,12 +1118,13 @@
+   "tutorialTitle4": "Tile view",
+   "tutorialBody4": "Double-tap a tile to change how the tiles look.",
+   "tutorialTitle5": "All filters at once",
+-  "tutorialBody5": "Every filter is set at once on a single screen. Close it to come back to the portal.",
++  "tutorialBody5": "All filters can be configured on one screen. Open it and turn on the first filter with its power button.",
+   "tutorialTitle6": "Start",
+   "tutorialBody6": "Tap the portal to start connecting.\n\nIf the app asks for permission to find nearby devices, it is needed to pause the connection automatically when you join the selected Wi-Fi network.\n\nPortal also works on supported routers. Project links are in the About section.",
+   "tutorialBody6Desktop": "Click the portal to start connecting.\n\nPortal also works on supported routers. Project links are in the About section.",
+   "tutorialTitle7": "Measuring the delay",
+   "tutorialBody7": "Press the bolt: the app measures the delay to every server in this mode. The dashes turn into spinners and then into numbers.",
++  "tutorialBody7Hold": "Now hold the lightning button to open the options that configure how delay to servers is measured. Look through them, then close the window to continue.",
+   "tutorialNext": "Next",
+   "tutorialSkip": "Skip",
+   "tutorialStepOf": "{index} of {total}",
+@@ -1199,17 +1200,17 @@
+   "testShort": "Test",
+   "nextServer": "Next server",
+   "tutorialBody1Chips": "These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.",
+-  "tutorialBody2Off": "Turn off the filters you do not need.",
+-  "tutorialServerListHint": "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
++  "tutorialBody2Off": "Turn off filters you do not need. Try switching off the last filter in the list.",
++  "tutorialServerListHint": "Turn on the first filter with its power button. After the first tap, OK appears so you can return to the portal with the filter left on.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+   "tutorialStart": "Tutorial",
+   "tutorialUnavailableSplitTunnel": "Your subscription does not support split-tunneling mode, so this mode is unavailable to you and this tutorial is not needed.",
+   "tutorialOk": "OK",
+   "tutorialChipOn": "The filter is on. Hold it to switch it off.",
+-  "tutorialBody9": "The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.",
++  "tutorialBody9": "The tile starts the portal from any screen: open the shade, tap the pencil, scroll down to the available tiles, then drag П up.",
+   "accessControlNetworkOnly": "Per-app access control applies to the Network portal. The Simple portal routes through the system proxy, which cannot split traffic per app.",
+   "accessControlProxyOnly": "Without TUN, app lists only apply to connections that use the system proxy.",
+   "accessPresetOfferMessage": "Add Russian apps to the exceptions? Banks, government services and marketplaces often refuse to work through a VPN, so they would bypass it.",
+-  "tutorialBody10": "Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.",
++  "tutorialBody10": "Holding the lightning button opens the options that configure how delay to servers is measured.\n\nSome apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.",
+   "tutorialAccessHint": "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+   "presetRegionRussia": "Russia",
+   "presetRegionChina": "China",
+@@ -1217,6 +1218,7 @@
+   "presetRegionUs": "US",
+   "quickSettingsGuidePull": "Pull down the shade",
+   "quickSettingsGuidePencil": "Tap the pencil",
++  "quickSettingsGuideScroll": "Scroll down",
+   "quickSettingsGuideAdd": "Drag the П tile up",
+   "quickSettingsGuideDeviceNote": "The exact steps vary by phone.",
+   "pingBeautiful": "Beautiful",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 0512aa6c..daefb76c 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -1062,12 +1062,13 @@
+   "tutorialTitle4": "Aspecto de los mosaicos",
+   "tutorialBody4": "Un doble toque en un mosaico cambia el aspecto de los mosaicos.",
+   "tutorialTitle5": "Todos los filtros a la vez",
+-  "tutorialBody5": "Al tocar «Red de portales» se abre la pantalla donde todos los filtros se ajustan a la vez, en una sola página.",
++  "tutorialBody5": "Todos los filtros se configuran en una pantalla. Ábrela y activa el primer filtro con su botón de encendido.",
+   "tutorialTitle6": "Inicio",
+   "tutorialBody6": "Toca el portal para empezar la conexión.\n\nSi la aplicación pide permiso para buscar dispositivos cercanos, sirve para pausar la conexión automáticamente al conectarte a la red Wi-Fi elegida.\n\nPortal también funciona en routers compatibles. Los enlaces del proyecto están en la sección «Acerca de».",
+   "tutorialBody6Desktop": "Haz clic en el portal para empezar la conexión.\n\nPortal también funciona en routers compatibles. Los enlaces del proyecto están en la sección «Acerca de».",
+   "tutorialTitle7": "Medición de la latencia",
+   "tutorialBody7": "Pulsa el rayo: la aplicación mide la latencia de todos los servidores de este modo. Los guiones se convierten en ruletas y luego en números.",
++  "tutorialBody7Hold": "Ahora mantén pulsado el botón del rayo para abrir las opciones que configuran cómo se mide la latencia de los servidores. Revísalas y cierra la ventana para continuar.",
+   "tutorialNext": "Siguiente",
+   "tutorialSkip": "Omitir",
+   "tutorialStepOf": "{index} de {total}",
+@@ -1110,7 +1111,7 @@
+   "tutorialTitle8": "La cifra en una fila",
+   "tutorialTitle9": "Mosaico en la cortina",
+   "tutorialBody8": "La cifra de un servidor es su latencia real a través del túnel. Mantén pulsada una fila para medir solo esa.",
+-  "tutorialBody9": "El mosaico inicia el portal desde cualquier pantalla: abre la cortina, toca el lápiz, desplázate hasta tus aplicaciones y añade «Portal».",
++  "tutorialBody9": "La ficha inicia el portal desde cualquier pantalla: abre la cortina, toca el lápiz, desplázate hacia abajo hasta las fichas disponibles y arrastra П hacia arriba.",
+   "tutorialAccessHint": "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+   "tutorialChipOff": "El filtro está apagado. Toca el mosaico para encenderlo.",
+   "accessControlAllow": "Allow",
+@@ -1120,8 +1121,8 @@
+   "testShort": "Test",
+   "nextServer": "Next server",
+   "tutorialBody1Chips": "Estos son los filtros que dividen el tráfico por aplicación — a cada filtro puedes darle su propio servidor. Desliza los mosaicos a izquierda y derecha.",
+-  "tutorialBody2Off": "Apaga los filtros que no necesitas.",
+-  "tutorialServerListHint": "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
++  "tutorialBody2Off": "Desactiva los filtros que no necesites. Prueba a desactivar el último filtro de la lista.",
++  "tutorialServerListHint": "Activa el primer filtro con su botón de encendido. Tras el primer toque aparece OK para volver al portal dejando el filtro activado.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+   "tutorialStart": "Tutorial",
+   "tutorialUnavailableSplitTunnel": "Your subscription does not support split-tunneling mode, so this mode is unavailable to you and this tutorial is not needed.",
+   "tutorialOk": "OK",
+@@ -1203,6 +1204,7 @@
+   "trafficLine": "Tráfico: {value}",
+   "quickSettingsGuidePull": "Baja la cortina",
+   "quickSettingsGuidePencil": "Toca el lápiz",
++  "quickSettingsGuideScroll": "Desplázate hacia abajo",
+   "quickSettingsGuideAdd": "Arrastra la ficha П arriba",
+   "quickSettingsGuideDeviceNote": "Los pasos varían según el teléfono.",
+   "pingBeautiful": "Bonito",
+@@ -1221,7 +1223,7 @@
+   "accessControlNetworkOnly": "El control de acceso por aplicación se aplica al portal Red. El portal Simple usa el proxy del sistema, que no puede separar el tráfico por aplicación.",
+   "accessControlProxyOnly": "Sin TUN, las listas de aplicaciones solo se aplican a las conexiones que usan el proxy del sistema.",
+   "accessPresetOfferMessage": "¿Añadir las aplicaciones rusas a las excepciones? Los bancos, los servicios públicos y las tiendas suelen rechazar las conexiones por VPN, por lo que accederían directamente.",
+-  "tutorialBody10": "Algunas aplicaciones no funcionan a través de un túnel. Abre la lista de aplicaciones: puedes añadir excepciones, marcar servicios chinos o rusos con Selección inteligente o elegir aplicaciones manualmente. Abajo, Permitir envía SOLO las aplicaciones seleccionadas por la VPN.",
++  "tutorialBody10": "Mantener pulsado el botón del rayo abre las opciones que configuran cómo se mide la latencia de los servidores.\n\nAlgunas aplicaciones no funcionan a través de un túnel. Abre la lista de aplicaciones: puedes añadir excepciones, marcar servicios chinos o rusos con Selección inteligente o elegir aplicaciones manualmente. Abajo, Permitir envía SOLO las aplicaciones seleccionadas por la VPN.",
+   "presetRegionRussia": "Rusia",
+   "presetRegionChina": "China",
+   "presetRegionEu": "UE",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index dff9d581..08044e5c 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -1062,12 +1062,13 @@
+   "tutorialTitle4": "Aspect des tuiles",
+   "tutorialBody4": "Un double appui sur une tuile change l'aspect des tuiles.",
+   "tutorialTitle5": "Tous les filtres d'un coup",
+-  "tutorialBody5": "Un appui sur « Réseau des portails » ouvre l'écran où tous les filtres se règlent d'un coup, sur une seule page.",
++  "tutorialBody5": "Tous les filtres se configurent sur un seul écran. Ouvrez-le et activez le premier filtre avec son bouton marche/arrêt.",
+   "tutorialTitle6": "Lancement",
+   "tutorialBody6": "Touchez le portail pour lancer la connexion.\n\nSi l'application demande l'autorisation de rechercher des appareils à proximité, elle sert à mettre la connexion en pause automatiquement lorsque vous vous connectez au réseau Wi-Fi choisi.\n\nPortal fonctionne aussi sur les routeurs pris en charge. Les liens du projet se trouvent dans la section « À propos ».",
+   "tutorialBody6Desktop": "Cliquez sur le portail pour lancer la connexion.\n\nPortal fonctionne aussi sur les routeurs pris en charge. Les liens du projet se trouvent dans la section « À propos ».",
+   "tutorialTitle7": "Mesure de la latence",
+   "tutorialBody7": "Appuyez sur l'éclair : l'application mesure la latence de tous les serveurs de ce mode. Les tirets deviennent des roues puis des chiffres.",
++  "tutorialBody7Hold": "Maintenez maintenant le bouton éclair pour ouvrir les options qui règlent la mesure de la latence des serveurs. Consultez-les, puis fermez la fenêtre pour continuer.",
+   "tutorialNext": "Suivant",
+   "tutorialSkip": "Passer",
+   "tutorialStepOf": "{index} sur {total}",
+@@ -1110,7 +1111,7 @@
+   "tutorialTitle8": "Le chiffre sur une ligne",
+   "tutorialTitle9": "Tuile dans le volet",
+   "tutorialBody8": "Le chiffre d'un serveur est sa latence réelle à travers le tunnel. Maintenez une ligne enfoncée pour mesurer celle-là seulement.",
+-  "tutorialBody9": "La tuile lance le portail depuis n'importe quel écran : ouvrez le volet, touchez le crayon, faites défiler jusqu'à vos applications et ajoutez « Portal ».",
++  "tutorialBody9": "La tuile lance le portail depuis tout écran : ouvrez le volet, touchez le crayon, faites défiler vers le bas jusqu’aux tuiles disponibles, puis glissez П vers le haut.",
+   "tutorialAccessHint": "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+   "tutorialChipOff": "Le filtre est désactivé. Touchez la tuile pour le réactiver.",
+   "accessControlAllow": "Allow",
+@@ -1120,8 +1121,8 @@
+   "testShort": "Test",
+   "nextServer": "Next server",
+   "tutorialBody1Chips": "Ce sont les filtres qui répartissent le trafic par application — chaque filtre peut avoir son propre serveur. Faites glisser les tuiles à gauche et à droite.",
+-  "tutorialBody2Off": "Désactivez les filtres dont vous n'avez pas besoin.",
+-  "tutorialServerListHint": "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
++  "tutorialBody2Off": "Désactivez les filtres inutiles. Essayez de désactiver le dernier filtre de la liste.",
++  "tutorialServerListHint": "Activez le premier filtre avec son bouton marche/arrêt. Après le premier appui, OK apparaît pour revenir au portail en laissant le filtre activé.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+   "tutorialStart": "Tutoriel",
+   "tutorialUnavailableSplitTunnel": "Your subscription does not support split-tunneling mode, so this mode is unavailable to you and this tutorial is not needed.",
+   "tutorialOk": "OK",
+@@ -1203,6 +1204,7 @@
+   "trafficLine": "Trafic : {value}",
+   "quickSettingsGuidePull": "Ouvrez le volet",
+   "quickSettingsGuidePencil": "Touchez le crayon",
++  "quickSettingsGuideScroll": "Faites défiler vers le bas",
+   "quickSettingsGuideAdd": "Glissez la tuile П vers le haut",
+   "quickSettingsGuideDeviceNote": "Les étapes varient selon le téléphone.",
+   "pingBeautiful": "Beau",
+@@ -1221,7 +1223,7 @@
+   "accessControlNetworkOnly": "Le contrôle d’accès par application s’applique au portail Réseau. Le portail Simple utilise le proxy système, qui ne permet pas de séparer le trafic par application.",
+   "accessControlProxyOnly": "Sans TUN, les listes d’applications ne s’appliquent qu’aux connexions utilisant le proxy système.",
+   "accessPresetOfferMessage": "Ajouter les applications russes aux exceptions ? Les banques, services publics et boutiques refusent souvent les connexions via un VPN ; ces applications passeraient donc en direct.",
+-  "tutorialBody10": "Certaines applications ne fonctionnent pas via un tunnel. Ouvrez la liste des applications pour ajouter des exceptions, cocher les services chinois ou russes avec Sélection intelligente, ou choisir les applications manuellement. En bas, Autoriser fait passer UNIQUEMENT les applications sélectionnées par le VPN.",
++  "tutorialBody10": "Maintenir le bouton éclair ouvre les options qui règlent la mesure de la latence des serveurs.\n\nCertaines applications ne fonctionnent pas via un tunnel. Ouvrez la liste des applications pour ajouter des exceptions, cocher les services chinois ou russes avec Sélection intelligente, ou choisir les applications manuellement. En bas, Autoriser fait passer UNIQUEMENT les applications sélectionnées par le VPN.",
+   "presetRegionRussia": "Russie",
+   "presetRegionChina": "Chine",
+   "presetRegionEu": "UE",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 3ac86fe4..5ab3103e 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -1062,12 +1062,13 @@
+   "tutorialTitle4": "タイルの表示",
+   "tutorialBody4": "タイルをダブルタップすると見た目が切り替わります。",
+   "tutorialTitle5": "フィルターをまとめて設定",
+-  "tutorialBody5": "「ポータルネットワーク」を押すと、すべてのフィルターを 1 画面で設定できます。",
++  "tutorialBody5": "すべてのフィルターを1つの画面で設定できます。その画面を開き、電源ボタンで最初のフィルターをオンにしてください。",
+   "tutorialTitle6": "起動",
+   "tutorialBody6": "ポータルをタップすると接続が始まります。\n\nアプリが付近のデバイスの検索許可を求めた場合、選択した Wi-Fi に接続したときに接続を自動で一時停止するために必要です。\n\nPortal は対応ルーターでも使えます。プロジェクトへのリンクは「アプリについて」にあります。",
+   "tutorialBody6Desktop": "ポータルをクリックすると接続が始まります。\n\nPortal は対応ルーターでも使えます。プロジェクトへのリンクは「アプリについて」にあります。",
+   "tutorialTitle7": "遅延の計測",
+   "tutorialBody7": "稲妻を押すと、このモードの全サーバーへの遅延を測ります。ダッシュがスピナーに変わり、やがて数字になります。",
++  "tutorialBody7Hold": "次に稲妻ボタンを長押ししてください。サーバーへの遅延の測定方法を設定するオプションが開きます。確認したらウィンドウを閉じて続けてください。",
+   "tutorialNext": "次へ",
+   "tutorialSkip": "スキップ",
+   "tutorialStepOf": "{index} / {total}",
+@@ -1110,7 +1111,7 @@
+   "tutorialTitle8": "行に表示される数字",
+   "tutorialTitle9": "通知シェードのタイル",
+   "tutorialBody8": "サーバーの数字はトンネルを通した実際の遅延です。その行を長押しすると、そのサーバーだけを測ります。",
+-  "tutorialBody9": "タイルを使えばどの画面からでも起動できます。シェードを開き、鉛筆を押し、自分のアプリまでスクロールして「Portal」を追加します。",
++  "tutorialBody9": "どの画面からでもタイルでポータルを起動できます。シェードを開き、鉛筆をタップし、利用可能なタイルまで下にスクロールしてから「П」を上へドラッグしてください。",
+   "tutorialAccessHint": "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+   "tutorialChipOff": "フィルターはオフです。タイルをタップしてオンにしてください。",
+   "accessControlAllow": "Allow",
+@@ -1120,8 +1121,8 @@
+   "testShort": "Test",
+   "nextServer": "Next server",
+   "tutorialBody1Chips": "これはアプリごとにトラフィックを分けるフィルターです。フィルターごとに別のサーバーを割り当てられます。タイルを左右にスワイプしてください。",
+-  "tutorialBody2Off": "不要なフィルターをオフにしましょう。",
+-  "tutorialServerListHint": "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
++  "tutorialBody2Off": "不要なフィルターをオフにしましょう。一覧の最後のフィルターをオフにしてみてください。",
++  "tutorialServerListHint": "電源ボタンで最初のフィルターをオンにしてください。最初のタップ後に「OK」が表示され、フィルターをオンにしたままポータルに戻れます。\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+   "tutorialStart": "チュートリアル",
+   "tutorialUnavailableSplitTunnel": "Your subscription does not support split-tunneling mode, so this mode is unavailable to you and this tutorial is not needed.",
+   "tutorialOk": "OK",
+@@ -1203,6 +1204,7 @@
+   "trafficLine": "トラフィック: {value}",
+   "quickSettingsGuidePull": "シェードを開く",
+   "quickSettingsGuidePencil": "鉛筆をタップ",
++  "quickSettingsGuideScroll": "下にスクロール",
+   "quickSettingsGuideAdd": "П タイルを上へドラッグ",
+   "quickSettingsGuideDeviceNote": "手順は機種によって異なります。",
+   "pingBeautiful": "見栄え",
+@@ -1221,7 +1223,7 @@
+   "accessControlNetworkOnly": "アプリごとのアクセス制御はネットワークポータルに適用されます。シンプルポータルはシステムプロキシを使用するため、アプリごとに通信を分けることはできません。",
+   "accessControlProxyOnly": "TUN を使用しない場合、アプリ一覧の設定はシステムプロキシを使用する接続にのみ適用されます。",
+   "accessPresetOfferMessage": "ロシアのアプリを例外に追加しますか？銀行、行政サービス、通販サイトは VPN 経由の接続を拒否することがあるため、これらのアプリは直接接続します。",
+-  "tutorialBody10": "トンネル経由では動作しないアプリがあります。アプリ一覧を開くと、例外の追加、スマート選択による中国やロシアのサービスの指定、アプリの手動選択ができます。下部の「許可」を選ぶと、選択したアプリだけが VPN を経由します。",
++  "tutorialBody10": "稲妻ボタンを長押しすると、サーバーへの遅延の測定方法を設定するオプションが開きます。\n\nトンネル経由では動作しないアプリがあります。アプリ一覧を開くと、例外の追加、スマート選択による中国やロシアのサービスの指定、アプリの手動選択ができます。下部の「許可」を選ぶと、選択したアプリだけが VPN を経由します。",
+   "presetRegionRussia": "ロシア",
+   "presetRegionChina": "中国",
+   "presetRegionEu": "EU",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index 1773f9d1..c63694de 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -1062,12 +1062,13 @@
+   "tutorialTitle4": "타일 보기",
+   "tutorialBody4": "타일을 두 번 탭하면 타일 모양이 바뀝니다.",
+   "tutorialTitle5": "모든 필터 한 번에",
+-  "tutorialBody5": "'포털 네트워크'를 누르면 모든 필터를 한 화면에서 설정하는 페이지가 열립니다.",
++  "tutorialBody5": "모든 필터를 한 화면에서 설정할 수 있습니다. 화면을 열고 전원 버튼으로 첫 번째 필터를 켜세요.",
+   "tutorialTitle6": "시작",
+   "tutorialBody6": "포털을 탭하면 연결이 시작됩니다.\n\n앱이 근처 기기 검색 권한을 요청하면, 선택한 Wi-Fi에 연결할 때 연결을 자동으로 일시 중지하는 데 필요합니다.\n\nPortal은 지원되는 라우터에서도 사용할 수 있습니다. 프로젝트 링크는 '정보'에서 확인할 수 있습니다.",
+   "tutorialBody6Desktop": "포털을 클릭하면 연결이 시작됩니다.\n\nPortal은 지원되는 라우터에서도 사용할 수 있습니다. 프로젝트 링크는 '정보'에서 확인할 수 있습니다.",
+   "tutorialTitle7": "지연 측정",
+   "tutorialBody7": "번개를 누르면 이 모드의 모든 서버 지연을 측정합니다. 대시가 스피너로 바뀌고 곧 숫자가 됩니다.",
++  "tutorialBody7Hold": "이제 번개 버튼을 길게 누르세요. 서버 지연 측정 방식을 설정하는 옵션이 열립니다. 살펴본 뒤 창을 닫아 계속하세요.",
+   "tutorialNext": "다음",
+   "tutorialSkip": "건너뛰기",
+   "tutorialStepOf": "{index} / {total}",
+@@ -1110,7 +1111,7 @@
+   "tutorialTitle8": "행에 표시된 숫자",
+   "tutorialTitle9": "알림창 타일",
+   "tutorialBody8": "서버의 숫자는 터널을 통한 실제 지연입니다. 해당 행을 길게 눌러 그 서버만 측정하세요.",
+-  "tutorialBody9": "타일로 어느 화면에서든 포털을 시작할 수 있습니다. 알림창을 열고 연필을 누른 뒤 내 앱까지 스크롤하여 'Portal'을 추가하세요.",
++  "tutorialBody9": "어느 화면에서든 타일로 포털을 시작할 수 있습니다. 알림창을 열고 연필을 누른 다음, 사용 가능한 타일까지 아래로 스크롤하고 П 타일을 위로 드래그하세요.",
+   "tutorialAccessHint": "Add exceptions if needed: Chinese and Russian services are offered below via Smart selection, or pick apps in the list.\nDeny — the selected apps do NOT go through the VPN.\nAllow — the VPN is ONLY for the selected apps.",
+   "tutorialChipOff": "필터가 꺼졌습니다. 타일을 탭하여 켜세요.",
+   "accessControlAllow": "Allow",
+@@ -1120,8 +1121,8 @@
+   "testShort": "Test",
+   "nextServer": "Next server",
+   "tutorialBody1Chips": "앱별로 트래픽을 나누는 필터입니다. 필터마다 다른 서버를 지정할 수 있습니다. 타일을 좌우로 밀어 보세요.",
+-  "tutorialBody2Off": "필요 없는 필터를 끄세요.",
+-  "tutorialServerListHint": "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
++  "tutorialBody2Off": "불필요한 필터를 끄세요. 목록의 마지막 필터를 꺼 보세요.",
++  "tutorialServerListHint": "전원 버튼으로 첫 번째 필터를 켜세요. 첫 번째 탭 후 OK 버튼이 나타나며, 필터를 켠 채 포털로 돌아갈 수 있습니다.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+   "tutorialStart": "튜토리얼",
+   "tutorialUnavailableSplitTunnel": "Your subscription does not support split-tunneling mode, so this mode is unavailable to you and this tutorial is not needed.",
+   "tutorialOk": "확인",
+@@ -1203,6 +1204,7 @@
+   "trafficLine": "트래픽: {value}",
+   "quickSettingsGuidePull": "알림창 내리기",
+   "quickSettingsGuidePencil": "연필 누르기",
++  "quickSettingsGuideScroll": "아래로 스크롤",
+   "quickSettingsGuideAdd": "П 타일을 위로 드래그",
+   "quickSettingsGuideDeviceNote": "정확한 단계는 휴대폰마다 다릅니다.",
+   "pingBeautiful": "보기 좋게",
+@@ -1221,7 +1223,7 @@
+   "accessControlNetworkOnly": "앱별 접근 제어는 네트워크 포털에 적용됩니다. 단순 포털은 시스템 프록시를 사용하므로 앱별로 트래픽을 나눌 수 없습니다.",
+   "accessControlProxyOnly": "TUN을 사용하지 않으면 앱 목록은 시스템 프록시를 사용하는 연결에만 적용됩니다.",
+   "accessPresetOfferMessage": "러시아 앱을 예외에 추가할까요? 은행, 공공 서비스 및 쇼핑 앱은 VPN 연결을 거부하는 경우가 많으므로 직접 연결하게 됩니다.",
+-  "tutorialBody10": "일부 앱은 터널을 통해 작동하지 않습니다. 앱 목록을 열어 예외를 추가하거나 스마트 선택으로 중국 또는 러시아 서비스를 표시하거나 앱을 직접 선택할 수 있습니다. 하단의 허용을 선택하면 선택한 앱만 VPN을 사용합니다.",
++  "tutorialBody10": "번개 버튼을 길게 누르면 서버 지연 측정 방식을 설정하는 옵션이 열립니다.\n\n일부 앱은 터널을 통해 작동하지 않습니다. 앱 목록을 열어 예외를 추가하거나 스마트 선택으로 중국 또는 러시아 서비스를 표시하거나 앱을 직접 선택할 수 있습니다. 하단의 허용을 선택하면 선택한 앱만 VPN을 사용합니다.",
+   "presetRegionRussia": "러시아",
+   "presetRegionChina": "중국",
+   "presetRegionEu": "EU",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index a9cd8db9..8207da02 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -1146,12 +1146,13 @@
+   "tutorialTitle4": "Вид плиток",
+   "tutorialBody4": "Двойным тапом на плитку переключается внешний вид плиток.",
+   "tutorialTitle5": "Все фильтры сразу",
+-  "tutorialBody5": "Все фильтры настраиваются сразу на одном экране. Закройте его, чтобы вернуться к порталу.",
++  "tutorialBody5": "Все фильтры настраиваются на одном экране. Откройте его и включите первый фильтр кнопкой питания.",
+   "tutorialTitle6": "Запуск",
+   "tutorialBody6": "Нажмите на портал, чтобы начать подключение.\n\nЕсли приложение запросит разрешение на поиск устройств рядом, оно нужно для автоматической паузы подключения при входе в выбранную сеть Wi-Fi.\n\nPortal можно использовать и на поддерживаемых роутерах. Ссылки на проект — в разделе «О программе».",
+   "tutorialBody6Desktop": "Нажмите на портал, чтобы начать подключение.\n\nPortal можно использовать и на поддерживаемых роутерах. Ссылки на проект — в разделе «О программе».",
+   "tutorialTitle7": "Замер задержки",
+   "tutorialBody7": "Нажмите на молнию: приложение замерит задержку до всех серверов этого режима. Вместо прочерков у строк появятся часики, затем цифры.",
++  "tutorialBody7Hold": "Теперь удерживайте кнопку молнии: откроются параметры, которые настраивают, как измеряется задержка до серверов. Посмотрите их и закройте окно, чтобы продолжить.",
+   "tutorialNext": "Далее",
+   "tutorialSkip": "Пропустить",
+   "tutorialStepOf": "{index} из {total}",
+@@ -1227,17 +1228,17 @@
+   "testShort": "Тест",
+   "nextServer": "Следующий сервер",
+   "tutorialBody1Chips": "Это фильтры, которые делят трафик разных приложений. Каждому фильтру можно задать свой сервер или оставить «авто». Листайте влево-вправо и посмотрите на список фильтров.",
+-  "tutorialBody2Off": "Отключите ненужные фильтры.",
+-  "tutorialServerListHint": "Здесь представлены все правила маршрутизации вашей подписки сразу. Заходите в плитки, выбирайте сервера.\n🔌 — управляет состоянием фильтра: туннелировать через какую-то страну или не надо.\n§ OFF (Выкл.) реализовано через Direct — напрямую, мимо туннеля.\n⚡️ — проверяет задержку, обычно чем ниже, тем лучше.\n§ Ширина канала в условиях блокировок больше зависит от вашего провайдера. Сервер может быть рядом, но канал до него может быть порезан.",
++  "tutorialBody2Off": "Отключите ненужные фильтры. Попробуйте выключить последний фильтр в списке.",
++  "tutorialServerListHint": "Включите первый фильтр кнопкой питания. После первого нажатия появится «ОК» — можно вернуться к порталу, оставив фильтр включённым.\n\nЗдесь представлены все правила маршрутизации вашей подписки сразу. Заходите в плитки, выбирайте сервера.\n🔌 — управляет состоянием фильтра: туннелировать через какую-то страну или не надо.\n§ OFF (Выкл.) реализовано через Direct — напрямую, мимо туннеля.\n⚡️ — проверяет задержку, обычно чем ниже, тем лучше.\n§ Ширина канала в условиях блокировок больше зависит от вашего провайдера. Сервер может быть рядом, но канал до него может быть порезан.",
+   "tutorialStart": "Туториал",
+   "tutorialUnavailableSplitTunnel": "Ваша подписка не поддерживает режим сплит-туннелей, вам этот режим недоступен и потому этот туториал вам не нужен.",
+   "tutorialOk": "ОК",
+   "tutorialChipOn": "Фильтр включён. Удержите, чтобы выключить.",
+-  "tutorialBody9": "Плитка запускает портал из любого экрана: откройте шторку, нажмите карандаш, пролистайте до пользовательских приложений и добавьте «Портал».",
++  "tutorialBody9": "Плитка запускает портал из любого экрана: откройте шторку, нажмите карандаш, прокрутите вниз до доступных плиток, затем перетащите «П» наверх.",
+   "accessControlNetworkOnly": "Контроль приложений действует в режиме «Сеть порталов». Простой портал работает через системный прокси и не умеет разделять трафик по приложениям.",
+   "accessControlProxyOnly": "Без TUN списки действуют только для соединений через системный прокси.",
+   "accessPresetOfferMessage": "Добавить российские приложения в исключения? Банки, госуслуги и маркетплейсы часто не работают через VPN — они будут ходить в обход туннеля.",
+-  "tutorialBody10": "Некоторые приложения не работают через туннель. Откройте список приложений: там можно добавить исключения, отметить сервисы Китая или России через «Умный выбор» или выбрать приложения вручную. Внизу «Разрешить» отправляет через VPN ТОЛЬКО выбранные приложения.",
++  "tutorialBody10": "Удержание кнопки молнии открывает параметры, которые настраивают, как измеряется задержка до серверов.\n\nНекоторые приложения не работают через туннель. Откройте список приложений: там можно добавить исключения, отметить сервисы Китая или России через «Умный выбор» или выбрать приложения вручную. Внизу «Разрешить» отправляет через VPN ТОЛЬКО выбранные приложения.",
+   "tutorialAccessHint": "При необходимости добавьте исключения: сервисы Китая и России можно отметить ниже через «Умный выбор» или выбрать приложения в списке.\nЗапретить — выбранные приложения НЕ идут через VPN.\nРазрешить — через VPN идут ТОЛЬКО выбранные приложения.",
+   "presetRegionRussia": "Россия",
+   "presetRegionChina": "Китай",
+@@ -1245,6 +1246,7 @@
+   "presetRegionUs": "США",
+   "quickSettingsGuidePull": "Откройте шторку",
+   "quickSettingsGuidePencil": "Нажмите карандаш",
++  "quickSettingsGuideScroll": "Прокрутите вниз",
+   "quickSettingsGuideAdd": "Перетащите П наверх",
+   "quickSettingsGuideDeviceNote": "Точные шаги зависят от модели телефона.",
+   "pingBeautiful": "Красивый",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 5ac3b539..e3e26bb2 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -1124,12 +1124,13 @@
+   "tutorialTitle4": "磁贴样式",
+   "tutorialBody4": "双击磁贴可以切换磁贴的外观。",
+   "tutorialTitle5": "一次设置全部筛选器",
+-  "tutorialBody5": "点击「门户网络」会打开一个页面，在那里可以一次性设置全部筛选器。",
++  "tutorialBody5": "所有过滤器都可以在同一屏幕中设置。打开该屏幕，然后点击电源按钮开启第一个过滤器。",
+   "tutorialTitle6": "启动",
+   "tutorialBody6": "点按门户即可开始连接。\n\n如果应用请求搜索附近设备的权限，这项权限用于在连接到所选 Wi-Fi 网络时自动暂停连接。\n\nPortal 也可在受支持的路由器上使用。项目链接见「关于」。",
+   "tutorialBody6Desktop": "点击门户即可开始连接。\n\nPortal 也可在受支持的路由器上使用。项目链接见「关于」。",
+   "tutorialTitle7": "测量延迟",
+   "tutorialBody7": "按下闪电：应用会测量此模式下所有服务器的延迟。破折号会变成转圈，然后变成数字。",
++  "tutorialBody7Hold": "现在长按闪电按钮，打开用于配置服务器延迟测量方式的选项。查看后关闭窗口即可继续。",
+   "tutorialNext": "下一步",
+   "tutorialSkip": "跳过",
+   "tutorialStepOf": "第 {index} 步，共 {total} 步",
+@@ -1187,7 +1188,7 @@
+   "tutorialTitle9": "通知栏磁贴",
+   "tutorialTitle10": "添加例外",
+   "tutorialBody8": "服务器的数字是通过隧道的真实延迟。长按一行即可只测量该服务器。",
+-  "tutorialBody9": "磁贴可以从任何界面启动门户：打开通知栏，点铅笔，滚动到自己的应用，添加「Portal」。",
++  "tutorialBody9": "磁贴可从任何屏幕启动门户：下拉通知栏，点击铅笔，向下滚动到可用磁贴，然后将“П”拖到上方。",
+   "tutorialChipOff": "筛选器已关闭。点击磁贴即可开启。",
+   "accessControlAllow": "Allow",
+   "accessControlDeny": "Deny",
+@@ -1196,8 +1197,8 @@
+   "testShort": "Test",
+   "nextServer": "Next server",
+   "tutorialBody1Chips": "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",
+-  "tutorialBody2Off": "关闭不需要的筛选器。",
+-  "tutorialServerListHint": "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
++  "tutorialBody2Off": "关闭不需要的过滤器。试着关闭列表中的最后一个过滤器。",
++  "tutorialServerListHint": "点击电源按钮开启第一个过滤器。首次点击后会出现“确定”按钮，您可以返回门户并保持过滤器开启。\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+   "tutorialStart": "教程",
+   "tutorialUnavailableSplitTunnel": "Your subscription does not support split-tunneling mode, so this mode is unavailable to you and this tutorial is not needed.",
+   "tutorialOk": "确定",
+@@ -1209,7 +1210,7 @@
+   "accessControlNetworkOnly": "应用访问控制仅对「网络门户」生效。简单门户通过系统代理转发，无法按应用分流。",
+   "accessControlProxyOnly": "未开启 TUN 时，应用名单仅对使用系统代理的连接生效。",
+   "accessPresetOfferMessage": "是否将俄罗斯应用加入例外？银行、政务和市场应用通常无法通过 VPN 工作，加入后它们将绕过 VPN。",
+-  "tutorialBody10": "部分应用无法通过隧道工作。打开应用列表：可以在其中添加例外，通过「智能选择」标记中国或俄罗斯服务，或手动选择应用。底部的 Allow 仅将选中的应用送入 VPN。",
++  "tutorialBody10": "长按闪电按钮可打开用于配置服务器延迟测量方式的选项。\n\n部分应用无法通过隧道工作。打开应用列表：可以在其中添加例外，通过「智能选择」标记中国或俄罗斯服务，或手动选择应用。底部的 Allow 仅将选中的应用送入 VPN。",
+   "tutorialAccessHint": "如有需要请添加例外：可在下方通过「智能选择」标记中国和俄罗斯服务，也可在列表中选择应用。\nDeny — 选中的应用不走 VPN。\nAllow — VPN 仅用于选中的应用。",
+   "presetRegionRussia": "俄罗斯",
+   "presetRegionChina": "中国",
+@@ -1217,6 +1218,7 @@
+   "presetRegionUs": "美国",
+   "quickSettingsGuidePull": "下拉通知栏",
+   "quickSettingsGuidePencil": "点击铅笔",
++  "quickSettingsGuideScroll": "向下滚动",
+   "quickSettingsGuideAdd": "将 П 磁贴拖到上方",
+   "quickSettingsGuideDeviceNote": "具体步骤因手机而异。",
+   "pingBeautiful": "美观",
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index 5c06f979..5d53b00c 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -1669,6 +1669,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage(
+       "Pull down the shade",
+     ),
++    "quickSettingsGuideScroll": MessageLookupByLibrary.simpleMessage(
++      "Scroll down",
++    ),
+     "recentRequests": MessageLookupByLibrary.simpleMessage("Recent requests"),
+     "recommendedIcons": MessageLookupByLibrary.simpleMessage("Suggested"),
+     "recordType": MessageLookupByLibrary.simpleMessage("Record type"),
+@@ -2252,7 +2255,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "The portal network splits traffic, sending different apps through different countries. That is dynamic split tunnelling.\n\nIf you do not need it, the app works in the “simple mode”, where almost all traffic goes through one country.\n\nSwitch the mode here.",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+-      "Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.",
++      "Holding the lightning button opens the options that configure how delay to servers is measured.\n\nSome apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.",
+     ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.",
+@@ -2261,7 +2264,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "The button on the left opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.",
+     ),
+     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+-      "Turn off the filters you do not need.",
++      "Turn off filters you do not need. Try switching off the last filter in the list.",
+     ),
+     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
+       "These tiles can be switched on with a tap and off with a hold — on a computer just as on a phone. Tap a tile to enable its filter. Hold it to disable it. On TV they switch with the select key, without a hold, if you want to install this app on your television too.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.",
+@@ -2270,7 +2273,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Double-tap a tile to change how the tiles look.",
+     ),
+     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
+-      "Every filter is set at once on a single screen. Close it to come back to the portal.",
++      "All filters can be configured on one screen. Open it and turn on the first filter with its power button.",
+     ),
+     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
+       "Tap the portal to start connecting.\n\nIf the app asks for permission to find nearby devices, it is needed to pause the connection automatically when you join the selected Wi-Fi network.\n\nPortal also works on supported routers. Project links are in the About section.",
+@@ -2281,11 +2284,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
+       "Press the bolt: the app measures the delay to every server in this mode. The dashes turn into spinners and then into numbers.",
+     ),
++    "tutorialBody7Hold": MessageLookupByLibrary.simpleMessage(
++      "Now hold the lightning button to open the options that configure how delay to servers is measured. Look through them, then close the window to continue.",
++    ),
+     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
+       "A server\'s number is its real delay through the tunnel. Hold a row to measure that one only.",
+     ),
+     "tutorialBody9": MessageLookupByLibrary.simpleMessage(
+-      "The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.",
++      "The tile starts the portal from any screen: open the shade, tap the pencil, scroll down to the available tiles, then drag П up.",
+     ),
+     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
+       "The filter is off. Tap the tile to switch it back on.",
+@@ -2296,7 +2302,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialNext": MessageLookupByLibrary.simpleMessage("Next"),
+     "tutorialOk": MessageLookupByLibrary.simpleMessage("OK"),
+     "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
+-      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
++      "Turn on the first filter with its power button. After the first tap, OK appears so you can return to the portal with the filter left on.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Skip"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutorial"),
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 4452d54b..ef100cfb 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -1787,6 +1787,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage(
+       "Baja la cortina",
+     ),
++    "quickSettingsGuideScroll": MessageLookupByLibrary.simpleMessage(
++      "Desplázate hacia abajo",
++    ),
+     "recentRequests": MessageLookupByLibrary.simpleMessage(
+       "Solicitudes recientes",
+     ),
+@@ -2408,7 +2411,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "La red de portales reparte el tráfico y hace que distintas aplicaciones salgan por distintos países. Eso se llama túnel dividido dinámico.\n\nSi no lo necesitas, la aplicación funciona en el «modo simple», cuando casi todo el tráfico sale por un solo país.\n\nCambia el modo aquí.",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+-      "Algunas aplicaciones no funcionan a través de un túnel. Abre la lista de aplicaciones: puedes añadir excepciones, marcar servicios chinos o rusos con Selección inteligente o elegir aplicaciones manualmente. Abajo, Permitir envía SOLO las aplicaciones seleccionadas por la VPN.",
++      "Mantener pulsado el botón del rayo abre las opciones que configuran cómo se mide la latencia de los servidores.\n\nAlgunas aplicaciones no funcionan a través de un túnel. Abre la lista de aplicaciones: puedes añadir excepciones, marcar servicios chinos o rusos con Selección inteligente o elegir aplicaciones manualmente. Abajo, Permitir envía SOLO las aplicaciones seleccionadas por la VPN.",
+     ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "Estos son los filtros que dividen el tráfico por aplicación — a cada filtro puedes darle su propio servidor. Desliza los mosaicos a izquierda y derecha.",
+@@ -2417,7 +2420,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "El botón a la izquierda de la fila de mosaicos abre la lista de filtros. Aquí puedes apagar los filtros que no necesitas quitándolos de la lista.",
+     ),
+     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+-      "Apaga los filtros que no necesitas.",
++      "Desactiva los filtros que no necesites. Prueba a desactivar el último filtro de la lista.",
+     ),
+     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
+       "Estas fichas se activan con un toque y se desactivan manteniendo el dedo, en el ordenador igual que en el teléfono. Toca una para activar el filtro; mantén pulsado para desactivarlo. En TV se cambian con la tecla de selección, sin mantener pulsado, si también quieres instalar la aplicación en tu tele.\n\nPor ejemplo, puedes dejar el túnel SOLO para Telegram, YouTube e Instagram.",
+@@ -2426,7 +2429,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Un doble toque en un mosaico cambia el aspecto de los mosaicos.",
+     ),
+     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
+-      "Al tocar «Red de portales» se abre la pantalla donde todos los filtros se ajustan a la vez, en una sola página.",
++      "Todos los filtros se configuran en una pantalla. Ábrela y activa el primer filtro con su botón de encendido.",
+     ),
+     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
+       "Toca el portal para empezar la conexión.\n\nSi la aplicación pide permiso para buscar dispositivos cercanos, sirve para pausar la conexión automáticamente al conectarte a la red Wi-Fi elegida.\n\nPortal también funciona en routers compatibles. Los enlaces del proyecto están en la sección «Acerca de».",
+@@ -2437,11 +2440,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
+       "Pulsa el rayo: la aplicación mide la latencia de todos los servidores de este modo. Los guiones se convierten en ruletas y luego en números.",
+     ),
++    "tutorialBody7Hold": MessageLookupByLibrary.simpleMessage(
++      "Ahora mantén pulsado el botón del rayo para abrir las opciones que configuran cómo se mide la latencia de los servidores. Revísalas y cierra la ventana para continuar.",
++    ),
+     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
+       "La cifra de un servidor es su latencia real a través del túnel. Mantén pulsada una fila para medir solo esa.",
+     ),
+     "tutorialBody9": MessageLookupByLibrary.simpleMessage(
+-      "El mosaico inicia el portal desde cualquier pantalla: abre la cortina, toca el lápiz, desplázate hasta tus aplicaciones y añade «Portal».",
++      "La ficha inicia el portal desde cualquier pantalla: abre la cortina, toca el lápiz, desplázate hacia abajo hasta las fichas disponibles y arrastra П hacia arriba.",
+     ),
+     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
+       "El filtro está apagado. Toca el mosaico para encenderlo.",
+@@ -2452,7 +2458,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialNext": MessageLookupByLibrary.simpleMessage("Siguiente"),
+     "tutorialOk": MessageLookupByLibrary.simpleMessage("OK"),
+     "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
+-      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
++      "Activa el primer filtro con su botón de encendido. Tras el primer toque aparece OK para volver al portal dejando el filtro activado.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Omitir"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutorial"),
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index 05327062..cfdc73a3 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -1787,6 +1787,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage(
+       "Ouvrez le volet",
+     ),
++    "quickSettingsGuideScroll": MessageLookupByLibrary.simpleMessage(
++      "Faites défiler vers le bas",
++    ),
+     "recentRequests": MessageLookupByLibrary.simpleMessage("Requêtes récentes"),
+     "recommendedIcons": MessageLookupByLibrary.simpleMessage("Suggestions"),
+     "recordType": MessageLookupByLibrary.simpleMessage("Type d’enregistrement"),
+@@ -2412,7 +2415,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Le réseau des portails répartit le trafic et fait sortir chaque application par un pays différent. C\'est le tunnel divisé dynamique.\n\nSi vous n\'en avez pas besoin, l\'application fonctionne en « mode simple », où presque tout le trafic passe par un seul pays.\n\nChangez de mode ici.",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+-      "Certaines applications ne fonctionnent pas via un tunnel. Ouvrez la liste des applications pour ajouter des exceptions, cocher les services chinois ou russes avec Sélection intelligente, ou choisir les applications manuellement. En bas, Autoriser fait passer UNIQUEMENT les applications sélectionnées par le VPN.",
++      "Maintenir le bouton éclair ouvre les options qui règlent la mesure de la latence des serveurs.\n\nCertaines applications ne fonctionnent pas via un tunnel. Ouvrez la liste des applications pour ajouter des exceptions, cocher les services chinois ou russes avec Sélection intelligente, ou choisir les applications manuellement. En bas, Autoriser fait passer UNIQUEMENT les applications sélectionnées par le VPN.",
+     ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "Ce sont les filtres qui répartissent le trafic par application — chaque filtre peut avoir son propre serveur. Faites glisser les tuiles à gauche et à droite.",
+@@ -2421,7 +2424,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Le bouton à gauche de la rangée de tuiles ouvre la liste des filtres. Vous pouvez y désactiver les filtres inutiles en les retirant de la liste.",
+     ),
+     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+-      "Désactivez les filtres dont vous n\'avez pas besoin.",
++      "Désactivez les filtres inutiles. Essayez de désactiver le dernier filtre de la liste.",
+     ),
+     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
+       "Ces tuiles s’activent d’un toucher et se désactivent en maintenant le doigt, sur ordinateur comme sur téléphone. Touchez une tuile pour activer le filtre ; maintenez-la pour le désactiver. Sur TV, elles se commandent avec la touche de sélection, sans appui long, si vous installez aussi l’application sur votre télé.\n\nPar exemple, on peut garder le tunnel UNIQUEMENT pour Telegram, YouTube et Instagram.",
+@@ -2430,7 +2433,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Un double appui sur une tuile change l\'aspect des tuiles.",
+     ),
+     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
+-      "Un appui sur « Réseau des portails » ouvre l\'écran où tous les filtres se règlent d\'un coup, sur une seule page.",
++      "Tous les filtres se configurent sur un seul écran. Ouvrez-le et activez le premier filtre avec son bouton marche/arrêt.",
+     ),
+     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
+       "Touchez le portail pour lancer la connexion.\n\nSi l\'application demande l\'autorisation de rechercher des appareils à proximité, elle sert à mettre la connexion en pause automatiquement lorsque vous vous connectez au réseau Wi-Fi choisi.\n\nPortal fonctionne aussi sur les routeurs pris en charge. Les liens du projet se trouvent dans la section « À propos ».",
+@@ -2441,11 +2444,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
+       "Appuyez sur l\'éclair : l\'application mesure la latence de tous les serveurs de ce mode. Les tirets deviennent des roues puis des chiffres.",
+     ),
++    "tutorialBody7Hold": MessageLookupByLibrary.simpleMessage(
++      "Maintenez maintenant le bouton éclair pour ouvrir les options qui règlent la mesure de la latence des serveurs. Consultez-les, puis fermez la fenêtre pour continuer.",
++    ),
+     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
+       "Le chiffre d\'un serveur est sa latence réelle à travers le tunnel. Maintenez une ligne enfoncée pour mesurer celle-là seulement.",
+     ),
+     "tutorialBody9": MessageLookupByLibrary.simpleMessage(
+-      "La tuile lance le portail depuis n\'importe quel écran : ouvrez le volet, touchez le crayon, faites défiler jusqu\'à vos applications et ajoutez « Portal ».",
++      "La tuile lance le portail depuis tout écran : ouvrez le volet, touchez le crayon, faites défiler vers le bas jusqu’aux tuiles disponibles, puis glissez П vers le haut.",
+     ),
+     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
+       "Le filtre est désactivé. Touchez la tuile pour le réactiver.",
+@@ -2456,7 +2462,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialNext": MessageLookupByLibrary.simpleMessage("Suivant"),
+     "tutorialOk": MessageLookupByLibrary.simpleMessage("OK"),
+     "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
+-      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
++      "Activez le premier filtre avec son bouton marche/arrêt. Après le premier appui, OK apparaît pour revenir au portail en laissant le filtre activé.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Passer"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutoriel"),
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index 9e478b3c..a5020342 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -1441,6 +1441,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage("鉛筆をタップ"),
+     "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage("シェードを開く"),
++    "quickSettingsGuideScroll": MessageLookupByLibrary.simpleMessage("下にスクロール"),
+     "recentRequests": MessageLookupByLibrary.simpleMessage("最近のリクエスト"),
+     "recommendedIcons": MessageLookupByLibrary.simpleMessage("おすすめ"),
+     "recordType": MessageLookupByLibrary.simpleMessage("レコードタイプ"),
+@@ -1954,7 +1955,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "ポータルネットワークは通信を分割し、アプリごとに別の国を通します。これを動的スプリットトンネリングと呼びます。\n\n必要なければ「シンプルモード」で使えます。ほぼすべての通信が 1 つの国を通ります。\n\nここでモードを切り替えます。",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+-      "トンネル経由では動作しないアプリがあります。アプリ一覧を開くと、例外の追加、スマート選択による中国やロシアのサービスの指定、アプリの手動選択ができます。下部の「許可」を選ぶと、選択したアプリだけが VPN を経由します。",
++      "稲妻ボタンを長押しすると、サーバーへの遅延の測定方法を設定するオプションが開きます。\n\nトンネル経由では動作しないアプリがあります。アプリ一覧を開くと、例外の追加、スマート選択による中国やロシアのサービスの指定、アプリの手動選択ができます。下部の「許可」を選ぶと、選択したアプリだけが VPN を経由します。",
+     ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "これはアプリごとにトラフィックを分けるフィルターです。フィルターごとに別のサーバーを割り当てられます。タイルを左右にスワイプしてください。",
+@@ -1963,7 +1964,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "タイル行の左にあるボタンでフィルター一覧が開きます。不要なフィルターはここで一覧から外してオフにできます。",
+     ),
+     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+-      "不要なフィルターをオフにしましょう。",
++      "不要なフィルターをオフにしましょう。一覧の最後のフィルターをオフにしてみてください。",
+     ),
+     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
+       "このタイルはタップでフィルターをオンにし、長押しでオフにできます。パソコンでもスマートフォンと同じ操作です。タイルをタップしてオンにし、長押ししてオフにしてください。TVでは長押しせず、選択キーで切り替えられます。テレビにもこのアプリを入れる場合に便利です。\n\nたとえば Telegram・YouTube・Instagram だけをトンネルに通せます。",
+@@ -1972,7 +1973,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "タイルをダブルタップすると見た目が切り替わります。",
+     ),
+     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
+-      "「ポータルネットワーク」を押すと、すべてのフィルターを 1 画面で設定できます。",
++      "すべてのフィルターを1つの画面で設定できます。その画面を開き、電源ボタンで最初のフィルターをオンにしてください。",
+     ),
+     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
+       "ポータルをタップすると接続が始まります。\n\nアプリが付近のデバイスの検索許可を求めた場合、選択した Wi-Fi に接続したときに接続を自動で一時停止するために必要です。\n\nPortal は対応ルーターでも使えます。プロジェクトへのリンクは「アプリについて」にあります。",
+@@ -1983,11 +1984,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
+       "稲妻を押すと、このモードの全サーバーへの遅延を測ります。ダッシュがスピナーに変わり、やがて数字になります。",
+     ),
++    "tutorialBody7Hold": MessageLookupByLibrary.simpleMessage(
++      "次に稲妻ボタンを長押ししてください。サーバーへの遅延の測定方法を設定するオプションが開きます。確認したらウィンドウを閉じて続けてください。",
++    ),
+     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
+       "サーバーの数字はトンネルを通した実際の遅延です。その行を長押しすると、そのサーバーだけを測ります。",
+     ),
+     "tutorialBody9": MessageLookupByLibrary.simpleMessage(
+-      "タイルを使えばどの画面からでも起動できます。シェードを開き、鉛筆を押し、自分のアプリまでスクロールして「Portal」を追加します。",
++      "どの画面からでもタイルでポータルを起動できます。シェードを開き、鉛筆をタップし、利用可能なタイルまで下にスクロールしてから「П」を上へドラッグしてください。",
+     ),
+     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
+       "フィルターはオフです。タイルをタップしてオンにしてください。",
+@@ -1998,7 +2002,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialNext": MessageLookupByLibrary.simpleMessage("次へ"),
+     "tutorialOk": MessageLookupByLibrary.simpleMessage("OK"),
+     "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
+-      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
++      "電源ボタンで最初のフィルターをオンにしてください。最初のタップ後に「OK」が表示され、フィルターをオンにしたままポータルに戻れます。\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("スキップ"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("チュートリアル"),
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index 1290639d..a5710808 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -1416,6 +1416,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage("연필 누르기"),
+     "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage("알림창 내리기"),
++    "quickSettingsGuideScroll": MessageLookupByLibrary.simpleMessage("아래로 스크롤"),
+     "recentRequests": MessageLookupByLibrary.simpleMessage("최근 요청"),
+     "recommendedIcons": MessageLookupByLibrary.simpleMessage("추천"),
+     "recordType": MessageLookupByLibrary.simpleMessage("레코드 유형"),
+@@ -1921,7 +1922,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "포털 네트워크는 트래픽을 나누어 앱마다 다른 국가를 거치게 합니다. 이를 동적 분할 터널링이라고 합니다.\n\n필요 없다면 \'간단 모드\'로 사용할 수 있으며, 거의 모든 트래픽이 한 국가를 거칩니다.\n\n여기에서 모드를 전환하세요.",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+-      "일부 앱은 터널을 통해 작동하지 않습니다. 앱 목록을 열어 예외를 추가하거나 스마트 선택으로 중국 또는 러시아 서비스를 표시하거나 앱을 직접 선택할 수 있습니다. 하단의 허용을 선택하면 선택한 앱만 VPN을 사용합니다.",
++      "번개 버튼을 길게 누르면 서버 지연 측정 방식을 설정하는 옵션이 열립니다.\n\n일부 앱은 터널을 통해 작동하지 않습니다. 앱 목록을 열어 예외를 추가하거나 스마트 선택으로 중국 또는 러시아 서비스를 표시하거나 앱을 직접 선택할 수 있습니다. 하단의 허용을 선택하면 선택한 앱만 VPN을 사용합니다.",
+     ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "앱별로 트래픽을 나누는 필터입니다. 필터마다 다른 서버를 지정할 수 있습니다. 타일을 좌우로 밀어 보세요.",
+@@ -1929,7 +1930,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
+       "타일 줄 왼쪽의 버튼으로 필터 목록이 열립니다. 필요 없는 필터는 여기에서 목록에서 빼서 끌 수 있습니다.",
+     ),
+-    "tutorialBody2Off": MessageLookupByLibrary.simpleMessage("필요 없는 필터를 끄세요."),
++    "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
++      "불필요한 필터를 끄세요. 목록의 마지막 필터를 꺼 보세요.",
++    ),
+     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
+       "이 타일은 탭으로 필터를 켜고 길게 눌러 끕니다. 컴퓨터에서도 스마트폰과 같은 방식입니다. 타일을 탭하여 켜고 길게 눌러 끄세요. TV에서는 길게 누르지 않고 선택 키로 전환할 수 있습니다. TV에도 앱을 설치할 때 유용합니다.\n\n예를 들어 Telegram, YouTube, Instagram에만 터널을 켤 수 있습니다.",
+     ),
+@@ -1937,7 +1940,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "타일을 두 번 탭하면 타일 모양이 바뀝니다.",
+     ),
+     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
+-      "\'포털 네트워크\'를 누르면 모든 필터를 한 화면에서 설정하는 페이지가 열립니다.",
++      "모든 필터를 한 화면에서 설정할 수 있습니다. 화면을 열고 전원 버튼으로 첫 번째 필터를 켜세요.",
+     ),
+     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
+       "포털을 탭하면 연결이 시작됩니다.\n\n앱이 근처 기기 검색 권한을 요청하면, 선택한 Wi-Fi에 연결할 때 연결을 자동으로 일시 중지하는 데 필요합니다.\n\nPortal은 지원되는 라우터에서도 사용할 수 있습니다. 프로젝트 링크는 \'정보\'에서 확인할 수 있습니다.",
+@@ -1948,11 +1951,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
+       "번개를 누르면 이 모드의 모든 서버 지연을 측정합니다. 대시가 스피너로 바뀌고 곧 숫자가 됩니다.",
+     ),
++    "tutorialBody7Hold": MessageLookupByLibrary.simpleMessage(
++      "이제 번개 버튼을 길게 누르세요. 서버 지연 측정 방식을 설정하는 옵션이 열립니다. 살펴본 뒤 창을 닫아 계속하세요.",
++    ),
+     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
+       "서버의 숫자는 터널을 통한 실제 지연입니다. 해당 행을 길게 눌러 그 서버만 측정하세요.",
+     ),
+     "tutorialBody9": MessageLookupByLibrary.simpleMessage(
+-      "타일로 어느 화면에서든 포털을 시작할 수 있습니다. 알림창을 열고 연필을 누른 뒤 내 앱까지 스크롤하여 \'Portal\'을 추가하세요.",
++      "어느 화면에서든 타일로 포털을 시작할 수 있습니다. 알림창을 열고 연필을 누른 다음, 사용 가능한 타일까지 아래로 스크롤하고 П 타일을 위로 드래그하세요.",
+     ),
+     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
+       "필터가 꺼졌습니다. 타일을 탭하여 켜세요.",
+@@ -1963,7 +1969,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialNext": MessageLookupByLibrary.simpleMessage("다음"),
+     "tutorialOk": MessageLookupByLibrary.simpleMessage("확인"),
+     "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
+-      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
++      "전원 버튼으로 첫 번째 필터를 켜세요. 첫 번째 탭 후 OK 버튼이 나타나며, 필터를 켠 채 포털로 돌아갈 수 있습니다.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("건너뛰기"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("튜토리얼"),
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 6f4d4003..dd03a87e 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -1731,6 +1731,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage(
+       "Откройте шторку",
+     ),
++    "quickSettingsGuideScroll": MessageLookupByLibrary.simpleMessage(
++      "Прокрутите вниз",
++    ),
+     "recentRequests": MessageLookupByLibrary.simpleMessage("Последние запросы"),
+     "recommendedIcons": MessageLookupByLibrary.simpleMessage("Рекомендуемые"),
+     "recordType": MessageLookupByLibrary.simpleMessage("Тип записи"),
+@@ -2344,7 +2347,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Сеть порталов позволяет делить трафик, подключая разные приложения через разные страны. Это называется динамическое сплит-туннелирование.\n\nЕсли вам оно не нужно, приложением можно пользоваться в «простом режиме», когда почти весь трафик заворачивается через одну страну.\n\nПереключите режим здесь.",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+-      "Некоторые приложения не работают через туннель. Откройте список приложений: там можно добавить исключения, отметить сервисы Китая или России через «Умный выбор» или выбрать приложения вручную. Внизу «Разрешить» отправляет через VPN ТОЛЬКО выбранные приложения.",
++      "Удержание кнопки молнии открывает параметры, которые настраивают, как измеряется задержка до серверов.\n\nНекоторые приложения не работают через туннель. Откройте список приложений: там можно добавить исключения, отметить сервисы Китая или России через «Умный выбор» или выбрать приложения вручную. Внизу «Разрешить» отправляет через VPN ТОЛЬКО выбранные приложения.",
+     ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "Это фильтры, которые делят трафик разных приложений. Каждому фильтру можно задать свой сервер или оставить «авто». Листайте влево-вправо и посмотрите на список фильтров.",
+@@ -2353,7 +2356,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Кнопка слева открывает список фильтров. Здесь фильтр можно свернуть или развернуть, отправить в директ и сменить ему страну — приложение само раскроет список и вернётся назад.",
+     ),
+     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+-      "Отключите ненужные фильтры.",
++      "Отключите ненужные фильтры. Попробуйте выключить последний фильтр в списке.",
+     ),
+     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
+       "Эти плитки включаются касанием и выключаются удержанием — на компьютере так же, как на телефоне. Нажмите на плитку, чтобы включить фильтр. Удерживайте её, чтобы выключить. На TV они переключаются клавишей выбора, без удержания, — если вы захотите установить это приложение и на свой телек.\n\nНапример, можно включить туннель ТОЛЬКО для Телеграма, Ютуба и Инстаграма.",
+@@ -2362,7 +2365,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Двойным тапом на плитку переключается внешний вид плиток.",
+     ),
+     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
+-      "Все фильтры настраиваются сразу на одном экране. Закройте его, чтобы вернуться к порталу.",
++      "Все фильтры настраиваются на одном экране. Откройте его и включите первый фильтр кнопкой питания.",
+     ),
+     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
+       "Нажмите на портал, чтобы начать подключение.\n\nЕсли приложение запросит разрешение на поиск устройств рядом, оно нужно для автоматической паузы подключения при входе в выбранную сеть Wi-Fi.\n\nPortal можно использовать и на поддерживаемых роутерах. Ссылки на проект — в разделе «О программе».",
+@@ -2373,11 +2376,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
+       "Нажмите на молнию: приложение замерит задержку до всех серверов этого режима. Вместо прочерков у строк появятся часики, затем цифры.",
+     ),
++    "tutorialBody7Hold": MessageLookupByLibrary.simpleMessage(
++      "Теперь удерживайте кнопку молнии: откроются параметры, которые настраивают, как измеряется задержка до серверов. Посмотрите их и закройте окно, чтобы продолжить.",
++    ),
+     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
+       "Цифра у сервера — это реальная задержка через тоннель. Держите палец на строке, чтобы замерить только её.",
+     ),
+     "tutorialBody9": MessageLookupByLibrary.simpleMessage(
+-      "Плитка запускает портал из любого экрана: откройте шторку, нажмите карандаш, пролистайте до пользовательских приложений и добавьте «Портал».",
++      "Плитка запускает портал из любого экрана: откройте шторку, нажмите карандаш, прокрутите вниз до доступных плиток, затем перетащите «П» наверх.",
+     ),
+     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
+       "Фильтр выключен. Нажмите на плитку, чтобы включить.",
+@@ -2388,7 +2394,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialNext": MessageLookupByLibrary.simpleMessage("Далее"),
+     "tutorialOk": MessageLookupByLibrary.simpleMessage("ОК"),
+     "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
+-      "Здесь представлены все правила маршрутизации вашей подписки сразу. Заходите в плитки, выбирайте сервера.\n🔌 — управляет состоянием фильтра: туннелировать через какую-то страну или не надо.\n§ OFF (Выкл.) реализовано через Direct — напрямую, мимо туннеля.\n⚡️ — проверяет задержку, обычно чем ниже, тем лучше.\n§ Ширина канала в условиях блокировок больше зависит от вашего провайдера. Сервер может быть рядом, но канал до него может быть порезан.",
++      "Включите первый фильтр кнопкой питания. После первого нажатия появится «ОК» — можно вернуться к порталу, оставив фильтр включённым.\n\nЗдесь представлены все правила маршрутизации вашей подписки сразу. Заходите в плитки, выбирайте сервера.\n🔌 — управляет состоянием фильтра: туннелировать через какую-то страну или не надо.\n§ OFF (Выкл.) реализовано через Direct — напрямую, мимо туннеля.\n⚡️ — проверяет задержку, обычно чем ниже, тем лучше.\n§ Ширина канала в условиях блокировок больше зависит от вашего провайдера. Сервер может быть рядом, но канал до него может быть порезан.",
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Пропустить"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("Туториал"),
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index 33cd4c48..d1750ce2 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -1309,6 +1309,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage("点击铅笔"),
+     "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage("下拉通知栏"),
++    "quickSettingsGuideScroll": MessageLookupByLibrary.simpleMessage("向下滚动"),
+     "recentRequests": MessageLookupByLibrary.simpleMessage("最近请求"),
+     "recommendedIcons": MessageLookupByLibrary.simpleMessage("推荐"),
+     "recordType": MessageLookupByLibrary.simpleMessage("记录类型"),
+@@ -1766,7 +1767,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "门户网络可以拆分流量，让不同应用走不同国家。这就是动态分流（split tunnelling）。\n\n如果不需要，可以使用「简单模式」：几乎所有流量都经由一个国家。\n\n在此切换模式。",
+     ),
+     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+-      "部分应用无法通过隧道工作。打开应用列表：可以在其中添加例外，通过「智能选择」标记中国或俄罗斯服务，或手动选择应用。底部的 Allow 仅将选中的应用送入 VPN。",
++      "长按闪电按钮可打开用于配置服务器延迟测量方式的选项。\n\n部分应用无法通过隧道工作。打开应用列表：可以在其中添加例外，通过「智能选择」标记中国或俄罗斯服务，或手动选择应用。底部的 Allow 仅将选中的应用送入 VPN。",
+     ),
+     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
+       "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",
+@@ -1774,13 +1775,15 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
+       "磁贴行左侧的按钮打开筛选器列表。在这里可以关闭不需要的筛选器，把它们从列表中移除。",
+     ),
+-    "tutorialBody2Off": MessageLookupByLibrary.simpleMessage("关闭不需要的筛选器。"),
++    "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
++      "关闭不需要的过滤器。试着关闭列表中的最后一个过滤器。",
++    ),
+     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
+       "这些磁贴可以通过点击开启筛选器、长按关闭筛选器，在电脑上和手机上操作相同。点击即可开启，长按则关闭。在 TV 上用选择键切换，无需长按——如果您也想在电视上安装本应用。\n\n例如，只让 Telegram、YouTube 和 Instagram 走隧道。",
+     ),
+     "tutorialBody4": MessageLookupByLibrary.simpleMessage("双击磁贴可以切换磁贴的外观。"),
+     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
+-      "点击「门户网络」会打开一个页面，在那里可以一次性设置全部筛选器。",
++      "所有过滤器都可以在同一屏幕中设置。打开该屏幕，然后点击电源按钮开启第一个过滤器。",
+     ),
+     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
+       "点按门户即可开始连接。\n\n如果应用请求搜索附近设备的权限，这项权限用于在连接到所选 Wi-Fi 网络时自动暂停连接。\n\nPortal 也可在受支持的路由器上使用。项目链接见「关于」。",
+@@ -1791,11 +1794,14 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
+       "按下闪电：应用会测量此模式下所有服务器的延迟。破折号会变成转圈，然后变成数字。",
+     ),
++    "tutorialBody7Hold": MessageLookupByLibrary.simpleMessage(
++      "现在长按闪电按钮，打开用于配置服务器延迟测量方式的选项。查看后关闭窗口即可继续。",
++    ),
+     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
+       "服务器的数字是通过隧道的真实延迟。长按一行即可只测量该服务器。",
+     ),
+     "tutorialBody9": MessageLookupByLibrary.simpleMessage(
+-      "磁贴可以从任何界面启动门户：打开通知栏，点铅笔，滚动到自己的应用，添加「Portal」。",
++      "磁贴可从任何屏幕启动门户：下拉通知栏，点击铅笔，向下滚动到可用磁贴，然后将“П”拖到上方。",
+     ),
+     "tutorialChipOff": MessageLookupByLibrary.simpleMessage("筛选器已关闭。点击磁贴即可开启。"),
+     "tutorialChipOn": MessageLookupByLibrary.simpleMessage(
+@@ -1804,7 +1810,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "tutorialNext": MessageLookupByLibrary.simpleMessage("下一步"),
+     "tutorialOk": MessageLookupByLibrary.simpleMessage("确定"),
+     "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
+-      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
++      "点击电源按钮开启第一个过滤器。首次点击后会出现“确定”按钮，您可以返回门户并保持过滤器开启。\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("跳过"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("教程"),
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 6f903e4e..66a546e4 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -9456,10 +9456,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `Every filter is set at once on a single screen. Close it to come back to the portal.`
++  /// `All filters can be configured on one screen. Open it and turn on the first filter with its power button.`
+   String get tutorialBody5 {
+     return Intl.message(
+-      'Every filter is set at once on a single screen. Close it to come back to the portal.',
++      'All filters can be configured on one screen. Open it and turn on the first filter with its power button.',
+       name: 'tutorialBody5',
+       desc: '',
+       args: [],
+@@ -9511,6 +9511,16 @@ class AppLocalizations {
+     );
+   }
+ 
++  /// `Now hold the lightning button to open the options that configure how delay to servers is measured. Look through them, then close the window to continue.`
++  String get tutorialBody7Hold {
++    return Intl.message(
++      'Now hold the lightning button to open the options that configure how delay to servers is measured. Look through them, then close the window to continue.',
++      name: 'tutorialBody7Hold',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `Next`
+   String get tutorialNext {
+     return Intl.message('Next', name: 'tutorialNext', desc: '', args: []);
+@@ -9961,20 +9971,20 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `Turn off the filters you do not need.`
++  /// `Turn off filters you do not need. Try switching off the last filter in the list.`
+   String get tutorialBody2Off {
+     return Intl.message(
+-      'Turn off the filters you do not need.',
++      'Turn off filters you do not need. Try switching off the last filter in the list.',
+       name: 'tutorialBody2Off',
+       desc: '',
+       args: [],
+     );
+   }
+ 
+-  /// `Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.`
++  /// `Turn on the first filter with its power button. After the first tap, OK appears so you can return to the portal with the filter left on.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.`
+   String get tutorialServerListHint {
+     return Intl.message(
+-      'Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.',
++      'Turn on the first filter with its power button. After the first tap, OK appears so you can return to the portal with the filter left on.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.',
+       name: 'tutorialServerListHint',
+       desc: '',
+       args: [],
+@@ -10011,10 +10021,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.`
++  /// `The tile starts the portal from any screen: open the shade, tap the pencil, scroll down to the available tiles, then drag П up.`
+   String get tutorialBody9 {
+     return Intl.message(
+-      'The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.',
++      'The tile starts the portal from any screen: open the shade, tap the pencil, scroll down to the available tiles, then drag П up.',
+       name: 'tutorialBody9',
+       desc: '',
+       args: [],
+@@ -10051,10 +10061,10 @@ class AppLocalizations {
+     );
+   }
+ 
+-  /// `Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.`
++  /// `Holding the lightning button opens the options that configure how delay to servers is measured.\n\nSome apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.`
+   String get tutorialBody10 {
+     return Intl.message(
+-      'Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.',
++      'Holding the lightning button opens the options that configure how delay to servers is measured.\n\nSome apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.',
+       name: 'tutorialBody10',
+       desc: '',
+       args: [],
+@@ -10116,6 +10126,16 @@ class AppLocalizations {
+     );
+   }
+ 
++  /// `Scroll down`
++  String get quickSettingsGuideScroll {
++    return Intl.message(
++      'Scroll down',
++      name: 'quickSettingsGuideScroll',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `Drag the П tile up`
+   String get quickSettingsGuideAdd {
+     return Intl.message(
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 3ff98051..59758a1c 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -2735,6 +2735,7 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
+   final subscriptionInterval = simple
+       ? null
+       : ref.read(subscriptionPingIntervalProvider).value;
++  TutorialBus.fire(TutorialEvent.pingPeriodOpened);
+   await showDialog<void>(
+     context: context,
+     builder: (dialogContext) => _AutoPingPeriodDialog(
+@@ -2758,6 +2759,7 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
+       onClose: () => Navigator.of(dialogContext).pop(),
+     ),
+   );
++  TutorialBus.fire(TutorialEvent.pingPeriodClosed);
+   if (!context.mounted) return;
+   final currentPeriod = auto.current;
+   final changed =
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index 8e6ffa7b..dd5326a9 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -2,11 +2,16 @@ import 'dart:async';
+ import 'package:flutter/gestures.dart';
+ 
+ import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/common/outbound.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
++import 'package:fl_clash/models/portal_selection.dart' show portalFallbackFor;
+ import 'package:fl_clash/enum/enum.dart' show Mode, GroupName, PageLabel;
+ import 'package:fl_clash/views/dashboard/hero.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+-    show portalAvailabilityProvider;
++    show
++        portalAvailabilityProvider,
++        portalBypassProvider,
++        portalPendingProvider;
+ import 'package:fl_clash/views/access.dart';
+ import 'package:fl_clash/views/navigation.dart';
+ 
+@@ -66,6 +71,8 @@ final tutorialTileLesson = ValueNotifier<bool>(false);
+ 
+ /// Key on the spotlight mask so tests can find the dim/cutout layer.
+ const tutorialSpotlightKey = Key('tutorial-spotlight');
++const tutorialCloseKey = Key('tutorial-close');
++const tutorialScreenHintKey = Key('tutorial-screen-hint');
+ 
+ /// The tile selected on the tap/hold page, and whether its filter was on when it was picked.
+ ///
+@@ -155,7 +162,7 @@ class TutorialStep {
+ /// from the list, so the numbering stays honest.
+ /// The version of the tour below. Bump it with the steps: `AppSettingProps.tutorialVersion`
+ /// is compared against it when the app starts.
+-const tutorialVersion = 64;
++const tutorialVersion = 65;
+ 
+ /// The page that teaches exceptions on the real Access screen. It sits just
+ /// before the Android-only Quick Settings page, so a desktop walks it last and
+@@ -214,8 +221,7 @@ const tutorialSteps = <TutorialStep>[
+     number: 6,
+     done: TutorialEvent.started,
+   ),
+-  // The bolt moves straight to the server rows. Two held rows unlock the only OK;
+-  // numbers can arrive before or after the owner finishes these gestures.
++  // Tap the bolt, practise two row holds, then hold the bolt to see its period menu.
+   TutorialStep(
+     target: TutorialTarget.autoPing,
+     number: 7,
+@@ -273,7 +279,7 @@ class TutorialInteractionGate {
+   int _serverDelayHolds = 0;
+   bool _allServerPingRequested = false;
+ 
+-  bool get stage5Ok => _portalInteractions >= 3;
++  bool get stage5Ok => _portalInteractions >= 1;
+   bool get stage5AutoAdvance => _portalInteractions >= 7;
+   bool get stage7BoltOk => _allServerPingRequested;
+   bool get stage7Ok => _serverDelayHolds >= 2;
+@@ -351,6 +357,10 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+   /// The bolt page has moved its focus onto the server list and freed the scroll, so the owner
+   /// can sweep the pings before the last page.
+   bool _showingPings = false;
++  bool _holdingBolt = false;
++  bool _boltMenuOpen = false;
++  bool _stepStarted = false;
++  bool _stage5Prepared = false;
+ 
+   /// The switch page has moved its focus onto the chip strip, asking the owner to sweep the
+   /// chips left and right.
+@@ -402,9 +412,26 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+   final Map<TutorialScreenTarget, GlobalKey> _screenTargetKeys = {};
+   bool _screenSpotlightDismissed = false;
+   final Map<int, Offset> _spotlightTapStarts = {};
++  bool _screenRevealDone = false;
++  bool _screenRevealCheckScheduled = false;
++  int _screenRevealChecks = 0;
++  static const _screenRevealMaxChecks = 60;
++
++  void _refreshSpotlight() {
++    setState(() {});
++    _filterHint?.markNeedsBuild();
++  }
+ 
+   // Observe taps without joining the gesture arena or consuming real controls.
+   void _onScreenPointer(PointerEvent event) {
++    if (mounted &&
++        !_stepStarted &&
++        _steps.isNotEmpty &&
++        _screens == 0 &&
++        event is PointerDownEvent &&
++        (_targetRect(_steps[_index].target)?.contains(event.position) ?? false)) {
++      setState(() => _stepStarted = true);
++    }
+     if (!mounted || _screenSpotlightDismissed || !_served || _screens <= 0 ||
+         _steps.isEmpty || _screenSpotlightTargetFor(_steps[_index].number) == null) {
+       _spotlightTapStarts.clear();
+@@ -422,7 +449,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     } else if (event is PointerUpEvent &&
+         _spotlightTapStarts.remove(event.pointer) != null) {
+       _spotlightTapStarts.clear();
+-      setState(() => _screenSpotlightDismissed = true);
++      _screenSpotlightDismissed = true;
++      _refreshSpotlight();
+     }
+   }
+ 
+@@ -446,7 +474,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     _spotlightSyncScheduled = true;
+     WidgetsBinding.instance.addPostFrameCallback((_) {
+       _spotlightSyncScheduled = false;
+-      if (mounted) setState(() {});
++      if (mounted) _refreshSpotlight();
+     });
+   }
+ 
+@@ -467,7 +495,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+         _follow = null;
+         return;
+       }
+-      setState(() {});
++      _refreshSpotlight();
+     });
+   }
+ 
+@@ -491,6 +519,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     TutorialBus.last.addListener(_onAction);
+     tutorialTilePicked.addListener(_onTilePicked);
+     _syncTileLesson();
++    _prepareStage5();
+     // A page that opened a screen hides the tour while that screen is up, and brings it back on
+     // the way out: a card over a list the owner must read is in the way of the thing it teaches.
+     tutorialScreenOpened.addListener(_onScreenChanged);
+@@ -522,6 +551,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+       final previousScreens = _screens;
+       _screens = screens;
+       if (_steps[_index].opensScreen && !_served) {
++        _stepStarted = true;
+         _served = true;
+         _screenBase = previousScreens;
+         _screenTargetKeys.clear();
+@@ -581,10 +611,19 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+       final overlay = Overlay.of(context, rootOverlay: true);
+       late final OverlayEntry entry;
+       entry = OverlayEntry(
+-        builder: (_) => _FilterHint(
+-          text: context.appLocalizations.tutorialBody2Off,
+-          ok: _filterToggles >= 1,
+-          onOk: _closeScreen,
++        // The filter route can cover the original tour entry. Keep its mask
++        // and arrow with the hint, above that route in the root overlay.
++        builder: (_) => Stack(
++          fit: StackFit.expand,
++          children: [
++            _screenSpotlight(TutorialScreenTarget.filterVisibilitySwitch),
++            _FilterHint(
++              text: context.appLocalizations.tutorialBody2Off,
++              ok: _filterToggles >= 1,
++              onOk: _closeScreen,
++              avoid: _screenHintAvoidRect(),
++            ),
++          ],
+         ),
+       );
+       _filterHint = entry;
+@@ -607,10 +646,17 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+       final overlay = Overlay.of(context, rootOverlay: true);
+       late final OverlayEntry entry;
+       entry = OverlayEntry(
+-        builder: (_) => _FilterHint(
+-          text: context.appLocalizations.tutorialServerListHint,
+-          ok: _interactionGate.stage5Ok,
+-          onOk: _closeScreen,
++        builder: (_) => Stack(
++          fit: StackFit.expand,
++          children: [
++            _screenSpotlight(TutorialScreenTarget.portalPowerButton),
++            _FilterHint(
++              text: context.appLocalizations.tutorialServerListHint,
++              ok: _interactionGate.stage5Ok || _screenSpotlightDismissed,
++              onOk: _closeScreen,
++              avoid: _screenHintAvoidRect(),
++            ),
++          ],
+         ),
+       );
+       _filterHint = entry;
+@@ -698,10 +744,78 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     _ => null,
+   };
+ 
++  /// Reveal the last visibility switch or the first power button once per
++  /// lesson. Lazy lists can move their estimated end after a jump, so recheck
++  /// after layout; subsequent scrolling stays under the owner's control.
++  void _scheduleScreenReveal(TutorialScreenTarget target) {
++    if (_screenRevealCheckScheduled) return;
++    _screenRevealCheckScheduled = true;
++    WidgetsBinding.instance.addPostFrameCallback((_) {
++      _screenRevealCheckScheduled = false;
++      if (!mounted ||
++          !_served ||
++          _screenSpotlightTargetFor(_steps[_index].number) != target ||
++          _screenSpotlightDismissed ||
++          _closingScreen) {
++        return;
++      }
++      _screenRevealChecks++;
++      for (final key in tutorialSpotlightRegistry.keysOf(
++        target,
++      )) {
++        if (_tutorialRenderBox(key) == null) continue;
++        final position = Scrollable.maybeOf(key.currentContext!)?.position;
++        if (position == null || !position.hasContentDimensions) continue;
++        final toEnd = target == TutorialScreenTarget.filterVisibilitySwitch;
++        final distance = toEnd ? position.extentAfter : position.extentBefore;
++        if (distance > 0.5 &&
++            _screenRevealChecks < _screenRevealMaxChecks) {
++          position.jumpTo(
++            toEnd ? position.maxScrollExtent : position.minScrollExtent,
++          );
++          return;
++        }
++        _screenRevealDone = true;
++        break;
++      }
++      if (_screenRevealChecks >= _screenRevealMaxChecks) {
++        _screenRevealDone = true;
++      }
++      _refreshSpotlight();
++    });
++  }
++
++  Widget _screenSpotlight(TutorialScreenTarget target) {
++    if (_screenSpotlightDismissed) return const SizedBox.shrink();
++    if (!_screenRevealDone) {
++      _scheduleScreenReveal(target);
++      return const SizedBox.shrink();
++    }
++    final size = MediaQuery.sizeOf(context);
++    final padding = MediaQuery.paddingOf(context);
++    final rect = _screenSpotlightRect(target, size, padding);
++    if (rect == null) return const SizedBox.shrink();
++    return _buildScreenSpotlight(
++      rect,
++      resolveHole: () => _screenSpotlightRect(target, size, padding)?.inflate(6),
++    );
++  }
++
++  Rect? _screenHintAvoidRect() {
++    if (!_screenRevealDone || _screenSpotlightDismissed) return null;
++    final target = _screenSpotlightTargetFor(_steps[_index].number);
++    if (target == null) return null;
++    return _screenSpotlightRect(
++      target,
++      MediaQuery.sizeOf(context),
++      MediaQuery.paddingOf(context),
++    );
++  }
++
+   /// Measures the visible registered controls and chooses one by geometry, not
+-  /// by filter name. Keeping the chosen key while it stays visible makes the
+-  /// hole travel with the real hitbox during a scroll; once it leaves, the
+-  /// topmost visible registered control replaces it safely.
++  /// by filter name. The filter lesson starts at the last switch after reveal;
++  /// the server lesson starts at the first power button. Keep the chosen key
++  /// while visible so the cutout follows its real hitbox during scrolling.
+   Rect? _screenSpotlightRect(
+     TutorialScreenTarget target,
+     Size screen,
+@@ -739,7 +853,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+       final byTop = a.rect.top.compareTo(b.rect.top);
+       return byTop != 0 ? byTop : a.rect.left.compareTo(b.rect.left);
+     });
+-    final next = candidates.first;
++    final next = target == TutorialScreenTarget.filterVisibilitySwitch
++        ? candidates.last
++        : candidates.first;
+     _screenTargetKeys[target] = next.key;
+     return next.rect;
+   }
+@@ -919,6 +1035,30 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     if (!mounted || _waiting || _steps.isEmpty) return;
+     final step = _steps[_index];
+     final action = TutorialBus.last.value;
++    if (action != null &&
++        (action == step.done ||
++            (step.number == 3 && action == TutorialEvent.chipHeld) ||
++            (step.number == 4 && action == TutorialEvent.chipActivated) ||
++            (step.number == 7 && action == TutorialEvent.pingAllStarted))) {
++      setState(() => _stepStarted = true);
++    }
++    if (step.number == 7) {
++      if (action == TutorialEvent.pingPeriodOpened) {
++        TutorialBus.last.value = null;
++        setState(() => _boltMenuOpen = true);
++        return;
++      }
++      if (action == TutorialEvent.pingPeriodClosed && _boltMenuOpen) {
++        TutorialBus.last.value = null;
++        if (_holdingBolt) {
++          _next();
++        } else {
++          // An early hold may open the real menu, but does not skip tap practice.
++          setState(() => _boltMenuOpen = false);
++        }
++        return;
++      }
++    }
+     // The spotlight introduces a real control once, then gets out of the way
+     // for the rest of this screen lesson, including scrolling and other actions.
+     if (_served &&
+@@ -928,7 +1068,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+             action == TutorialEvent.filterExpanded ||
+             action == TutorialEvent.groupPinged ||
+             action == TutorialEvent.serverSelected)) {
+-      setState(() => _screenSpotlightDismissed = true);
++      _screenSpotlightDismissed = true;
++      _refreshSpotlight();
+     }
+     // The switch page, after the switch: a swept chip strip is one more step toward the three
+     // or four that move the page on.
+@@ -947,12 +1088,14 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     // teaches the server rows. There is no intermediate OK or result gate.
+     if (step.number == 7 &&
+         !_showingPings &&
++        !_holdingBolt &&
+         TutorialBus.last.value == TutorialEvent.pingAllStarted) {
+       TutorialBus.last.value = null;
+       _interactionGate.allServerPingRequested();
+       _showStage7Servers();
+       return;
+     }
++    if (step.number == 7 && _holdingBolt) return;
+     // Count the actual row-hold gestures; they need not wait for slow or
+     // failed network measurements before the owner can finish the lesson.
+     if (step.number == 7 &&
+@@ -974,7 +1117,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+       return;
+     }
+     // Four real filter interactions — power toggle, expand/collapse, group ping, server pick —
+-    // all count toward the same page. Three unlock OK; seven close the list automatically.
++    // all count toward the same page. One unlocks OK; seven close the list automatically.
+     if (step.number == 5 &&
+         _served &&
+         (TutorialBus.last.value == TutorialEvent.filterToggled ||
+@@ -1067,6 +1210,33 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     tutorialTileLesson.value = active;
+   }
+ 
++  /// Start the power lesson with the first usable filter OFF. Use the real
++  /// bypass action so its button, saved selection and route all agree.
++  void _prepareStage5() {
++    if (_steps.isEmpty || _steps[_index].number != 5) return;
++    WidgetsBinding.instance.addPostFrameCallback((_) {
++      if (!mounted || _steps[_index].number != 5 || _stage5Prepared) return;
++      for (final group in ref.read(proxiesListStateProvider).groups) {
++        final selected =
++            ref.read(portalPendingProvider)[group.name] ??
++            ref.read(selectedProxyNameProvider(group.name)) ??
++            group.now;
++        if (portalFallbackFor(group) == null &&
++            (selected == null || isBuiltinOutboundName(selected))) {
++          continue;
++        }
++        if (!isBuiltinOutboundName(selected ?? '') ||
++            ref.read(portalPendingProvider).containsKey(group.name)) {
++          ref
++              .read(portalBypassProvider.notifier)
++              .deactivate(ref, group.copyWith(now: selected));
++        }
++        break;
++      }
++      setState(() => _stage5Prepared = true);
++    });
++  }
++
+   /// A tile was selected on the tap/hold page. The card names the gesture that changes that
+   /// filter: the hold when it was already on, the tap when it was off. Nothing has been
+   /// switched yet, so this is not a state change and never counts toward the page.
+@@ -1075,6 +1245,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     if (!mounted || pick == null || _steps.isEmpty) return;
+     if (_steps[_index].number != 3) return;
+     setState(() {
++      _stepStarted = true;
+       _tileEnabled = pick.on;
+       _confirmed = true;
+     });
+@@ -1089,6 +1260,33 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     _revealNumbers(_steps[_index]);
+   }
+ 
++  void _showStage7Hold() {
++    setState(() {
++      _showingPings = false;
++      _holdingBolt = true;
++      _cardHidden = true;
++      _noMask = true;
++    });
++    final target = tutorialKeys[TutorialTarget.autoPing]?.currentContext;
++    final reveal = target == null
++        ? Future<void>.value()
++        : Scrollable.ensureVisible(
++            target,
++            alignment: 0.2,
++            duration: const Duration(milliseconds: 220),
++            curve: Curves.easeOutCubic,
++          );
++    unawaited(
++      reveal.whenComplete(() {
++        if (!mounted || !_holdingBolt || _boltMenuOpen) return;
++        setState(() {
++          _cardHidden = false;
++          _noMask = false;
++        });
++      }),
++    );
++  }
++
+   void _waitFor(TutorialStep step) {
+     _waitTimer?.cancel();
+     if (step.wait == Duration.zero) {
+@@ -1112,6 +1310,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     _screenBase = null;
+     _closingScreen = false;
+     _screenTargetKeys.clear();
++    _screenRevealDone = false;
++    _screenRevealChecks = 0;
+     _accessRevealDone = false;
+     _accessRevealScrolling = false;
+     _accessRevealChecks = 0;
+@@ -1122,6 +1322,12 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     _removeFilterHint();
+     _chipScrolls = 0;
+     _showingPings = false;
++    _holdingBolt = false;
++    _boltMenuOpen = false;
++    _stepStarted = false;
++    _stage5Prepared = false;
++    _cardHidden = false;
++    _noMask = false;
+     _showingChips = false;
+     tourScrollLocked.value = true;
+     AppHaptics.tap();
+@@ -1135,6 +1341,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     }
+     setState(() => _index += 1);
+     _syncTileLesson();
++    _prepareStage5();
+     _waitFor(_steps[_index]);
+   }
+ 
+@@ -1259,22 +1466,15 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     // No runnable engine means no page to teach; render nothing rather than index past the list.
+     if (_steps.isEmpty) return const SizedBox.shrink();
+     final step = _steps[_index];
++    if ((step.number == 5 && !_stage5Prepared) || _boltMenuOpen) {
++      return const SizedBox.shrink();
++    }
+     final size = MediaQuery.sizeOf(context);
+     // A screen the tour opened hides the card: the owner reads the screen first.
+     // Stages 4/5 (internal steps 2/5) add a visual spotlight on a real control
+     // of that screen; the Access lesson (step 10) remains non-dimming.
+     if (_screens > 0 || (_served && step.opensScreen)) {
+-      final target = _screenSpotlightTargetFor(step.number);
+-      if (_screens > 0 && target != null && !_screenSpotlightDismissed) {
+-        final padding = MediaQuery.paddingOf(context);
+-        final rect = _screenSpotlightRect(target, size, padding);
+-        if (rect == null) return const SizedBox.shrink();
+-        return _buildScreenSpotlight(
+-          rect,
+-          resolveHole: () => _screenSpotlightRect(target, size, padding)
+-              ?.inflate(6),
+-        );
+-      }
++      // Screen spotlights live with their hints above the opened route.
+       return const SizedBox.shrink();
+     }
+     // The Access introduction brings the real button on screen and waits for
+@@ -1418,6 +1618,22 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+     // into a banner spanning the screen, while the gap's own width still decides where it sits.
+     const maxCardWidth = 480.0;
+     final cardWidth = room.width.clamp(0.0, maxCardWidth);
++    // The bolt can occupy the usual top-right exit corner on narrow screens.
++    // Keep the close control out of the real target's hitbox.
++    const closeExtent = 68.0;
++    final closeRight = Rect.fromLTWH(
++      screen.width - padding.right - closeExtent,
++      padding.top,
++      closeExtent,
++      closeExtent,
++    );
++    final closeLeft = Rect.fromLTWH(
++      padding.left, padding.top, closeExtent, closeExtent,
++    );
++    final rightBlocked = rect?.overlaps(closeRight) ?? false;
++    final leftBlocked = rect?.overlaps(closeLeft) ?? false;
++    final closeAtLeft = rightBlocked && !leftBlocked;
++    final closeAtBottom = rightBlocked && leftBlocked;
+     return Material(
+       type: MaterialType.transparency,
+       child: Stack(
+@@ -1472,25 +1688,31 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+                       ? context.appLocalizations.tutorialBody1Chips
+                       : step.number == 7 && _showingPings
+                           ? context.appLocalizations.tutorialBody8
+-                          : null,
++                          : step.number == 7 && _holdingBolt
++                              ? context.appLocalizations.tutorialBody7Hold
++                              : null,
+               // The bolt changes the lesson without a button. Only two real
+-              // row holds reveal the one OK that closes the server lesson.
++              // row holds reveal the OK that introduces holding the bolt.
+               isLast: _index == _steps.length - 1 && step.number != 7,
+               holdsMore:
+                   (step.number == 1 && _showingChips) ||
+                   (step.number == 7 && _showingPings && _interactionGate.stage7Ok),
+               onNext: step.number == tutorialExceptionsStep
+                   ? _openAccessLesson
+-                  : _next,
++                  : step.number == 7 && _showingPings
++                      ? _showStage7Hold
++                      : _next,
++              onSkip: _next,
+             ),
+             ),
+           ),
+-          // The first page alone offers a quiet way out: a small close in the corner ends the
+-          // tour, so a returning owner is not marched through it again.
+-          if (_index == 0)
++          // Each stage offers an exit only before the owner begins its practice.
++          if (!_stepStarted && !_noMask && !_cardHidden)
+             Positioned(
+-              top: 0,
+-              right: 0,
++              top: closeAtBottom ? null : 0,
++              bottom: closeAtBottom ? 0 : null,
++              right: closeAtLeft ? null : 0,
++              left: closeAtLeft ? 0 : null,
+               child: SafeArea(
+                 child: Padding(
+                   padding: const EdgeInsets.all(10),
+@@ -1498,6 +1720,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
+                     color: Colors.black.withValues(alpha: 0.45),
+                     shape: const CircleBorder(),
+                     child: IconButton(
++                      key: tutorialCloseKey,
++                      tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                       icon: const Icon(Icons.close, color: Colors.white, size: 18),
+                       onPressed: _close,
+                     ),
+@@ -1525,6 +1749,7 @@ class _TutorialCard extends StatelessWidget {
+     required this.index,
+     required this.total,
+     required this.onNext,
++    required this.onSkip,
+     this.bodyOverride,
+     this.maxHeight,
+     this.isLast = false,
+@@ -1539,6 +1764,7 @@ class _TutorialCard extends StatelessWidget {
+   final int index;
+   final int total;
+   final VoidCallback onNext;
++  final VoidCallback onSkip;
+ 
+   @override
+   Widget build(BuildContext context) {
+@@ -1610,8 +1836,7 @@ class _TutorialCard extends StatelessWidget {
+               ),
+             ),
+           ),
+-          // The gesture is the way forward on every page; no Skip. The last page, and the two
+-          // gesture pages that let the owner stop early, carry a plain OK.
++          // Practice pages use OK; the optional Access lesson also offers Later.
+           Wrap(
+             alignment: WrapAlignment.end,
+             crossAxisAlignment: WrapCrossAlignment.center,
+@@ -1620,7 +1845,7 @@ class _TutorialCard extends StatelessWidget {
+             children: [
+               if (step.number == tutorialExceptionsStep) ...[
+                 TextButton(
+-                  onPressed: onNext,
++                  onPressed: onSkip,
+                   child: Text(context.appLocalizations.later),
+                 ),
+                 FilledButton(
+@@ -1694,11 +1919,17 @@ class _CardSlot extends StatelessWidget {
+ /// once a filter is off. It lives in its own overlay entry so it can sit on top of the sheet the
+ /// page opened, without a barrier that would keep the sheet's own controls from the owner.
+ class _FilterHint extends StatelessWidget {
+-  const _FilterHint({required this.text, required this.ok, required this.onOk});
++  const _FilterHint({
++    required this.text,
++    required this.ok,
++    required this.onOk,
++    this.avoid,
++  });
+ 
+   final String text;
+   final bool ok;
+   final VoidCallback onOk;
++  final Rect? avoid;
+ 
+   /// The hint's words, with a line prefixed by `§` drawn as a small footnote — the legend's
+   /// main points read at a glance, the fine print under them stays out of the way.
+@@ -1734,6 +1965,7 @@ class _FilterHint extends StatelessWidget {
+   @override
+   Widget build(BuildContext context) {
+     final theme = Theme.of(context);
++    final topPadding = MediaQuery.paddingOf(context).top;
+     return Material(
+       type: MaterialType.transparency,
+       child: Stack(
+@@ -1741,38 +1973,75 @@ class _FilterHint extends StatelessWidget {
+         children: [
+           const IgnorePointer(child: SizedBox.expand()),
+           SafeArea(
+-            child: Align(
+-              // The hint hangs in the lower quarter, not flush with the bottom: the list runs
+-              // under it and the OK window must not cover the bottom rows the owner is reading.
+-              alignment: const Alignment(0, 0.72),
+-              child: Padding(
+-                padding: const EdgeInsets.symmetric(horizontal: 16),
+-                child: Material(
+-                  color: theme.colorScheme.surfaceContainerHigh,
+-                  borderRadius: BorderRadius.circular(20),
+-                  elevation: 8,
++            child: LayoutBuilder(
++              builder: (context, constraints) {
++                const inset = 16.0;
++                const toolbarInset = pageToolbarHeight + inset;
++                final target = avoid;
++                final above = target == null
++                    ? 0.0
++                    : target.top - topPadding - toolbarInset - inset;
++                final below = target == null
++                    ? constraints.maxHeight
++                    : constraints.maxHeight -
++                          (target.bottom - topPadding) -
++                          inset * 2;
++                final upper = target != null && above > below;
++                final available = upper ? above : below;
++                // Long translations and enlarged text scroll inside the hint,
++                // leaving both the real target and the toolbar reachable.
++                return Align(
++                  alignment: target == null
++                      ? const Alignment(0, 0.72)
++                      : upper
++                      ? Alignment.topCenter
++                      : Alignment.bottomCenter,
+                   child: Padding(
+-                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+-                    child: Column(
+-                      mainAxisSize: MainAxisSize.min,
+-                      children: [
+-                        Text.rich(
+-                          _bodySpan(theme),
++                    padding: EdgeInsets.fromLTRB(
++                      inset,
++                      upper ? toolbarInset : 0,
++                      inset,
++                      inset,
++                    ),
++                    child: ConstrainedBox(
++                      constraints: BoxConstraints(
++                        maxHeight: available.clamp(
++                          0.0,
++                          constraints.maxHeight * 0.42,
+                         ),
+-                        if (ok) ...[
+-                          const SizedBox(height: 10),
+-                          // Centred, not pushed to an edge: one small window that holds its
+-                          // message and its OK, no wider than its own words.
+-                          FilledButton(
+-                            onPressed: onOk,
+-                            child: Text(context.appLocalizations.tutorialOk),
++                      ),
++                      child: Material(
++                        key: tutorialScreenHintKey,
++                        color: theme.colorScheme.surfaceContainerHigh,
++                        borderRadius: BorderRadius.circular(20),
++                        elevation: 8,
++                        child: Padding(
++                          padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
++                          child: Column(
++                            mainAxisSize: MainAxisSize.min,
++                            children: [
++                              Flexible(
++                                child: SingleChildScrollView(
++                                  child: Text.rich(_bodySpan(theme)),
++                                ),
++                              ),
++                              if (ok) ...[
++                                const SizedBox(height: 10),
++                                FilledButton(
++                                  onPressed: onOk,
++                                  child: Text(
++                                    context.appLocalizations.tutorialOk,
++                                  ),
++                                ),
++                              ],
++                            ],
+                           ),
+-                        ],
+-                      ],
++                        ),
++                      ),
+                     ),
+                   ),
+-                ),
+-              ),
++                );
++              },
+             ),
+           ),
+         ],
+diff --git a/lib/views/tutorial/quick_settings_guide.dart b/lib/views/tutorial/quick_settings_guide.dart
+index b26a32d4..6ea2a369 100644
+--- a/lib/views/tutorial/quick_settings_guide.dart
++++ b/lib/views/tutorial/quick_settings_guide.dart
+@@ -7,7 +7,7 @@ import 'package:fl_clash/ui/typography.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+ /// A compact line-art mini-infographic for the final Android tour step: pull down the
+-/// Quick Settings shade, tap the pencil, add the Portal tile.
++/// Quick Settings shade, tap the pencil, scroll down, then add the Portal tile.
+ ///
+ /// It is a generic Android schematic, not a screenshot of any vendor's shade. The widget is
+ /// self-contained: it never calls app or system settings, asks for no tap, and localizes every
+@@ -17,11 +17,11 @@ import 'package:material_ui/material_ui.dart';
+ class QuickSettingsGuide extends StatefulWidget {
+   const QuickSettingsGuide({super.key});
+ 
+-  /// Length of one full pass through the three steps.
+-  static const Duration period = Duration(milliseconds: 7200);
++  /// Length of one full pass through the four steps.
++  static const Duration period = Duration(milliseconds: 9600);
+ 
+   /// Number of steps drawn by the guide.
+-  static const int stepCount = 3;
++  static const int stepCount = 4;
+ 
+   static const Key animatedKey = ValueKey('quick-settings-guide-animated');
+   static const Key staticKey = ValueKey('quick-settings-guide-static');
+@@ -119,6 +119,7 @@ class _QuickSettingsGuideState extends State<QuickSettingsGuide>
+     final transcript = [
+       l10n.quickSettingsGuidePull,
+       l10n.quickSettingsGuidePencil,
++      l10n.quickSettingsGuideScroll,
+       l10n.quickSettingsGuideAdd,
+       l10n.quickSettingsGuideDeviceNote,
+     ].join('\n');
+@@ -149,6 +150,7 @@ class _QuickSettingsGuideState extends State<QuickSettingsGuide>
+     final labels = [
+       l10n.quickSettingsGuidePull,
+       l10n.quickSettingsGuidePencil,
++      l10n.quickSettingsGuideScroll,
+       l10n.quickSettingsGuideAdd,
+     ];
+     return Container(
+@@ -358,8 +360,8 @@ class _StepLabel extends StatelessWidget {
+   }
+ }
+ 
+-/// Paints the generic phone, its shade gesture, and the three-symbol sequence
+-/// (pull down, pencil, drag tile up). Every coordinate is in a 168 x 106 logical canvas that is
++/// Paints the generic phone and the four gestures
++/// (pull down, pencil, scroll down, drag tile up). Every coordinate is in a 168 x 106 logical canvas that is
+ /// scaled to fit the available slot, so the drawing stays sharp at any card width.
+ @visibleForTesting
+ class QuickSettingsGuidePainter extends CustomPainter {
+@@ -418,7 +420,7 @@ class QuickSettingsGuidePainter extends CustomPainter {
+     canvas.scale(scale);
+ 
+     final rawPhase = staticAllSteps
+-        ? 2.0
++        ? 3.0
+         : progress.clamp(0.0, 0.999999) * QuickSettingsGuide.stepCount;
+     final active = math.min(
+       QuickSettingsGuide.stepCount - 1,
+@@ -471,6 +473,8 @@ class QuickSettingsGuidePainter extends CustomPainter {
+       shadeFactor = 0.04 + 0.66 * pull;
+     } else if (active == 1) {
+       shadeFactor = 0.70;
++    } else if (active == 2) {
++      shadeFactor = 0.74;
+     } else {
+       final close = Curves.easeInCubic.transform(
+         ((local - 0.88) / 0.12).clamp(0.0, 1.0),
+@@ -614,9 +618,11 @@ class QuickSettingsGuidePainter extends CustomPainter {
+       );
+     }
+ 
++    final editing =
++        staticAllSteps || active >= 2 || (active == 1 && local >= 0.7);
+     for (var row = 0; row < 3; row++) {
+       for (var col = 0; col < 2; col++) {
+-        if (row == 0 && col == 1) {
++        if (editing && row == 0 && col == 1) {
+           continue;
+         }
+         final rect = Rect.fromLTWH(
+@@ -632,6 +638,9 @@ class QuickSettingsGuidePainter extends CustomPainter {
+       }
+     }
+ 
++    // Available app tiles exist only in edit mode, after the pencil press.
++    if (!editing) return;
++
+     final destination = Rect.fromCenter(
+       center: portalCenter,
+       width: tileWidth,
+@@ -644,12 +653,41 @@ class QuickSettingsGuidePainter extends CustomPainter {
+       Offset(shadeRect.right - 4.5, separatorY),
+       _stroke(lineColor.withValues(alpha: 0.35), 0.8),
+     );
+-    for (final slot in [source, destination]) {
+-      canvas.drawRSuperellipse(
+-        RSuperellipse.fromRectAndRadius(slot, const Radius.circular(2.6)),
+-        _stroke(lineColor.withValues(alpha: 0.4), 0.8),
+-      );
++    canvas.drawRSuperellipse(
++      RSuperellipse.fromRectAndRadius(destination, const Radius.circular(2.6)),
++      _stroke(lineColor.withValues(alpha: 0.4), 0.8),
++    );
++    // The lower list scrolls into view before the Portal tile can be held.
++    final scroll = staticAllSteps || active == 3
++        ? 32.0
++        : active == 2
++        ? 32.0 * Curves.easeInOutCubic.transform((local / 0.7).clamp(0.0, 1.0))
++        : 0.0;
++    canvas.save();
++    canvas.clipRect(
++      Rect.fromLTRB(
++        gridLeft,
++        separatorY + 2,
++        shadeRect.right,
++        shadeRect.bottom,
++      ),
++    );
++    for (var row = 0; row < 3; row++) {
++      for (var col = 0; col < 2; col++) {
++        final rect = Rect.fromLTWH(
++          gridLeft + col * (tileWidth + gap),
++          gridTop + 40 + row * (tileHeight + gap) - scroll,
++          tileWidth,
++          tileHeight,
++        );
++        canvas.drawRSuperellipse(
++          RSuperellipse.fromRectAndRadius(rect, const Radius.circular(2.4)),
++          _fill(tileColor),
++        );
++      }
+     }
++    canvas.restore();
++    if (!staticAllSteps && active < 2) return;
+     final center = _dragCenter(portalCenter, active, local);
+     final tile = Rect.fromCenter(
+       center: center,
+@@ -677,11 +715,17 @@ class QuickSettingsGuidePainter extends CustomPainter {
+   Offset _dragCenter(Offset destination, int active, double local) {
+     final t = staticAllSteps
+         ? 1.0
+-        : active == 2
++        : active == 3
+         ? Curves.easeInOutCubic.transform(
+             ((local - 0.20) / 0.48).clamp(0.0, 1.0),
+           )
+         : 0.0;
++    if (!staticAllSteps && active == 2) {
++      final scroll = Curves.easeInOutCubic.transform(
++        (local / 0.7).clamp(0.0, 1.0),
++      );
++      return destination + Offset(0, 72 - 32 * scroll);
++    }
+     return destination + Offset(0, 40 * (1 - t));
+   }
+ 
+@@ -716,6 +760,14 @@ class QuickSettingsGuidePainter extends CustomPainter {
+           (1 - ((local - 0.72) / 0.16).clamp(0.0, 1.0));
+       rippleCenter = pencilCenter;
+       rippleT = ((local - 0.34) / 0.36).clamp(-1.0, 1.0);
++    } else if (active == 2) {
++      final swipe = Curves.easeInOutCubic.transform(
++        (local / 0.7).clamp(0.0, 1.0),
++      );
++      finger = Offset(screenRect.center.dx, screenRect.top + 62 - 22 * swipe);
++      alpha =
++          (local / 0.1).clamp(0.0, 1.0) *
++          (1 - ((local - 0.7) / 0.2).clamp(0.0, 1.0));
+     } else {
+       finger =
+           _dragCenter(portalCenter, active, local) + const Offset(2.8, 5.0);
+@@ -773,8 +825,8 @@ class QuickSettingsGuidePainter extends CustomPainter {
+     required double local,
+   }) {
+     const cx = 128.0;
+-    const ys = [20.0, 53.0, 86.0];
+-    const radius = 14.0;
++    const ys = [14.0, 40.0, 66.0, 92.0];
++    const radius = 10.0;
+     final dashPaint = _stroke(lineColor.withValues(alpha: 0.3), 1.2);
+     _drawDashedLine(
+       canvas,
+@@ -782,6 +834,12 @@ class QuickSettingsGuidePainter extends CustomPainter {
+       Offset(cx, ys[1] - radius - 1),
+       dashPaint,
+     );
++    _drawDashedLine(
++      canvas,
++      Offset(cx, ys[2] + radius + 1),
++      Offset(cx, ys[3] - radius - 1),
++      dashPaint,
++    );
+     _drawDashedLine(
+       canvas,
+       Offset(cx, ys[1] + radius + 1),
+@@ -821,6 +879,16 @@ class QuickSettingsGuidePainter extends CustomPainter {
+         _paintDownArrow(canvas, center, glyphColor);
+       } else if (i == 1) {
+         _paintPencil(canvas, center, 15.0, glyphColor, 1.7);
++      } else if (i == 2) {
++        _paintDownArrow(canvas, center, glyphColor);
++        for (var line = 0; line < 3; line++) {
++          final y = center.dy - 4 + line * 4;
++          canvas.drawLine(
++            Offset(cx - 7, y),
++            Offset(cx - 4, y),
++            _stroke(glyphColor, 1),
++          );
++        }
+       } else {
+         _paintAddTile(canvas, center, glyphColor);
+       }
+diff --git a/lib/views/tutorial/tutorial_bus.dart b/lib/views/tutorial/tutorial_bus.dart
+index e5069371..cf8a2e82 100644
+--- a/lib/views/tutorial/tutorial_bus.dart
++++ b/lib/views/tutorial/tutorial_bus.dart
+@@ -15,6 +15,8 @@ enum TutorialEvent {
+   labelTapped,
+   started,
+   pingAllStarted,
++  pingPeriodOpened,
++  pingPeriodClosed,
+   pingRowHeld,
+   filterToggled,
+   chipScrolled,
+diff --git a/test/tutorial_copy_test.dart b/test/tutorial_copy_test.dart
+index 8c5c65c5..9705feac 100644
+--- a/test/tutorial_copy_test.dart
++++ b/test/tutorial_copy_test.dart
+@@ -9,14 +9,11 @@ void main() {
+ 
+   test('stage 5 and 7 gates require the owner interactions', () {
+     final gate = TutorialInteractionGate();
+-    for (var i = 0; i < 2; i++) {
+-      gate.portalInteraction();
+-      expect(gate.stage5Ok, isFalse);
+-    }
++    expect(gate.stage5Ok, isFalse);
+     gate.portalInteraction();
+     expect(gate.stage5Ok, isTrue);
+     expect(gate.stage5AutoAdvance, isFalse);
+-    for (var i = 0; i < 3; i++) {
++    for (var i = 0; i < 5; i++) {
+       gate.portalInteraction();
+       expect(gate.stage5AutoAdvance, isFalse);
+     }
+@@ -32,55 +29,77 @@ void main() {
+     expect(gate.stage7Ok, isFalse);
+   });
+ 
+-  test('the second displayed tour step teaches tap to activate a filter', () async {
+-    expect(tutorialSteps[1].number, 3);
+-    expect(tutorialSteps[1].done, TutorialEvent.chipActivated);
++  test(
++    'the second displayed tour step teaches tap to activate a filter',
++    () async {
++      expect(tutorialSteps[1].number, 3);
++      expect(tutorialSteps[1].done, TutorialEvent.chipActivated);
+ 
+-    final phrases = <Locale, ({String tap, String hold})>{
+-      const Locale('ru'): (tap: 'Нажмите', hold: 'Удерживайте'),
+-      const Locale('en'): (tap: 'Tap', hold: 'Hold'),
+-      const Locale('es'): (tap: 'Toca', hold: 'mantén'),
+-      const Locale('fr'): (tap: 'Touchez', hold: 'maintenez'),
+-      const Locale('ja'): (tap: 'タップ', hold: '長押し'),
+-      const Locale('ko'): (tap: '탭', hold: '길게'),
+-      const Locale('zh', 'CN'): (tap: '点击', hold: '长按'),
+-    };
+-    for (final entry in phrases.entries) {
+-      final text = await AppLocalizations.load(entry.key);
+-      expect(tutorialSteps[1].body(text), contains(entry.value.tap), reason: '${entry.key} activation');
+-      expect(tutorialSteps[1].body(text), contains(entry.value.hold), reason: '${entry.key} deactivation');
+-      expect(text.tutorialChipOff, contains(entry.value.tap), reason: '${entry.key} retry');
+-    }
++      final phrases = <Locale, ({String tap, String hold})>{
++        const Locale('ru'): (tap: 'Нажмите', hold: 'Удерживайте'),
++        const Locale('en'): (tap: 'Tap', hold: 'Hold'),
++        const Locale('es'): (tap: 'Toca', hold: 'mantén'),
++        const Locale('fr'): (tap: 'Touchez', hold: 'maintenez'),
++        const Locale('ja'): (tap: 'タップ', hold: '長押し'),
++        const Locale('ko'): (tap: '탭', hold: '길게'),
++        const Locale('zh', 'CN'): (tap: '点击', hold: '长按'),
++      };
++      for (final entry in phrases.entries) {
++        final text = await AppLocalizations.load(entry.key);
++        expect(
++          tutorialSteps[1].body(text),
++          contains(entry.value.tap),
++          reason: '${entry.key} activation',
++        );
++        expect(
++          tutorialSteps[1].body(text),
++          contains(entry.value.hold),
++          reason: '${entry.key} deactivation',
++        );
++        expect(
++          text.tutorialChipOff,
++          contains(entry.value.tap),
++          reason: '${entry.key} retry',
++        );
++      }
+ 
+-    final ru = await AppLocalizations.load(const Locale('ru'));
+-    expect(ru.tutorialBody4, isNot(contains('включили удержанием')));
+-    expect(tutorialVersion, greaterThan(54));
+-  });
++      final ru = await AppLocalizations.load(const Locale('ru'));
++      expect(ru.tutorialBody4, isNot(contains('включили удержанием')));
++      expect(tutorialVersion, greaterThan(54));
++    },
++  );
+ 
+-  test('the second step teaches the same gestures on desktop and touch', () async {
+-    final ru = await AppLocalizations.load(const Locale('ru'));
+-    final body = tutorialSteps[1].body(ru);
+-    expect(body, startsWith('Эти плитки'));
+-    expect(body, contains('компьютер'), reason: 'desktop takes the same gestures');
+-    expect(body, contains('На TV'));
+-    expect(body, contains('телек'));
++  test(
++    'the second step teaches the same gestures on desktop and touch',
++    () async {
++      final ru = await AppLocalizations.load(const Locale('ru'));
++      final body = tutorialSteps[1].body(ru);
++      expect(body, startsWith('Эти плитки'));
++      expect(
++        body,
++        contains('компьютер'),
++        reason: 'desktop takes the same gestures',
++      );
++      expect(body, contains('На TV'));
++      expect(body, contains('телек'));
+ 
+-    final desktopMarkers = <Locale, String>{
+-      const Locale('en'): 'computer',
+-      const Locale('es'): 'ordenador',
+-      const Locale('fr'): 'ordinateur',
+-      const Locale('ja'): 'パソコン',
+-      const Locale('ko'): '컴퓨터',
+-      const Locale('zh', 'CN'): '电脑',
+-    };
+-    for (final entry in desktopMarkers.entries) {
+-      final text = await AppLocalizations.load(entry.key);
+-      final stepBody = tutorialSteps[1].body(text);
+-      expect(stepBody, contains(entry.value), reason: '${entry.key} desktop');
+-      expect(stepBody, contains('TV'), reason: '${entry.key} TV');
+-    }
+-    expect(tutorialVersion, greaterThan(56));
+-  });
++      final desktopMarkers = <Locale, String>{
++        const Locale('en'): 'computer',
++        const Locale('es'): 'ordenador',
++        const Locale('fr'): 'ordinateur',
++        const Locale('ja'): 'パソコン',
++        const Locale('ko'): '컴퓨터',
++        const Locale('zh', 'CN'): '电脑',
++      };
++      for (final entry in desktopMarkers.entries) {
++        final text = await AppLocalizations.load(entry.key);
++        final stepBody = tutorialSteps[1].body(text);
++        expect(stepBody, contains(entry.value), reason: '${entry.key} desktop');
++        expect(stepBody, contains('TV'), reason: '${entry.key} TV');
++      }
++      expect(tutorialVersion, greaterThan(56));
++    },
++  );
+ 
+   test('stage 7 bolt changes the lesson, two holds unlock its only OK', () {
+     final gate = TutorialInteractionGate();
+@@ -98,16 +117,19 @@ void main() {
+     expect(gate.stage7Ok, isFalse);
+   });
+ 
+-  test('the shade page teaches the Quick-Settings shade, not a repeat of the hold', () async {
+-    final shade = tutorialSteps.firstWhere((s) => s.number == 8);
+-    expect(shade.number, 8);
+-    expect(shade.androidOnly, isTrue);
+-    final en = await AppLocalizations.load(const Locale('en'));
+-    expect(shade.title(en), en.tutorialTitle9);
+-    expect(shade.body(en), en.tutorialBody9);
+-    expect(shade.body(en), contains('shade'));
+-    expect(shade.body(en), isNot(contains('Hold a row')));
+-  });
++  test(
++    'the shade page teaches the Quick-Settings shade, not a repeat of the hold',
++    () async {
++      final shade = tutorialSteps.firstWhere((s) => s.number == 8);
++      expect(shade.number, 8);
++      expect(shade.androidOnly, isTrue);
++      final en = await AppLocalizations.load(const Locale('en'));
++      expect(shade.title(en), en.tutorialTitle9);
++      expect(shade.body(en), en.tutorialBody9);
++      expect(shade.body(en), contains('shade'));
++      expect(shade.body(en), isNot(contains('Hold a row')));
++    },
++  );
+ 
+   test('the all-server hint no longer teaches the single-row hold', () async {
+     final en = await AppLocalizations.load(const Locale('en'));
+@@ -117,148 +139,277 @@ void main() {
+     expect(ru.tutorialBody7, isNot(contains('Держите палец')));
+   });
+ 
+-  test('every shipped locale carries the three distinct stage-7/shade texts', () async {
+-    // bolt / hold / shade markers, one per locale, read back from the shipped runtime entries.
+-    final markers = <Locale, ({String bolt, String hold, String shade})>{
+-      const Locale('en'): (bolt: 'bolt', hold: 'Hold a row', shade: 'shade'),
+-      const Locale('ru'): (bolt: 'молнию', hold: 'Держите палец', shade: 'шторку'),
+-      const Locale('es'): (bolt: 'rayo', hold: 'Mantén pulsada', shade: 'cortina'),
+-      const Locale('fr'): (bolt: 'éclair', hold: 'Maintenez', shade: 'volet'),
+-      const Locale('ja'): (bolt: '稲妻', hold: '長押し', shade: 'シェード'),
+-      const Locale('ko'): (bolt: '번개', hold: '길게', shade: '알림창'),
+-      const Locale('zh', 'CN'): (bolt: '闪电', hold: '长按', shade: '通知栏'),
+-    };
+-    final shadeStep = tutorialSteps.firstWhere((s) => s.number == 8);
+-    expect(shadeStep.number, 8);
+-    for (final entry in markers.entries) {
+-      final l = await AppLocalizations.load(entry.key);
+-      final m = entry.value;
+-      expect(l.tutorialBody7, contains(m.bolt), reason: '${entry.key} bolt hint');
+-      expect(l.tutorialBody7, isNot(contains(m.hold)), reason: '${entry.key} bolt hint repeats the hold');
+-      expect(l.tutorialBody8, contains(m.hold), reason: '${entry.key} hold hint');
+-      expect(l.tutorialBody8, isNot(contains(m.shade)), reason: '${entry.key} hold hint repeats the shade');
+-      expect(shadeStep.title(l), l.tutorialTitle9, reason: '${entry.key} shade title');
+-      expect(shadeStep.body(l), l.tutorialBody9, reason: '${entry.key} shade body');
+-      expect(l.tutorialBody9, contains(m.shade), reason: '${entry.key} shade hint');
+-      expect(l.tutorialBody9, isNot(contains(m.hold)), reason: '${entry.key} shade hint repeats the hold');
+-    }
+-  });
++  test(
++    'every shipped locale carries the three distinct stage-7/shade texts',
++    () async {
++      // bolt / hold / shade markers, one per locale, read back from the shipped runtime entries.
++      final markers = <Locale, ({String bolt, String hold, String shade})>{
++        const Locale('en'): (bolt: 'bolt', hold: 'Hold a row', shade: 'shade'),
++        const Locale('ru'): (
++          bolt: 'молнию',
++          hold: 'Держите палец',
++          shade: 'шторку',
++        ),
++        const Locale('es'): (
++          bolt: 'rayo',
++          hold: 'Mantén pulsada',
++          shade: 'cortina',
++        ),
++        const Locale('fr'): (bolt: 'éclair', hold: 'Maintenez', shade: 'volet'),
++        const Locale('ja'): (bolt: '稲妻', hold: '長押し', shade: 'シェード'),
++        const Locale('ko'): (bolt: '번개', hold: '길게', shade: '알림창'),
++        const Locale('zh', 'CN'): (bolt: '闪电', hold: '长按', shade: '通知栏'),
++      };
++      final shadeStep = tutorialSteps.firstWhere((s) => s.number == 8);
++      expect(shadeStep.number, 8);
++      for (final entry in markers.entries) {
++        final l = await AppLocalizations.load(entry.key);
++        final m = entry.value;
++        expect(
++          l.tutorialBody7,
++          contains(m.bolt),
++          reason: '${entry.key} bolt hint',
++        );
++        expect(
++          l.tutorialBody7,
++          isNot(contains(m.hold)),
++          reason: '${entry.key} bolt hint repeats the hold',
++        );
++        expect(
++          l.tutorialBody8,
++          contains(m.hold),
++          reason: '${entry.key} hold hint',
++        );
++        expect(
++          l.tutorialBody8,
++          isNot(contains(m.shade)),
++          reason: '${entry.key} hold hint repeats the shade',
++        );
++        expect(
++          shadeStep.title(l),
++          l.tutorialTitle9,
++          reason: '${entry.key} shade title',
++        );
++        expect(
++          shadeStep.body(l),
++          l.tutorialBody9,
++          reason: '${entry.key} shade body',
++        );
++        expect(
++          l.tutorialBody9,
++          contains(m.shade),
++          reason: '${entry.key} shade hint',
++        );
++        expect(
++          l.tutorialBody9,
++          isNot(contains(m.hold)),
++          reason: '${entry.key} shade hint repeats the hold',
++        );
++      }
++    },
++  );
+ 
+-  test('every locale draws the stage-3 second paragraph on a new paragraph', () async {
+-    // The runtime string used to carry a literal backslash-n: the split of the example
+-    // sentence never became a paragraph break. Every shipped locale must keep the words and
+-    // carry a real two-paragraph body.
+-    final locales = <Locale>[
+-      const Locale('en'),
+-      const Locale('es'),
+-      const Locale('fr'),
+-      const Locale('ja'),
+-      const Locale('ko'),
+-      const Locale('ru'),
+-      const Locale('zh', 'CN'),
+-    ];
+-    for (final locale in locales) {
+-      final l = await AppLocalizations.load(locale);
+-      final body = l.tutorialBody3;
+-      expect(
+-        body,
+-        isNot(contains(r'\n')),
+-        reason: '$locale must not render a literal backslash-n',
+-      );
+-      expect(
+-        body.split('\n\n'),
+-        hasLength(2),
+-        reason: '$locale must keep the example as its own paragraph',
++  test(
++    'every locale draws the stage-3 second paragraph on a new paragraph',
++    () async {
++      // The runtime string used to carry a literal backslash-n: the split of the example
++      // sentence never became a paragraph break. Every shipped locale must keep the words and
++      // carry a real two-paragraph body.
++      final locales = <Locale>[
++        const Locale('en'),
++        const Locale('es'),
++        const Locale('fr'),
++        const Locale('ja'),
++        const Locale('ko'),
++        const Locale('ru'),
++        const Locale('zh', 'CN'),
++      ];
++      for (final locale in locales) {
++        final l = await AppLocalizations.load(locale);
++        final body = l.tutorialBody3;
++        expect(
++          body,
++          isNot(contains(r'\n')),
++          reason: '$locale must not render a literal backslash-n',
++        );
++        expect(
++          body.split('\n\n'),
++          hasLength(2),
++          reason: '$locale must keep the example as its own paragraph',
++        );
++      }
++    },
++  );
++
++  test(
++    'stages 7 and 8 explain holding the bolt and measurement options in all locales',
++    () async {
++      final markers = <Locale, ({String hold, String delay})>{
++        const Locale('en'): (
++          hold: 'Holding the lightning button',
++          delay: 'delay to servers',
++        ),
++        const Locale('ru'): (
++          hold: 'Удержание кнопки молнии',
++          delay: 'задержка до серверов',
++        ),
++        const Locale('es'): (
++          hold: 'Mantener pulsado el botón del rayo',
++          delay: 'latencia de los servidores',
++        ),
++        const Locale('fr'): (
++          hold: 'Maintenir le bouton éclair',
++          delay: 'latence des serveurs',
++        ),
++        const Locale('ja'): (hold: '稲妻ボタンを長押し', delay: '遅延の測定方法'),
++        const Locale('ko'): (hold: '번개 버튼을 길게', delay: '서버 지연 측정'),
++        const Locale('zh', 'CN'): (hold: '长按闪电按钮', delay: '服务器延迟测量方式'),
++      };
++      final stage8 = tutorialSteps.firstWhere(
++        (step) => step.number == tutorialExceptionsStep,
+       );
+-    }
+-  });
++      for (final entry in markers.entries) {
++        final l = await AppLocalizations.load(entry.key);
++        expect(
++          stage8.body(l),
++          contains(entry.value.hold),
++          reason: '${entry.key} long press',
++        );
++        expect(
++          stage8.body(l),
++          contains(entry.value.delay),
++          reason: '${entry.key} measurement options',
++        );
++        expect(
++          l.tutorialBody7Hold,
++          contains(entry.value.delay),
++          reason: '${entry.key} practice',
++        );
++        final firstInstruction = l.tutorialServerListHint.split('\n').first;
++        expect(
++          l.tutorialServerListHint.split(firstInstruction),
++          hasLength(2),
++          reason: '${entry.key} must not repeat the first-filter instruction',
++        );
++      }
++    },
++  );
+ 
+-  test('the access lesson guidance is localized with accurate Allow wording', () async {
+-    final en = await AppLocalizations.load(const Locale('en'));
+-    expect(en.tutorialAccessHint, contains('Smart selection'));
+-    expect(en.tutorialAccessHint, contains('ONLY for the selected apps'));
+-    expect(en.tutorialAccessHint.split('\n'), hasLength(3));
+-    expect(en.tutorialBody10, contains('ONLY the selected apps'));
+-    expect(en.tutorialBody10, isNot(contains('Tick the regions')));
++  test(
++    'the access lesson guidance is localized with accurate Allow wording',
++    () async {
++      final en = await AppLocalizations.load(const Locale('en'));
++      expect(en.tutorialAccessHint, contains('Smart selection'));
++      expect(en.tutorialAccessHint, contains('ONLY for the selected apps'));
++      expect(en.tutorialAccessHint.split('\n'), hasLength(3));
++      expect(en.tutorialBody10, contains('ONLY the selected apps'));
++      expect(en.tutorialBody10, isNot(contains('Tick the regions')));
+ 
+-    final ru = await AppLocalizations.load(const Locale('ru'));
+-    expect(ru.tutorialAccessHint, contains('Умный выбор'));
+-    expect(ru.tutorialAccessHint, contains('ТОЛЬКО выбранные приложения'));
+-    expect(ru.tutorialAccessHint, contains('Разрешить'));
+-    expect(ru.tutorialAccessHint, contains('Запретить'));
+-    expect(ru.tutorialAccessHint.split('\n'), hasLength(3));
+-    expect(ru.tutorialBody10, contains('ТОЛЬКО выбранные приложения'));
++      final ru = await AppLocalizations.load(const Locale('ru'));
++      expect(ru.tutorialAccessHint, contains('Умный выбор'));
++      expect(ru.tutorialAccessHint, contains('ТОЛЬКО выбранные приложения'));
++      expect(ru.tutorialAccessHint, contains('Разрешить'));
++      expect(ru.tutorialAccessHint, contains('Запретить'));
++      expect(ru.tutorialAccessHint.split('\n'), hasLength(3));
++      expect(ru.tutorialBody10, contains('ТОЛЬКО выбранные приложения'));
+ 
+-    final zh = await AppLocalizations.load(const Locale('zh', 'CN'));
+-    expect(zh.tutorialAccessHint, contains('智能选择'));
+-    expect(zh.tutorialAccessHint, contains('Allow'));
+-    expect(zh.tutorialAccessHint, contains('Deny'));
+-    expect(zh.tutorialAccessHint.split('\n'), hasLength(3));
+-    expect(zh.tutorialBody10, contains('Allow'));
+-  });
++      final zh = await AppLocalizations.load(const Locale('zh', 'CN'));
++      expect(zh.tutorialAccessHint, contains('智能选择'));
++      expect(zh.tutorialAccessHint, contains('Allow'));
++      expect(zh.tutorialAccessHint, contains('Deny'));
++      expect(zh.tutorialAccessHint.split('\n'), hasLength(3));
++      expect(zh.tutorialBody10, contains('Allow'));
++    },
++  );
+ 
+-  test('stage 6 reads the phone copy on mobile and the desktop copy on desktop', () async {
+-    expect(tutorialVersion, 64);
+-    final step = tutorialSteps.firstWhere((s) => s.number == 6);
+-    expect(step.number, 6);
++  test(
++    'stage 6 reads the phone copy on mobile and the desktop copy on desktop',
++    () async {
++      expect(tutorialVersion, 65);
++      final step = tutorialSteps.firstWhere((s) => s.number == 6);
++      expect(step.number, 6);
+ 
+-    final ru = await AppLocalizations.load(const Locale('ru'));
++      final ru = await AppLocalizations.load(const Locale('ru'));
+ 
+-    const ruMobile =
+-        'Нажмите на портал, чтобы начать подключение.\n\nЕсли приложение запросит разрешение на поиск устройств рядом, оно нужно для автоматической паузы подключения при входе в выбранную сеть Wi-Fi.\n\nPortal можно использовать и на поддерживаемых роутерах. Ссылки на проект — в разделе «О программе».';
+-    const ruDesktop =
+-        'Нажмите на портал, чтобы начать подключение.\n\nPortal можно использовать и на поддерживаемых роутерах. Ссылки на проект — в разделе «О программе».';
+-    const enMobile =
+-        'Tap the portal to start connecting.\n\nIf the app asks for permission to find nearby devices, it is needed to pause the connection automatically when you join the selected Wi-Fi network.\n\nPortal also works on supported routers. Project links are in the About section.';
+-    const enDesktop =
+-        'Click the portal to start connecting.\n\nPortal also works on supported routers. Project links are in the About section.';
++      const ruMobile =
++          'Нажмите на портал, чтобы начать подключение.\n\nЕсли приложение запросит разрешение на поиск устройств рядом, оно нужно для автоматической паузы подключения при входе в выбранную сеть Wi-Fi.\n\nPortal можно использовать и на поддерживаемых роутерах. Ссылки на проект — в разделе «О программе».';
++      const ruDesktop =
++          'Нажмите на портал, чтобы начать подключение.\n\nPortal можно использовать и на поддерживаемых роутерах. Ссылки на проект — в разделе «О программе».';
++      const enMobile =
++          'Tap the portal to start connecting.\n\nIf the app asks for permission to find nearby devices, it is needed to pause the connection automatically when you join the selected Wi-Fi network.\n\nPortal also works on supported routers. Project links are in the About section.';
++      const enDesktop =
++          'Click the portal to start connecting.\n\nPortal also works on supported routers. Project links are in the About section.';
+ 
+-    final original = tutorialStage6IsMobile;
+-    addTearDown(() => tutorialStage6IsMobile = original);
++      final original = tutorialStage6IsMobile;
++      addTearDown(() => tutorialStage6IsMobile = original);
+ 
+-    tutorialStage6IsMobile = () => true;
+-    expect(step.body(ru), ruMobile);
+-    tutorialStage6IsMobile = () => false;
+-    expect(step.body(ru), ruDesktop);
++      tutorialStage6IsMobile = () => true;
++      expect(step.body(ru), ruMobile);
++      tutorialStage6IsMobile = () => false;
++      expect(step.body(ru), ruDesktop);
+ 
+-    final en = await AppLocalizations.load(const Locale('en'));
+-    tutorialStage6IsMobile = () => true;
+-    expect(step.body(en), enMobile);
+-    tutorialStage6IsMobile = () => false;
+-    expect(step.body(en), enDesktop);
+-  });
++      final en = await AppLocalizations.load(const Locale('en'));
++      tutorialStage6IsMobile = () => true;
++      expect(step.body(en), enMobile);
++      tutorialStage6IsMobile = () => false;
++      expect(step.body(en), enDesktop);
++    },
++  );
+ 
+-  test('all seven locales carry three mobile and two desktop paragraphs for stage 6', () async {
+-    final step = tutorialSteps.firstWhere((s) => s.number == 6);
+-    // Permission tokens that appear on the phone's extra paragraph and never on the desktop.
+-    final permissionMarkers = <Locale, String>{
+-      const Locale('en'): 'permission',
+-      const Locale('ru'): 'разрешение',
+-      const Locale('es'): 'permiso',
+-      const Locale('fr'): 'autorisation',
+-      const Locale('ja'): '許可',
+-      const Locale('ko'): '권한',
+-      const Locale('zh', 'CN'): '权限',
+-    };
+-    final original = tutorialStage6IsMobile;
+-    addTearDown(() => tutorialStage6IsMobile = original);
++  test(
++    'all seven locales carry three mobile and two desktop paragraphs for stage 6',
++    () async {
++      final step = tutorialSteps.firstWhere((s) => s.number == 6);
++      // Permission tokens that appear on the phone's extra paragraph and never on the desktop.
++      final permissionMarkers = <Locale, String>{
++        const Locale('en'): 'permission',
++        const Locale('ru'): 'разрешение',
++        const Locale('es'): 'permiso',
++        const Locale('fr'): 'autorisation',
++        const Locale('ja'): '許可',
++        const Locale('ko'): '권한',
++        const Locale('zh', 'CN'): '权限',
++      };
++      final original = tutorialStage6IsMobile;
++      addTearDown(() => tutorialStage6IsMobile = original);
+ 
+-    for (final entry in permissionMarkers.entries) {
+-      final l = await AppLocalizations.load(entry.key);
++      for (final entry in permissionMarkers.entries) {
++        final l = await AppLocalizations.load(entry.key);
+ 
+-      tutorialStage6IsMobile = () => true;
+-      final mobile = step.body(l);
+-      expect(mobile.split('\n\n'), hasLength(3), reason: '${entry.key} mobile paragraphs');
+-      expect(mobile, contains('Wi-Fi'), reason: '${entry.key} mobile Wi-Fi');
+-      expect(mobile, contains(entry.value), reason: '${entry.key} mobile permission');
++        tutorialStage6IsMobile = () => true;
++        final mobile = step.body(l);
++        expect(
++          mobile.split('\n\n'),
++          hasLength(3),
++          reason: '${entry.key} mobile paragraphs',
++        );
++        expect(mobile, contains('Wi-Fi'), reason: '${entry.key} mobile Wi-Fi');
++        expect(
++          mobile,
++          contains(entry.value),
++          reason: '${entry.key} mobile permission',
++        );
+ 
+-      tutorialStage6IsMobile = () => false;
+-      final desktop = step.body(l);
+-      expect(desktop.split('\n\n'), hasLength(2), reason: '${entry.key} desktop paragraphs');
+-      expect(desktop, isNot(contains('Wi-Fi')), reason: '${entry.key} desktop no Wi-Fi');
+-      expect(desktop, isNot(contains(entry.value)), reason: '${entry.key} desktop no permission');
+-    }
+-  });
++        tutorialStage6IsMobile = () => false;
++        final desktop = step.body(l);
++        expect(
++          desktop.split('\n\n'),
++          hasLength(2),
++          reason: '${entry.key} desktop paragraphs',
++        );
++        expect(
++          desktop,
++          isNot(contains('Wi-Fi')),
++          reason: '${entry.key} desktop no Wi-Fi',
++        );
++        expect(
++          desktop,
++          isNot(contains(entry.value)),
++          reason: '${entry.key} desktop no permission',
++        );
++      }
++    },
++  );
+ 
+   test('stage 6 is the only step whose body depends on the platform', () async {
+     final en = await AppLocalizations.load(const Locale('en'));
+@@ -273,7 +424,11 @@ void main() {
+       final asMobile = s.body(en);
+       tutorialStage6IsMobile = () => false;
+       final asDesktop = s.body(en);
+-      expect(asMobile, asDesktop, reason: 'step ${s.number} must not split by platform');
++      expect(
++        asMobile,
++        asDesktop,
++        reason: 'step ${s.number} must not split by platform',
++      );
+     }
+ 
+     tutorialStage6IsMobile = () => true;
+diff --git a/test/views/dashboard/auto_ping_period_test.dart b/test/views/dashboard/auto_ping_period_test.dart
+index 07de07a4..ae872693 100644
+--- a/test/views/dashboard/auto_ping_period_test.dart
++++ b/test/views/dashboard/auto_ping_period_test.dart
+@@ -7,6 +7,7 @@ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
+@@ -145,6 +146,21 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 1));
+   }
+ 
++  testWidgets(
++    'holding the real bolt reports opening and closing its options to the tour',
++    (tester) async {
++      TutorialBus.last.value = null;
++      addTearDown(() => TutorialBus.last.value = null);
++      final opened = await openDialog(tester, mobile: true, tv: false);
++      expect(TutorialBus.last.value, TutorialEvent.pingPeriodOpened);
++      await tester.tap(find.text(opened.l10n.confirm));
++      await tester.pumpAndSettle();
++      expect(find.byType(AlertDialog), findsNothing);
++      expect(TutorialBus.last.value, TutorialEvent.pingPeriodClosed);
++      await close(tester, opened.container);
++    },
++  );
++
+   testWidgets('Mihomo shows exactly three disabled methods fixed at True', (
+     tester,
+   ) async {
+diff --git a/test/views/quick_settings_guide_test.dart b/test/views/quick_settings_guide_test.dart
+index 0aa5229f..75b5b797 100644
+--- a/test/views/quick_settings_guide_test.dart
++++ b/test/views/quick_settings_guide_test.dart
+@@ -1,9 +1,11 @@
+ // The Quick-Settings mini-infographic is the last lesson of the Android tour: it has to show
+-// the three steps, never keep a ticker alive for a screen nobody sees, and stay readable in a
++// the four steps, never keep a ticker alive for a screen nobody sees, and stay readable in a
+ // narrow card at any text size.
+ //
+ //   flutter test --no-pub test/views/quick_settings_guide_test.dart
+ 
++import 'dart:ui' as ui;
++
+ import 'package:fl_clash/l10n/l10n.dart';
+ import 'package:fl_clash/views/tutorial/quick_settings_guide.dart';
+ import 'package:flutter_test/flutter_test.dart';
+@@ -15,30 +17,34 @@ const _expected = <String, List<String>>{
+   'en': [
+     'Pull down the shade',
+     'Tap the pencil',
++    'Scroll down',
+     'Drag the П tile up',
+     'The exact steps vary by phone.',
+   ],
+   'ru': [
+     'Откройте шторку',
+     'Нажмите карандаш',
++    'Прокрутите вниз',
+     'Перетащите П наверх',
+     'Точные шаги зависят от модели телефона.',
+   ],
+-  'zh_CN': ['下拉通知栏', '点击铅笔', '将 П 磁贴拖到上方', '具体步骤因手机而异。'],
++  'zh_CN': ['下拉通知栏', '点击铅笔', '向下滚动', '将 П 磁贴拖到上方', '具体步骤因手机而异。'],
+   'es': [
+     'Baja la cortina',
+     'Toca el lápiz',
++    'Desplázate hacia abajo',
+     'Arrastra la ficha П arriba',
+     'Los pasos varían según el teléfono.',
+   ],
+   'fr': [
+     'Ouvrez le volet',
+     'Touchez le crayon',
++    'Faites défiler vers le bas',
+     'Glissez la tuile П vers le haut',
+     'Les étapes varient selon le téléphone.',
+   ],
+-  'ja': ['シェードを開く', '鉛筆をタップ', 'П タイルを上へドラッグ', '手順は機種によって異なります。'],
+-  'ko': ['알림창 내리기', '연필 누르기', 'П 타일을 위로 드래그', '정확한 단계는 휴대폰마다 다릅니다.'],
++  'ja': ['シェードを開く', '鉛筆をタップ', '下にスクロール', 'П タイルを上へドラッグ', '手順は機種によって異なります。'],
++  'ko': ['알림창 내리기', '연필 누르기', '아래로 스크롤', 'П 타일을 위로 드래그', '정확한 단계는 휴대폰마다 다릅니다.'],
+ };
+ 
+ Locale _localeOf(String tag) =>
+@@ -113,7 +119,7 @@ bool _allLabelsPresent(WidgetTester tester, List<String> labels) {
+ }
+ 
+ void main() {
+-  testWidgets('fake clock advances the illustration through all three steps', (
++  testWidgets('fake clock advances the illustration through all four steps', (
+     tester,
+   ) async {
+     await _pumpGuide(tester);
+@@ -132,27 +138,33 @@ void main() {
+       await tester.pump(const Duration(milliseconds: 600));
+       final early = _painter(tester);
+       expect(early.progress, greaterThan(start.progress));
+-      expect(early.progress, closeTo(600 / 7200, 0.01));
++      expect(early.progress, closeTo(600 / 9600, 0.01));
+       expect(early.activeStep, 0);
+ 
+       // 2.6 s in: the second step (pencil) is highlighted in both the drawing and the labels.
+       await tester.pump(const Duration(milliseconds: 2000));
+       final second = _painter(tester);
+-      expect(second.progress, closeTo(2600 / 7200, 0.01));
++      expect(second.progress, closeTo(2600 / 9600, 0.01));
+       expect(second.activeStep, 1);
+       expect(_weight(tester, 0), FontWeight.w400);
+       expect(_weight(tester, 1), FontWeight.w600);
+       expect(_weight(tester, 2), FontWeight.w400);
+ 
+-      // 5.0 s in: the third step (add the tile).
++      // 5.0 s in: scroll the available tiles into view.
+       await tester.pump(const Duration(milliseconds: 2400));
+       final third = _painter(tester);
+-      expect(third.progress, closeTo(5000 / 7200, 0.01));
++      expect(third.progress, closeTo(5000 / 9600, 0.01));
+       expect(third.activeStep, 2);
+       expect(_weight(tester, 1), FontWeight.w400);
+       expect(_weight(tester, 2), FontWeight.w600);
+ 
+-      // 7.4 s in: the loop starts over on the first step.
++      // 7.4 s in: only now hold and drag the revealed tile.
++      await tester.pump(const Duration(milliseconds: 2400));
++      expect(_painter(tester).activeStep, 3);
++      expect(_weight(tester, 3), FontWeight.w600);
++      expect(_weight(tester, 2), FontWeight.w400);
++
++      // 9.8 s in: the loop starts over with no available Portal tile.
+       await tester.pump(const Duration(milliseconds: 2400));
+       final looped = _painter(tester);
+       expect(looped.progress, lessThan(0.1));
+@@ -163,6 +175,82 @@ void main() {
+     }
+   });
+ 
++  test(
++    'Portal tile is painted only after the pencil and scroll, then moves up',
++    () async {
++      // Inspect the phone drawing itself, excluding the legend and finger.
++      Future<bool> tileAt(double progress, int y) async {
++        final recorder = ui.PictureRecorder();
++        final canvas = Canvas(recorder);
++        final painter = QuickSettingsGuidePainter(
++          progress: progress,
++          staticAllSteps: false,
++          lineColor: Colors.black,
++          accentColor: const Color(0xFFFF0000),
++          onAccentColor: Colors.white,
++          screenColor: Colors.white,
++          tileColor: Colors.grey,
++        );
++        painter.paint(canvas, QuickSettingsGuidePainter.logicalSize);
++        final picture = recorder.endRecording();
++        final image = await picture.toImage(168, 106);
++        final pixels = (await image.toByteData(
++          format: ui.ImageByteFormat.rawRgba,
++        ))!;
++        // Left interior of the tile, away from its letter and animated finger.
++        final offset = (y * 168 + 60) * 4;
++        final red =
++            pixels.getUint8(offset) == 255 &&
++            pixels.getUint8(offset + 1) == 0 &&
++            pixels.getUint8(offset + 2) == 0;
++        image.dispose();
++        picture.dispose();
++        return red;
++      }
++
++      expect(
++        await tileAt(0.20, 64),
++        isFalse,
++        reason: 'ordinary shade has no available Portal tile',
++      );
++      expect(
++        await tileAt(0.30, 64),
++        isFalse,
++        reason: 'pencil has not been tapped yet',
++      );
++      expect(
++        await tileAt(0.48, 64),
++        isFalse,
++        reason: 'edit mode still needs scrolling',
++      );
++      expect(
++        await tileAt(0.51, 64),
++        isFalse,
++        reason: 'tile is below the visible list at scroll start',
++      );
++      expect(
++        await tileAt(0.73, 64),
++        isTrue,
++        reason: 'scroll reveals the lower tile',
++      );
++      expect(
++        await tileAt(0.76, 64),
++        isTrue,
++        reason: 'hold begins at that same lower tile',
++      );
++      expect(
++        await tileAt(0.94, 24),
++        isTrue,
++        reason: 'drag ends in the active upper grid',
++      );
++      expect(
++        await tileAt(0.94, 64),
++        isFalse,
++        reason: 'tile has left the available list',
++      );
++    },
++  );
++
+   testWidgets('reduced motion renders the static all-steps guide without ticks', (
+     tester,
+   ) async {
+@@ -179,7 +267,7 @@ void main() {
+       expect(painter.progress, 0);
+ 
+       // Every step reads as active in static mode: no step is hidden behind the loop.
+-      for (var step = 0; step < 3; step++) {
++      for (var step = 0; step < QuickSettingsGuide.stepCount; step++) {
+         expect(_weight(tester, step), FontWeight.w600, reason: 'step $step');
+       }
+       expect(tester.binding.transientCallbackCount, 0);
+@@ -291,7 +379,7 @@ void main() {
+   });
+ 
+   testWidgets(
+-    'every shipped locale has its three labels and a stable transcript',
++    'every shipped locale has its four labels and a stable transcript',
+     (tester) async {
+       final semantics = tester.ensureSemantics();
+       try {
+@@ -318,13 +406,18 @@ void main() {
+             reason: '${entry.key} pencil getter',
+           );
+           expect(
+-            l10n.quickSettingsGuideAdd,
++            l10n.quickSettingsGuideScroll,
+             labels[2],
++            reason: '${entry.key} scroll getter',
++          );
++          expect(
++            l10n.quickSettingsGuideAdd,
++            labels[3],
+             reason: '${entry.key} add getter',
+           );
+           expect(
+             l10n.quickSettingsGuideDeviceNote,
+-            labels[3],
++            labels[4],
+             reason: '${entry.key} device note getter',
+           );
+ 
+@@ -362,7 +455,7 @@ void main() {
+     },
+   );
+ 
+-  testWidgets('compact card width fits about 160-200 dp at normal text size', (
++  testWidgets('four-step guide stays compact at normal text size', (
+     tester,
+   ) async {
+     try {
+@@ -374,7 +467,7 @@ void main() {
+         expect(size.width, lessThanOrEqualTo(width));
+         expect(
+           size.height,
+-          inInclusiveRange(150, 200),
++          inInclusiveRange(150, 240),
+           reason: 'width $width renders at ${size.height}',
+         );
+         expect(_allLabelsPresent(tester, _expected['ru']!), isTrue);
+diff --git a/test/views/quick_settings_tile_drag_test.dart b/test/views/quick_settings_tile_drag_test.dart
+index f3c91002..fa4ba9e6 100644
+--- a/test/views/quick_settings_tile_drag_test.dart
++++ b/test/views/quick_settings_tile_drag_test.dart
+@@ -8,7 +8,7 @@ Future<double> _tileY(double phase) async {
+   final recorder = ui.PictureRecorder();
+   final canvas = Canvas(recorder)..scale(4);
+   QuickSettingsGuidePainter(
+-    progress: (2 + phase) / 3,
++    progress: (3 + phase) / QuickSettingsGuide.stepCount,
+     staticAllSteps: false,
+     lineColor: Colors.black,
+     accentColor: const Color(0xffff00ff),
+diff --git a/test/views/tutorial_access_lesson_test.dart b/test/views/tutorial_access_lesson_test.dart
+index 9dfd21ed..7998b7ca 100644
+--- a/test/views/tutorial_access_lesson_test.dart
++++ b/test/views/tutorial_access_lesson_test.dart
+@@ -533,7 +533,7 @@ void main() {
+   );
+ 
+   testWidgets(
+-    'Later and Add on the exceptions card enter the real apps list without persisting presets',
++    'Later skips and Add enters the apps list without persisting presets',
+     (tester) async {
+       systemAction = _TestSystemAction();
+       final l = await AppLocalizations.load(const Locale('en'));
+@@ -556,6 +556,15 @@ void main() {
+         await tester.tap(trigger);
+         await tester.pump();
+         await tester.pump(const Duration(milliseconds: 350));
++        if (button == 'Later') {
++          expect(find.byType(AccessView), findsNothing);
++          expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++          expect(container.read(vpnSettingProvider).accessControlProps, initial);
++          expect(find.text('9 of 9'), findsOneWidget);
++          expect(tutorialAccessLessonActive.value, isFalse);
++          await _cleanupLesson(tester, container);
++          continue;
++        }
+         expect(find.byType(AccessView), findsOneWidget);
+         expect(container.read(currentPageLabelProvider), PageLabel.access);
+         expect(find.text('Tile in the shade'), findsNothing);
+diff --git a/test/views/tutorial_exceptions_test.dart b/test/views/tutorial_exceptions_test.dart
+index 0ba01888..218d691c 100644
+--- a/test/views/tutorial_exceptions_test.dart
++++ b/test/views/tutorial_exceptions_test.dart
+@@ -286,7 +286,7 @@ void main() {
+   });
+ 
+   testWidgets(
+-    'Android Later/Add open the real Access screen and advance only after it closes',
++    'Android Later skips Access and Add opens its real lesson',
+     (tester) async {
+       system.setAndroidForTesting(true);
+       for (final button in ['Later', 'Add']) {
+@@ -325,6 +325,22 @@ void main() {
+         await tester.pump();
+         await tester.pump(const Duration(milliseconds: 350));
+ 
++        if (button == 'Later') {
++          expect(find.byType(AccessView), findsNothing);
++          expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++          expect(tutorialScreenOpened.value, 0);
++          expect(tutorialAccessLessonActive.value, isFalse);
++          expect(container.read(vpnSettingProvider).accessControlProps, initial);
++          expect(find.text('9 of 9'), findsOneWidget);
++          expect(done, 0);
++          await tester.tap(_ok);
++          await tester.pump();
++          expect(done, 1);
++          expect(container.read(appSettingProvider).tutorialSeen, isTrue);
++          await _teardownTour(tester, container);
++          continue;
++        }
++
+         expect(find.byType(AccessView), findsOneWidget);
+         expect(container.read(currentPageLabelProvider), PageLabel.access);
+         expect(find.text('Tile in the shade'), findsNothing);
+@@ -366,7 +382,7 @@ void main() {
+   );
+ 
+   testWidgets(
+-    'desktop exceptions lesson enters Access and finishes only when the screen closes',
++    'desktop Later finishes immediately and Add waits for Access to close',
+     (tester) async {
+       system.setAndroidForTesting(false);
+       final l = await AppLocalizations.load(const Locale('en'));
+@@ -403,6 +419,18 @@ void main() {
+         await tester.pump();
+         await tester.pump(const Duration(milliseconds: 350));
+ 
++        if (button == 'Later') {
++          expect(find.byType(AccessView), findsNothing);
++          expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++          expect(tutorialScreenOpened.value, 0);
++          expect(tutorialAccessLessonActive.value, isFalse);
++          expect(container.read(vpnSettingProvider).accessControlProps, initial);
++          expect(done, 1);
++          expect(container.read(appSettingProvider).tutorialSeen, isTrue);
++          await _teardownTour(tester, container);
++          continue;
++        }
++
+         expect(find.byType(AccessView), findsOneWidget);
+         expect(done, 0, reason: 'desktop finishes only after Access closes');
+         expect(find.textContaining(l.intelligentSelected), findsOneWidget);
+diff --git a/test/views/tutorial_gestures_test.dart b/test/views/tutorial_gestures_test.dart
+index cd099396..ade3ce5a 100644
+--- a/test/views/tutorial_gestures_test.dart
++++ b/test/views/tutorial_gestures_test.dart
+@@ -7,6 +7,8 @@
+ 
+ import 'dart:async';
+ 
++import 'package:fl_clash/common/system.dart' show system;
++
+ import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+@@ -62,6 +64,7 @@ Future<void> _pumpTour(
+   WidgetTester tester,
+   ProviderContainer container, {
+   required int fromStep,
++  VoidCallback? onDone,
+ }) async {
+   globalState.container = container;
+   await tester.pumpWidget(
+@@ -72,7 +75,7 @@ Future<void> _pumpTour(
+         child: Stack(
+           children: [
+             const Scaffold(body: SizedBox.expand()),
+-            PortalTutorial(fromStep: fromStep, onDone: () {}),
++            PortalTutorial(fromStep: fromStep, onDone: onDone ?? () {}),
+           ],
+         ),
+       ),
+@@ -108,6 +111,40 @@ void main() {
+     tutorialTilePicked.value = null;
+   });
+ 
++  for (var stage = 0; stage < 9; stage++) {
++    testWidgets('stage ${stage + 1} offers a working close on its first screen', (tester) async {
++      system.setAndroidForTesting(true);
++      addTearDown(() => system.setAndroidForTesting(null));
++      final container = _container();
++      addTearDown(container.dispose);
++      container.listen(appSettingProvider, (_, _) {});
++      var closed = 0;
++      await _pumpTour(tester, container, fromStep: stage, onDone: () => closed++);
++      await tester.pump();
++      expect(find.byKey(tutorialSpotlightKey), findsOneWidget);
++      expect(find.byKey(tutorialCloseKey).hitTestable(), findsOneWidget);
++      await tester.tap(find.byKey(tutorialCloseKey));
++      await tester.pump();
++      expect(closed, 1);
++      expect(container.read(appSettingProvider).tutorialSeen, isTrue);
++      await tester.pumpWidget(const SizedBox.shrink());
++    });
++  }
++
++  testWidgets('close does not return on the second screen of stage 1', (tester) async {
++    final container = _container();
++    addTearDown(container.dispose);
++    await _pumpTour(tester, container, fromStep: 0);
++    expect(find.byKey(tutorialCloseKey), findsOneWidget);
++    TutorialBus.fire(TutorialEvent.modeChanged);
++    await tester.pump();
++    expect(find.byKey(tutorialCloseKey), findsNothing);
++    await tester.pump(const Duration(milliseconds: 500));
++    expect(find.byKey(tutorialSpotlightKey), findsOneWidget);
++    expect(find.byKey(tutorialCloseKey), findsNothing);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
+   testWidgets('tour frame timer stops outside resumed lifecycle and on dispose',
+       (tester) async {
+     final container = _container();
+@@ -190,23 +227,25 @@ void main() {
+     await tester.pump();
+     await tester.pump();
+ 
+-    // Three distinct interactions, none of them the power toggle, unlock the hint's OK.
++    expect(_ok, findsNothing);
++    // The first real interaction unlocks OK; further practice remains possible.
+     TutorialBus.fire(TutorialEvent.filterExpanded);
+     await tester.pump();
++    expect(_ok, findsOneWidget, reason: 'the first interaction unlocks OK');
+     TutorialBus.fire(TutorialEvent.groupPinged);
+     await tester.pump();
+-    expect(_ok, findsNothing, reason: 'two interactions are not enough');
++    expect(_ok, findsOneWidget, reason: 'OK stays available after the first interaction');
+     TutorialBus.fire(TutorialEvent.serverSelected);
+     await tester.pump();
+     await tester.pump();
+-    expect(_ok, findsOneWidget, reason: 'three interactions unlock the OK');
++    expect(_ok, findsOneWidget, reason: 'further practice keeps OK available');
+ 
+     await tester.pumpWidget(const SizedBox.shrink());
+     container.dispose();
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+ 
+-  testWidgets('stage 7 bolt opens rows immediately; only two holds unlock OK', (
++  testWidgets('stage 7 requires tap, row practice, then the bolt period menu', (
+     tester,
+   ) async {
+     final container = _container();
+@@ -230,6 +269,30 @@ void main() {
+     TutorialBus.fire(TutorialEvent.pingRowHeld);
+     await tester.pump();
+     expect(_ok, findsOneWidget, reason: 'two holds unlock OK before results');
++    expect(find.byKey(tutorialCloseKey), findsNothing);
++    await tester.tap(_ok);
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 300));
++    expect(_ok, findsNothing);
++    expect(find.textContaining('Now hold the lightning button'), findsOneWidget);
++    expect(find.text('7 of 8'), findsOneWidget);
++    expect(find.byKey(tutorialCloseKey), findsNothing);
++    TutorialBus.fire(TutorialEvent.pingAllStarted);
++    await tester.pump();
++    expect(find.textContaining('Now hold the lightning button'), findsOneWidget);
++    // An unrelated close cannot finish the stage before its menu was opened.
++    TutorialBus.fire(TutorialEvent.pingPeriodClosed);
++    await tester.pump();
++    expect(find.text('7 of 8'), findsOneWidget);
++    TutorialBus.fire(TutorialEvent.pingPeriodOpened);
++    await tester.pump();
++    expect(find.byKey(tutorialSpotlightKey), findsNothing);
++    expect(find.byKey(tutorialCloseKey), findsNothing);
++    TutorialBus.fire(TutorialEvent.pingPeriodClosed);
++    await tester.pump();
++    expect(find.text('8 of 8'), findsOneWidget);
++    expect(find.byKey(tutorialCloseKey), findsOneWidget);
++
+ 
+     await tester.pumpWidget(const SizedBox.shrink());
+     container.dispose();
+diff --git a/test/views/tutorial_offscreen_target_test.dart b/test/views/tutorial_offscreen_target_test.dart
+index 8456880e..c230d959 100644
+--- a/test/views/tutorial_offscreen_target_test.dart
++++ b/test/views/tutorial_offscreen_target_test.dart
+@@ -279,24 +279,13 @@ void main() {
+       _expectInsideSafeViewport(laterRect, 'Later');
+       _expectInsideSafeViewport(addRect, 'Add');
+ 
+-      final stepBefore = container.read(appSettingProvider).tutorialStep;
+-      // Tap the real button; it enters the real Access screen first and must
+-      // not advance to Android's final tile page yet.
++      // Later skips directly, even with the Access target outside the viewport.
+       await tester.tap(later);
+       await tester.pump();
+       await tester.pump(const Duration(milliseconds: 350));
+-
+-      expect(find.byType(AccessView), findsOneWidget);
+-      expect(done, 0);
+-      expect(find.text('Tile in the shade'), findsNothing);
+-      expect(find.byKey(tutorialCardKey), findsNothing);
+-      expect(container.read(appSettingProvider).tutorialStep, stepBefore);
+-
+-      final accessOk = find.widgetWithText(FilledButton, 'OK');
+-      expect(accessOk, findsOneWidget);
+-      await tester.tap(accessOk);
+-      await tester.pump();
+-      await tester.pump(const Duration(milliseconds: 350));
++      expect(find.byType(AccessView), findsNothing);
++      expect(tutorialScreenOpened.value, 0);
++      expect(tutorialAccessLessonActive.value, isFalse);
+ 
+       expect(done, 0);
+       expect(find.text('Tile in the shade'), findsOneWidget);
+diff --git a/test/views/tutorial_overlay_completion_test.dart b/test/views/tutorial_overlay_completion_test.dart
+index 99db6070..8b308424 100644
+--- a/test/views/tutorial_overlay_completion_test.dart
++++ b/test/views/tutorial_overlay_completion_test.dart
+@@ -130,10 +130,16 @@ void main() {
+     expect(ok, findsOneWidget);
+     await tester.tap(ok);
+     await tester.pump();
++    await tester.pump(const Duration(milliseconds: 300));
++    expect(find.textContaining('Now hold the lightning button'), findsOneWidget);
++    TutorialBus.fire(TutorialEvent.pingPeriodOpened);
++    await tester.pump();
++    TutorialBus.fire(TutorialEvent.pingPeriodClosed);
++    await tester.pump();
+     // The exceptions page follows the ping lesson; its action enters the real
+     // Access screen first, and closing that screen finishes the tour.
+     expect(find.widgetWithText(TextButton, 'Later'), findsOneWidget);
+-    await tester.tap(find.widgetWithText(TextButton, 'Later'));
++    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+     await tester.pump();
+     expect(find.byType(AccessView), findsOneWidget);
+     expect(completed, 0);
+diff --git a/test/views/tutorial_screen_pages_test.dart b/test/views/tutorial_screen_pages_test.dart
+index fe1afdcb..f1e23da3 100644
+--- a/test/views/tutorial_screen_pages_test.dart
++++ b/test/views/tutorial_screen_pages_test.dart
+@@ -289,12 +289,10 @@ void main() {
+       expect(find.byType(_ProxiesPage), findsOneWidget);
+       expect(find.byKey(tutorialCardKey), findsNothing);
+ 
+-      for (var i = 0; i < 3; i++) {
+-        await tester.tap(find.text('power'));
+-        await tester.pump();
+-      }
++      await tester.tap(find.text('power'));
+       await tester.pump();
+-      expect(_ok, findsOneWidget, reason: 'three toggles unlock OK');
++      await tester.pump();
++      expect(_ok, findsOneWidget, reason: 'the first tap unlocks OK');
+ 
+       await tester.tap(_ok);
+       await tester.pumpAndSettle();
+diff --git a/test/views/tutorial_spotlight_access_scroll_test.dart b/test/views/tutorial_spotlight_access_scroll_test.dart
+index 2affbe69..c0248d46 100644
+--- a/test/views/tutorial_spotlight_access_scroll_test.dart
++++ b/test/views/tutorial_spotlight_access_scroll_test.dart
+@@ -37,6 +37,7 @@ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+ import '../helpers/app_paths.dart';
++import '../helpers/hand_over.dart' show pixelAt;
+ import '../helpers/scratch_temp.dart';
+ import '../helpers/test_app.dart';
+ import '../helpers/test_profiles.dart';
+@@ -137,15 +138,17 @@ class _SpotlightShell extends ConsumerWidget {
+   @override
+   Widget build(BuildContext context, WidgetRef ref) {
+     final label = ref.watch(currentPageLabelProvider);
++    final mobile = ref.watch(navigationStateProvider).viewMode == ViewMode.mobile;
++    Widget page(Widget child) => mobile ? child : _PageSlot(child: child);
+     return Stack(
+       children: [
+         Offstage(
+           offstage: label == PageLabel.proxies,
+-          child: const _PageSlot(child: _DashboardPage()),
++          child: page(const _DashboardPage()),
+         ),
+         Offstage(
+           offstage: label != PageLabel.proxies,
+-          child: const _PageSlot(child: ProxiesView()),
++          child: page(const ProxiesView()),
+         ),
+       ],
+     );
+@@ -458,6 +461,20 @@ bool _rectInsideHole(Rect rect, Rect hole) {
+       rect.bottom <= hole.bottom + tolerance;
+ }
+ 
++Future<void> _expectPaintedArrow(WidgetTester tester, Rect hole) async {
++  final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
++  final right = width - hole.right >= hole.left;
++  final arrowPoint = Offset(
++    right ? hole.right + 28 : hole.left - 28,
++    hole.center.dy,
++  );
++  expect(
++    await pixelAt(tester, arrowPoint),
++    const Color(0xFFFFD400),
++    reason: 'the yellow arrow must be painted above the opened route',
++  );
++}
++
+ void main() {
+   setUp(() {
+     tourIsShowing = false;
+@@ -488,9 +505,72 @@ void main() {
+     system.setAndroidForTesting(null);
+   });
+ 
++  for (final viewMode in [ViewMode.mobile, ViewMode.desktop]) {
++    testWidgets(
++      'stage 4 scrolls to the last reordered filter and paints its arrow in $viewMode',
++      (tester) async {
++        system.setAndroidForTesting(viewMode == ViewMode.mobile);
++        final home = scratchTempDir('tutorial-filter-spotlight');
++        addTearDown(() => trashDir(home));
++        await useAppPaths(home);
++        final groups = [
++          for (var i = 0; i < 80; i++)
++            _group(
++              i % 7 == 1 ? 'Filter $i with a longer, wrapping label' : 'Filter $i',
++              ['Node $i'],
++            ),
++        ];
++        final container = _spotlightContainer(
++          groups,
++          viewMode: viewMode,
++        );
++        addTearDown(container.dispose);
++        final order = groups.map((group) => group.name).toList().reversed.toList();
++        container.read(portalFiltersProvider.notifier).reorder(order);
++        await _pumpSpotlightApp(tester, container, size: const Size(390, 844));
++        await _startTour(tester, fromStep: 3);
++        await tester.tap(find.byKey(tutorialKeys[TutorialTarget.filters]!));
++        await tester.pumpAndSettle();
++
++        expect(tutorialScreenOpened.value, 1);
++        expect(find.byKey(tutorialSpotlightKey), findsOneWidget,
++            reason: 'a root route must not cover the spotlight');
++        final hole = _spotlightHole(tester);
++        final hit = _filterSwitchAtHole(tester, hole);
++        expect(hit.name, order.last,
++            reason: 'the lesson must point at the last filter in saved order');
++        expect(_rectInsideHole(hit.rect, hole), isTrue);
++        await _expectPaintedArrow(tester, hole);
++
++        final list = find.byType(ReorderableListView);
++        final scrollable = tester.state<ScrollableState>(
++          find.descendant(of: list, matching: find.byType(Scrollable)).first,
++        );
++        expect(scrollable.position.pixels, greaterThan(0));
++        expect(scrollable.position.extentAfter, closeTo(0, 0.5));
++
++        await tester.tapAt(hole.center);
++        await tester.pump(const Duration(milliseconds: 100));
++        expect(find.byKey(tutorialSpotlightKey), findsNothing);
++        expect(container.read(portalFiltersProvider).hidden, {order.last});
++        expect(container.read(portalBypassProvider), isEmpty);
++        await tester.dragFrom(const Offset(195, 320), const Offset(0, 300));
++        await tester.pumpAndSettle();
++        expect(scrollable.position.extentAfter, greaterThan(0),
++            reason: 'automatic reveal must not keep forcing the list to its end');
++        expect(find.byKey(tutorialSpotlightKey), findsNothing,
++            reason: 'scrolling must not restore this stage’s dismissed mask');
++        expect(tester.takeException(), isNull);
++        await _disposeSpotlight(tester, container);
++      },
++    );
++  }
++
+   testWidgets('stage 4 dismisses its spotlight on the first screen tap even outside a switch',
+       (tester) async {
+-    final container = _spotlightContainer([_group('Arbitrary', ['Node'])]);
++    final container = _spotlightContainer([
++      for (var i = 0; i < 30; i++) _group('Arbitrary $i', ['Node $i']),
++    ]);
+     addTearDown(container.dispose);
+     await _pumpSpotlightApp(tester, container);
+     await _startTour(tester, fromStep: 3);
+@@ -501,11 +581,15 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 100));
+     expect(_spotlightPaint(), findsNothing);
+     expect(container.read(portalFiltersProvider).hidden, isEmpty);
++    await tester.dragFrom(const Offset(300, 300), const Offset(0, 200));
++    await tester.pumpAndSettle();
++    expect(_spotlightPaint(), findsNothing,
++        reason: 'scrolling after a tap outside the switch must not restore the mask');
+     await _disposeSpotlight(tester, container);
+   });
+ 
+   testWidgets(
+-    'stage 4 frames a real visibility switch with arbitrary names and a tap through the hole toggles only visibility',
++    'stage 4 frames the last switch of a short list and a tap through the hole toggles only visibility',
+     (tester) async {
+       // Names deliberately unrelated to any country/panel convention: selection
+       // must come from a visible registered control, never a hardcoded name.
+@@ -529,7 +613,7 @@ void main() {
+       expect(_spotlightPaint(), findsOneWidget);
+       final hole = _spotlightHole(tester);
+       final hit = _filterSwitchAtHole(tester, hole);
+-      expect(groups.map((g) => g.name), contains(hit.name));
++      expect(hit.name, groups.last.name);
+       expect(
+         _rectInsideHole(hit.rect, hole),
+         isTrue,
+@@ -594,11 +678,12 @@ void main() {
+ 
+       final beforeHole = _spotlightHole(tester);
+       final firstHit = _filterSwitchAtHole(tester, beforeHole);
++      expect(firstHit.name, names.last);
+ 
+       // Scroll the real sheet: the spotlight must not block the drag.
+       await tester.drag(
+         find.byType(ReorderableListView),
+-        const Offset(0, -180),
++        const Offset(0, 180),
+       );
+       await tester.pump();
+       await tester.pump(const Duration(milliseconds: 50));
+@@ -613,7 +698,7 @@ void main() {
+       if (secondHit.name == firstHit.name) {
+         expect(
+           secondHit.rect.center.dy,
+-          lessThan(firstHit.rect.center.dy - 20),
++          greaterThan(firstHit.rect.center.dy + 20),
+           reason: 'the cutout must follow the scrolled real hitbox',
+         );
+       } else {
+@@ -636,107 +721,140 @@ void main() {
+     },
+   );
+ 
+-  testWidgets(
+-    'stage 5 frames an eligible real power button and taps through the hole go DIRECT and back',
+-    (tester) async {
+-      const inert = Group(
+-        type: GroupType.Selector,
+-        name: 'Inert',
+-        hidden: false,
+-        now: 'DIRECT',
+-        all: [Proxy(name: 'DIRECT', type: 'Direct')],
+-      );
+-      const omega = Group(
+-        type: GroupType.Selector,
+-        name: 'Omega',
+-        hidden: false,
+-        now: 'Node',
+-        all: [
+-          Proxy(name: 'Pool', type: 'URLTest'),
+-          Proxy(name: 'Node', type: 'ss'),
+-          Proxy(name: 'DIRECT', type: 'Direct'),
+-        ],
+-      );
+-      const zeta = Group(
+-        type: GroupType.Selector,
+-        name: 'Zeta',
+-        hidden: false,
+-        now: 'Zeta Node',
+-        all: [
+-          Proxy(name: 'Zeta Node', type: 'ss'),
+-          Proxy(name: 'DIRECT', type: 'Direct'),
+-        ],
+-      );
+-      final container = _spotlightContainer([inert, omega, zeta]);
+-      addTearDown(container.dispose);
++  for (final viewMode in [ViewMode.mobile, ViewMode.desktop]) {
++    for (final initiallyOff in [false, true]) {
++      testWidgets('stage 5 enables the first usable filter and leaves it ON ($viewMode, initiallyOff=$initiallyOff)', (tester) async {
++        system.setAndroidForTesting(viewMode == ViewMode.mobile);
++        const inert = Group(
++          type: GroupType.Selector, name: 'Inert', hidden: false,
++          now: 'DIRECT', all: [Proxy(name: 'DIRECT', type: 'Direct')],
++        );
++        final omega = Group(
++          type: GroupType.Selector, name: 'Omega', hidden: false,
++          now: initiallyOff ? 'DIRECT' : 'Node',
++          all: const [Proxy(name: 'Node', type: 'ss'), Proxy(name: 'DIRECT', type: 'Direct')],
++        );
++        final container = _spotlightContainer([
++          inert, omega, _group('Zeta', ['Zeta Node']),
++        ], viewMode: viewMode);
++        addTearDown(container.dispose);
++        await _pumpSpotlightApp(tester, container, size: const Size(390, 844));
++        await _startTour(tester, fromStep: 4);
++        expect(find.byKey(tutorialCloseKey), findsOneWidget);
++        expect(container.read(selectedProxyNameProvider('Omega')), 'DIRECT');
++        expect(container.read(selectedProxyNameProvider('Zeta')), 'Zeta Node');
++        await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
++        await tester.pumpAndSettle();
++        expect(find.byKey(tutorialCloseKey), findsNothing);
++        expect(find.widgetWithText(FilledButton, 'OK'), findsNothing);
++        final hole = _spotlightHole(tester);
++        final hit = _powerButtonAtHole(tester, hole);
++        expect(hit.groupName, 'Omega');
++        expect(_rectInsideHole(hit.rect, hole), isTrue);
++        await _expectPaintedArrow(tester, hole);
++
++        await tester.tapAt(hole.center);
++        await tester.pump(const Duration(milliseconds: 100));
++        expect(container.read(selectedProxyNameProvider('Omega')), 'Node');
++        expect(container.read(portalBypassProvider).containsKey('Omega'), isFalse);
++        expect(_spotlightPaint(), findsNothing);
++        expect(find.byKey(tutorialCloseKey), findsNothing);
++        final ok = find.widgetWithText(FilledButton, 'OK');
++        expect(ok, findsOneWidget, reason: 'the very first tap unlocks OK');
++        await tester.tap(ok);
++        await tester.pumpAndSettle();
++        expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++        expect(container.read(selectedProxyNameProvider('Omega')), 'Node');
++        expect(container.read(selectedProxyNameProvider('Zeta')), 'Zeta Node');
++        expect(container.read(appSettingProvider).tutorialStep, 5);
++        expect(find.byKey(tutorialCloseKey), findsOneWidget,
++            reason: 'the next stage starts with its own close button');
++        expect(tester.takeException(), isNull);
++        await _disposeSpotlight(tester, container);
++      });
++    }
++  }
+ 
+-      await _pumpSpotlightApp(tester, container);
+-      await _startTour(tester, fromStep: 4);
+-      expect(find.byKey(tutorialCardKey), findsOneWidget);
++  testWidgets('stage 5 reveals the first filter when the list retained an old scroll position', (tester) async {
++    final groups = [for (var i = 0; i < 50; i++) _group('Filter $i', ['Node $i'])];
++    final container = _spotlightContainer(groups);
++    addTearDown(container.dispose);
++    await _pumpSpotlightApp(tester, container, size: const Size(390, 844));
++    final list = find.byKey(proxiesListStoreKey, skipOffstage: false);
++    final scrollable = tester.state<ScrollableState>(find.descendant(
++      of: list, matching: find.byType(Scrollable, skipOffstage: false),
++      skipOffstage: false,
++    ).first);
++    scrollable.position.jumpTo(600);
++    await tester.pump();
++    expect(scrollable.position.pixels, greaterThan(0));
++    await _startTour(tester, fromStep: 4);
++    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
++    await tester.pumpAndSettle();
++    expect(scrollable.position.pixels, 0);
++    final hit = _powerButtonAtHole(tester, _spotlightHole(tester));
++    expect(hit.groupName, groups.first.name);
++    expect(container.read(selectedProxyNameProvider(hit.groupName)), 'DIRECT');
++    expect(tester.takeException(), isNull);
++    await _disposeSpotlight(tester, container);
++  });
+ 
+-      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
++  for (final dismissWithBack in [false, true]) {
++    testWidgets('stage 7 holds the real bolt and advances after its period menu closes (back=$dismissWithBack)', (tester) async {
++      system.setAndroidForTesting(true);
++      final container = _spotlightContainer([
++        _group('Alpha', ['Node']),
++      ], viewMode: ViewMode.mobile);
++      addTearDown(container.dispose);
++      await _pumpSpotlightApp(tester, container, size: const Size(390, 844));
++      await _startTour(tester, fromStep: 6);
++      expect(find.byKey(tutorialCloseKey), findsOneWidget);
++      expect(tester.getRect(find.byKey(tutorialCloseKey)).overlaps(
++        _rectOfKey(tester, tutorialKeys[TutorialTarget.autoPing]!),
++      ), isFalse, reason: 'close must not cover the real lightning button');
++      // Holding early opens a usable menu but cannot skip the tap lesson.
++      await tester.longPress(find.byKey(tutorialKeys[TutorialTarget.autoPing]!));
+       await tester.pumpAndSettle();
+-      await tester.pump(const Duration(milliseconds: 100));
+-
+-      expect(find.byType(ProxiesView), findsOneWidget);
++      expect(find.byType(AlertDialog), findsOneWidget);
++      expect(find.byKey(tutorialSpotlightKey), findsNothing);
++      await tester.binding.handlePopRoute();
++      await tester.pumpAndSettle();
++      expect(find.text('7 of 9'), findsOneWidget);
++      expect(find.byKey(tutorialCloseKey), findsNothing);
++      // The core's request notification starts the existing row practice.
++      TutorialBus.fire(TutorialEvent.pingAllStarted);
++      await tester.pump();
++      TutorialBus.fire(TutorialEvent.pingRowHeld);
++      await tester.pump();
++      TutorialBus.fire(TutorialEvent.pingRowHeld);
++      await tester.pump();
++      await tester.tap(find.widgetWithText(FilledButton, 'OK'));
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 300));
++      expect(find.textContaining('Now hold the lightning button'), findsOneWidget);
++      expect(find.byKey(tutorialCloseKey), findsNothing);
++      await tester.longPress(find.byKey(tutorialKeys[TutorialTarget.autoPing]!));
++      await tester.pumpAndSettle();
++      expect(find.byType(AlertDialog), findsOneWidget);
++      expect(find.byType(Slider), findsOneWidget);
++      expect(find.byKey(tutorialCardKey), findsNothing);
++      expect(find.byKey(tutorialSpotlightKey), findsNothing);
++      expect(find.text('Adding exceptions'), findsNothing);
++      if (dismissWithBack) {
++        await tester.binding.handlePopRoute();
++      } else {
++        final l = await AppLocalizations.load(const Locale('en'));
++        await tester.tap(find.widgetWithText(TextButton, l.confirm));
++      }
++      await tester.pumpAndSettle();
++      expect(find.byType(AlertDialog), findsNothing);
++      expect(find.text('Adding exceptions'), findsOneWidget);
++      expect(container.read(appSettingProvider).tutorialStep, 7);
++      expect(find.byKey(tutorialCloseKey), findsOneWidget);
+       expect(tester.takeException(), isNull);
+-      expect(_spotlightPaint(), findsOneWidget);
+-      final hole = _spotlightHole(tester);
+-      final hit = _powerButtonAtHole(tester, hole);
+-      expect(
+-        hit.groupName,
+-        isNot('Inert'),
+-        reason: 'the ineligible DIRECT-only power control is not taught',
+-      );
+-      expect(_rectInsideHole(hit.rect, hole), isTrue);
+-      expect(hole.center.dx, closeTo(hit.rect.center.dx, 0.5));
+-      expect(hole.center.dy, closeTo(hit.rect.center.dy, 0.5));
+-
+-      final stepBefore = container.read(appSettingProvider).tutorialStep;
+-      expect(
+-        container.read(selectedProxyNameProvider(hit.groupName)),
+-        'Node',
+-      );
+-      expect(container.read(portalBypassProvider), isEmpty);
+-
+-      // First tap through the cutout: the actual power button sends the filter
+-      // to DIRECT; the screen and the lesson stay put.
+-      await tester.tapAt(hole.center);
+-      await tester.pump(const Duration(milliseconds: 100));
+-      expect(
+-        container.read(selectedProxyNameProvider(hit.groupName)),
+-        'DIRECT',
+-      );
+-      expect(
+-        container.read(portalBypassProvider).containsKey(hit.groupName),
+-        isTrue,
+-      );
+-      expect(container.read(appSettingProvider).tutorialStep, stepBefore);
+-      expect(find.byType(ProxiesView), findsOneWidget);
+-      expect(find.widgetWithText(FilledButton, 'OK'), findsNothing,
+-          reason: 'one interaction does not unlock the hint OK');
+-
+-      expect(_spotlightPaint(), findsNothing,
+-          reason: 'the first actual power action removes dimming and arrow');
+-      // The second tap uses the same real control, now without any spotlight.
+-      await tester.pump(const Duration(milliseconds: 50));
+-      await tester.tapAt(hit.rect.center);
+-      await tester.pump(const Duration(milliseconds: 100));
+-      final restored = container.read(
+-        selectedProxyNameProvider(hit.groupName),
+-      );
+-      expect(restored, isNot('DIRECT'));
+-      expect(['Pool', 'Node'], contains(restored));
+-      expect(
+-        container.read(portalBypassProvider).containsKey(hit.groupName),
+-        isFalse,
+-      );
+-      expect(find.widgetWithText(FilledButton, 'OK'), findsNothing,
+-          reason: 'two interactions still do not unlock the hint OK');
+-
+       await _disposeSpotlight(tester, container);
+-    },
+-  );
++    });
++  }
+ 
+   testWidgets(
+     'an arbitrary global page label change never advances or completes an opensScreen lesson',
+@@ -847,11 +965,15 @@ void main() {
+       final hit = _powerButtonAtHole(tester, hole);
+       expect(hit.groupName, isNot('Inert'));
+       expect(_rectInsideHole(hit.rect, hole), isTrue);
++      expect(tester.getRect(find.byKey(tutorialScreenHintKey)).overlaps(hit.rect), isFalse);
++      expect(find.descendant(
++        of: find.byKey(tutorialScreenHintKey), matching: find.byType(SingleChildScrollView),
++      ), findsOneWidget, reason: 'long instructions remain readable without covering the target');
+       await tester.tapAt(hole.center);
+       await tester.pump(const Duration(milliseconds: 100));
+       expect(
+         container.read(selectedProxyNameProvider(hit.groupName)),
+-        'DIRECT',
++        'Node',
+       );
+       expect(tester.takeException(), isNull);
+ 
+@@ -924,10 +1046,8 @@ void main() {
+             .first,
+       );
+       expect(scrollable.position.pixels, 0);
+-      await tester.drag(
+-        find.byKey(proxiesListStoreKey),
+-        const Offset(0, -180),
+-      );
++      // Start above the bottom lesson card, on the real list.
++      await tester.dragFrom(const Offset(450, 210), const Offset(0, -160));
+       await tester.pump();
+       await tester.pump(const Duration(milliseconds: 50));
+       expect(tester.takeException(), isNull);
+@@ -953,7 +1073,7 @@ void main() {
+       await tester.pump(const Duration(milliseconds: 100));
+       expect(
+         container.read(selectedProxyNameProvider(secondHit.groupName)),
+-        'DIRECT',
++        secondHit.groupName == groups.first.name ? 'Zeta Node' : 'DIRECT',
+       );
+       expect(tester.takeException(), isNull);
+ 
+@@ -1409,6 +1529,14 @@ void main() {
+       await tester.pump();
+       await tester.pump(const Duration(milliseconds: 60));
+ 
++      // The row practice now leads to the bolt hold before Access.
++      await tester.pump(const Duration(milliseconds: 300));
++      TutorialBus.fire(TutorialEvent.pingPeriodOpened);
++      await tester.pump();
++      TutorialBus.fire(TutorialEvent.pingPeriodClosed);
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 60));
++
+       // While the dashboard is still scrolling back, no arrow/card is drawn.
+       expect(find.byKey(tutorialCardKey), findsNothing);
+       expect(_spotlightPaint(), findsNothing);
