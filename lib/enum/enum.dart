@@ -117,6 +117,14 @@ enum DelayTestPhase { queued, running }
 
 enum Mode { rule, global, direct }
 
+/// How the server list is ordered; the switch sits next to the mode control.
+enum PortalSort {
+  /// The panel's own order, which is often the order the owner paid for.
+  subscription,
+  ping,
+  alphabet,
+}
+
 /// What a Portal latency sample measures.
 enum PingAlgorithm { beautiful, normal, native }
 

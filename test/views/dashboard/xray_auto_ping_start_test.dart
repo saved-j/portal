@@ -200,9 +200,22 @@ void main() {
       },
     );
     expect(calls, 0);
+    final delays = container.read(tcpDelayProvider.notifier);
+    delays.record('Node', 90);
+    delays.record('Other', 10);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('xray:Node'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('xray:Other'))).dy),
+    );
     container.read(autoPingProvider.notifier).setEnabled(true);
     await tester.pumpAndSettle();
     expect(calls, 1);
+    expect(container.read(portalSortProvider), PortalSort.ping);
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('xray:Other'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('xray:Node'))).dy),
+    );
   });
 
   testWidgets('Mihomo never starts the Xray sweep', (tester) async {

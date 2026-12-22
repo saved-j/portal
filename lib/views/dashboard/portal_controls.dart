@@ -40,14 +40,6 @@ import 'dart:async';
 import '../../core/desktop/measure_process.dart';
 import 'dart:convert';
 
-/// How the server list is ordered; the switch sits next to the mode control.
-enum PortalSort {
-  /// The panel's own order, which is often the order the owner paid for.
-  subscription,
-  ping,
-  alphabet,
-}
-
 extension PortalSortExt on PortalSort {
   String get label => switch (this) {
     PortalSort.subscription => 'asInSubscription',

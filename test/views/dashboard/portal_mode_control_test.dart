@@ -508,21 +508,30 @@ void main() {
         container.read(setupActionProvider.notifier) as _RecordingSetupAction;
     Text autoLabel() => tester.widget<Text>(find.text('AUTO'));
     expect(autoLabel().style!.shadows, isEmpty);
+    expect(container.read(portalSortProvider), PortalSort.subscription);
     await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
     await tester.pumpAndSettle();
     expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
     expect(container.read(autoPingProvider).enabled, isTrue);
+    expect(container.read(portalSortProvider), PortalSort.ping);
+    expect(
+      container.read(appSettingProvider).portalSortXray,
+      PortalSort.ping.name,
+    );
     expect(autoLabel().style!.color, const Color(0xFF00F5A0));
     expect(autoLabel().style!.shadows, isNotEmpty);
     expect(container.read(appSettingProvider).portalPingRulesEnabled, isFalse);
     expect(setup.autoPingReapplies, [true]);
 
+    container.read(portalSortProvider.notifier).cycle();
+    expect(container.read(portalSortProvider), PortalSort.alphabet);
     await tester.longPress(find.byKey(const ValueKey('portal-test-all')));
     await tester.pumpAndSettle();
     tester.widget<Slider>(find.byType(Slider)).onChanged!(0);
     await tester.pumpAndSettle();
     expect(container.read(appSettingProvider).portalPingXrayEnabled, isFalse);
     expect(container.read(autoPingProvider).enabled, isFalse);
+    expect(container.read(portalSortProvider), PortalSort.alphabet);
     expect(autoLabel().style!.shadows, isEmpty);
     Navigator.of(tester.element(find.byType(AlertDialog))).pop();
     await tester.pumpAndSettle();
@@ -534,12 +543,16 @@ void main() {
     tester.widget<Slider>(find.byType(Slider)).onChanged!(4);
     await tester.pumpAndSettle();
     expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
+    expect(container.read(portalSortProvider), PortalSort.ping);
     expect(autoLabel().style!.color, const Color(0xFF00F5A0));
     Navigator.of(tester.element(find.byType(AlertDialog))).pop();
     await tester.pumpAndSettle();
+    container.read(portalSortProvider.notifier).cycle();
+    expect(container.read(portalSortProvider), PortalSort.alphabet);
     await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
     await tester.pumpAndSettle();
     expect(container.read(appSettingProvider).portalPingXrayEnabled, isFalse);
+    expect(container.read(portalSortProvider), PortalSort.alphabet);
     expect(autoLabel().style!.shadows, isEmpty);
     expect(setup.autoPingReapplies, [true, false, true, false]);
     await tester.pumpWidget(const SizedBox.shrink());

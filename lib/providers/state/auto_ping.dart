@@ -138,6 +138,11 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
         (s) => s.copyWith(
           portalPingXrayEnabled: value.enabled,
           portalPingXrayInterval: value.interval.inSeconds,
+          // Only enabling AUTO changes the order; later period edits and Off
+          // preserve any sort the user picked while AUTO was running.
+          portalSortXray: !s.portalPingXrayEnabled && value.enabled
+              ? PortalSort.ping.name
+              : s.portalSortXray,
         ),
       );
       return;
