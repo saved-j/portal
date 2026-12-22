@@ -37,6 +37,7 @@ const _contributors = [
 ];
 
 const _upstreamRepository = 'chen08209/FlClash';
+const _flClashXRepository = 'pluralplay/FlClashX';
 const _coreRepository = 'MetaCubeX/mihomo';
 const _xrayRepository = 'XTLS/Xray-core';
 const _portalSite = 'https://web.portal-connect.io';
@@ -184,8 +185,8 @@ class AboutView extends ConsumerWidget {
               _buildLinkItem(
                 glyph: AppGlyphs.code,
                 title: 'FlClashX',
-                url: 'https://github.com/$repository',
-                label: 'github.com/$repository',
+                url: 'https://github.com/$_flClashXRepository',
+                label: 'github.com/$_flClashXRepository',
               ),
               _buildLinkItem(
                 glyph: AppGlyphs.code,
