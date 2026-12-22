@@ -1,0 +1,551 @@
+diff --git a/lib/core/portal_document.dart b/lib/core/portal_document.dart
+index f2af7f41..ff8b289c 100644
+--- a/lib/core/portal_document.dart
++++ b/lib/core/portal_document.dart
+@@ -15,7 +15,6 @@ library;
+ import 'dart:convert';
+ 
+ import 'xray_subscription.dart';
+-import 'xray_measure.dart' show balancerMembers;
+ import 'xray_ping.dart';
+ import '../enum/enum.dart';
+ 
+diff --git a/lib/core/xray_measure.dart b/lib/core/xray_measure.dart
+index 3cb5c94d..e1e08dfc 100644
+--- a/lib/core/xray_measure.dart
++++ b/lib/core/xray_measure.dart
+@@ -15,6 +15,8 @@ import 'dart:convert';
+ 
+ import 'xray_subscription.dart';
+ 
++export 'xray_subscription.dart' show balancerMembers;
++
+ /// A measurement document for [servers] plus the tag of every node in it.
+ ///
+ /// The panel's own element is passed through per node: its first real outbound is the node, and
+@@ -68,49 +70,6 @@ import 'xray_subscription.dart';
+   );
+ }
+ 
+-/// The proxy outbounds matching a balancer's static selector, in document order.
+-///
+-/// Xray matches a balancer's selector by tag prefix, so `auto` claims `auto`, `auto-2` and the
+-/// rest of the group. A strategy may further filter these candidates dynamically, so these
+-/// measurements describe configured members, not the selected route. Freedom and blackhole
+-/// are not nodes: timing them would report the local machine's own speed under a server's name.
+-List<Map<String, Object?>> balancerMembers(
+-  Map<String, dynamic> config,
+-  String balancerTag,
+-) {
+-  final routing = config['routing'];
+-  final outbounds = config['outbounds'];
+-  if (routing is! Map || outbounds is! List) return const [];
+-  final balancers = routing['balancers'];
+-  if (balancers is! List) return const [];
+-  final selectors = <String>[];
+-  for (final balancer in balancers) {
+-    if (balancer is! Map || balancer['tag'] != balancerTag) continue;
+-    final selector = balancer['selector'];
+-    if (selector is! List) continue;
+-    for (final item in selector) {
+-      final text = '${item ?? ''}';
+-      if (text.isNotEmpty) selectors.add(text);
+-    }
+-  }
+-  if (selectors.isEmpty) return const [];
+-  final members = <Map<String, Object?>>[];
+-  for (final item in outbounds) {
+-    if (item is! Map) continue;
+-    final tag = '${item['tag'] ?? ''}';
+-    if (tag.isEmpty) continue;
+-    if (!selectors.any(tag.startsWith)) continue;
+-    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
+-    if (protocol.isEmpty ||
+-        const {'blackhole', 'freedom', 'dns', 'loopback'}.contains(protocol)) {
+-      continue;
+-    }
+-    if (item.containsKey('balancers') || item.containsKey('selector')) continue;
+-    members.add(Map<String, Object?>.from(item));
+-  }
+-  return members;
+-}
+-
+ /// The number each named row should carry, given the tags that were asked for.
+ ///
+ /// A balancer row owns several tags; its figure is the fastest configured member that answered,
+diff --git a/lib/core/xray_subscription.dart b/lib/core/xray_subscription.dart
+index 1a0c8023..0356759b 100644
+--- a/lib/core/xray_subscription.dart
++++ b/lib/core/xray_subscription.dart
+@@ -423,27 +423,101 @@ String? _firstProxyTag(Map<String, dynamic> config) {
+   return null;
+ }
+ 
+-/// The balancer used by this document's default traffic route, if any.
++/// The default route's balancer, only when it selects at least two real proxies.
++///
++/// Happ wraps an ordinary node in a single-member balancer and routes fallback
++/// traffic through a separate tier. Neither makes that node a balancer row.
+ String? xrayBalancerTag(Map<String, dynamic> config) {
+   final routing = config['routing'];
+   if (routing is! Map) return null;
+   final rules = routing['rules'];
+-  final balancers = routing['balancers'];
+-  if (rules is! List || balancers is! List) return null;
+-  final tags = {
+-    for (final b in balancers)
+-      if (b is Map) b['tag'],
+-  };
++  if (rules is! List) return null;
+   for (final rule in rules) {
+-    if (rule is Map &&
+-        rule['balancerTag'] is String &&
+-        tags.contains(rule['balancerTag'])) {
+-      return rule['balancerTag'] as String;
+-    }
++    if (rule is! Map || !_isDefaultTrafficRule(rule)) continue;
++    // Routing is ordered: a later catch-all cannot replace this default, even
++    // when this one targets an ordinary outbound or a single-member balancer.
++    final tag = rule['balancerTag'];
++    return tag is String &&
++            tag.isNotEmpty &&
++            balancerMembers(config, tag).length >= 2
++        ? tag
++        : null;
+   }
+   return null;
+ }
+ 
++bool _isDefaultTrafficRule(Map rule) {
++  const routingFields = {
++    'type',
++    'ruleTag',
++    'domainMatcher',
++    'outboundTag',
++    'balancerTag',
++    'network',
++  };
++  for (final entry in rule.entries) {
++    if (routingFields.contains(entry.key)) continue;
++    final value = entry.value;
++    if (value == null ||
++        value == '' ||
++        (value is List && value.isEmpty) ||
++        (value is Map && value.isEmpty)) {
++      continue;
++    }
++    // Any nonempty traffic matcher, including an inbound or source restriction,
++    // makes this a conditional route rather than the document's default.
++    return false;
++  }
++  final network = rule['network'];
++  if (network == null || network == '') return true;
++  if (network is! String) return false;
++  final networks = network.split(',').map((value) => value.trim()).toSet();
++  return networks.length == 2 && networks.containsAll({'tcp', 'udp'});
++}
++
++/// The proxy outbounds matching a balancer's static selector, in document order.
++///
++/// Xray matches a balancer's selector by tag prefix, so `auto` claims `auto`, `auto-2` and the
++/// rest of the group. A strategy may further filter these candidates dynamically, so these
++/// are configured members, not the selected route. Freedom, blackhole, DNS and loopback
++/// are not nodes. Fallback tags and observatory subjects do not add selector members.
++List<Map<String, Object?>> balancerMembers(
++  Map<String, dynamic> config,
++  String balancerTag,
++) {
++  final routing = config['routing'];
++  final outbounds = config['outbounds'];
++  if (routing is! Map || outbounds is! List) return const [];
++  final balancers = routing['balancers'];
++  if (balancers is! List) return const [];
++  final selectors = <String>[];
++  for (final balancer in balancers) {
++    if (balancer is! Map || balancer['tag'] != balancerTag) continue;
++    final selector = balancer['selector'];
++    if (selector is! List) continue;
++    for (final item in selector) {
++      final text = '${item ?? ''}';
++      if (text.isNotEmpty) selectors.add(text);
++    }
++  }
++  if (selectors.isEmpty) return const [];
++  final members = <Map<String, Object?>>[];
++  for (final item in outbounds) {
++    if (item is! Map) continue;
++    final tag = '${item['tag'] ?? ''}';
++    if (tag.isEmpty) continue;
++    if (!selectors.any(tag.startsWith)) continue;
++    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
++    if (protocol.isEmpty ||
++        const {'blackhole', 'freedom', 'dns', 'loopback'}.contains(protocol)) {
++      continue;
++    }
++    if (item.containsKey('balancers') || item.containsKey('selector')) continue;
++    members.add(Map<String, Object?>.from(item));
++  }
++  return members;
++}
++
+ /// The server the owner means, by name; the first one when the name is unknown.
+ ///
+ /// A selection made for the engine's list does not survive here (the two builds name their
+diff --git a/test/core/xray_happ_test.dart b/test/core/xray_happ_test.dart
+new file mode 100644
+index 00000000..fece84ec
+--- /dev/null
++++ b/test/core/xray_happ_test.dart
+@@ -0,0 +1,196 @@
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:fl_clash/core/portal_document.dart';
++import 'package:fl_clash/core/xray_measure.dart';
++import 'package:fl_clash/core/xray_subscription.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  // Happ's two-tier fallback layout, with synthetic credentials and helper hosts.
++  final body = File('test/fixtures/xray_happ.json').readAsStringSync();
++  late XrayServerConfig server;
++  late Map<String, dynamic> config;
++  late Map routing;
++
++  setUp(() {
++    server = parseXraySubscription(body).single;
++    config = server.config;
++    routing = config['routing'] as Map;
++  });
++
++  test('Happ fallback tiers do not turn a single server into a balancer', () {
++    expect(server.name, '🇪🇪 Эстония');
++    expect(server.address, 'ee.bb008.co.uk');
++    expect(server.port, 443);
++    expect(server.protocol, 'xhttp/tls/vless');
++    expect(server.description, 'Максимальная скорость');
++    expect(server.described, isTrue);
++    expect(xrayBalancerTag(config), isNull);
++  });
++
++  test(
++    'Happ measurement uses the row outbound instead of fallback members',
++    () {
++      final measured = measureConfig([server]);
++      expect(measured.entries, [(name: '🇪🇪 Эстония', tag: 'node-0')]);
++      final outbounds = jsonDecode(measured.config)['outbounds'] as List;
++      expect(outbounds, [
++        {...(config['outbounds'] as List).first as Map, 'tag': 'node-0'},
++        {'tag': 'blocked', 'protocol': 'blackhole'},
++      ]);
++      expect(
++        outbounds.first['settings']['vnext'][0]['address'],
++        'ee.bb008.co.uk',
++      );
++    },
++  );
++
++  for (final algorithm in PingAlgorithm.values) {
++    for (final interval in [null, const Duration(seconds: 120)]) {
++      test('Happ child uses its own node (${algorithm.name}, $interval)', () {
++        final child =
++            jsonDecode(
++                  portalChildDocument(
++                    [server],
++                    selected: '🇪🇪 Эстония',
++                    pingAlgorithm: algorithm,
++                    probeInterval: interval,
++                  ),
++                )
++                as Map;
++        final outbounds = (child['outbounds'] as List).cast<Map>();
++        expect(outbounds.map((outbound) => outbound['tag']), [
++          'node:🇪🇪 Эстония',
++          'portal-selected',
++          'portal-direct',
++          'portal-blocked',
++        ]);
++        final own = (config['outbounds'] as List).first as Map;
++        for (final tag in ['node:🇪🇪 Эстония', 'portal-selected']) {
++          final node = outbounds.singleWhere(
++            (outbound) => outbound['tag'] == tag,
++          );
++          expect(node, {...own, 'tag': tag});
++          expect(node['settings']['vnext'][0]['address'], 'ee.bb008.co.uk');
++        }
++        expect(child['routing']['balancers'], isNull);
++        expect(child['routing']['rules'], [
++          {
++            'type': 'field',
++            'network': 'tcp,udp',
++            'outboundTag': 'portal-selected',
++          },
++        ]);
++        if (interval != null) {
++          expect(child['burstObservatory']['subjectSelector'], ['node:']);
++        }
++      });
++    }
++  }
++
++  group('default route classification', () {
++    test('chooses the catch-all balancer instead of from-loop-fb', () {
++      routing['balancers'][0]['selector'] = ['proxy', 'fb1'];
++      expect(xrayBalancerTag(config), 'tier1');
++    });
++
++    test('a fallback-only balancer is not the default route', () {
++      (routing['rules'] as List).removeLast();
++      expect(xrayBalancerTag(config), isNull);
++    });
++
++    test('the first catch-all wins even if a later one is a balancer', () {
++      (routing['rules'] as List).insert(1, {
++        'network': 'tcp,udp',
++        'outboundTag': 'proxy',
++      });
++      routing['balancers'][0]['selector'] = ['proxy', 'fb1'];
++      expect(xrayBalancerTag(config), isNull);
++    });
++
++    for (final network in [null, '', 'tcp,udp', 'udp,tcp', 'tcp, udp']) {
++      test('accepts an unrestricted network: $network', () {
++        routing['balancers'][0]['selector'] = ['proxy', 'fb1'];
++        routing['rules'][1]['network'] = network;
++        expect(xrayBalancerTag(config), 'tier1');
++      });
++    }
++
++    test('empty matchers and routing metadata do not restrict the default', () {
++      routing['balancers'][0]['selector'] = ['proxy', 'fb1'];
++      (routing['rules'][1] as Map).addAll(<String, dynamic>{
++        'ruleTag': 'default',
++        'domainMatcher': 'hybrid',
++        'inboundTag': [],
++        'domain': [],
++        'ip': [],
++        'port': '',
++        'source': null,
++        'attrs': {},
++      });
++      expect(xrayBalancerTag(config), 'tier1');
++    });
++
++    final conditions = <String, Object>{
++      'inboundTag': ['socks-in'],
++      'domain': ['full:example.test'],
++      'ip': ['10.0.0.0/8'],
++      'port': '443',
++      'source': ['127.0.0.1'],
++      'sourcePort': '12345',
++      'user': ['user@example.test'],
++      'protocol': ['http'],
++      'attrs': "attrs[':method'] == 'GET'",
++    };
++    for (final condition in conditions.entries) {
++      test('a ${condition.key} match is not a catch-all', () {
++        routing['balancers'][0]['selector'] = ['proxy', 'fb1'];
++        routing['rules'][1][condition.key] = condition.value;
++        expect(xrayBalancerTag(config), isNull);
++      });
++    }
++    for (final network in ['tcp', 'udp']) {
++      test('a $network-only route is not a catch-all', () {
++        routing['balancers'][0]['selector'] = ['proxy', 'fb1'];
++        routing['rules'][1]['network'] = network;
++        expect(xrayBalancerTag(config), isNull);
++      });
++    }
++
++    test('selector prefixes count each real outbound once', () {
++      routing['balancers'][0]['selector'] = ['prox', 'proxy'];
++      expect(xrayBalancerTag(config), isNull);
++      routing['balancers'][0]['selector'] = ['fb'];
++      expect(xrayBalancerTag(config), 'tier1');
++      expect(balancerMembers(config, 'tier1').map((member) => member['tag']), [
++        'fb1',
++        'fb2',
++        'fb3',
++      ]);
++    });
++
++    test('a real fallback proxy does not expand the default selector', () {
++      routing['balancers'][0]['fallbackTag'] = 'fb3';
++      expect(xrayBalancerTag(config), isNull);
++    });
++
++    for (final protocol in ['freedom', 'blackhole', 'dns', 'loopback']) {
++      test('$protocol does not count as a second proxy member', () {
++        (config['outbounds'] as List).add({
++          'tag': 'proxy-helper',
++          'protocol': protocol,
++        });
++        expect(xrayBalancerTag(config), isNull);
++      });
++    }
++
++    test('missing balancer or members does not classify as a balancer', () {
++      routing['balancers'][0]['selector'] = ['missing'];
++      expect(xrayBalancerTag(config), isNull);
++      routing['rules'][1]['balancerTag'] = 'missing';
++      expect(xrayBalancerTag(config), isNull);
++    });
++  });
++}
+diff --git a/test/core/xray_measure_balancer_test.dart b/test/core/xray_measure_balancer_test.dart
+index 28914318..e3eede24 100644
+--- a/test/core/xray_measure_balancer_test.dart
++++ b/test/core/xray_measure_balancer_test.dart
+@@ -68,6 +68,20 @@ const plainServer = XrayServerConfig(
+ );
+ 
+ void main() {
++  test(
++    'AutoEU remains a default balancer with three prefix-selected members',
++    () {
++      expect(xrayBalancerTag(balancerServer.config), 'AutoEU');
++      expect(
++        balancerMembers(
++          balancerServer.config,
++          'AutoEU',
++        ).map((node) => node['tag']),
++        ['auto', 'auto-2', 'auto-3'],
++      );
++    },
++  );
++
+   test('native child preserves burst observer and creates no probe copies', () {
+     final document = jsonDecode(
+       portalChildDocument(
+diff --git a/test/fixtures/xray_happ.json b/test/fixtures/xray_happ.json
+new file mode 100644
+index 00000000..5e5d4302
+--- /dev/null
++++ b/test/fixtures/xray_happ.json
+@@ -0,0 +1,64 @@
++{
++  "remarks": "🇪🇪 Эстония",
++  "meta": {"serverDescription": "Максимальная скорость"},
++  "inbounds": [
++    {"tag": "socks-in", "listen": "127.0.0.1", "port": 10808, "protocol": "socks", "settings": {"udp": true}}
++  ],
++  "outbounds": [
++    {
++      "tag": "proxy",
++      "protocol": "vless",
++      "settings": {
++        "vnext": [{"address": "ee.bb008.co.uk", "port": 443, "users": [{"id": "11111111-2222-3333-4444-555555555555", "encryption": "none"}]}]
++      },
++      "streamSettings": {
++        "network": "xhttp",
++        "security": "tls",
++        "tlsSettings": {"serverName": "ee.bb008.co.uk"},
++        "xhttpSettings": {"path": "/test", "mode": "auto"}
++      }
++    },
++    {
++      "tag": "fb1",
++      "protocol": "vless",
++      "settings": {
++        "vnext": [{"address": "fb1.example.test", "port": 443, "users": [{"id": "11111111-2222-3333-4444-555555555555", "encryption": "none"}]}]
++      },
++      "streamSettings": {"network": "tcp", "security": "tls"}
++    },
++    {
++      "tag": "fb2",
++      "protocol": "vless",
++      "settings": {
++        "vnext": [{"address": "fb2.example.test", "port": 443, "users": [{"id": "11111111-2222-3333-4444-555555555555", "encryption": "none"}]}]
++      },
++      "streamSettings": {"network": "tcp", "security": "tls"}
++    },
++    {
++      "tag": "fb3",
++      "protocol": "vless",
++      "settings": {
++        "vnext": [{"address": "fb3.example.test", "port": 443, "users": [{"id": "11111111-2222-3333-4444-555555555555", "encryption": "none"}]}]
++      },
++      "streamSettings": {"network": "tcp", "security": "tls"}
++    },
++    {"tag": "direct", "protocol": "freedom"},
++    {"tag": "block", "protocol": "blackhole"},
++    {"tag": "loop-to-fb", "protocol": "loopback", "settings": {"inboundTag": "from-loop-fb"}}
++  ],
++  "routing": {
++    "domainStrategy": "AsIs",
++    "balancers": [
++      {"tag": "tier1", "selector": ["proxy"], "strategy": {"type": "random"}, "fallbackTag": "loop-to-fb"},
++      {"tag": "tier2", "selector": ["fb1", "fb2"], "strategy": {"type": "random"}, "fallbackTag": "fb3"}
++    ],
++    "rules": [
++      {"type": "field", "inboundTag": ["from-loop-fb"], "balancerTag": "tier2"},
++      {"type": "field", "network": "tcp,udp", "balancerTag": "tier1"}
++    ]
++  },
++  "burstObservatory": {
++    "subjectSelector": ["proxy", "fb1", "fb2"],
++    "pingConfig": {"destination": "https://www.gstatic.com/generate_204", "interval": "1m", "timeout": "3s", "sampling": 1}
++  }
++}
+diff --git a/test/portal_note_index_test.dart b/test/portal_note_index_test.dart
+index f3b833e5..82ac2dbd 100644
+--- a/test/portal_note_index_test.dart
++++ b/test/portal_note_index_test.dart
+@@ -1,18 +1,49 @@
++import 'dart:convert';
++import 'dart:io';
++
+ import 'package:fl_clash/core/xray_subscription.dart';
+ import 'package:fl_clash/providers/state.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
+ void main() {
+   XrayServerConfig server(String remarks, String note) => XrayServerConfig(
+-        name: remarks,
+-        description: note,
+-        protocol: 'vless',
+-        address: 'a.example',
+-        port: 443,
+-        config: const {'outbounds': []},
+-      );
++    name: remarks,
++    description: note,
++    protocol: 'vless',
++    address: 'a.example',
++    port: 443,
++    config: const {'outbounds': []},
++  );
+ 
+   group('PortalNoteIndex', () {
++    for (final note in [
++      'Ютуб без рекламы',
++      'Работает Gemini',
++      'Глобальный Ютуб',
++      'Максимальная скорость',
++      'Для игр',
++    ]) {
++      test('mihomo keeps the Happ server name, protocol and note: $note', () {
++        final config =
++            jsonDecode(File('test/fixtures/xray_happ.json').readAsStringSync())
++                as Map<String, dynamic>;
++        config['meta']['serverDescription'] = note;
++        final servers = parseXraySubscription(jsonEncode([config]));
++        final group = portalFallbackGroup(
++          simple: false,
++          servers: servers,
++          engineRows: const [PortalRow(name: 'Эстония', type: 'vless')],
++        );
++        final row = group!.all.single;
++        final index = PortalNoteIndex.ofServers(servers);
++        expect(row.name, 'Эстония');
++        expect(index.noteFor(row.name), note);
++        expect(index.noteFor('🇪🇪 Эстония'), note);
++        expect(index.protocolFor(row.name), 'xhttp/tls/vless');
++        expect(index.noteFor('fb1'), isEmpty);
++      });
++    }
++
+     test('a note written for one list is found by the other list name', () {
+       // The Xray document names its servers with the flag; the engine document names the
+       // same servers without it. One server, one note.
