@@ -1592,6 +1592,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalStartFailed": m67,
     "portalStrikes": m68,
     "portalSwitchFailed": m69,
+    "portalTelemetry": MessageLookupByLibrary.simpleMessage(
+      "Journal de diagnostic du portail",
+    ),
+    "portalTelemetryDesc": MessageLookupByLibrary.simpleMessage(
+      "Écrire portal-status.log, portal-transitions.log et xray.log pour le diagnostic via adb. Désactivé par défaut : le battement de statut s’active et écrit toutes les 5 s.",
+    ),
     "ports": MessageLookupByLibrary.simpleMessage("Ports"),
     "preChannelTip": MessageLookupByLibrary.simpleMessage(
       "Cette préversion est une application à part et ne voit pas les profils de Portal. Pour les récupérer, faites une sauvegarde dans Portal sous Sauvegarde et restauration et restaurez-la ici, ou ajoutez de nouveau vos abonnements par lien.",

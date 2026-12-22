@@ -175,6 +175,13 @@ class SetupAction extends _$SetupAction {
           enabled: ref.read(appSettingProvider).portalCheckIp,
         ),
       );
+      // The portal record itself (heartbeat, transitions) is off unless the owner turned
+      // the diagnostic log on in settings.
+      unawaited(
+        portalRuntime.setTelemetry(
+          enabled: ref.read(appSettingProvider).portalTelemetryEnabled,
+        ),
+      );
     }
     if (system.isDesktop && !system.isAndroid) {
       ref.listen(simpleAccessRulesProvider, (previous, next) {

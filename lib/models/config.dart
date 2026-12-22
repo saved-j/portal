@@ -339,6 +339,11 @@ abstract class AppSettingProps with _$AppSettingProps {
     /// it on when he wants to see which address his traffic leaves by.
     @Default(false) bool portalCheckIp,
 
+    /// Whether the portal's own diagnostic record is written (portal-status.log heartbeat
+    /// every 5 s, portal-transitions.log, the notes). Off by default: it is a background
+    /// wake and file write per 5 s for diagnostics only, never part of carrying traffic.
+    @Default(false) bool portalTelemetryEnabled,
+
     /// The release tag the user hid; automatic checks skip only that one.
     String? hiddenUpdate,
 

@@ -85,6 +85,8 @@
   "autoCheckUpdate": "Rechercher les mises à jour automatiquement",
   "portalCheckIp": "Vérifier mon IP",
   "portalCheckIpDesc": "Interroger api.ipify.org pour obtenir l’adresse publique et l’afficher dans le journal du portail. Désactivé par défaut : requête tierce toutes les 30 s.",
+  "portalTelemetry": "Journal de diagnostic du portail",
+  "portalTelemetryDesc": "Écrire portal-status.log, portal-transitions.log et xray.log pour le diagnostic via adb. Désactivé par défaut : le battement de statut s’active et écrit toutes les 5 s.",
   "accessControl": "Contrôle d’accès",
   "accessControlDesc": "Le contrôle d’accès choisit les apps qui utilisent le proxy.",
   "edit": "Modifier",

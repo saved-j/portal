@@ -580,6 +580,16 @@ class GeneralView extends ConsumerWidget {
         select: (state) => state.openLogs,
         update: (state, value) => state.copyWith(openLogs: value),
       ),
+      _appSettingToggle(
+        title: (l) => l.portalTelemetry,
+        select: (state) => state.portalTelemetryEnabled,
+        update: (state, value) {
+          // The portal record is off in native until the owner turns it on here:
+          // the heartbeat is a 5 s background wake, diagnostics only.
+          unawaited(portalRuntime.setTelemetry(enabled: value));
+          return state.copyWith(portalTelemetryEnabled: value);
+        },
+      ),
       if (system.isDesktop) const OpenLogsFolderItem(),
       if (system.isAndroid) const ShareLogsItem(),
       const ReturnToProviderItem(),

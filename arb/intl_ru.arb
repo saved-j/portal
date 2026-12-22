@@ -79,6 +79,8 @@
   "autoCheckUpdate": "Автопроверка обновлений",
   "portalCheckIp": "Проверять свой IP",
   "portalCheckIpDesc": "Запрашивать внешний IP на api.ipify.org и показывать его в записи портала. По умолчанию выключено: это сторонний запрос каждые 30 с.",
+  "portalTelemetry": "Диагностический лог портала",
+  "portalTelemetryDesc": "Писать portal-status.log, portal-transitions.log и xray.log для разбора по adb. По умолчанию выключено: heartbeat статуса просыпается и пишет каждые 5 с.",
   "accessControl": "Контроль доступа",
   "accessControlDesc": "Контроль доступа определяет, какие приложения идут через портал.",
   "edit": "Редактировать",

@@ -45,6 +45,21 @@ object PortalTelemetry {
     private val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US)
 
     private val started = AtomicBoolean(false)
+    private val observerRegistered = AtomicBoolean(false)
+
+    /// Whether the owner turned the portal record on in settings (`portalTelemetryEnabled`).
+    /// Off by default: the heartbeat is a 5 s background wake and file write that nothing
+    /// in the transport path needs. Turned on from the settings toggle only.
+    @Volatile
+    var enabled: Boolean = false
+        private set
+
+    /// Turns the record on or off at runtime. Off: the heartbeat thread exits and every
+    /// write (status, transitions, notes) is dropped until it is turned on again.
+    fun setEnabled(value: Boolean) {
+        enabled = value
+        if (value) start()
+    }
 
     /// The last public address this app's own traffic left by, or `unknown`.
     ///
@@ -102,10 +117,13 @@ object PortalTelemetry {
     val xrayFile: File get() = File(logDir, XRAY_FILE)
 
     fun start() {
-        if (!started.compareAndSet(false, true)) return
+        if (!enabled) return
         // The one line per transition comes from the record, which is what makes it true
         // for every entry instead of only for the ones that remembered to write it.
-        PortalRuntimeState.addObserver { previous, next, why -> noteTransition(previous, next, why) }
+        if (observerRegistered.compareAndSet(false, true)) {
+            PortalRuntimeState.addObserver { previous, next, why -> noteTransition(previous, next, why) }
+        }
+        if (!started.compareAndSet(false, true)) return
         Thread({ loop() }, "portal-telemetry").apply {
             isDaemon = true
             start()
@@ -115,21 +133,32 @@ object PortalTelemetry {
 
     private fun loop() {
         var tick = 0L
-        while (true) {
-            runCatching { writeStatus() }
-                .onFailure { GlobalState.log("PortalTelemetry heartbeat failed: $it") }
-            if (egressEnabled && tick % EGRESS_EVERY_TICKS == 0L) {
-                runCatching { probeEgress() }
-                    .onFailure { GlobalState.log("PortalTelemetry egress probe failed: $it") }
+        try {
+            while (enabled) {
+                runCatching { writeStatus() }
+                    .onFailure { GlobalState.log("PortalTelemetry heartbeat failed: $it") }
+                if (egressEnabled && tick % EGRESS_EVERY_TICKS == 0L) {
+                    runCatching { probeEgress() }
+                        .onFailure { GlobalState.log("PortalTelemetry egress probe failed: $it") }
+                }
+                tick++
+                // Sleep in short steps so turning the record off stops the thread within a
+                // moment instead of after the whole heartbeat period.
+                var slept = 0L
+                while (enabled && slept < HEARTBEAT_MS) {
+                    Thread.sleep(250L)
+                    slept += 250L
+                }
             }
-            tick++
-            runCatching { Thread.sleep(HEARTBEAT_MS) }
+        } finally {
+            started.set(false)
         }
     }
 
     /// One heartbeat line, always in the same shape: the owner first, because that is the
     /// question every defect on this device came back to.
     fun writeStatus() {
+        if (!enabled) return
         val runtime = PortalRuntimeState.current()
         val owner = runtime.owner?.label ?: "Off"
         val engine = if (engineProbe()) "running" else "stopped"
@@ -349,6 +378,7 @@ object PortalTelemetry {
     }
 
     private fun append(file: File, line: String) {
+        if (!enabled) return
         synchronized(this) {
             runCatching {
                 val parent = file.parentFile

@@ -85,6 +85,8 @@
   "autoCheckUpdate": "自动检查更新",
   "portalCheckIp": "检查我的 IP",
   "portalCheckIpDesc": "向 api.ipify.org 查询公网出口地址并显示在门户记录中。默认关闭：这每 30 秒会产生一次第三方请求。",
+  "portalTelemetry": "门户诊断日志",
+  "portalTelemetryDesc": "为 adb 诊断写入 portal-status.log、portal-transitions.log 和 xray.log。默认关闭：状态心跳每 5 秒唤醒并写入。",
   "accessControl": "访问控制",
   "accessControlDesc": "访问控制决定哪些应用使用代理。",
   "edit": "编辑",

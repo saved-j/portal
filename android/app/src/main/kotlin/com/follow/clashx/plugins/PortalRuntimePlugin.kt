@@ -163,6 +163,14 @@ class PortalRuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 result.success(null)
             }
 
+            // The portal record (portal-status.log heartbeat, portal-transitions.log and the
+            // notes) is a diagnostics aid the owner turns on in settings; off by default
+            // because the heartbeat is a 5 s background wake.
+            "setTelemetry" -> {
+                PortalTelemetry.setEnabled(call.argument<Boolean>("enabled") ?: false)
+                result.success(null)
+            }
+
             // The switch's own clock: the tap starts it here, and the record's hook writes
             // `phase=active` when the new owner acknowledges; the screen writes `phase=list`
             // when it has rows to draw. Both lines land in portal-transitions.log.

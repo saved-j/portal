@@ -325,6 +325,22 @@ class PortalRuntime {
     }
   }
 
+  /// Tells the native record whether it is allowed to run at all (status heartbeat,
+  /// transitions and notes). Off by default; the owner's "portal diagnostic log"
+  /// setting decides.
+  Future<void> setTelemetry({required bool enabled}) async {
+    try {
+      await _channel.invokeMethod<void>('setTelemetry', {'enabled': enabled});
+    } on MissingPluginException {
+      // Desktop build: no record.
+    } on PlatformException catch (error) {
+      commonPrint.log(
+        'portal telemetry toggle failed: ${error.message}',
+        logLevel: LogLevel.warning,
+      );
+    }
+  }
+
   Future<PortalRuntimeStatus> refresh() async {
     try {
       final result = await _channel.invokeMethod<Map<Object?, Object?>>('status');

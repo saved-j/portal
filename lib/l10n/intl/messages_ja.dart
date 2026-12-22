@@ -1272,6 +1272,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalStartFailed": m67,
     "portalStrikes": m68,
     "portalSwitchFailed": m69,
+    "portalTelemetry": MessageLookupByLibrary.simpleMessage("ポータル診断ログ"),
+    "portalTelemetryDesc": MessageLookupByLibrary.simpleMessage(
+      "adb 診断用に portal-status.log、portal-transitions.log、xray.log を書き込みます。既定では無効です（5 秒ごとに状態ハートビートが起動して書き込みます）。",
+    ),
     "ports": MessageLookupByLibrary.simpleMessage("ポート"),
     "preChannelTip": MessageLookupByLibrary.simpleMessage(
       "このプレリリース版は別アプリとしてインストールされ、Portal のプロファイルは参照できません。移行するには、Portal の「バックアップと復元」でバックアップを作成してここで復元するか、リンクからサブスクリプションを追加し直してください。",

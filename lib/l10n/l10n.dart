@@ -670,6 +670,26 @@ class AppLocalizations {
     );
   }
 
+  /// `Portal diagnostic log`
+  String get portalTelemetry {
+    return Intl.message(
+      'Portal diagnostic log',
+      name: 'portalTelemetry',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Write portal-status.log, portal-transitions.log and xray.log for adb diagnostics. Off by default: the status heartbeat wakes and writes every 5 s.`
+  String get portalTelemetryDesc {
+    return Intl.message(
+      'Write portal-status.log, portal-transitions.log and xray.log for adb diagnostics. Off by default: the status heartbeat wakes and writes every 5 s.',
+      name: 'portalTelemetryDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Access control`
   String get accessControl {
     return Intl.message(

@@ -1168,6 +1168,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalStartFailed": m67,
     "portalStrikes": m68,
     "portalSwitchFailed": m69,
+    "portalTelemetry": MessageLookupByLibrary.simpleMessage("门户诊断日志"),
+    "portalTelemetryDesc": MessageLookupByLibrary.simpleMessage(
+      "为 adb 诊断写入 portal-status.log、portal-transitions.log 和 xray.log。默认关闭：状态心跳每 5 秒唤醒并写入。",
+    ),
     "ports": MessageLookupByLibrary.simpleMessage("端口"),
     "preChannelTip": MessageLookupByLibrary.simpleMessage(
       "此预发布版是独立的应用，无法读取 Portal 的配置。要迁移配置，请在 Portal 的“备份与恢复”中创建备份并在此处恢复，或通过链接重新添加订阅。",

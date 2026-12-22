@@ -1251,6 +1251,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalStartFailed": m67,
     "portalStrikes": m68,
     "portalSwitchFailed": m69,
+    "portalTelemetry": MessageLookupByLibrary.simpleMessage("포털 진단 로그"),
+    "portalTelemetryDesc": MessageLookupByLibrary.simpleMessage(
+      "adb 진단용으로 portal-status.log, portal-transitions.log, xray.log를 기록합니다. 기본값은 꺼짐이며 상태 하트비트가 5초마다 깨어 기록합니다.",
+    ),
     "ports": MessageLookupByLibrary.simpleMessage("포트"),
     "preChannelTip": MessageLookupByLibrary.simpleMessage(
       "이 사전 출시 버전은 별도의 앱이라 Portal의 프로필을 볼 수 없습니다. 옮기려면 Portal의 백업 및 복원에서 백업을 만든 뒤 여기서 복원하거나, 링크로 구독을 다시 추가하세요.",

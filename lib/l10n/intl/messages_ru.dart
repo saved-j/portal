@@ -1566,6 +1566,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalStartFailed": m67,
     "portalStrikes": m68,
     "portalSwitchFailed": m69,
+    "portalTelemetry": MessageLookupByLibrary.simpleMessage(
+      "Диагностический лог портала",
+    ),
+    "portalTelemetryDesc": MessageLookupByLibrary.simpleMessage(
+      "Писать portal-status.log, portal-transitions.log и xray.log для разбора по adb. По умолчанию выключено: heartbeat статуса просыпается и пишет каждые 5 с.",
+    ),
     "ports": MessageLookupByLibrary.simpleMessage("Порты"),
     "preChannelTip": MessageLookupByLibrary.simpleMessage(
       "Это предварительная версия, она стоит отдельным приложением и не видит профили Portal. Чтобы перенести их, сделайте резервную копию в Portal в разделе «Резервное копирование и восстановление» и восстановите её здесь, или добавьте подписки заново по ссылке.",
