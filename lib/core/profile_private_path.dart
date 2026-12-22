@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'windows_powershell.dart';
+
 enum ProfileHostPlatform { macos, linux, windows, android, unsupported }
 
 ProfileHostPlatform get currentProfileHost {
@@ -147,10 +149,17 @@ foreach ($item in $items) {
 Write-Output 'PRIVATE_TREE_OK'
 ''';
 
+/// Builds the same ACL commands on every host, so their text and Windows
+/// argument transport can be verified without changing filesystem permissions.
+List<String> windowsPrivateAclArguments({required bool tree}) =>
+    windowsPowerShellArguments(
+      tree ? _windowsTreeAclScript : _windowsAclScript,
+    );
+
 Future<void> _secureWindows(String path, bool directory) async {
   final result = await Process.run(
     'powershell.exe',
-    ['-NoProfile', '-NonInteractive', '-Command', _windowsAclScript],
+    windowsPrivateAclArguments(tree: false),
     environment: {
       'PORTAL_PRIVATE_PATH': path,
       'PORTAL_PRIVATE_DIRECTORY': directory ? '1' : '0',
@@ -172,7 +181,7 @@ Future<void> secureProfilePrivateTree(String path) async {
   await Directory(path).create(recursive: true);
   final result = await Process.run(
     'powershell.exe',
-    ['-NoProfile', '-NonInteractive', '-Command', _windowsTreeAclScript],
+    windowsPrivateAclArguments(tree: true),
     environment: {'PORTAL_PRIVATE_PATH': path},
   );
   if (result.exitCode != 0 || '${result.stdout}'.trim() != 'PRIVATE_TREE_OK') {
