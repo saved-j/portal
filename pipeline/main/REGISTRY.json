@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "cc2307fdb132142f78a43f789283b5b748897272",
+  "product_tree": "e4d4ef3f8bf1a6ebb2f81f75db18de4e2f50ac19",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -657,7 +657,7 @@
     },
     {
       "file": "39-tile-drag-quick-settings-guide.patch",
-      "title": "Drag the П tile upward in the Quick Settings guide",
+      "title": "Drag the \u041f tile upward in the Quick Settings guide",
       "id": "tile-drag-quick-settings-guide",
       "sha256": "ef059fd2eb2498cf18d68950a8f8ed514aee6344f5ac4b405500cd750fd58af4",
       "bytes": 21808,
@@ -685,14 +685,11 @@
     },
     {
       "file": "40-energy-quiet-background.patch",
-      "title": "Quiet the background: telemetry, auto-ping, delay watch, idle animation",
+      "title": "Quiet the background: no egress probe, auto-ping, delay watch, idle animation",
       "id": "energy-quiet-background",
-      "sha256": "91eaa27d7a50264e8461003bbc6bb19a3552609fad06f3c5725393787fe064de",
-      "bytes": 54031,
+      "sha256": "f3af4606d3cd5989b10fe99c3ae1621616ae0db6b6c1417f2108af4f3861bf44",
+      "bytes": 40983,
       "paths": [
-        "android/app/src/main/kotlin/com/follow/clashx/FlClashApplication.kt",
-        "android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt",
-        "android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt",
         "android/common/src/main/java/com/follow/clashx/common/PortalTelemetry.kt",
         "core/common_test.go",
         "core/delay_watch.go",
@@ -710,10 +707,8 @@
         "lib/models/config.dart",
         "lib/models/generated/config.freezed.dart",
         "lib/models/generated/config.g.dart",
-        "lib/plugins/portal_runtime.dart",
         "lib/providers/state/auto_ping.dart",
         "lib/views/dashboard/portal_gateway.dart",
-        "lib/views/developer.dart",
         "test/core/auto_ping_interval_test.dart",
         "test/providers/auto_ping_test.dart",
         "test/views/dashboard/auto_ping_period_test.dart",
