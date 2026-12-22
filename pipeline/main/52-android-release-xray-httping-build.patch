@@ -1,0 +1,81 @@
+diff --git a/native/xray/build.py b/native/xray/build.py
+index 8b8fe549..e5524dae 100644
+--- a/native/xray/build.py
++++ b/native/xray/build.py
+@@ -3,12 +3,36 @@
+ import argparse
+ import os
+ from pathlib import Path
++import platform
+ import shutil
+ import subprocess
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parent.parent
+ ARCHIVE = ROOT / 'pipeline/0.7.84/native'
++ANDROID_ABI = {
++    'arm64-v8a': ('arm64', 'aarch64-linux-android'),
++    'armeabi-v7a': ('arm', 'armv7a-linux-androideabi'),
++    'x86_64': ('amd64', 'x86_64-linux-android'),
++}
++
++
++def android_env(abi, ndk, host_tag):
++    env = dict(os.environ, GOOS='android', CGO_ENABLED='1')
++    if abi is not None:
++        goarch, triple = ANDROID_ABI[abi]
++        host_tag = host_tag or {'Darwin': 'darwin-x86_64', 'Linux': 'linux-x86_64',
++                                'Windows': 'windows-x86_64'}[platform.system()]
++        tool = ndk.resolve() / 'toolchains/llvm/prebuilt' / host_tag / 'bin'
++        suffix = '.cmd' if platform.system() == 'Windows' else ''
++        cc = tool / (triple + '26-clang' + suffix)
++        cxx = tool / (triple + '26-clang++' + suffix)
++        if not cc.is_file() or not cxx.is_file():
++            raise RuntimeError(f'NDK compiler missing: {cc} / {cxx}')
++        env.update(GOARCH=goarch, CC=str(cc), CXX=str(cxx))
++        if goarch == 'arm':
++            env['GOARM'] = '7'
++    return env
+ 
+ 
+ def replace(path, old, new):
+@@ -146,23 +170,33 @@ func (o *Observer) PortalPingAlgorithm() string {
+ 
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+-    parser.add_argument('--source', type=Path, required=True)
++    parser.add_argument('--source', type=Path, required=True,
++                        help='Local Xray checkout matching native/xray/go.mod (v26.12.22)')
+     parser.add_argument('--output', type=Path, required=True)
+     parser.add_argument('--target', choices=['desktop', 'android'], required=True)
+     parser.add_argument('--stage-only', action='store_true')
++    parser.add_argument('--go', default='go')
++    parser.add_argument('--abi', choices=ANDROID_ABI,
++                        help='Android ABI; use with --ndk instead of CC/CXX/GOARCH')
++    parser.add_argument('--ndk', type=Path)
++    parser.add_argument('--host-tag', help='NDK host directory (auto-detected by default)')
+     args = parser.parse_args()
++    if (args.abi is None) != (args.ndk is None):
++        parser.error('--abi and --ndk must be supplied together')
++    if args.target != 'android' and (args.abi or args.ndk or args.host_tag):
++        parser.error('--abi, --ndk and --host-tag require --target android')
++    env = (android_env(args.abi, args.ndk, args.host_tag)
++           if args.target == 'android' else dict(os.environ))
+     work = stage(args.source.resolve(), args.output.resolve(), args.target)
+     if args.stage_only:
+         print(work)
+         return
+-    # Android cross compilation uses the caller's NDK CC/CXX and GOARCH.
+-    env = dict(os.environ)
++    # Existing callers can still supply NDK CC/CXX and GOARCH directly.
+     if args.target == 'android':
+-        env.update(GOOS='android', CGO_ENABLED='1')
+-        command = ['go', 'build', '-mod=mod', '-buildmode=c-shared', '-ldflags=-checklinkname=0 -s -w', '-o', str(args.output.resolve() / 'libxray.so'), './cmd/libxray']
++        command = [args.go, 'build', '-mod=mod', '-buildmode=c-shared', '-trimpath', '-ldflags=-checklinkname=0 -s -w', '-o', str(args.output.resolve() / 'libxray.so'), './cmd/libxray']
+     else:
+         env['CGO_ENABLED'] = '0'
+-        command = ['go', 'build', '-mod=mod', '-o', str(args.output.resolve() / ('xray.exe' if env.get('GOOS') == 'windows' else 'xray')), './main']
++        command = [args.go, 'build', '-mod=mod', '-o', str(args.output.resolve() / ('xray.exe' if env.get('GOOS') == 'windows' else 'xray')), './main']
+     subprocess.run(command, cwd=work, env=env, check=True)
+ 
+ 
