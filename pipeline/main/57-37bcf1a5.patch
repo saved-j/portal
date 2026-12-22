@@ -1,0 +1,612 @@
+diff --git a/lib/core/auto_ping_period.dart b/lib/core/auto_ping_period.dart
+index d5adacb1..2f9d77e3 100644
+--- a/lib/core/auto_ping_period.dart
++++ b/lib/core/auto_ping_period.dart
+@@ -1,4 +1,4 @@
+-/// The stops the auto-ping period may take, and which of them a platform offers.
++/// Auto-ping stops by mode and platform.
+ ///
+ /// The period is the owner's, within reason. On a desk the short stops are cheap: the machine
+ /// sits on mains and has nothing better to do with a spare core. On a phone every stop is paid
+@@ -6,7 +6,8 @@
+ /// fifteen seconds — the owner asked for fresh numbers, not for the radio to stay awake. So the
+ /// phone's list starts at thirty seconds, and no number that arrived from somewhere else can
+ /// slip below it. Thirty is still a real cost, so it is the one stop the owner has to confirm
+-/// before it is applied; the longer stops are left to the thumb.
++/// before it is applied; the longer stops are left to the thumb. Simple/Xray uses a wider
++/// range on both platforms because its sweeps cost more than Mihomo's native checks.
+ library;
+ 
+ /// How often a desk may ask: fifteen seconds at the shortest, five minutes at the longest.
+@@ -38,22 +39,39 @@ const autoPingMobileStops = <Duration>[
+   Duration(minutes: 5),
+ ];
+ 
++/// Simple/Xray offers the same wider range on phones and desktops.
++const autoPingSimpleStops = <Duration>[
++  Duration(seconds: 30),
++  Duration(minutes: 1),
++  Duration(minutes: 2),
++  Duration(minutes: 3),
++  Duration(minutes: 5),
++  Duration(minutes: 10),
++  Duration(minutes: 15),
++  Duration(minutes: 30),
++  Duration(minutes: 60),
++];
++
+ /// The shortest period a phone will run, whatever was stored for it.
+ const autoPingMobileFloor = Duration(seconds: 30);
+ 
+-/// The stops this platform offers, shortest first.
+-List<Duration> autoPingStopsFor({required bool mobile}) =>
+-    mobile ? autoPingMobileStops : autoPingDesktopStops;
++/// The stops this mode and platform offer, shortest first.
++List<Duration> autoPingStopsFor({required bool mobile, bool simple = false}) =>
++    simple
++    ? autoPingSimpleStops
++    : (mobile ? autoPingMobileStops : autoPingDesktopStops);
+ 
+-/// Whether choosing [value] on this platform must be confirmed by the owner first.
++/// Whether choosing [value] must be confirmed by the owner first.
+ ///
+-/// On a phone the thirty-second stop is paid for by the battery in a way the longer stops are
+-/// not — every server is asked in every period — so the owner is asked before it is applied.
+-/// The desk's thirty seconds needs no such question: the machine is plugged in.
+-bool autoPingNeedsConfirmation(Duration value, {required bool mobile}) =>
+-    mobile && value == const Duration(seconds: 30);
++/// Thirty-second sweeps need confirmation on phones and in Simple/Xray on either platform.
++/// Mihomo's desktop checks retain their existing behavior.
++bool autoPingNeedsConfirmation(
++  Duration value, {
++  required bool mobile,
++  bool simple = false,
++}) => (mobile || simple) && value == const Duration(seconds: 30);
+ 
+-/// [value] moved onto the nearest stop this platform offers.
++/// [value] moved onto the nearest stop this mode and platform offer.
+ ///
+ /// A stored number can be one this platform does not offer: a period chosen on the desk and
+ /// carried to the phone, or a stop an older build offered and this one does not. Both are the
+@@ -66,8 +84,12 @@ bool autoPingNeedsConfirmation(Duration value, {required bool mobile}) =>
+ ///
+ /// A tie takes the longer period: the two are equally far from the stored number, and the
+ /// longer one is the cheaper one.
+-Duration resolveAutoPingPeriod(Duration value, {required bool mobile}) {
+-  final stops = autoPingStopsFor(mobile: mobile);
++Duration resolveAutoPingPeriod(
++  Duration value, {
++  required bool mobile,
++  bool simple = false,
++}) {
++  final stops = autoPingStopsFor(mobile: mobile, simple: simple);
+   if (value <= stops.first) return stops.first;
+   if (value >= stops.last) return stops.last;
+   var best = stops.first;
+diff --git a/lib/providers/state/auto_ping.dart b/lib/providers/state/auto_ping.dart
+index aea23112..504cd6bc 100644
+--- a/lib/providers/state/auto_ping.dart
++++ b/lib/providers/state/auto_ping.dart
+@@ -30,18 +30,16 @@ class AutoPingState {
+     bool? enabled,
+     Duration? interval,
+     bool? asInSubscription,
+-  }) =>
+-      AutoPingState(
+-        enabled: enabled ?? this.enabled,
+-        interval: interval ?? this.interval,
+-        asInSubscription: asInSubscription ?? this.asInSubscription,
+-      );
++  }) => AutoPingState(
++    enabled: enabled ?? this.enabled,
++    interval: interval ?? this.interval,
++    asInSubscription: asInSubscription ?? this.asInSubscription,
++  );
+ }
+ 
+ class AutoPingNotifier extends Notifier<AutoPingState> {
+-  // No Dart timer here: the scheduler lives in the core (mihomo health-check and
+-  // Xray's burstObservatory), and a Dart `Timer.periodic` with a callback nobody
+-  // assigns only woke the isolate for nothing every period.
++  // This notifier owns the settings. Mihomo uses native health checks; the Xray
++  // view schedules its periodic sweeps using the resolved interval.
+ 
+   bool get _simple =>
+       ref.read(patchClashConfigProvider.select((s) => s.mode)) == Mode.global;
+@@ -52,7 +50,8 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
+   AutoPingState build() {
+     // The mode is part of the state, not a detail of the caller: switching the portal hands the
+     // control the other mode's numbers instead of carrying one mode's period into the other.
+-    final xray = ref.watch(patchClashConfigProvider.select((s) => s.mode)) ==
++    final xray =
++        ref.watch(patchClashConfigProvider.select((s) => s.mode)) ==
+         Mode.global;
+     final settings = ref.watch(appSettingProvider);
+     final mobile = ref.watch(autoPingMobileProvider);
+@@ -62,11 +61,11 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
+           : settings.portalPingRulesInterval,
+     );
+     final built = AutoPingState(
+-      enabled:
+-          xray ? settings.portalPingXrayEnabled : settings.portalPingRulesEnabled,
+-      interval: resolveAutoPingPeriod(stored, mobile: mobile),
+-      asInSubscription:
+-          xray ? false : settings.portalPingRulesAsInSubscription,
++      enabled: xray
++          ? settings.portalPingXrayEnabled
++          : settings.portalPingRulesEnabled,
++      interval: resolveAutoPingPeriod(stored, mobile: mobile, simple: xray),
++      asInSubscription: xray ? false : settings.portalPingRulesAsInSubscription,
+     );
+     // A stored number this platform does not offer is moved onto one it does: on a phone that is
+     // the floor, so a period chosen on the desk is never read back or run here, and elsewhere it
+@@ -99,7 +98,7 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
+       enabled: enabled,
+       interval: interval == null
+           ? null
+-          : resolveAutoPingPeriod(interval, mobile: _mobile),
++          : resolveAutoPingPeriod(interval, mobile: _mobile, simple: _simple),
+       asInSubscription: asInSubscription,
+     );
+     if (next.enabled == state.enabled &&
+@@ -157,8 +156,9 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
+   }
+ }
+ 
+-final autoPingProvider =
+-    NotifierProvider<AutoPingNotifier, AutoPingState>(AutoPingNotifier.new);
++final autoPingProvider = NotifierProvider<AutoPingNotifier, AutoPingState>(
++  AutoPingNotifier.new,
++);
+ 
+ /// Whether this build is the phone's, and so whether the period is bounded by the phone's floor.
+ ///
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 519227c2..77b5ca4e 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -2862,9 +2862,8 @@ Future<void> testDelayWithChild(
+ ///
+ /// Short periods are a real cost on a VPN app — every node is asked in every period, and the
+ /// battery is the price — so the choices are bounded, and the sentence under them says why the
+-/// short ones are the expensive ones. The phone's shortest stop is also the one that asks first:
+-/// thirty seconds wakes the radio twice as often as a minute, so the dialog gets the owner's
+-/// answer before it writes anything.
++/// short ones are the expensive ones. Thirty seconds asks first on phones and in Simple/Xray
++/// on either platform, so the dialog gets the owner's answer before it writes anything.
+ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
+   final l10n = context.appLocalizations;
+   final auto = ref.read(autoPingProvider.notifier);
+@@ -2875,10 +2874,9 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
+   final beforeAlgorithm = simple
+       ? settings.portalPingXrayAlgorithm
+       : PingAlgorithm.native;
+-  // Which stops exist is the platform's answer, not this dialog's: a phone's list starts at its
+-  // floor, and it is the same list the state has already resolved the stored period against.
++  // The mode and platform select the same stops used to resolve the stored period.
+   final mobile = ref.read(autoPingMobileProvider);
+-  final stops = autoPingStopsFor(mobile: mobile);
++  final stops = autoPingStopsFor(mobile: mobile, simple: simple);
+   // What "as in the subscription" would mean, read from the profile itself. That number is the
+   // provider's, not ours: it is not one of the stops, it is not rounded to one, and the phone's
+   // floor does not touch it — the groups that carry it are mihomo's, and the switch is only an
+@@ -2962,8 +2960,7 @@ void _reapplyXrayAutoPing(WidgetRef ref) {
+ /// network mode adds "По умолчанию": pressed, it hands the number back to the subscription and
+ /// the slider goes grey, because then the number is not his to move until he moves it again.
+ ///
+-/// The stops are handed in rather than read here: a phone offers fewer of them, and the dialog
+-/// has to draw the platform's list, not a list of its own.
++/// The stops are handed in so the dialog and state use the same list for the mode and platform.
+ class _AutoPingPeriodDialog extends StatefulWidget {
+   const _AutoPingPeriodDialog({
+     required this.simple,
+@@ -3048,7 +3045,11 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
+     final interval = widget.stops[index];
+     final alreadyRunning = _enabled && !_default && _interval == interval;
+     if (!alreadyRunning &&
+-        autoPingNeedsConfirmation(interval, mobile: widget.mobile)) {
++        autoPingNeedsConfirmation(
++          interval,
++          mobile: widget.mobile,
++          simple: widget.simple,
++        )) {
+       unawaited(_askBeforeThirty(index));
+       return;
+     }
+diff --git a/test/core/auto_ping_period_test.dart b/test/core/auto_ping_period_test.dart
+index 4c651362..88f6735d 100644
+--- a/test/core/auto_ping_period_test.dart
++++ b/test/core/auto_ping_period_test.dart
+@@ -1,10 +1,7 @@
+ import 'package:fl_clash/core/auto_ping_period.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
+-/// The stops are a platform's answer, not one list for every screen: a desk can afford a
+-/// fifteen-second sweep, a phone pays for every stop with its battery, and the number that
+-/// arrives from the other platform must not slip through. A phone now offers thirty seconds,
+-/// but picking it is a question the owner has to answer first.
++/// Mihomo keeps its platform-specific stops; Xray gets a wider range and always confirms 30s.
+ void main() {
+   test('the desk offers the short stops, in order', () {
+     expect(autoPingStopsFor(mobile: false), const <Duration>[
+@@ -39,6 +36,53 @@ void main() {
+     }
+   });
+ 
++  for (final mobile in [true, false]) {
++    test('Xray offers 30s through 60m with mobile=$mobile', () {
++      final stops = autoPingStopsFor(mobile: mobile, simple: true);
++      expect(stops, const <Duration>[
++        Duration(seconds: 30),
++        Duration(minutes: 1),
++        Duration(minutes: 2),
++        Duration(minutes: 3),
++        Duration(minutes: 5),
++        Duration(minutes: 10),
++        Duration(minutes: 15),
++        Duration(minutes: 30),
++        Duration(minutes: 60),
++      ]);
++      for (final stop in stops) {
++        expect(resolveAutoPingPeriod(stop, mobile: mobile, simple: true), stop);
++        expect(
++          autoPingNeedsConfirmation(stop, mobile: mobile, simple: true),
++          stop == const Duration(seconds: 30),
++        );
++      }
++    });
++
++    test('Xray resolves old and out-of-range periods with mobile=$mobile', () {
++      for (final (seconds, expected) in [
++        (0, 30),
++        (15, 30),
++        (40, 30),
++        (45, 60),
++        (90, 120),
++        (240, 300),
++        (450, 600),
++        (7200, 3600),
++      ]) {
++        expect(
++          resolveAutoPingPeriod(
++            Duration(seconds: seconds),
++            mobile: mobile,
++            simple: true,
++          ),
++          Duration(seconds: expected),
++          reason: 'stored $seconds seconds',
++        );
++      }
++    });
++  }
++
+   test('a stop common to both platforms resolves to itself', () {
+     for (final mobile in [true, false]) {
+       for (final stop in const <Duration>[
+diff --git a/test/providers/auto_ping_test.dart b/test/providers/auto_ping_test.dart
+index 0021ad6d..0edb2763 100644
+--- a/test/providers/auto_ping_test.dart
++++ b/test/providers/auto_ping_test.dart
+@@ -134,11 +134,82 @@ void main() {
+ 
+     container
+         .read(autoPingProvider.notifier)
+-        .setInterval(const Duration(seconds: 45));
+-    expect(container.read(appSettingProvider).portalPingXrayInterval, 45);
++        .setInterval(const Duration(minutes: 60));
++    expect(container.read(appSettingProvider).portalPingXrayInterval, 3600);
+     expect(container.read(appSettingProvider).portalPingRulesInterval, 15);
++
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.rule));
++    expect(container.read(autoPingProvider).interval.inSeconds, 15);
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.global));
++    expect(container.read(autoPingProvider).interval.inSeconds, 3600);
+   });
+ 
++  for (final mobile in [true, false]) {
++    test(
++      'Xray preserves its default and every stop with mobile=$mobile',
++      () async {
++        final container = live(mobile: mobile);
++        addTearDown(container.dispose);
++        container
++            .read(patchClashConfigProvider.notifier)
++            .update((state) => state.copyWith(mode: Mode.global));
++        expect(container.read(autoPingProvider).interval.inSeconds, 120);
++        expect(container.read(autoPingProvider).enabled, isTrue);
++        expect(container.read(autoPingProvider).asInSubscription, isFalse);
++
++        for (final seconds in [30, 60, 120, 180, 300, 600, 900, 1800, 3600]) {
++          container
++              .read(autoPingProvider.notifier)
++              .setInterval(Duration(seconds: seconds));
++          expect(
++            container.read(appSettingProvider).portalPingXrayInterval,
++            seconds,
++          );
++          container.invalidate(autoPingProvider);
++          expect(container.read(autoPingProvider).interval.inSeconds, seconds);
++          await Future<void>.delayed(Duration.zero);
++          expect(
++            container.read(appSettingProvider).portalPingXrayInterval,
++            seconds,
++          );
++          expect(
++            container.read(appSettingProvider).portalPingRulesInterval,
++            120,
++          );
++        }
++      },
++    );
++
++    test('Xray migrates old stops with mobile=$mobile', () async {
++      final container = live(mobile: mobile);
++      addTearDown(container.dispose);
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((state) => state.copyWith(mode: Mode.global));
++      for (final (stored, expected) in [
++        (15, 30),
++        (45, 60),
++        (90, 120),
++        (240, 300),
++      ]) {
++        container
++            .read(appSettingProvider.notifier)
++            .update((s) => s.copyWith(portalPingXrayInterval: stored));
++        expect(container.read(autoPingProvider).interval.inSeconds, expected);
++        await Future<void>.delayed(Duration.zero);
++        expect(
++          container.read(appSettingProvider).portalPingXrayInterval,
++          expected,
++        );
++        expect(container.read(appSettingProvider).portalPingRulesInterval, 120);
++      }
++    });
++  }
++
+   test('"as in the subscription" leaves the number alone', () {
+     final container = live(mobile: true);
+     addTearDown(container.dispose);
+diff --git a/test/views/dashboard/auto_ping_period_test.dart b/test/views/dashboard/auto_ping_period_test.dart
+index ae872693..ba3e743e 100644
+--- a/test/views/dashboard/auto_ping_period_test.dart
++++ b/test/views/dashboard/auto_ping_period_test.dart
+@@ -29,8 +29,7 @@ class _RecordingPeriodSetup extends SetupAction {
+   }
+ }
+ 
+-/// The dialog a phone draws: thirty seconds at the shortest, and that one stop asks first.
+-/// The other stops, the battery sentence, and every write the owner confirms stay as they were.
++/// Each mode draws its own stops and confirms thirty seconds before saving when required.
+ void main() {
+   Group group(String name) => Group(
+     type: GroupType.Selector,
+@@ -82,10 +81,12 @@ void main() {
+       container
+           .read(appSettingProvider.notifier)
+           .update(
+-            (s) => s.copyWith(
+-              portalPingRulesInterval: storedInterval,
+-              portalPingRulesAsInSubscription: false,
+-            ),
++            (s) => simple
++                ? s.copyWith(portalPingXrayInterval: storedInterval)
++                : s.copyWith(
++                    portalPingRulesInterval: storedInterval,
++                    portalPingRulesAsInSubscription: false,
++                  ),
+           );
+     }
+     container
+@@ -116,8 +117,9 @@ void main() {
+   Future<List<int>> storedStops(
+     WidgetTester tester,
+     ProviderContainer container,
+-    AppLocalizations l10n,
+-  ) async {
++    AppLocalizations l10n, {
++    bool simple = false,
++  }) async {
+     final stops = <int>[];
+     for (var stop = 1; stop <= 9; stop++) {
+       final slider = find.byType(Slider);
+@@ -133,7 +135,12 @@ void main() {
+         await tester.tap(accept);
+         await tester.pumpAndSettle();
+       }
+-      stops.add(container.read(appSettingProvider).portalPingRulesInterval);
++      final settings = container.read(appSettingProvider);
++      final seconds = simple
++          ? settings.portalPingXrayInterval
++          : settings.portalPingRulesInterval;
++      expect(container.read(autoPingProvider).interval.inSeconds, seconds);
++      stops.add(seconds);
+     }
+     return stops;
+   }
+@@ -243,6 +250,152 @@ void main() {
+     },
+   );
+ 
++  for (final mobile in [true, false]) {
++    testWidgets('Xray offers all nine stops with mobile=$mobile', (
++      tester,
++    ) async {
++      final opened = await openDialog(
++        tester,
++        mobile: mobile,
++        simple: true,
++        locale: const Locale('ru'),
++      );
++      final slider = tester.widget<Slider>(find.byType(Slider));
++      expect(slider.min, 0);
++      expect(slider.divisions, 9);
++      expect(slider.value, 3);
++      expect(find.text(opened.l10n.profileMinutesFigure(2)), findsOneWidget);
++      final selector = find.byKey(const ValueKey('ping-algorithm'));
++      expect(
++        tester
++            .widget<SegmentedControl<PingAlgorithm>>(selector)
++            .segments
++            .map((s) => s.$2),
++        ['Красивый', 'Обычный', 'Истинный'],
++      );
++      expect(
++        tester.getTopLeft(selector).dy,
++        greaterThan(
++          tester.getBottomLeft(find.text(opened.l10n.autoPingPeriodNote)).dy,
++        ),
++      );
++      expect(
++        await storedStops(tester, opened.container, opened.l10n, simple: true),
++        [30, 60, 120, 180, 300, 600, 900, 1800, 3600],
++      );
++      expect(find.text(opened.l10n.profileMinutesFigure(60)), findsOneWidget);
++      expect(
++        opened.container.read(appSettingProvider).portalPingRulesInterval,
++        120,
++      );
++
++      await tester.tap(find.text(opened.l10n.confirm));
++      await tester.pumpAndSettle();
++      await tester.tap(find.byKey(const ValueKey('tv-auto-ping-period')));
++      await tester.pumpAndSettle();
++      expect(tester.widget<Slider>(find.byType(Slider)).value, 9);
++      expect(opened.container.read(autoPingProvider).interval.inSeconds, 3600);
++      tester.widget<Slider>(find.byType(Slider)).onChanged!(0);
++      await tester.pumpAndSettle();
++      expect(tester.widget<Slider>(find.byType(Slider)).value, 0);
++      expect(find.text(opened.l10n.autoPingOff), findsOneWidget);
++      expect(
++        opened.container.read(appSettingProvider).portalPingXrayEnabled,
++        isFalse,
++      );
++      expect(
++        opened.container.read(appSettingProvider).portalPingXrayInterval,
++        3600,
++      );
++
++      await tester.tap(find.text(opened.l10n.autoPingDefault));
++      await tester.pumpAndSettle();
++      expect(tester.widget<Slider>(find.byType(Slider)).value, 3);
++      expect(
++        opened.container.read(appSettingProvider).portalPingXrayEnabled,
++        isTrue,
++      );
++      expect(
++        opened.container.read(appSettingProvider).portalPingXrayInterval,
++        120,
++      );
++      expect(find.text(opened.l10n.profileMinutesFigure(2)), findsOneWidget);
++      await close(tester, opened.container);
++    });
++
++    testWidgets('Xray confirms 30s before saving with mobile=$mobile', (
++      tester,
++    ) async {
++      final opened = await openDialog(tester, mobile: mobile, simple: true);
++      tester.widget<Slider>(find.byType(Slider)).onChanged!(1);
++      await tester.pumpAndSettle();
++      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsOneWidget);
++      expect(
++        opened.container.read(appSettingProvider).portalPingXrayInterval,
++        120,
++      );
++      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
++
++      await tester.tap(find.text(opened.l10n.autoPingThirtyCancel));
++      await tester.pumpAndSettle();
++      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
++      expect(tester.widget<Slider>(find.byType(Slider)).value, 3);
++      expect(
++        opened.container.read(appSettingProvider).portalPingXrayInterval,
++        120,
++      );
++      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
++
++      tester.widget<Slider>(find.byType(Slider)).onChanged!(1);
++      await tester.pumpAndSettle();
++      await tester.tap(find.text(opened.l10n.autoPingThirtyAccept));
++      await tester.pumpAndSettle();
++      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
++      expect(tester.widget<Slider>(find.byType(Slider)).value, 1);
++      expect(
++        opened.container.read(appSettingProvider).portalPingXrayInterval,
++        30,
++      );
++      expect(opened.container.read(autoPingProvider).interval.inSeconds, 30);
++      expect(
++        opened.container.read(appSettingProvider).portalPingRulesInterval,
++        120,
++      );
++      await close(tester, opened.container);
++    });
++
++    testWidgets(
++      'Xray asks again when enabling stored 30s with mobile=$mobile',
++      (tester) async {
++        final opened = await openDialog(
++          tester,
++          mobile: mobile,
++          simple: true,
++          storedInterval: 30,
++        );
++        expect(tester.widget<Slider>(find.byType(Slider)).value, 1);
++        expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
++        tester.widget<Slider>(find.byType(Slider)).onChanged!(0);
++        await tester.pumpAndSettle();
++        tester.widget<Slider>(find.byType(Slider)).onChanged!(1);
++        await tester.pumpAndSettle();
++        expect(find.text(opened.l10n.autoPingThirtyConfirm), findsOneWidget);
++        expect(
++          opened.container.read(appSettingProvider).portalPingXrayEnabled,
++          isFalse,
++        );
++        await tester.tap(find.text(opened.l10n.autoPingThirtyCancel));
++        await tester.pumpAndSettle();
++        expect(tester.widget<Slider>(find.byType(Slider)).value, 0);
++        expect(
++          opened.container.read(appSettingProvider).portalPingXrayEnabled,
++          isFalse,
++        );
++        await close(tester, opened.container);
++      },
++    );
++  }
++
+   testWidgets(
+     'confirming a new network period reapplies the warm native core once',
+     (tester) async {
+diff --git a/test/views/dashboard/xray_auto_ping_start_test.dart b/test/views/dashboard/xray_auto_ping_start_test.dart
+index 67b8268a..79499aa7 100644
+--- a/test/views/dashboard/xray_auto_ping_start_test.dart
++++ b/test/views/dashboard/xray_auto_ping_start_test.dart
+@@ -369,19 +369,19 @@ void main() {
+       );
+       container
+           .read(autoPingProvider.notifier)
+-          .setInterval(const Duration(seconds: 15));
++          .setInterval(const Duration(seconds: 30));
+       await tester.pump();
+-      await tester.pump(const Duration(seconds: 15));
++      await tester.pump(const Duration(seconds: 30));
+       await tester.pumpAndSettle();
+       expect(calls, 1);
+       expect(container.read(portalSelectionProvider).xray, 'Other');
+       sample = 1;
+-      await tester.pump(const Duration(seconds: 15));
++      await tester.pump(const Duration(seconds: 30));
+       await tester.pumpAndSettle();
+       expect(calls, 2, reason: 'interval is shorter than the two-minute cache');
+       expect(container.read(portalSelectionProvider).xray, 'Node');
+       sample = 2;
+-      await tester.pump(const Duration(seconds: 15));
++      await tester.pump(const Duration(seconds: 30));
+       await tester.pumpAndSettle();
+       expect(container.read(portalSelectionProvider).xray, 'Node');
+       container.read(autoPingProvider.notifier).setEnabled(false);

@@ -1,0 +1,13 @@
+diff --git a/build_config.yaml b/build_config.yaml
+index 78a83cdb..f20860b1 100644
+--- a/build_config.yaml
++++ b/build_config.yaml
+@@ -1,7 +1,7 @@
+ tags: with_gvisor
+ android_tags: with_gvisor,cmfa,with_powersave
+ go_ldflags: "-w -s"
+-core_version: v1.19.34
++core_version: v1.19.35-r1
+ core_dir: core
+ core_name: FlClashCore
+ output_dir: libclash

@@ -1,0 +1,248 @@
+diff --git a/lib/enum/enum.dart b/lib/enum/enum.dart
+index a647cd49..4e92ecc0 100644
+--- a/lib/enum/enum.dart
++++ b/lib/enum/enum.dart
+@@ -117,6 +117,14 @@ enum DelayTestPhase { queued, running }
+ 
+ enum Mode { rule, global, direct }
+ 
++/// How the server list is ordered; the switch sits next to the mode control.
++enum PortalSort {
++  /// The panel's own order, which is often the order the owner paid for.
++  subscription,
++  ping,
++  alphabet,
++}
++
+ /// What a Portal latency sample measures.
+ enum PingAlgorithm { beautiful, normal, native }
+ 
+diff --git a/lib/providers/state/auto_ping.dart b/lib/providers/state/auto_ping.dart
+index cfc98259..aea23112 100644
+--- a/lib/providers/state/auto_ping.dart
++++ b/lib/providers/state/auto_ping.dart
+@@ -138,6 +138,11 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
+         (s) => s.copyWith(
+           portalPingXrayEnabled: value.enabled,
+           portalPingXrayInterval: value.interval.inSeconds,
++          // Only enabling AUTO changes the order; later period edits and Off
++          // preserve any sort the user picked while AUTO was running.
++          portalSortXray: !s.portalPingXrayEnabled && value.enabled
++              ? PortalSort.ping.name
++              : s.portalSortXray,
+         ),
+       );
+       return;
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 11fe44da..519227c2 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -40,14 +40,6 @@ import 'dart:async';
+ import '../../core/desktop/measure_process.dart';
+ import 'dart:convert';
+ 
+-/// How the server list is ordered; the switch sits next to the mode control.
+-enum PortalSort {
+-  /// The panel's own order, which is often the order the owner paid for.
+-  subscription,
+-  ping,
+-  alphabet,
+-}
+-
+ extension PortalSortExt on PortalSort {
+   String get label => switch (this) {
+     PortalSort.subscription => 'asInSubscription',
+diff --git a/test/providers/auto_ping_sort_test.dart b/test/providers/auto_ping_sort_test.dart
+new file mode 100644
+index 00000000..2b37e327
+--- /dev/null
++++ b/test/providers/auto_ping_sort_test.dart
+@@ -0,0 +1,109 @@
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:riverpod/riverpod.dart';
++
++void main() {
++  late ProviderContainer container;
++
++  setUp(() {
++    container = ProviderContainer(
++      overrides: [autoPingMobileProvider.overrideWithValue(true)],
++    );
++    addTearDown(container.dispose);
++    container.listen(appSettingProvider, (_, _) {});
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.global));
++    container
++        .read(appSettingProvider.notifier)
++        .update(
++          (s) => s.copyWith(
++            portalPingXrayEnabled: false,
++            portalPingRulesEnabled: false,
++            portalSortXray: PortalSort.alphabet.name,
++            portalSortRules: PortalSort.subscription.name,
++          ),
++        );
++  });
++
++  for (final sort in ['', ...PortalSort.values.map((sort) => sort.name)]) {
++    test('enabling Xray AUTO replaces "$sort" with persisted ping order', () {
++      container
++          .read(appSettingProvider.notifier)
++          .update((s) => s.copyWith(portalSortXray: sort));
++      container.read(autoPingProvider.notifier).setEnabled(true);
++
++      final settings = container.read(appSettingProvider);
++      expect(settings.portalPingXrayEnabled, isTrue);
++      expect(settings.portalSortXray, PortalSort.ping.name);
++      expect(settings.portalSortRules, PortalSort.subscription.name);
++      expect(container.read(portalSortProvider), PortalSort.ping);
++      container.invalidate(portalSortProvider);
++      expect(container.read(portalSortProvider), PortalSort.ping);
++    });
++  }
++
++  test(
++    'a manual sort survives period changes and AUTO off until enabled again',
++    () {
++      final auto = container.read(autoPingProvider.notifier);
++      auto.setEnabled(true);
++      container.read(portalSortProvider.notifier).cycle();
++      expect(container.read(portalSortProvider), PortalSort.alphabet);
++
++      auto.setEnabled(true);
++      auto.apply(enabled: true, interval: const Duration(seconds: 90));
++      expect(container.read(portalSortProvider), PortalSort.alphabet);
++      auto.setEnabled(false);
++      expect(container.read(portalSortProvider), PortalSort.alphabet);
++      expect(
++        container.read(appSettingProvider).portalSortXray,
++        PortalSort.alphabet.name,
++      );
++
++      auto.apply(enabled: true, interval: const Duration(seconds: 120));
++      expect(container.read(portalSortProvider), PortalSort.ping);
++      expect(
++        container.read(appSettingProvider).portalSortRules,
++        PortalSort.subscription.name,
++      );
++    },
++  );
++
++  test('enabling network auto-ping preserves both sort choices', () {
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.rule));
++    container.read(autoPingProvider.notifier).setEnabled(true);
++
++    final settings = container.read(appSettingProvider);
++    expect(settings.portalPingRulesEnabled, isTrue);
++    expect(settings.portalPingXrayEnabled, isFalse);
++    expect(settings.portalSortRules, PortalSort.subscription.name);
++    expect(settings.portalSortXray, PortalSort.alphabet.name);
++    expect(container.read(portalSortProvider), PortalSort.subscription);
++  });
++
++  test(
++    'restoring enabled AUTO and migrating its period preserve the sort',
++    () async {
++      // Restore persisted settings without another user request to enable AUTO.
++      container
++          .read(appSettingProvider.notifier)
++          .update(
++            (s) => s.copyWith(
++              portalPingXrayEnabled: true,
++              portalPingXrayInterval: 15,
++            ),
++          );
++      expect(container.read(autoPingProvider).enabled, isTrue);
++      expect(container.read(autoPingProvider).interval.inSeconds, 30);
++      await Future<void>.delayed(Duration.zero);
++
++      expect(container.read(appSettingProvider).portalPingXrayInterval, 30);
++      expect(container.read(portalSortProvider), PortalSort.alphabet);
++    },
++  );
++}
+diff --git a/test/views/dashboard/portal_mode_control_test.dart b/test/views/dashboard/portal_mode_control_test.dart
+index abaad737..dca498f7 100644
+--- a/test/views/dashboard/portal_mode_control_test.dart
++++ b/test/views/dashboard/portal_mode_control_test.dart
+@@ -508,21 +508,30 @@ void main() {
+         container.read(setupActionProvider.notifier) as _RecordingSetupAction;
+     Text autoLabel() => tester.widget<Text>(find.text('AUTO'));
+     expect(autoLabel().style!.shadows, isEmpty);
++    expect(container.read(portalSortProvider), PortalSort.subscription);
+     await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
+     await tester.pumpAndSettle();
+     expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
+     expect(container.read(autoPingProvider).enabled, isTrue);
++    expect(container.read(portalSortProvider), PortalSort.ping);
++    expect(
++      container.read(appSettingProvider).portalSortXray,
++      PortalSort.ping.name,
++    );
+     expect(autoLabel().style!.color, const Color(0xFF00F5A0));
+     expect(autoLabel().style!.shadows, isNotEmpty);
+     expect(container.read(appSettingProvider).portalPingRulesEnabled, isFalse);
+     expect(setup.autoPingReapplies, [true]);
+ 
++    container.read(portalSortProvider.notifier).cycle();
++    expect(container.read(portalSortProvider), PortalSort.alphabet);
+     await tester.longPress(find.byKey(const ValueKey('portal-test-all')));
+     await tester.pumpAndSettle();
+     tester.widget<Slider>(find.byType(Slider)).onChanged!(0);
+     await tester.pumpAndSettle();
+     expect(container.read(appSettingProvider).portalPingXrayEnabled, isFalse);
+     expect(container.read(autoPingProvider).enabled, isFalse);
++    expect(container.read(portalSortProvider), PortalSort.alphabet);
+     expect(autoLabel().style!.shadows, isEmpty);
+     Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+     await tester.pumpAndSettle();
+@@ -534,12 +543,16 @@ void main() {
+     tester.widget<Slider>(find.byType(Slider)).onChanged!(4);
+     await tester.pumpAndSettle();
+     expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
++    expect(container.read(portalSortProvider), PortalSort.ping);
+     expect(autoLabel().style!.color, const Color(0xFF00F5A0));
+     Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+     await tester.pumpAndSettle();
++    container.read(portalSortProvider.notifier).cycle();
++    expect(container.read(portalSortProvider), PortalSort.alphabet);
+     await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
+     await tester.pumpAndSettle();
+     expect(container.read(appSettingProvider).portalPingXrayEnabled, isFalse);
++    expect(container.read(portalSortProvider), PortalSort.alphabet);
+     expect(autoLabel().style!.shadows, isEmpty);
+     expect(setup.autoPingReapplies, [true, false, true, false]);
+     await tester.pumpWidget(const SizedBox.shrink());
+diff --git a/test/views/dashboard/xray_auto_ping_start_test.dart b/test/views/dashboard/xray_auto_ping_start_test.dart
+index 20fe52ed..67b8268a 100644
+--- a/test/views/dashboard/xray_auto_ping_start_test.dart
++++ b/test/views/dashboard/xray_auto_ping_start_test.dart
+@@ -200,9 +200,22 @@ void main() {
+       },
+     );
+     expect(calls, 0);
++    final delays = container.read(tcpDelayProvider.notifier);
++    delays.record('Node', 90);
++    delays.record('Other', 10);
++    await tester.pumpAndSettle();
++    expect(
++      tester.getTopLeft(find.byKey(const ValueKey('xray:Node'))).dy,
++      lessThan(tester.getTopLeft(find.byKey(const ValueKey('xray:Other'))).dy),
++    );
+     container.read(autoPingProvider.notifier).setEnabled(true);
+     await tester.pumpAndSettle();
+     expect(calls, 1);
++    expect(container.read(portalSortProvider), PortalSort.ping);
++    expect(
++      tester.getTopLeft(find.byKey(const ValueKey('xray:Other'))).dy,
++      lessThan(tester.getTopLeft(find.byKey(const ValueKey('xray:Node'))).dy),
++    );
+   });
+ 
+   testWidgets('Mihomo never starts the Xray sweep', (tester) async {

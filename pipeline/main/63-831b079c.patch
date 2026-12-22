@@ -1,0 +1,1769 @@
+diff --git a/lib/core/profile_restore.dart b/lib/core/profile_restore.dart
+index a01a0cd5..af81d25b 100644
+--- a/lib/core/profile_restore.dart
++++ b/lib/core/profile_restore.dart
+@@ -109,7 +109,12 @@ class ProfileRestorePlan {
+   final List<String> members;
+ }
+ 
+-typedef ConfigRestoreTarget = ({String snapshotSha256, String liveSha256});
++typedef ConfigRestoreTarget = ({
++  String snapshotSha256,
++  String liveSha256,
++  String configSha256,
++  DateTime? connectedAt,
++});
+ 
+ /// Eligibility is tied to the selected row, its sealed prior bytes, and the
+ /// current file identity. An untested row or an unchanged row has no action.
+@@ -140,7 +145,12 @@ Future<ConfigRestoreTarget?> readConfigRestoreTarget(
+   if (await _type(live.path) != FileSystemEntityType.file) return null;
+   final now = sha256.convert(await live.readAsBytes()).toString();
+   if (now == sha256.convert(prior).toString()) return null;
+-  return (snapshotSha256: sha, liveSha256: now);
++  return (
++    snapshotSha256: sha,
++    liveSha256: now,
++    configSha256: sha256.convert(prior).toString(),
++    connectedAt: snapshot.meta.configConnectedAt[key],
++  );
+ }
+ 
+ /// Keep the legacy profile-wide snapshot while one of its rows still has a
+diff --git a/lib/core/profile_restore_validation.dart b/lib/core/profile_restore_validation.dart
+new file mode 100644
+index 00000000..24ecc44f
+--- /dev/null
++++ b/lib/core/profile_restore_validation.dart
+@@ -0,0 +1,57 @@
++import 'dart:convert';
++
++import 'package:yaml/yaml.dart';
++
++import 'portal_document.dart';
++import 'profile_rollback.dart';
++import 'profile_rollback_rotation.dart';
++import 'subscription_health.dart';
++import 'xray_subscription.dart';
++
++/// Validate the exact in-memory bytes the transaction will install. Integrity
++/// of a sealed snapshot alone says nothing about whether a core can read it.
++void validateConfigRestore(
++  ProfileRollback snapshot,
++  String key,
++  String member,
++) {
++  final bytes = switch (member) {
++    'main' => snapshot.mainFile,
++    'xray' => snapshot.xraySibling,
++    _ => snapshot.variants[rollbackVariantId(member)],
++  };
++  if (bytes == null) throw const FormatException('Missing restore config');
++  final body = utf8.decode(bytes);
++  if (key.startsWith('simple:xray:')) {
++    final servers = parseXraySubscription(body);
++    if (servers.isEmpty || !xrayHealth(body).usable) {
++      throw const FormatException('Unreadable Xray restore config');
++    }
++    jsonDecode(portalChildDocument(servers, selected: servers.first.name));
++  } else {
++    final yaml = loadYaml(body);
++    if (yaml is! Map || yaml.isEmpty) {
++      throw const FormatException('Unreadable Mihomo restore config');
++    }
++  }
++}
++
++void validateProfileRestore(ProfileRollback snapshot) {
++  validateConfigRestore(snapshot, 'network:mihomo', 'main');
++  if (snapshot.xraySibling != null) {
++    validateConfigRestore(snapshot, 'simple:xray:legacy', 'xray');
++  }
++  for (final id in snapshot.variants.keys) {
++    final variant = snapshot.meta.subscriptionVariants
++        .where((variant) => variant.id == id)
++        .firstOrNull;
++    if (variant == null) {
++      throw const FormatException('Unknown restore variant');
++    }
++    validateConfigRestore(
++      snapshot,
++      'simple:${variant.format.name}:$id',
++      rollbackVariantMemberName(id),
++    );
++  }
++}
+diff --git a/lib/core/profile_rollback.dart b/lib/core/profile_rollback.dart
+index 4de5d646..9a386eb9 100644
+--- a/lib/core/profile_rollback.dart
++++ b/lib/core/profile_rollback.dart
+@@ -59,8 +59,23 @@ class ProfileRollbackMeta {
+     this.revisionKey = '',
+     this.connectedAt,
+     this.workingConfigs = const {},
++    this.configConnectedAt = const {},
+   });
+ 
++  factory ProfileRollbackMeta.fromProfile(Profile profile) =>
++      ProfileRollbackMeta(
++        label: profile.label,
++        url: profile.url,
++        ageSecretKey: profile.ageSecretKey,
++        autoUpdateDuration: profile.autoUpdateDuration,
++        lastUpdateDate: profile.lastUpdateDate,
++        subscriptionInfo: profile.subscriptionInfo,
++        providerHeaders: profile.providerHeaders,
++        sendDeviceHeaders: profile.sendDeviceHeaders,
++        subscriptionVariants: profile.subscriptionVariants,
++        revisionKey: rollbackRevisionKey(profile),
++      );
++
+   factory ProfileRollbackMeta.fromJson(Map<String, Object?> json) {
+     final info = json['subscriptionInfo'];
+     final lastUpdate = json['lastUpdateDateMicros'];
+@@ -107,6 +122,14 @@ class ProfileRollbackMeta {
+             if (entry.key is String && entry.value is String)
+               entry.key as String: entry.value as String,
+       },
++      configConnectedAt: {
++        if (json['configConnectedAtMicros'] is Map)
++          for (final entry in (json['configConnectedAtMicros'] as Map).entries)
++            if (entry.key is String && entry.value is num)
++              entry.key as String: DateTime.fromMicrosecondsSinceEpoch(
++                (entry.value as num).toInt(),
++              ),
++      },
+     );
+   }
+ 
+@@ -133,6 +156,7 @@ class ProfileRollbackMeta {
+ 
+   /// Row identity -> file member, certified by a core connection.
+   final Map<String, String> workingConfigs;
++  final Map<String, DateTime> configConnectedAt;
+ 
+   Map<String, Object?> toJson() => {
+     'label': label,
+@@ -149,9 +173,73 @@ class ProfileRollbackMeta {
+     'revisionKey': revisionKey,
+     'connectedAtMicros': connectedAt?.microsecondsSinceEpoch,
+     'workingConfigs': workingConfigs,
++    'configConnectedAtMicros': configConnectedAt.map(
++      (key, at) => MapEntry(key, at.microsecondsSinceEpoch),
++    ),
+   };
+ }
+ 
++Future<Directory> _stageSnapshot(
++  String profilePath,
++  ProfileRollback snapshot, {
++  PrivatePathPolicy? privatePathPolicy,
++}) async {
++  final staging = Directory('$profilePath.rollback.staging.$uniqueId');
++  final secure =
++      privatePathPolicy ??
++      (String path, bool directory) =>
++          secureProfilePrivatePath(path, directory: directory);
++  try {
++    await secure(staging.parent.path, true);
++    await staging.create(recursive: true);
++    await secure(staging.path, true);
++    final members = <String, List<int>>{
++      'main': snapshot.mainFile,
++      if (snapshot.xraySibling != null) 'xray': snapshot.xraySibling!,
++      if (snapshot.endpoints != null) 'endpoints.json': snapshot.endpoints!,
++      for (final entry in snapshot.variants.entries)
++        rollbackVariantMemberName(entry.key): entry.value,
++      'meta.json': utf8.encode(jsonEncode(snapshot.meta.toJson())),
++    };
++    for (final entry in members.entries) {
++      final path = '${staging.path}/${entry.key}';
++      await File(path).writeAsBytes(entry.value, flush: true);
++      await secure(path, false);
++    }
++    await sealRollbackSnapshot(
++      staging.path,
++      File(profilePath).uri.pathSegments.last,
++    );
++    await secure('${staging.path}/manifest.json', false);
++    return staging;
++  } catch (_) {
++    await moveToTrash(staging.path);
++    rethrow;
++  }
++}
++
++/// Keep every accepted download, including the first and identical responses.
++/// These immutable receipts are independent of the core-confirmed restore slots.
++/// Downloading or parsing a body never certifies it as working.
++Future<void> backupProfileDownload(
++  Profile profile,
++  String profilePath, {
++  required RollbackFiles files,
++  required Map<String, Uint8List> variants,
++}) async {
++  final staged = await _stageSnapshot(
++    profilePath,
++    ProfileRollback(
++      mainFile: files.main,
++      xraySibling: files.xray,
++      endpoints: files.endpoints,
++      variants: variants,
++      meta: ProfileRollbackMeta.fromProfile(profile),
++    ),
++  );
++  await staged.rename('$profilePath.rollback.download.$uniqueId');
++}
++
+ String _rollbackDirPath(String profilePath) => '$profilePath.rollback';
+ 
+ /// A stable private history slot for one concrete row. The hash keeps row
+@@ -250,9 +338,25 @@ Future<void> snapshotProfileRollback(
+           : rollbackVariantMemberName(variant.id),
+   };
+   final workingConfigs = <String, String>{};
++  final configConnectedAt = <String, DateTime>{};
+   for (final entry in configMembers.entries) {
+-    if (await readLiveConfigWorking(profilePath, entry.key, entry.value)) {
++    final working = await readLiveConfigWorkingRecord(
++      profilePath,
++      entry.key,
++      entry.value,
++    );
++    final savedBytes = switch (entry.value) {
++      'main' => mainBytes,
++      'xray' => xrayBytes,
++      _ => liveVariants[rollbackVariantId(entry.value)],
++    };
++    if (working != null &&
++        savedBytes != null &&
++        working.sha256 == sha256.convert(savedBytes).toString()) {
+       workingConfigs[entry.key] = entry.value;
++      if (working.connectedAt != null) {
++        configConnectedAt[entry.key] = working.connectedAt!;
++      }
+     }
+   }
+   final meta = ProfileRollbackMeta(
+@@ -266,44 +370,25 @@ Future<void> snapshotProfileRollback(
+     sendDeviceHeaders: profile.sendDeviceHeaders,
+     subscriptionVariants: profile.subscriptionVariants,
+     revisionKey: rollbackRevisionKey(profile),
+-    connectedAt: connectedAt,
++    connectedAt: configKey == null ? connectedAt : configConnectedAt[configKey],
++    configConnectedAt: configConnectedAt,
+     workingConfigs: configKey == null
+         ? workingConfigs
+         : {configKey: configMember!},
+   );
+ 
+-  final staging = Directory('$profilePath.rollback.staging.$uniqueId');
+-  final secure =
+-      privatePathPolicy ??
+-      (String path, bool directory) =>
+-          secureProfilePrivatePath(path, directory: directory);
++  final staging = await _stageSnapshot(
++    profilePath,
++    ProfileRollback(
++      mainFile: mainBytes,
++      xraySibling: xrayBytes,
++      endpoints: endpointsBytes,
++      variants: liveVariants,
++      meta: meta,
++    ),
++    privatePathPolicy: privatePathPolicy,
++  );
+   try {
+-    await secure(staging.parent.path, true);
+-    await staging.create(recursive: true);
+-    await secure(staging.path, true);
+-    await File('${staging.path}/main').writeAsBytes(mainBytes, flush: true);
+-    await secure('${staging.path}/main', false);
+-    if (xrayBytes != null) {
+-      await File('${staging.path}/xray').writeAsBytes(xrayBytes, flush: true);
+-      await secure('${staging.path}/xray', false);
+-    }
+-    if (endpointsBytes != null) {
+-      await File('${staging.path}/endpoints.json')
+-          .writeAsBytes(endpointsBytes, flush: true);
+-      await secure('${staging.path}/endpoints.json', false);
+-    }
+-    for (final entry in liveVariants.entries) {
+-      final member = rollbackVariantMemberName(entry.key);
+-      await File('${staging.path}/$member')
+-          .writeAsBytes(entry.value, flush: true);
+-      await secure('${staging.path}/$member', false);
+-    }
+-    final metaFile = File('${staging.path}/meta.json');
+-    await metaFile.writeAsString(jsonEncode(meta.toJson()), flush: true);
+-    await secure(metaFile.path, false);
+-    final owner = File(profilePath).uri.pathSegments.last;
+-    await sealRollbackSnapshot(staging.path, owner);
+-    await secure('${staging.path}/manifest.json', false);
+     if (configKey != null) {
+       if (workingConfigs[configKey] != configMember) {
+         throw StateError('config was not core-connected');
+diff --git a/lib/core/profile_rollback_working.dart b/lib/core/profile_rollback_working.dart
+index 50869bf0..09e586c0 100644
+--- a/lib/core/profile_rollback_working.dart
++++ b/lib/core/profile_rollback_working.dart
+@@ -142,21 +142,30 @@ Future<String?> _liveDigest(String profilePath) async {
+   final siblingHash = await xray.exists()
+       ? sha256.convert(await xray.readAsBytes()).toString()
+       : '-';
+-  return '$mainHash:$siblingHash';
++  final variants = await liveRollbackVariants(profilePath);
++  if (variants.isEmpty) return '$mainHash:$siblingHash';
++  final ids = variants.keys.toList()..sort();
++  return '$mainHash:$siblingHash:${jsonEncode({for (final id in ids) id: sha256.convert(variants[id]!).toString()})}';
+ }
+ 
+ /// Persist the exact revision the core reported connected. The snapshot created
+ /// by the next refresh inherits this timestamp only if its outgoing bytes match.
+-Future<void> recordLiveWorking(String profilePath, Profile profile) async {
++Future<void> recordLiveWorking(
++  String profilePath,
++  Profile profile, {
++  required String expectedDigest,
++  DateTime? connectedAt,
++}) async {
+   final digest = await _liveDigest(profilePath);
+-  if (digest == null) return;
++  if (digest == null || digest != expectedDigest) return;
+   final target = File(liveWorkingPath(profilePath));
+   final staged = File('${target.path}.staging.${_token()}');
+   await staged.writeAsString(
+     jsonEncode({
+       'revisionKey': rollbackRevisionKey(profile),
+       'fileDigest': digest,
+-      'connectedAtMicros': DateTime.now().microsecondsSinceEpoch,
++      'connectedAtMicros':
++          (connectedAt ?? DateTime.now()).microsecondsSinceEpoch,
+     }),
+     flush: true,
+   );
+@@ -167,6 +176,9 @@ Future<void> recordLiveWorking(String profilePath, Profile profile) async {
+   await staged.rename(target.path);
+ }
+ 
++Future<String?> captureLiveWorkingDigest(String profilePath) =>
++    _liveDigest(profilePath);
++
+ Future<DateTime?> readLiveWorking(String profilePath, Profile profile) async {
+   final marker = File(liveWorkingPath(profilePath));
+   if (!await marker.exists()) return null;
+@@ -253,12 +265,13 @@ String _legacyLiveConfigMarkerPath(String profilePath, String key) =>
+ /// A core verdict for the exact file consumed by one configuration row.
+ /// `key` distinguishes Network, legacy Simple, and discovered variants even
+ /// when two modes happen to read the same main file.
+-Future<void> recordLiveConfigWorking(
++Future<bool> recordLiveConfigWorking(
+   String profilePath,
+   String key,
+-  String member,
+-  {String? expectedSha256}
+-) async {
++  String member, {
++  String? expectedSha256,
++  DateTime? connectedAt,
++}) async {
+   if (!RegExp(r'^[a-z0-9:.-]+$').hasMatch(key)) {
+     throw ArgumentError.value(key, 'key');
+   }
+@@ -270,14 +283,19 @@ Future<void> recordLiveConfigWorking(
+   final file = File(path);
+   if (await FileSystemEntity.type(path, followLinks: false) !=
+       FileSystemEntityType.file) {
+-    return;
++    return false;
+   }
+   final digest = sha256.convert(await file.readAsBytes()).toString();
+-  if (expectedSha256 == null || digest != expectedSha256) return;
++  if (expectedSha256 == null || digest != expectedSha256) return false;
+   final marker = File(liveConfigMarkerPath(profilePath, key));
+   final staged = File('${marker.path}.staging.${_token()}');
+   await staged.writeAsString(
+-    jsonEncode({'member': member, 'sha256': digest}),
++    jsonEncode({
++      'member': member,
++      'sha256': digest,
++      'connectedAtMicros':
++          (connectedAt ?? DateTime.now()).microsecondsSinceEpoch,
++    }),
+     flush: true,
+   );
+   await secureProfilePrivatePath(staged.path, directory: false);
+@@ -285,20 +303,28 @@ Future<void> recordLiveConfigWorking(
+     await marker.rename('${marker.path}.retained.${_token()}');
+   }
+   await staged.rename(marker.path);
++  return true;
+ }
+ 
+ Future<bool> readLiveConfigWorking(
+   String profilePath,
+   String key,
+   String member,
++) async => await readLiveConfigWorkingRecord(profilePath, key, member) != null;
++
++/// Legacy markers have no recorded success time; never invent one for them.
++Future<({String sha256, DateTime? connectedAt})?> readLiveConfigWorkingRecord(
++  String profilePath,
++  String key,
++  String member,
+ ) async {
+-  if (!RegExp(r'^[a-z0-9:.-]+$').hasMatch(key)) return false;
++  if (!RegExp(r'^[a-z0-9:.-]+$').hasMatch(key)) return null;
+   var marker = File(liveConfigMarkerPath(profilePath, key));
+   if (!await marker.exists()) {
+     // A record written before the file-name encoding existed is still a valid
+     // record on platforms that accept `:`. Read it in place; never migrate it.
+     final legacy = File(_legacyLiveConfigMarkerPath(profilePath, key));
+-    if (!await legacy.exists()) return false;
++    if (!await legacy.exists()) return null;
+     marker = legacy;
+   }
+   try {
+@@ -309,13 +335,23 @@ Future<bool> readLiveConfigWorking(
+         ? '$profilePath.xray.txt'
+         : '$profilePath.$member';
+     final file = File(path);
+-    return data is Map &&
+-        data['member'] == member &&
+-        await FileSystemEntity.type(path, followLinks: false) ==
+-            FileSystemEntityType.file &&
+-        data['sha256'] == sha256.convert(await file.readAsBytes()).toString();
++    if (data is! Map ||
++        data['member'] != member ||
++        await FileSystemEntity.type(path, followLinks: false) !=
++            FileSystemEntityType.file) {
++      return null;
++    }
++    final digest = sha256.convert(await file.readAsBytes()).toString();
++    if (data['sha256'] != digest) return null;
++    final at = data['connectedAtMicros'];
++    return (
++      sha256: digest,
++      connectedAt: at is num
++          ? DateTime.fromMicrosecondsSinceEpoch(at.toInt())
++          : null,
++    );
+   } catch (_) {
+-    return false;
++    return null;
+   }
+ }
+ 
+diff --git a/lib/models/profile.dart b/lib/models/profile.dart
+index 39a37d63..f3a91664 100644
+--- a/lib/models/profile.dart
++++ b/lib/models/profile.dart
+@@ -568,6 +568,7 @@ extension ProfileExtension on Profile {
+     // generation together instead of leaving a mixed one.
+     final variantWrites = <_StagedVariant>[];
+     final changedVariantMembers = <String>{};
++    late final Profile savedProfile;
+     try {
+       await target.parent.create(recursive: true);
+       // The Helper Core runs as LocalSystem and only reads these files.
+@@ -605,7 +606,50 @@ extension ProfileExtension on Profile {
+           changedVariantMembers.add(rollbackVariantMemberName(variant.id));
+         }
+       }
+-      if (!mainChanged && !xrayChanged && variantWrites.isEmpty) {
++      final changed = mainChanged || xrayChanged || variantWrites.isNotEmpty;
++      final now = DateTime.now();
++      savedProfile = changed
++          ? copyWith(
++              lastUpdateDate: now == lastUpdateDate
++                  ? now.add(const Duration(microseconds: 1))
++                  : now,
++              subscriptionVariants: [
++                for (final (variant, _) in variants) variant,
++              ],
++            )
++          : this;
++      Future<void> backupDownload() async {
++        final savedVariants = await liveRollbackVariants(target.path);
++        for (final (variant, body) in variants) {
++          if (variant.id != primaryXrayVariantId && body != null) {
++            savedVariants[variant.id] = body;
++          }
++        }
++        final cache = File('${target.path}.endpoints.json');
++        await backupProfileDownload(
++          savedProfile,
++          target.path,
++          files: (
++            main: accepted,
++            xray:
++                newXray ??
++                (await sibling.exists() ? await sibling.readAsBytes() : null),
++            endpoints: (mainChanged || xrayChanged) &&
++                    await stagedEndpoints.exists()
++                ? await stagedEndpoints.readAsBytes()
++                : await cache.exists()
++                ? await cache.readAsBytes()
++                : null,
++          ),
++          variants: savedVariants,
++        );
++      }
++
++      if (isCurrent != null && !isCurrent()) {
++        throw const ProfileUpdateSupersededException();
++      }
++      if (!changed) {
++        await backupDownload();
+         await _quarantine(staging);
+         onUnchanged?.call();
+         return this;
+@@ -631,6 +675,7 @@ extension ProfileExtension on Profile {
+       if (await hasProfileRestoreIntent(target.path)) {
+         throw StateError('pending restore must recover before refresh');
+       }
++      await backupDownload();
+       // Retain the outgoing generation only if the core actually connected
+       // with these exact bytes. A later unverified refresh must not replace the
+       // last known-working rollback target.
+@@ -733,13 +778,7 @@ extension ProfileExtension on Profile {
+     ]) {
+       await _quarantine(file);
+     }
+-    final now = DateTime.now();
+-    return copyWith(
+-      lastUpdateDate: now == lastUpdateDate
+-          ? now.add(const Duration(microseconds: 1))
+-          : now,
+-      subscriptionVariants: [for (final (variant, _) in variants) variant],
+-    );
++    return savedProfile;
+   }
+ 
+   /// The saved file a variant's body lives in: the primary xray variant keeps
+diff --git a/lib/providers/action.dart b/lib/providers/action.dart
+index 5e38b89c..4672bc86 100644
+--- a/lib/providers/action.dart
++++ b/lib/providers/action.dart
+@@ -13,6 +13,7 @@ import 'package:fl_clash/core/desktop/xray_child.dart';
+ import 'package:fl_clash/core/auto_ping_interval.dart';
+ import 'package:fl_clash/core/portal_document.dart';
+ import 'package:fl_clash/core/profile_restore.dart';
++import 'package:fl_clash/core/profile_restore_validation.dart';
+ import 'package:fl_clash/core/profile_rollback.dart';
+ import 'package:fl_clash/core/profile_rollback_rotation.dart';
+ import 'package:fl_clash/core/profile_rollback_working.dart';
+diff --git a/lib/providers/actions/profiles.dart b/lib/providers/actions/profiles.dart
+index e2b10f38..6ff075cc 100644
+--- a/lib/providers/actions/profiles.dart
++++ b/lib/providers/actions/profiles.dart
+@@ -1100,7 +1100,7 @@ class ProfilesAction extends _$ProfilesAction {
+ 
+   /// Restores the stored previous version of [id] — files and metadata as one
+   /// accepted generation — and only then re-applies the document. A version is
+-  /// restorable only when a snapshot exists and its integrity validates. Any
++  /// restorable only when its integrity and candidate configurations validate. Any
+   /// failure (absent snapshot, corrupt snapshot, failed file publish, failed
+   /// metadata commit) returns false and never touches the live route: the
+   /// profile keeps running whatever it ran before the attempt.
+@@ -1121,6 +1121,7 @@ class ProfilesAction extends _$ProfilesAction {
+       return false;
+     }
+     final ProfileRollback snapshot;
++    final String snapshotSha256;
+     try {
+       final working = await readRollbackWorking(profilePath);
+       if (working == null ||
+@@ -1134,6 +1135,8 @@ class ProfilesAction extends _$ProfilesAction {
+         return false;
+       }
+       snapshot = candidate!;
++      snapshotSha256 = working.snapshotSha256;
++      validateProfileRestore(snapshot);
+     } catch (error) {
+       commonPrint.log(
+         'rollback($id) snapshot not restorable: ${compactError(error)}',
+@@ -1158,6 +1161,7 @@ class ProfilesAction extends _$ProfilesAction {
+         profilePath,
+         snapshot,
+         profile,
++        expectedManifestSha256: snapshotSha256,
+         commitMetadata: () async =>
+             ref.read(profilesProvider.notifier).putAwaiting(restoredProfile),
+         readMetadataDigest: () async {
+@@ -1210,6 +1214,7 @@ class ProfilesAction extends _$ProfilesAction {
+       final configSnapshot = await loadProfileRollback(path, configKey: key);
+       final snapshot = configSnapshot ?? await loadProfileRollback(path);
+       if (snapshot == null) return false;
++      validateConfigRestore(snapshot, key, member);
+       final priorVariant = snapshot.meta.subscriptionVariants
+           .where(
+             (variant) => key == 'simple:${variant.format.name}:${variant.id}',
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index 94b6b393..d75fc292 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -9,6 +9,15 @@ typedef _SetupInputs = (
+   SetupParams,
+ );
+ 
++typedef _WorkingConfig = ({
++  Mode mode,
++  PortalProfileSlots slots,
++  String key,
++  String member,
++  String sha256,
++  String? generationDigest,
++});
++
+ typedef BuiltProfile = ({
+   String yaml,
+   String md5,
+@@ -51,15 +60,29 @@ class _RunRequest {
+ class SetupAction extends _$SetupAction {
+   CoreController get _core => ref.read(coreHandlerProvider);
+ 
+-  Future<String?> _captureWorkingDigest(Profile profile, Mode mode) async {
++  Future<_WorkingConfig?> _captureWorkingConfig(
++    Profile profile,
++    Mode mode,
++  ) async {
+     final slots = ref.read(portalProfileSlotsProvider);
++    final format = slots.simpleProfileFormat;
++    if (mode != Mode.rule &&
++        (format == null || slots.simpleProfileId != profile.id)) {
++      return null;
++    }
++    final variantId = slots.simpleProfileVariantId;
++    final key = mode == Mode.rule
++        ? 'network:mihomo'
++        : 'simple:${format!.name}:${variantId ?? 'legacy'}';
+     final member = mode == Mode.rule
+         ? 'main'
+-        : slots.simpleProfileVariantId == null
+-        ? slots.simpleProfileFormat == SimplePortalFormat.xray ? 'xray' : 'main'
+-        : slots.simpleProfileVariantId == ProfileExtension.primaryXrayVariantId
++        : variantId == null
++        ? format == SimplePortalFormat.xray
++              ? 'xray'
++              : 'main'
++        : variantId == ProfileExtension.primaryXrayVariantId
+         ? 'xray'
+-        : rollbackVariantMemberName(slots.simpleProfileVariantId!);
++        : rollbackVariantMemberName(variantId);
+     final base = await appPath.getProfilePath(profile.id.toString());
+     final path = member == 'main'
+         ? base
+@@ -68,52 +91,54 @@ class SetupAction extends _$SetupAction {
+         FileSystemEntityType.file) {
+       return null;
+     }
+-    return sha256.convert(await File(path).readAsBytes()).toString();
++    return (
++      mode: mode,
++      slots: slots,
++      key: key,
++      member: member,
++      sha256: sha256.convert(await File(path).readAsBytes()).toString(),
++      generationDigest: await captureLiveWorkingDigest(base),
++    );
+   }
+ 
+-  void _recordWorkingConnection(Profile profile, String? expectedConfigSha) {
+-    final mode = ref.read(patchClashConfigProvider).mode;
+-    final slots = ref.read(portalProfileSlotsProvider);
+-    unawaited(
+-      () async {
+-        final current = ref.read(currentProfileProvider);
+-        if (current?.fileRevision != profile.fileRevision) return;
+-        final path = await appPath.getProfilePath(profile.id.toString());
+-        if (ref.read(patchClashConfigProvider).mode != mode ||
+-            ref.read(portalProfileSlotsProvider) != slots ||
+-            ref.read(currentProfileProvider)?.fileRevision != profile.fileRevision) {
+-          return;
+-        }
+-        await recordLiveWorking(path, profile);
+-        if (expectedConfigSha == null) return;
+-        if (mode == Mode.rule) {
+-          await recordLiveConfigWorking(path, 'network:mihomo', 'main',
+-              expectedSha256: expectedConfigSha);
+-        } else if (slots.simpleProfileId == profile.id) {
+-          final format = slots.simpleProfileFormat;
+-          final variantId = slots.simpleProfileVariantId;
+-          if (format != null) {
+-            final key = variantId == null
+-                ? 'simple:${format.name}:legacy'
+-                : 'simple:${format.name}:$variantId';
+-            final member = variantId == null
+-                ? format == SimplePortalFormat.xray
+-                      ? 'xray'
+-                      : 'main'
+-                : variantId == ProfileExtension.primaryXrayVariantId
+-                ? 'xray'
+-                : rollbackVariantMemberName(variantId);
+-            await recordLiveConfigWorking(path, key, member,
+-                expectedSha256: expectedConfigSha);
+-          }
+-        }
+-      }().catchError((Object error) {
+-        commonPrint.log(
+-          'working revision marker unavailable: ${compactError(error)}',
+-          logLevel: LogLevel.warning,
++  Future<void> _recordWorkingConnection(
++    Profile profile,
++    _WorkingConfig? expected,
++  ) async {
++    if (expected == null) return;
++    final connectedAt = DateTime.now();
++    try {
++      final path = await appPath.getProfilePath(profile.id.toString());
++      if (!ref.read(isStartProvider) ||
++          ref.read(patchClashConfigProvider).mode != expected.mode ||
++          ref.read(portalProfileSlotsProvider) != expected.slots ||
++          ref.read(currentProfileProvider)?.id != profile.id ||
++          ref.read(currentProfileProvider)?.fileRevision !=
++              profile.fileRevision) {
++        return;
++      }
++      final recorded = await recordLiveConfigWorking(
++        path,
++        expected.key,
++        expected.member,
++        expectedSha256: expected.sha256,
++        connectedAt: connectedAt,
++      );
++      if (!recorded) return;
++      if (expected.generationDigest case final digest?) {
++        await recordLiveWorking(
++          path,
++          profile,
++          expectedDigest: digest,
++          connectedAt: connectedAt,
+         );
+-      }),
+-    );
++      }
++    } catch (error) {
++      commonPrint.log(
++        'working revision marker unavailable: ${compactError(error)}',
++        logLevel: LogLevel.warning,
++      );
++    }
+   }
+ 
+   Timer? _runtimeTimer;
+@@ -415,10 +440,10 @@ class SetupAction extends _$SetupAction {
+               ? FormatKind.xray
+               : FormatKind.wireguard
+         : FormatKind.mihomo;
+-    final expectedConfigSha = profile == null
++    final workingConfig = profile == null
+         ? null
+-        : await _captureWorkingDigest(profile, mode);
+-    void record(bool accepted) {
++        : await _captureWorkingConfig(profile, mode);
++    Future<void> record(bool accepted) async {
+       if (profile == null ||
+           ref.read(safeModeProvider) ||
+           ref.read(patchClashConfigProvider).mode != mode) {
+@@ -435,18 +460,18 @@ class SetupAction extends _$SetupAction {
+         kind,
+         accepted ? LaunchVerdict.accepted : LaunchVerdict.failed,
+       );
+-      if (accepted) _recordWorkingConnection(profile, expectedConfigSha);
++      if (accepted) await _recordWorkingConnection(profile, workingConfig);
+     }
+ 
+     try {
+       final opened = await _run(running, initialize: running && initialize);
+       if (running && (!opened || kind == FormatKind.xray || initialize)) {
+         // On a normal Mihomo start, the config push completes later in _runSetup.
+-        record(opened);
++        await record(opened);
+       }
+       return opened;
+     } catch (_) {
+-      if (running) record(false);
++      if (running) await record(false);
+       rethrow;
+     }
+   }
+@@ -1170,12 +1195,19 @@ class SetupAction extends _$SetupAction {
+   /// document that cannot be built leaves the running child exactly as it was.
+   Future<bool> reapplyPortalDocument() async {
+     if (!_isSimplePortal || !ref.read(isStartProvider)) return false;
++    final profile = ref.read(currentProfileProvider);
++    final workingConfig = profile == null
++        ? null
++        : await _captureWorkingConfig(profile, Mode.global);
+     final document = await _portalChildDocument();
+     if (document == null) return false;
+     final previous = DesktopXrayChild.document;
+     final answer = await startPortalChild(document.config);
+     if (answer.ok) {
+       _commitPortalPick(document);
++      if (profile != null && !ref.read(safeModeProvider)) {
++        await _recordWorkingConnection(profile, workingConfig);
++      }
+       commonPrint.log('portal child reloaded on ${document.name}');
+       return true;
+     }
+@@ -1255,10 +1287,10 @@ class SetupAction extends _$SetupAction {
+   }) async {
+     _configRequests++;
+     final profile = ref.read(currentProfileProvider);
+-    final expectedConfigSha = profile == null
++    final workingConfig = profile == null
+         ? null
+-        : await _captureWorkingDigest(profile, Mode.rule);
+-    void recordEngineAnswer(bool accepted) {
++        : await _captureWorkingConfig(profile, Mode.rule);
++    Future<void> recordEngineAnswer(bool accepted) async {
+       if (profile == null ||
+           ref.read(safeModeProvider) ||
+           ref.read(patchClashConfigProvider).mode != Mode.rule ||
+@@ -1279,7 +1311,7 @@ class SetupAction extends _$SetupAction {
+         kind,
+         accepted ? LaunchVerdict.accepted : LaunchVerdict.failed,
+       );
+-      if (accepted) _recordWorkingConnection(profile, expectedConfigSha);
++      if (accepted) await _recordWorkingConnection(profile, workingConfig);
+     }
+ 
+     final _SetupTaskResult result;
+@@ -1299,7 +1331,7 @@ class SetupAction extends _$SetupAction {
+       // The engine's own complaint, kept for whoever is waiting on this push: a switch that
+       // times out should say what the Core said, not how long it waited.
+       _lastConfigError = compactError(error);
+-      recordEngineAnswer(false);
++      await recordEngineAnswer(false);
+       rethrow;
+     }
+     if (result == _SetupTaskResult.failed) {
+@@ -1310,13 +1342,13 @@ class SetupAction extends _$SetupAction {
+       _lastConfigError = '';
+     }
+     if (result != _SetupTaskResult.handoffToCoreRestart) {
+-      recordEngineAnswer(result == _SetupTaskResult.completed);
++      await recordEngineAnswer(result == _SetupTaskResult.completed);
+       if (result == _SetupTaskResult.completed) _reconcileTun();
+       return result;
+     }
+     // Release the current serial task before restartCore reapplies the profile.
+     final restarted = await _restartCoreAfterAuthorization();
+-    if (!restarted) recordEngineAnswer(false);
++    if (!restarted) await recordEngineAnswer(false);
+     return restarted ? _SetupTaskResult.completed : _SetupTaskResult.failed;
+   }
+ 
+diff --git a/lib/views/profiles/subscription_lights.dart b/lib/views/profiles/subscription_lights.dart
+index 910252e8..229ef6f1 100644
+--- a/lib/views/profiles/subscription_lights.dart
++++ b/lib/views/profiles/subscription_lights.dart
+@@ -92,6 +92,7 @@ class _SubscriptionFormatsLightsState
+   bool _amnezia = false;
+   bool _loaded = false;
+   Map<String, FormatHealth> _variantHealths = {};
++  Set<FormatKind> _restorableKinds = {};
+ 
+   @override
+   void initState() {
+@@ -116,6 +117,7 @@ class _SubscriptionFormatsLightsState
+     if (oldWidget.profile.id != widget.profile.id ||
+         oldWidget.profile.lastUpdateDate != widget.profile.lastUpdateDate) {
+       _loaded = false;
++      _restorableKinds = {};
+       unawaited(_load());
+     }
+   }
+@@ -151,6 +153,36 @@ class _SubscriptionFormatsLightsState
+       _variantHealths = variantHealths;
+       _loaded = true;
+     });
++    // A broken update must not hide the only route back to a working legacy
++    // format. Keep health rendering immediate while history is read from disk.
++    final restorable = <FormatKind>{};
++    var restoreAmnezia = false;
++    try {
++      final path = await appPath.getProfilePath(profile.id.toString());
++      for (final entry in [
++        (FormatKind.mihomo, 'network:mihomo', 'main'),
++        (FormatKind.xray, 'simple:xray:legacy', 'xray'),
++        (FormatKind.wireguard, 'simple:wireguard:legacy', 'main'),
++        (FormatKind.wireguard, 'simple:amneziawg:legacy', 'main'),
++      ]) {
++        if (await readConfigRestoreTarget(path, entry.$2, entry.$3) != null) {
++          restorable.add(entry.$1);
++          if (entry.$2 == 'simple:amneziawg:legacy') restoreAmnezia = true;
++        }
++      }
++    } catch (_) {
++      // An unavailable history cannot offer a restore.
++    }
++    if (!mounted ||
++        profile.id != widget.profile.id ||
++        profile.lastUpdateDate != widget.profile.lastUpdateDate) {
++      return;
++    }
++    if (restorable.isEmpty && _restorableKinds.isEmpty) return;
++    setState(() {
++      _restorableKinds = restorable;
++      if (!_wireGuard.usable && restoreAmnezia) _amnezia = true;
++    });
+   }
+ 
+   String _reason(BuildContext context, FormatHealth health) {
+@@ -230,7 +262,10 @@ class _SubscriptionFormatsLightsState
+       widget.profile.lastUpdateDate,
+       kind,
+     );
+-    return _loaded && (health.usable || verdict == LaunchVerdict.accepted);
++    return _loaded &&
++        (health.usable ||
++            verdict == LaunchVerdict.accepted ||
++            _restorableKinds.contains(kind));
+   }
+ 
+   Future<ConfigRestoreTarget?> _restoreTarget(String key, String member) async {
+@@ -249,7 +284,16 @@ class _SubscriptionFormatsLightsState
+       context: context,
+       builder: (dialogContext) => AlertDialog(
+         title: Text(l10n.subscriptionRestoreQuestion),
+-        content: Text(label),
++        content: Text(
++          [
++            label,
++            expected.configSha256.substring(0, 12),
++            if (expected.connectedAt case final at?)
++              ('${l10n.subscriptionConnectedSuccessfully}: '
++                  '${MaterialLocalizations.of(dialogContext).formatShortDate(at.toLocal())} '
++                  '${TimeOfDay.fromDateTime(at.toLocal()).format(dialogContext)}'),
++          ].join('\n'),
++        ),
+         actions: [
+           TextButton(
+             onPressed: () => Navigator.of(dialogContext).pop(false),
+@@ -276,6 +320,8 @@ class _SubscriptionFormatsLightsState
+         l10n.subscriptionRestoreFailed,
+         level: MessageLevel.error,
+       );
++    } else if (restored && mounted) {
++      await _load();
+     }
+   }
+ 
+diff --git a/test/core/profile_rollback_working_test.dart b/test/core/profile_rollback_working_test.dart
+index 29c8e473..b7918926 100644
+--- a/test/core/profile_rollback_working_test.dart
++++ b/test/core/profile_rollback_working_test.dart
+@@ -60,6 +60,31 @@ void main() {
+   tearDownAll(() => trashDir(tempDir));
+ 
+   group('working verdict', () {
++    test(
++      'a changed variant cannot inherit a whole-generation success',
++      () async {
++        final path = '${tempDir.path}/variant-generation.yaml';
++        final profile = Profile.normal(label: 'variant generation');
++        await File(path).writeAsString('main');
++        final variant = File('$path.simple.alpha.txt');
++        await variant.writeAsString('variant A');
++        final digest = (await captureLiveWorkingDigest(path))!;
++        final at = DateTime(2026, 11, 11, 12, 30);
++        await recordLiveWorking(
++          path,
++          profile,
++          expectedDigest: digest,
++          connectedAt: at,
++        );
++        expect(await readLiveWorking(path, profile), at);
++        // Even an unchanged database revision must not certify different bytes.
++        await variant.writeAsString('variant B');
++        expect(await readLiveWorking(path, profile), isNull);
++        await recordLiveWorking(path, profile, expectedDigest: digest);
++        expect(await readLiveWorking(path, profile), isNull);
++      },
++    );
++
+     test('records and reads a verdict tied to the snapshot and revision',
+         () async {
+       final path = '${tempDir.path}/working.yaml';
+diff --git a/test/models/profile_refresh_integrity_test.dart b/test/models/profile_refresh_integrity_test.dart
+index f48fe637..c1a5e80c 100644
+--- a/test/models/profile_refresh_integrity_test.dart
++++ b/test/models/profile_refresh_integrity_test.dart
+@@ -38,6 +38,77 @@ void main() {
+   tearDownAll(() => trashDir(tempDir));
+ 
+   group('Profile.saveFile integrity', () {
++    test(
++      'every accepted download is backed up before any core verdict',
++      () async {
++        final profile = Profile.normal(label: 'all downloads');
++        final first = await profile.saveFile(_bytes(_nodeBody), validate: _ok);
++        final path = (await first.file).path;
++        final secondBody = _nodeBody.replaceAll('de-3', 'de-4');
++        final second = await first.saveFile(_bytes(secondBody), validate: _ok);
++        final repeated = await second.saveFile(
++          _bytes(secondBody),
++          validate: _ok,
++        );
++        // An accepted secondary body can still be unreadable by the child core.
++        const variant = SubscriptionVariant(
++          id: 'alpha',
++          format: SimplePortalFormat.xray,
++          userAgent: 'alpha',
++          serverCount: 1,
++        );
++        await repeated.saveFile(
++          _bytes(_nodeBody),
++          validate: _ok,
++          variants: [(variant, _bytes('proxies: broken-for-xray'))],
++        );
++
++        final archives = (await File(path).parent.list().toList())
++            .whereType<Directory>()
++            .where((entry) => entry.path.startsWith('$path.rollback.download.'))
++            .toList();
++        expect(archives, hasLength(4));
++        final bodies = <String>[];
++        var savedBrokenVariant = false;
++        for (final archive in archives) {
++          expect(
++            await validateRollbackSnapshot(
++              archive.path,
++              File(path).uri.pathSegments.last,
++            ),
++            isTrue,
++          );
++          bodies.add(await File('${archive.path}/main').readAsString());
++          final meta = ProfileRollbackMeta.fromJson(
++            Map<String, Object?>.from(
++              jsonDecode(await File('${archive.path}/meta.json').readAsString())
++                  as Map,
++            ),
++          );
++          expect(meta.connectedAt, isNull);
++          expect(meta.workingConfigs, isEmpty);
++          final variantFile = File('${archive.path}/simple.alpha.txt');
++          if (await variantFile.exists()) {
++            savedBrokenVariant = true;
++            expect(
++              await variantFile.readAsString(),
++              'proxies: broken-for-xray',
++            );
++          }
++        }
++        expect(
++          bodies,
++          unorderedEquals([_nodeBody, secondBody, secondBody, _nodeBody]),
++        );
++        expect(savedBrokenVariant, isTrue);
++        expect(
++          await readConfigRestoreTarget(path, 'network:mihomo', 'main'),
++          isNull,
++        );
++        expect(await readLiveWorking(path, repeated), isNull);
++      },
++    );
++
+     Future<File> endpointsFile(Profile profile) async =>
+         File('${(await profile.file).path}.endpoints.json');
+ 
+@@ -141,7 +212,13 @@ proxies:
+       final profile = Profile.normal(label: 'p');
+       final first = await profile.saveFile(_bytes(_nodeBody), validate: _ok);
+       // Only a revision confirmed connected by the core is a rollback target.
+-      await recordLiveWorking((await first.file).path, first);
++      await recordLiveWorking(
++        (await first.file).path,
++        first,
++        expectedDigest: (await captureLiveWorkingDigest(
++          (await first.file).path,
++        ))!,
++      );
+       final changed = _bytes('''
+ proxies:
+   - name: de-4
+diff --git a/test/providers/profile_rollback_action_test.dart b/test/providers/profile_rollback_action_test.dart
+index ef06113a..edcaaa9c 100644
+--- a/test/providers/profile_rollback_action_test.dart
++++ b/test/providers/profile_rollback_action_test.dart
+@@ -3,6 +3,9 @@ import 'dart:io';
+ import 'dart:typed_data';
+ 
+ import 'package:drift/native.dart';
++import 'package:crypto/crypto.dart';
++import 'package:fl_clash/core/profile_restore.dart';
++import 'package:fl_clash/core/profile_rollback_working.dart';
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/core/profile_rollback.dart';
+ import 'package:fl_clash/core/profile_rollback_rotation.dart';
+@@ -19,6 +22,15 @@ import '../helpers/app_paths.dart';
+ import '../helpers/scratch_temp.dart';
+ import '../helpers/test_profiles.dart';
+ 
++const _yamlV1 =
++    'proxies: [{name: old, type: http, server: old.example, port: 443}]';
++const _yamlV2 =
++    'proxies: [{name: new, type: http, server: new.example, port: 443}]';
++const _xray =
++    '{"inbounds":[],"outbounds":[{"tag":"proxy","protocol":"vless",'
++    '"settings":{"vnext":[{"address":"old.example","port":443,'
++    '"users":[{"id":"3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce"}]}]}}]}';
++
+ Uint8List _bytes(String text) => Uint8List.fromList(utf8.encode(text));
+ 
+ /// Records the re-apply the restore must trigger only after a full success.
+@@ -77,18 +89,19 @@ _prepare({
+   required Directory root,
+   required String snapshotLabel,
+   required String snapshotUrl,
++  String snapshotBody = _yamlV1,
+ }) async {
+   final base = Profile.normal(label: snapshotLabel, url: snapshotUrl);
+   final id = base.id;
+   final path = await appPath.getProfilePath(id.toString());
+-  await File(path).safeWriteAsBytes(_bytes('v1'));
++  await File(path).safeWriteAsBytes(_bytes(snapshotBody));
+   await snapshotProfileRollback(
+     base,
+     path,
+-    nextFiles: (main: _bytes('v2'), xray: null, endpoints: null),
++    nextFiles: (main: _bytes(_yamlV2), xray: null, endpoints: null),
+     connectedAt: DateTime(2026, 11, 11, 12, 30),
+   );
+-  await File(path).safeWriteAsBytes(_bytes('v2'));
++  await File(path).safeWriteAsBytes(_bytes(_yamlV2));
+   await recoverRollbackRotations(await appPath.profilesPath);
+   final live = base.copyWith(
+     label: 'Broken',
+@@ -154,7 +167,7 @@ void main() {
+     final action = container.read(profilesActionProvider.notifier);
+     expect(await action.rollbackProfile(prepared.id), isTrue);
+ 
+-    expect(await File(prepared.path).readAsString(), 'v1');
++    expect(await File(prepared.path).readAsString(), _yamlV1);
+     final restored = container.read(profilesProvider).single;
+     expect(restored.label, 'Working');
+     expect(restored.url, 'https://sub.example.invalid/working');
+@@ -188,7 +201,7 @@ void main() {
+     final action = container.read(profilesActionProvider.notifier);
+     expect(await action.rollbackProfile(prepared.id), isFalse);
+ 
+-    expect(await File(prepared.path).readAsString(), 'v2');
++    expect(await File(prepared.path).readAsString(), _yamlV2);
+     final state = container.read(profilesProvider).single;
+     expect(state.label, 'Broken');
+     expect(setup.applyDebounceCount, 0);
+@@ -219,15 +232,16 @@ void main() {
+     final action = container.read(profilesActionProvider.notifier);
+     expect(await action.rollbackProfile(prepared.id), isFalse);
+ 
+-    // The files were published and then rolled back; the metadata write never
+-    // landed, so both stores still describe the original generation.
+-    expect(await File(prepared.path).readAsString(), 'v2');
+-    final state = container.read(profilesProvider).single;
+-    expect(state.label, 'Broken');
+-    expect(state.url, 'https://sub.example.invalid/broken');
+-    expect(setup.applyDebounceCount, 0);
+-    expect(setup.reapplyCount, 0);
+-  });
++      // The files were published and then rolled back; the metadata write never
++      // landed, so both stores still describe the original generation.
++      expect(await File(prepared.path).readAsString(), _yamlV2);
++      final state = container.read(profilesProvider).single;
++      expect(state.label, 'Broken');
++      expect(state.url, 'https://sub.example.invalid/broken');
++      expect(setup.applyDebounceCount, 0);
++      expect(setup.reapplyCount, 0);
++    },
++  );
+ 
+   test('restore reproduces variants and device-header metadata', () async {
+     final root = scratchTempDir('rollback_action_variants_');
+@@ -245,17 +259,21 @@ void main() {
+     ).copyWith(sendDeviceHeaders: false, subscriptionVariants: [variant]);
+     final id = base.id;
+     final path = await appPath.getProfilePath(id.toString());
+-    await File(path).safeWriteAsBytes(_bytes('v1'));
+-    await File('$path.simple.wireguard-0.txt').safeWriteAsBytes(_bytes('wg v1'));
++    await File(path).safeWriteAsBytes(_bytes(_yamlV1));
++    await File(
++      '$path.simple.wireguard-0.txt',
++    ).safeWriteAsBytes(_bytes(_yamlV1));
+     await snapshotProfileRollback(
+       base,
+       path,
+-      nextFiles: (main: _bytes('v2'), xray: null, endpoints: null),
+-      nextVariants: {'wireguard-0': _bytes('wg v2')},
++      nextFiles: (main: _bytes(_yamlV2), xray: null, endpoints: null),
++      nextVariants: {'wireguard-0': _bytes(_yamlV2)},
+       connectedAt: DateTime(2026, 11, 11, 12, 30),
+     );
+-    await File(path).safeWriteAsBytes(_bytes('v2'));
+-    await File('$path.simple.wireguard-0.txt').safeWriteAsBytes(_bytes('wg v2'));
++    await File(path).safeWriteAsBytes(_bytes(_yamlV2));
++    await File(
++      '$path.simple.wireguard-0.txt',
++    ).safeWriteAsBytes(_bytes(_yamlV2));
+     await recoverRollbackRotations(await appPath.profilesPath);
+     final live = base.copyWith(
+       label: 'Broken',
+@@ -272,8 +290,8 @@ void main() {
+     final action = container.read(profilesActionProvider.notifier);
+     expect(await action.rollbackProfile(id), isTrue);
+ 
+-    expect(await File(path).readAsString(), 'v1');
+-    expect(await File('$path.simple.wireguard-0.txt').readAsString(), 'wg v1');
++    expect(await File(path).readAsString(), _yamlV1);
++    expect(await File('$path.simple.wireguard-0.txt').readAsString(), _yamlV1);
+     final restored = container.read(profilesProvider).single;
+     expect(restored.label, 'Working');
+     expect(restored.sendDeviceHeaders, isFalse);
+@@ -281,4 +299,194 @@ void main() {
+     expect(setup.applyDebounceCount, 1);
+     expect(setup.reapplyCount, 1);
+   });
++
++  test(
++    'a sealed but unparsable whole-profile candidate leaves both stores intact',
++    () async {
++      final root = scratchTempDir('rollback_invalid_yaml_');
++      addTearDown(() => trashDir(root));
++      await useAppPaths(root);
++      final prepared = await _prepare(
++        root: root,
++        snapshotLabel: 'old',
++        snapshotUrl: 'https://old.example/sub',
++        snapshotBody: 'proxies: [',
++      );
++      final testDb = await _seedDatabase(prepared.live);
++      addTearDown(testDb.close);
++      final setup = _RecordingRollbackSetupAction();
++      final container = _container(
++        prepared.live,
++        prepared.id,
++        setup,
++        _DbProfiles([prepared.live]),
++      );
++      addTearDown(container.dispose);
++      expect(await rollbackSnapshotSha(prepared.path), isNotNull);
++      expect(
++        await container
++            .read(profilesActionProvider.notifier)
++            .rollbackProfile(prepared.id),
++        isFalse,
++      );
++      expect(await File(prepared.path).readAsString(), _yamlV2);
++      expect(container.read(profilesProvider).single, prepared.live);
++      expect(
++        restoreMetadataDigest((await testDb.profilesDao.get(prepared.id))!),
++        restoreMetadataDigest(prepared.live),
++      );
++      expect(
++        await Directory('${prepared.path}.restore.pending').exists(),
++        isFalse,
++      );
++      expect(setup.reapplyCount, 0);
++      expect(setup.applyDebounceCount, 0);
++    },
++  );
++
++  for (final sample in [
++    (
++      name: 'YAML in Xray sibling',
++      key: 'simple:xray:legacy',
++      member: 'xray',
++      body: _yamlV1,
++      valid: false,
++    ),
++    (
++      name: 'empty Xray',
++      key: 'simple:xray:legacy',
++      member: 'xray',
++      body: '[]',
++      valid: false,
++    ),
++    (
++      name: 'incomplete Xray node',
++      key: 'simple:xray:alpha',
++      member: 'simple.alpha.txt',
++      body: '{"inbounds":[],"outbounds":[{"protocol":"vless","settings":{}}]}',
++      valid: false,
++    ),
++    (
++      name: 'valid Xray sibling',
++      key: 'simple:xray:legacy',
++      member: 'xray',
++      body: _xray,
++      valid: true,
++    ),
++    (
++      name: 'valid Xray variant',
++      key: 'simple:xray:alpha',
++      member: 'simple.alpha.txt',
++      body: _xray,
++      valid: true,
++    ),
++    (
++      name: 'invalid Mihomo YAML',
++      key: 'network:mihomo',
++      member: 'main',
++      body: 'proxies: [',
++      valid: false,
++    ),
++    (
++      name: 'scalar Mihomo YAML',
++      key: 'network:mihomo',
++      member: 'main',
++      body: 'not a config',
++      valid: false,
++    ),
++    (
++      name: 'valid Mihomo YAML',
++      key: 'network:mihomo',
++      member: 'main',
++      body: _yamlV1,
++      valid: true,
++    ),
++  ]) {
++    test('row restore validates ${sample.name} before publishing', () async {
++      final root = scratchTempDir('rollback_config_validation_');
++      addTearDown(() => trashDir(root));
++      await useAppPaths(root);
++      const variant = SubscriptionVariant(
++        id: 'alpha',
++        format: SimplePortalFormat.xray,
++        userAgent: 'alpha',
++        serverCount: 1,
++      );
++      final profile = Profile.normal(
++        label: 'current',
++      ).copyWith(subscriptionVariants: [variant]);
++      final path = await appPath.getProfilePath(profile.id.toString());
++      await File(path).safeWriteAsBytes(_bytes(_yamlV2));
++      final memberPath = sample.member == 'main'
++          ? path
++          : sample.member == 'xray'
++          ? '$path.xray.txt'
++          : '$path.${sample.member}';
++      await File(memberPath).safeWriteAsBytes(_bytes(sample.body));
++      // Simulate a historical core verdict, even for the broken candidate seen in 0.7.85.
++      final at = DateTime(2026, 11, 11, 12, 30);
++      await recordLiveConfigWorking(
++        path,
++        sample.key,
++        sample.member,
++        expectedSha256: sha256.convert(_bytes(sample.body)).toString(),
++        connectedAt: at,
++      );
++      await snapshotProfileRollback(
++        profile,
++        path,
++        nextFiles: (main: _bytes(_yamlV2), xray: null, endpoints: null),
++        configKey: sample.key,
++        configMember: sample.member,
++      );
++      await File(memberPath).writeAsString('current broken download');
++      final target = (await readConfigRestoreTarget(
++        path,
++        sample.key,
++        sample.member,
++      ))!;
++      expect(target.connectedAt, at);
++      expect(
++        target.configSha256,
++        sha256.convert(_bytes(sample.body)).toString(),
++      );
++      final testDb = await _seedDatabase(profile);
++      addTearDown(testDb.close);
++      final setup = _RecordingRollbackSetupAction();
++      final container = _container(
++        profile,
++        profile.id,
++        setup,
++        _DbProfiles([profile]),
++      );
++      addTearDown(container.dispose);
++      expect(
++        await container
++            .read(profilesActionProvider.notifier)
++            .rollbackConfig(
++              profile.id,
++              key: sample.key,
++              member: sample.member,
++              expected: target,
++            ),
++        sample.valid,
++      );
++      expect(
++        await File(memberPath).readAsString(),
++        sample.valid ? sample.body : 'current broken download',
++      );
++      if (sample.member != 'main') {
++        expect(await File(path).readAsString(), _yamlV2);
++      }
++      expect(container.read(profilesProvider).single, profile);
++      expect(
++        restoreMetadataDigest((await testDb.profilesDao.get(profile.id))!),
++        restoreMetadataDigest(profile),
++      );
++      expect(await Directory('$path.restore.pending').exists(), isFalse);
++      expect(await hasProfileRestoreIntent(path), isFalse);
++      expect(setup.reapplyCount, sample.valid ? 1 : 0);
++      expect(setup.applyDebounceCount, sample.valid ? 1 : 0);
++    });
++  }
+ }
+diff --git a/test/providers/setup_action_test.dart b/test/providers/setup_action_test.dart
+index 77809a83..5fa80ed8 100644
+--- a/test/providers/setup_action_test.dart
++++ b/test/providers/setup_action_test.dart
+@@ -1,5 +1,9 @@
+ import 'dart:async';
+ import 'dart:io';
++import 'dart:convert';
++
++import 'package:crypto/crypto.dart';
++import 'package:fl_clash/core/profile_rollback_working.dart';
+ 
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/common/trash.dart';
+@@ -12,6 +16,7 @@ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/action.dart';
++import 'package:fl_clash/plugins/portal_runtime.dart';
+ import 'package:fl_clash/providers/app.dart';
+ import 'package:fl_clash/providers/config.dart';
+ import 'package:fl_clash/providers/core.dart';
+@@ -194,6 +199,26 @@ class TestSetupAction extends SetupAction {
+   }
+ }
+ 
++class _ReloadingSetupAction extends SetupAction {
++  _ReloadingSetupAction(this.accepted);
++  final bool accepted;
++  int starts = 0;
++
++  @override
++  Future<PortalRuntimeAnswer> startPortalChild(String document) async {
++    starts++;
++    expect(jsonDecode(document), isA<Map>());
++    return PortalRuntimeAnswer(
++      ok: accepted,
++      status: const PortalRuntimeStatus.unknown(),
++    );
++  }
++
++  @override
++  Future<bool> setRunning(bool running, {bool initialize = false}) async =>
++      true;
++}
++
+ /// TUN is on by default, and authorizing it has no place in a test.
+ // TUN is on by default, and authorizing it has no place in a test. The fresh
+ // install defaults to the Simple portal (global), which skips the Core; these
+@@ -272,6 +297,60 @@ void main() {
+     container.read(initProvider.notifier).value = true;
+   }
+ 
++  for (final accepted in [true, false]) {
++    test(
++      'Xray reload records working bytes only after child acceptance: $accepted',
++      () async {
++        final profile = Profile.normal(url: 'https://example.invalid/reload');
++        final path = (await profile.file).path;
++        await File(path).writeAsString('proxies: []');
++        const body =
++            'vless://3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce@old.example:443?encryption=none#node';
++        await File('$path.xray.txt').writeAsString(body);
++        final reload = _ReloadingSetupAction(accepted);
++        final scoped = ProviderContainer(
++          overrides: [
++            profilesProvider.overrideWith(() => TestProfiles([profile])),
++            setupActionProvider.overrideWith(() => reload),
++            isStartProvider.overrideWithValue(true),
++            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++            patchClashConfigProvider.overrideWithBuild(
++              (_, _) => const PatchClashConfig(mode: Mode.global),
++            ),
++            portalProfileSlotsProvider.overrideWith(
++              () => PortalProfileSlotsNotifier((
++                networkProfileId: null,
++                simpleProfileId: profile.id,
++                simpleProfileFormat: SimplePortalFormat.xray,
++                simpleProfileVariantId: null,
++              )),
++            ),
++          ],
++        );
++        addTearDown(scoped.dispose);
++        expect(
++          await scoped
++              .read(setupActionProvider.notifier)
++              .reapplyPortalDocument(),
++          accepted,
++        );
++        expect(reload.starts, 1);
++        final working = await readLiveConfigWorkingRecord(
++          path,
++          'simple:xray:legacy',
++          'xray',
++        );
++        if (accepted) {
++          expect(working?.sha256, sha256.convert(utf8.encode(body)).toString());
++          expect(working?.connectedAt, isNotNull);
++        } else {
++          expect(working, isNull);
++          expect(await readLiveWorking(path, profile), isNull);
++        }
++      },
++    );
++  }
++
+   group('setRunning gating', () {
+     test('an initialize request bypasses the init gate', () async {
+       await container
+@@ -318,6 +397,13 @@ void main() {
+       'records a successful engine start for the selected subscription revision',
+       () async {
+         final profile = Profile.normal(url: 'https://example.invalid/saved');
++        final file = await profile.file;
++        await file.writeAsString('proxies: []');
++        final before = DateTime.now();
++        expect(
++          await readLiveConfigWorking(file.path, 'network:mihomo', 'main'),
++          isFalse,
++        );
+         final selected = container.listen(currentProfileIdProvider, (_, _) {});
+         addTearDown(selected.close);
+         container.read(profilesProvider.notifier).put(profile);
+@@ -332,6 +418,20 @@ void main() {
+             .read(setupActionProvider.notifier)
+             .setRunning(true, initialize: true);
+         expect(started, isTrue);
++        final working = await readLiveConfigWorkingRecord(
++          file.path,
++          'network:mihomo',
++          'main',
++        );
++        expect(working, isNotNull);
++        expect(
++          working!.sha256,
++          sha256.convert(utf8.encode('proxies: []')).toString(),
++        );
++        expect(working.connectedAt, isNotNull);
++        expect(working.connectedAt!.isBefore(before), isFalse);
++        expect(working.connectedAt!.isAfter(DateTime.now()), isFalse);
++        expect(await readLiveWorking(file.path, profile), working.connectedAt);
+         expect(
+           container.read(profilesProvider).map((p) => p.id).toList(),
+           contains(profile.id),
+@@ -350,6 +450,48 @@ void main() {
+       },
+     );
+ 
++    for (final stale in [false, true]) {
++      test(
++        stale
++            ? 'a late core success cannot certify replaced config bytes'
++            : 'a failed core start never certifies the downloaded config',
++        () async {
++          final profile = Profile.normal(
++            url: 'https://example.invalid/unconfirmed',
++          );
++          final file = await profile.file;
++          await file.writeAsString('proxies: []');
++          final selected = container.listen(
++            currentProfileIdProvider,
++            (_, _) {},
++          );
++          addTearDown(selected.close);
++          container.read(profilesProvider.notifier).put(profile);
++          container.read(currentProfileIdProvider.notifier).value = profile.id;
++          action.blockCoreCalls = true;
++          if (!stale) action.unansweredCoreCalls.add(true);
++          final starting = action.setRunning(true, initialize: true);
++          for (var i = 0; i < 100 && action.pendingCoreCalls.isEmpty; i++) {
++            await Future<void>.delayed(const Duration(milliseconds: 1));
++          }
++          expect(action.pendingCoreCalls, isNotEmpty);
++          if (stale) {
++            await file.writeAsString('proxies: [changed-during-start]');
++          }
++          action.blockCoreCalls = false;
++          for (final gate in action.pendingCoreCalls) {
++            if (!gate.isCompleted) gate.complete();
++          }
++          expect(await starting, stale);
++          expect(
++            await readLiveConfigWorking(file.path, 'network:mihomo', 'main'),
++            isFalse,
++          );
++          expect(await readLiveWorking(file.path, profile), isNull);
++        },
++      );
++    }
++
+     test(
+       'safe mode does not claim that a saved format started a core',
+       () async {
+diff --git a/test/views/subscription_restore_test.dart b/test/views/subscription_restore_test.dart
+new file mode 100644
+index 00000000..ba6ef546
+--- /dev/null
++++ b/test/views/subscription_restore_test.dart
+@@ -0,0 +1,151 @@
++import 'dart:convert';
++import 'dart:io';
++import 'dart:typed_data';
++
++import 'package:crypto/crypto.dart';
++import 'package:fl_clash/core/profile_restore.dart';
++import 'package:fl_clash/core/profile_rollback.dart';
++import 'package:fl_clash/core/profile_rollback_working.dart';
++import 'package:fl_clash/core/subscription_health.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/views/profiles/subscription_lights.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../helpers/app_paths.dart';
++import '../helpers/scratch_temp.dart';
++import '../helpers/test_app.dart';
++import '../helpers/test_profiles.dart';
++
++void main() {
++  testWidgets(
++    'restore shows identity and connection time, requires a tap, and reports invalid config',
++    (tester) async {
++      final root = scratchTempDir('subscription_restore_dialog_');
++      addTearDown(() => trashDir(root));
++      final profile = Profile.normal(
++        label: 'subscription',
++        url: 'https://example.invalid/sub',
++      );
++      late String path;
++      const candidate = 'proxies: []'; // Valid YAML, unreadable by Xray.
++      final digest = sha256.convert(utf8.encode(candidate)).toString();
++      await tester.runAsync(() async {
++        await useAppPaths(root);
++        path = (await profile.file).path;
++        await File(path).writeAsString('proxies: []');
++        await File('$path.xray.txt').writeAsString(candidate);
++        await recordLiveConfigWorking(
++          path,
++          'simple:xray:legacy',
++          'xray',
++          expectedSha256: digest,
++          connectedAt: DateTime(2026, 11, 11, 12, 30),
++        );
++        await snapshotProfileRollback(
++          profile,
++          path,
++          nextFiles: (
++            main: Uint8List.fromList(utf8.encode('proxies: []')),
++            xray: null,
++            endpoints: null,
++          ),
++          configKey: 'simple:xray:legacy',
++          configMember: 'xray',
++        );
++        await File('$path.xray.txt').writeAsString('current config');
++        expect(
++          await readConfigRestoreTarget(path, 'simple:xray:legacy', 'xray'),
++          isNotNull,
++        );
++      });
++      final container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(() => TestProfiles([profile])),
++        ],
++      );
++      addTearDown(container.dispose);
++      await tester.runAsync(() async {
++        await tester.pumpWidget(
++          UncontrolledProviderScope(
++            container: container,
++            child: TestApp(
++              locale: const Locale('en'),
++              withStatusManager: true,
++              child: Scaffold(
++                body: SubscriptionFormatsLights(
++                  profile: profile,
++                  readHealth: (_) async => (
++                    mihomo: const FormatHealth(1, null),
++                    xray: const FormatHealth(0, FormatProblem.invalid),
++                    wireguard: const FormatHealth(0, FormatProblem.missing),
++                    amnezia: false,
++                  ),
++                ),
++              ),
++            ),
++          ),
++        );
++        await Future<void>.delayed(const Duration(milliseconds: 100));
++      });
++      final restore = find.byKey(const Key('format-restore-xray'));
++      // Let the real filesystem read finish outside the widget test's fake clock.
++      for (var i = 0; i < 100; i++) {
++        await tester.runAsync(
++          () => Future<void>.delayed(const Duration(milliseconds: 10)),
++        );
++        await tester.pump(const Duration(milliseconds: 20));
++        if (restore.evaluate().isNotEmpty &&
++            tester.widget<IconButton>(restore).onPressed != null) {
++          break;
++        }
++      }
++      expect(restore, findsOneWidget);
++      expect(tester.widget<IconButton>(restore).onPressed, isNotNull);
++      await tester.tap(restore);
++      await tester.pumpAndSettle();
++      expect(
++        find.text('Restore the previous working subscription?'),
++        findsOneWidget,
++      );
++      expect(find.textContaining(digest.substring(0, 12)), findsOneWidget);
++      expect(find.textContaining('Connected successfully:'), findsOneWidget);
++      expect(find.textContaining('2026'), findsOneWidget);
++      await tester.tap(find.text('Cancel'));
++      await tester.pumpAndSettle();
++      await tester.runAsync(() async {
++        expect(await File('$path.xray.txt').readAsString(), 'current config');
++        expect(await hasProfileRestoreIntent(path), isFalse);
++      });
++      await tester.runAsync(() async {
++        await tester.tap(restore);
++      });
++      await tester.pumpAndSettle();
++      await tester.runAsync(() async {
++        await tester.tap(find.text('Restore'));
++        for (var i = 0; i < 100; i++) {
++          await Future<void>.delayed(const Duration(milliseconds: 2));
++          await tester.pump(const Duration(milliseconds: 20));
++          if (find
++              .text('The previous working subscription could not be restored.')
++              .evaluate()
++              .isNotEmpty) {
++            break;
++          }
++        }
++      });
++      expect(
++        find.text('The previous working subscription could not be restored.'),
++        findsOneWidget,
++      );
++      await tester.runAsync(() async {
++        expect(await File('$path.xray.txt').readAsString(), 'current config');
++        expect(await hasProfileRestoreIntent(path), isFalse);
++      });
++      expect(container.read(profilesProvider).single, profile);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++}

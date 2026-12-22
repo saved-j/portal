@@ -1,0 +1,90 @@
+diff --git a/build_config.yaml b/build_config.yaml
+index f20860b1..5cb1c9f4 100644
+--- a/build_config.yaml
++++ b/build_config.yaml
+@@ -2,6 +2,7 @@ tags: with_gvisor
+ android_tags: with_gvisor,cmfa,with_powersave
+ go_ldflags: "-w -s"
+ core_version: v1.19.35-r1
++xray_version: v26.12.22
+ core_dir: core
+ core_name: FlClashCore
+ output_dir: libclash
+diff --git a/lib/common/constant.dart b/lib/common/constant.dart
+index 05463f59..634e2165 100644
+--- a/lib/common/constant.dart
++++ b/lib/common/constant.dart
+@@ -38,6 +38,9 @@ const appVersionDefine = String.fromEnvironment('APP_VERSION');
+ /// The mihomo release the core was linked with, for when it cannot be asked.
+ const coreVersionDefine = String.fromEnvironment('CORE_VERSION');
+ 
++/// The Xray release bundled with this build.
++const xrayVersionDefine = String.fromEnvironment('XRAY_VERSION');
++
+ const disclaimerVersion = 2;
+ 
+ String _randomPipeId() {
+diff --git a/lib/views/about.dart b/lib/views/about.dart
+index 8b5be853..6646468b 100644
+--- a/lib/views/about.dart
++++ b/lib/views/about.dart
+@@ -285,6 +285,12 @@ class _AboutHero extends ConsumerWidget {
+                   color: colorScheme.secondaryContainer,
+                   foregroundColor: colorScheme.onSecondaryContainer,
+                 ),
++              if (xrayVersionDefine.isNotEmpty)
++                _Pill(
++                  label: 'Xray: $xrayVersionDefine',
++                  color: colorScheme.secondaryContainer,
++                  foregroundColor: colorScheme.onSecondaryContainer,
++                ),
+               _Pill(
+                 label: 'GPL-3.0',
+                 color: raised,
+diff --git a/setup.dart b/setup.dart
+index 1ccc370b..18f6b80c 100755
+--- a/setup.dart
++++ b/setup.dart
+@@ -151,9 +151,11 @@ Map<String, String> createBuildEnvironment(String env) {
+ List<String> createBuildDefines({
+   required String appVersion,
+   required String coreVersion,
++  String xrayVersion = '',
+ }) => [
+   '--dart-define=APP_VERSION=$appVersion',
+   if (coreVersion.isNotEmpty) '--dart-define=CORE_VERSION=$coreVersion',
++  if (xrayVersion.isNotEmpty) '--dart-define=XRAY_VERSION=$xrayVersion',
+ ];
+ 
+ /// The tag CI builds from when it is a release tag, else the pubspec version.
+@@ -454,6 +456,7 @@ class _Build {
+           environment: Platform.environment,
+         );
+   late final String coreVersion = _readCoreVersion();
++  late final String xrayVersion = _readXrayVersion();
+   late final String helperName = _readHelperName();
+   late final String distPath = p.join(rootDir, _distDir);
+ 
+@@ -472,6 +475,13 @@ class _Build {
+     return ((config as Map?)?['core_version'] as String?) ?? '';
+   }
+ 
++  String _readXrayVersion() {
++    final config = loadYaml(
++      File(p.join(rootDir, 'build_config.yaml')).readAsStringSync(),
++    );
++    return ((config as Map?)?['xray_version'] as String?) ?? '';
++  }
++
+   String _readHelperName() => helperNameOfBuildConfig(
+     File(p.join(rootDir, 'build_config.yaml')).readAsStringSync(),
+   );
+@@ -492,7 +502,7 @@ class _Build {
+       '--$arg',
+     if (androidArch != null)
+       '--target-platform=${_androidFlutterTarget[androidArch]!}',
+-    ...createBuildDefines(appVersion: appVersion, coreVersion: coreVersion),
++    ...createBuildDefines(appVersion: appVersion, coreVersion: coreVersion, xrayVersion: xrayVersion),
+   ];
+ 
+   Future<int> run(

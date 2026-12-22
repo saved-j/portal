@@ -1,0 +1,1131 @@
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt b/android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt
+index 0c379ed1..5f77cebd 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt
+@@ -9,10 +9,11 @@ import com.follow.clashx.common.PortalRuntime
+ import com.follow.clashx.common.PortalRuntimeState
+ import com.follow.clashx.common.XrayTunHolder
+ import com.follow.clashx.models.SharedState
+-import com.google.gson.JsonArray
+ import com.google.gson.JsonObject
+ import com.google.gson.JsonParser
+ import kotlinx.coroutines.CompletableDeferred
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.withContext
+ import kotlinx.coroutines.withTimeoutOrNull
+ import kotlinx.coroutines.sync.Mutex
+ import kotlinx.coroutines.sync.withLock
+@@ -103,10 +104,6 @@ object PortalRuntimeCoordinator {
+     /// The last document a run actually started on, for a start with no Flutter engine.
+     private const val SAVED_DOCUMENT = "portal-last-node.json"
+ 
+-    // The tags the child document marks its nodes with; they mirror `portal_document.dart`.
+-    private const val NODE_TAG_PREFIX = "node:"
+-    private const val SELECTED_TAG = "portal-selected"
+-
+     private val mutex = Mutex()
+ 
+     // Test seams for the JVM unit tests: the ping path reads state and sends its
+@@ -210,19 +207,17 @@ object PortalRuntimeCoordinator {
+     /** A row tap: the same owner, a new document, under the same lock. */
+     suspend fun startChild(config: String): PortalOutcome = mutex.withLock {
+         GlobalState.log("$TAG entry=startChild")
+-        guarded {
+-            val seen = PortalRuntimeState.current()
+-            if (seen is PortalRuntime.Active && seen.owner == PortalOwner.Xray) {
+-                // The tunnel stays: only the core reading it is replaced, and the same
+-                // generation moves through Starting to Active so a late answer from the
+-                // core that was just replaced cannot claim the record.
+-                val generation = PortalRuntimeState.nextGeneration()
+-                PortalRuntimeState.publish(PortalRuntime.Starting(generation, PortalOwner.Xray), "row")
+-                startChildLocked(generation, config, "row")
+-            } else {
+-                openLocked(PortalOwner.Xray, config, "row")
+-            }
++        guarded { replaceChildLocked(config, "row") }
++    }
++
++    private suspend fun replaceChildLocked(config: String, why: String): PortalOutcome {
++        val seen = PortalRuntimeState.current()
++        if (seen is PortalRuntime.Active && seen.owner == PortalOwner.Xray) {
++            val generation = PortalRuntimeState.nextGeneration()
++            PortalRuntimeState.publish(PortalRuntime.Starting(generation, PortalOwner.Xray), why)
++            return startChildLocked(generation, config, why)
+         }
++        return openLocked(PortalOwner.Xray, config, why)
+     }
+ 
+     /** Quick Settings and the launcher's quick action. */
+@@ -237,22 +232,70 @@ object PortalRuntimeCoordinator {
+         }
+     }
+ 
+-    /// The notification's bolt re-picks the selected filter's URLTest group,
+-    /// or measures its resolved leaf when the route is not a URLTest group.
++    /// The bolt measures Xray's current list and selects its fastest node. In Mihomo
++    /// it re-picks the selected filter's URLTest group or measures its resolved leaf.
+     /// The Flutter-live path in AndroidManager._runShadePing reads the same
+     /// pingGroup and makes the same call, so the two agree.
+-    suspend fun ping(): PortalOutcome = mutex.withLock {
+-        val state = loadState()
+-        val group = state.pingGroup.takeIf { it.isNotBlank() }
+-        if (group != null) {
+-            // The scoped URLTest result now carries the settled leaf's measured delay and
+-            // record-id directly (ForceNativeUrlTestResult leaf/delay/record-id), so the shade
+-            // consumes the measured record with no follow-up dial.
+-            return@withLock forceNativeUrlTestGroup(group)
+-        }
+-        val server = state.pingServers.singleOrNull()
+-            ?: return@withLock PortalOutcome(ok = false, reason = "selected filter route unavailable")
+-        measureDelay(server, state)
++    suspend fun ping(): PortalOutcome {
++        val state = mutex.withLock {
++            val state = loadState()
++            if (state.nextAction) return@withLock state
++            val group = state.pingGroup.takeIf { it.isNotBlank() }
++            if (group != null) {
++                return forceNativeUrlTestGroup(group)
++            }
++            val server = state.pingServers.singleOrNull()
++                ?: return PortalOutcome(ok = false, reason = "selected filter route unavailable")
++            return measureDelay(server, state)
++        }
++        return pingXray(state)
++    }
++
++    private suspend fun pingXray(state: SharedState): PortalOutcome {
++        val (runtime, document) = mutex.withLock {
++            val runtime = PortalRuntimeState.current()
++            if (runtime !is PortalRuntime.Active || runtime.owner != PortalOwner.Xray) {
++                return PortalOutcome(ok = false, reason = "Xray is not active")
++            }
++            runtime to (savedDocument()
++                ?: return PortalOutcome(ok = false, reason = "no saved Xray list"))
++        }
++        val selection = XrayPingSelection.parse(document)
++            ?: return PortalOutcome(ok = false, reason = "no selectable Xray nodes")
++        val url = selection.probeUrl(
++            state.setupParams?.testUrl?.takeIf { it.isNotBlank() }
++                ?: "https://www.gstatic.com/generate_204",
++        )
++        // Measuring never holds the tunnel lock: Stop and a profile change must remain usable.
++        val answer = withContext(Dispatchers.IO) {
++            XrayPlugin.obtain().measureForShade(selection.measurementDocument, selection.tags, url)
++        }
++        if (answer["ok"] != true) return PortalOutcome(ok = false, reason = "Xray measurement failed")
++        val best = selection.best(answer["rows"] as? String ?: "", state.currentServer)
++            ?: return PortalOutcome(ok = false, reason = "no Xray node answered")
++        return mutex.withLock {
++            val current = loadState()
++            if (PortalRuntimeState.current() != runtime ||
++                !current.nextAction || current.profileId != state.profileId ||
++                current.routeRevision != state.routeRevision || savedDocument() != document
++            ) {
++                return@withLock PortalOutcome(ok = false, cancelled = true, reason = "Xray list changed")
++            }
++            if (best.name == state.currentServer) {
++                return@withLock PortalOutcome(ok = true, latency = best.delay, settledLeaf = best.name)
++            }
++            guarded {
++                val outcome = replaceChildLocked(best.document, "shade-ping")
++                if (!outcome.ok) {
++                    if (!outcome.cancelled && PortalRuntimeState.current().generation == outcome.runtime.generation) {
++                        replaceChildLocked(document, "shade-ping-restore")
++                    }
++                    return@guarded outcome
++                }
++                finishNextServerCommit(outcome, best.name)
++                outcome.copy(latency = best.delay, settledLeaf = best.name)
++            }
++        }
+     }
+ 
+     /// Measures one leaf through the core's `asyncTestDelay` and carries the numeric value and
+@@ -361,35 +404,8 @@ object PortalRuntimeCoordinator {
+             ?: PortalOutcome(ok = false, reason = "URLTest re-pick did not answer")
+     }
+ 
+-    /// The shade's "next server" in the simple portal: the saved document holds every node with
+-    /// the selected one tagged `portal-selected`, so cycling rewrites that one outbound to the
+-    /// next node and starts the child on it — no Flutter, the same way the bolt pings.
+-    suspend fun nextServer(): PortalOutcome = mutex.withLock {
+-        GlobalState.log("$TAG entry=nextServer")
+-        guarded {
+-            val document = savedDocument()
+-            if (document == null) {
+-                GlobalState.log("$TAG nextServer: no saved document to cycle")
+-                return@guarded PortalOutcome(ok = false, reason = "no saved document to cycle")
+-            }
+-            val cycled = cycleSelectedNode(document)
+-            if (cycled == null) {
+-                GlobalState.log("$TAG nextServer: nothing to cycle (document ${document.length} chars)")
+-                return@guarded PortalOutcome(ok = false, reason = "nothing to cycle")
+-            }
+-            val owner = desiredOwner()
+-            val closed = closeLocked("next-server")
+-            val outcome = if (!closed.ok) closed else openLocked(owner, cycled.first, "next-server")
+-            // Only a committed cycle updates the native notification and the app's pick: a
+-            // refused start leaves the previous node active and must not rename it.
+-            finishNextServerCommit(outcome, cycled.second)
+-            outcome
+-            }
+-            }
+-
+-    /// Applies the committed simple-portal node after a successful Next Server cycle. The
+-    /// native notification names the node the child really started, which also works with no
+-    /// Flutter engine; Dart receives the same name through its channel when one exists.
++    /// The legacy callback name is retained for the Flutter channel. A failed selection
++    /// never changes the notification or the app's pick.
+     internal fun finishNextServerCommit(
+         outcome: PortalOutcome,
+         selectedName: String,
+@@ -401,57 +417,6 @@ object PortalRuntimeCoordinator {
+         notifyDart(selectedName)
+     }
+ 
+-    /// Rewrites the document's `portal-selected` outbound to the next node (wrapping after the
+-    /// last) and returns the new document, or null when there is no next node to switch to.
+-    private fun cycleSelectedNode(document: String): Pair<String, String>? {
+-        val root = runCatching { JsonParser.parseString(document).asJsonObject }.getOrNull()
+-            ?: return null
+-        val outbounds = root.getAsJsonArray("outbounds") ?: return null
+-        val nodes = mutableListOf<JsonObject>()
+-        var selectedIndex = -1
+-        var lastNodeIndex = -1
+-        for (element in outbounds) {
+-            val item = element as? JsonObject ?: continue
+-            val tag = item.get("tag")?.asString ?: continue
+-            when {
+-                tag.startsWith(NODE_TAG_PREFIX) -> {
+-                    nodes.add(item)
+-                    lastNodeIndex = nodes.size - 1
+-                }
+-
+-                tag == SELECTED_TAG -> selectedIndex = lastNodeIndex
+-            }
+-        }
+-        // Two nodes are the minimum for a cycle; one node (or no selection) has no next.
+-        if (nodes.size < 2 || selectedIndex < 0) return null
+-        val nextNode = nodes[(selectedIndex + 1) % nodes.size]
+-        // The name the shade and the app both read: the node's tag says the name, not a position,
+-        // and a duplicate name carries a `#<n>` suffix that is not part of the pick.
+-        val nextTag = nextNode.get("tag")?.asString ?: ""
+-        var nextName = nextTag.removePrefix(NODE_TAG_PREFIX)
+-        val repeat = nextName.lastIndexOf('#')
+-        if (repeat > 0 && nextName.substring(repeat + 1).toIntOrNull() != null) {
+-            nextName = nextName.substring(0, repeat)
+-        }
+-        val selectedCopy = nextNode.deepCopy()
+-        selectedCopy.addProperty("tag", SELECTED_TAG)
+-        // The selected handle must sit right after the node it names: only then does the next
+-        // cycle read the new position. Replacing the old handle in place left it anchored to the
+-        // previous node, so every press cycled to the same server.
+-        val rebuilt = JsonArray()
+-        for (element in outbounds) {
+-            val item = element as? JsonObject ?: continue
+-            val tag = item.get("tag")?.asString ?: ""
+-            if (tag == SELECTED_TAG) continue
+-            rebuilt.add(item)
+-            if (tag == nextTag) {
+-                rebuilt.add(selectedCopy)
+-            }
+-        }
+-        root.add("outbounds", rebuilt)
+-        return Pair(root.toString(), nextName)
+-    }
+-
+     // Any throw is this transaction's own failure; it must not leave a Starting record that
+     // nothing will ever finish, and it must not escape to a caller that only reads `ok`.
+     private suspend fun guarded(block: suspend () -> PortalOutcome): PortalOutcome = try {
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt b/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt
+index 4415c7a4..f0235c9f 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt
+@@ -41,7 +41,8 @@ class ServiceBroadcastReceiver : BroadcastReceiver() {
+ 
+             BroadcastAction.PING.action -> handlePingAction(context)
+ 
+-            BroadcastAction.NEXT_SERVER.action -> PortalRuntimeCoordinator.nextServer()
++            // An already posted notification may still carry the old pending intent.
++            BroadcastAction.NEXT_SERVER.action -> handlePingAction(context)
+         }
+     }
+ 
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt b/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt
+index 8062f44a..d475f422 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt
+@@ -279,7 +279,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+     }
+ 
+     /// Records the simple portal's committed native node after a successful
+-    /// Next Server cycle: the notification names what the child really runs and
++    /// best-after-ping selection: the notification names what the child really runs and
+     /// the previous node's milliseconds are cleared instead of shown as fresh.
+     @Synchronized
+     fun commitNativeRoute(selectedName: String) {
+@@ -744,11 +744,12 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
+                 server = route.server,
+                 stopText = state.stopText,
+                 showStopAction = state.showStopAction,
+-                pingText = state.pingText,
++                // Old saved snapshots may still say "Next server" until Flutter opens.
++                pingText = if (state.nextAction) "⚡" else state.pingText,
+                 showPing = state.showPing,
+-                // The action identity comes from the mode Dart wrote, never from an empty ping
+-                // target: a network filter with no resolvable leaf still tests, it never cycles.
+-                nextAction = state.nextAction,
++                // Both modes use the bolt. SharedState.nextAction remains the legacy Xray
++                // mode bit for route formatting, never an instruction to cycle servers.
++                nextAction = false,
+                 pingError = pingError,
+                 pingInFlight = pingInFlight,
+                 // A flagless selected filter draws the generic filter icon; a flagged one keeps its
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/XrayPingSelection.kt b/android/app/src/main/kotlin/com/follow/clashx/XrayPingSelection.kt
+new file mode 100644
+index 00000000..395bfb2b
+--- /dev/null
++++ b/android/app/src/main/kotlin/com/follow/clashx/XrayPingSelection.kt
+@@ -0,0 +1,78 @@
++package com.follow.clashx
++
++import com.google.gson.JsonArray
++import com.google.gson.JsonObject
++import com.google.gson.JsonParser
++
++internal data class XrayPingChoice(val name: String, val delay: Int, val document: String)
++
++/** The saved running list, measured in a separate core without its tunnel or observatory. */
++internal class XrayPingSelection private constructor(
++    private val root: JsonObject,
++    private val nodes: Map<String, JsonObject>,
++) {
++    val tags: String get() = JsonArray().apply { nodes.keys.forEach { add(it) } }.toString()
++
++    val measurementDocument: String get() = root.deepCopy().apply {
++        remove("inbounds")
++        remove("routing")
++        remove("observatory")
++        remove("burstObservatory")
++    }.toString()
++
++    fun probeUrl(fallback: String): String = runCatching {
++        root.getAsJsonObject("burstObservatory")?.getAsJsonObject("pingConfig")
++            ?.get("destination")?.asString?.takeIf { it.isNotBlank() }
++    }.getOrNull() ?: fallback
++
++    fun best(rows: String, selected: String): XrayPingChoice? {
++        val measured = runCatching {
++            JsonParser.parseString(rows).asJsonObject.getAsJsonArray("rows")
++        }.getOrNull() ?: return null
++        val candidates = measured.mapNotNull { element ->
++            runCatching {
++                val row = element.asJsonObject
++                val tag = row.get("tag").asString
++                val delay = row.get("delay").asInt
++                if (tag !in nodes || delay <= 0) return@runCatching null
++                if (row.has("error") && row.get("error").asString.isNotEmpty()) return@runCatching null
++                tag to delay
++            }.getOrNull()
++        }
++        val best = candidates.minWithOrNull(
++            compareBy<Pair<String, Int>> { it.second }
++                .thenBy { if (it.first.removePrefix(NODE_PREFIX) == selected) 0 else 1 },
++        ) ?: return null
++        val (tag, delay) = best
++        val document = root.deepCopy()
++        val outbounds = JsonArray()
++        for (element in document.getAsJsonArray("outbounds")) {
++            val item = element.asJsonObject
++            if (item.get("tag")?.asString == SELECTED_TAG) continue
++            outbounds.add(item)
++            if (item.get("tag")?.asString == tag) {
++                outbounds.add(item.deepCopy().apply { addProperty("tag", SELECTED_TAG) })
++            }
++        }
++        document.add("outbounds", outbounds)
++        return XrayPingChoice(tag.removePrefix(NODE_PREFIX), delay, document.toString())
++    }
++
++    companion object {
++        private const val NODE_PREFIX = "node:"
++        private const val SELECTED_TAG = "portal-selected"
++
++        fun parse(document: String): XrayPingSelection? = runCatching {
++            val root = JsonParser.parseString(document).asJsonObject
++            val outbounds = root.getAsJsonArray("outbounds").map { it.asJsonObject }
++            if (outbounds.count { it.get("tag")?.asString == SELECTED_TAG } != 1) return null
++            val tagged = outbounds.filter { it.get("tag")?.asString?.startsWith(NODE_PREFIX) == true }
++            // Duplicate names have #n suffixes; neither duplicate may become the app's pick.
++            val grouped = tagged.groupBy { it.get("tag").asString.replace(Regex("#\\d+$"), "") }
++            val nodes = grouped.values.filter { it.size == 1 }.map { it.single() }
++                .associateBy { it.get("tag").asString }
++            if (nodes.isEmpty()) return null
++            XrayPingSelection(root, nodes)
++        }.getOrNull()
++    }
++}
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/models/State.kt b/android/app/src/main/kotlin/com/follow/clashx/models/State.kt
+index 0c4e0e4b..a31bb0b1 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/models/State.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/models/State.kt
+@@ -17,6 +17,7 @@ data class SharedState(
+     val showPing: Boolean = false,
+     val pingServers: List<String> = emptyList(),
+     val pingGroup: String = "",
++    // Legacy wire name for Xray mode; both modes now use the ping action.
+     val nextAction: Boolean = false,
+     val showFilterIcon: Boolean = false,
+     val filterIcon: String = "",
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt b/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt
+index e42d0f45..adf7761c 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt
+@@ -454,6 +454,28 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
+         return mapOf("ok" to true, "message" to "", "rows" to answer)
+     }
+ 
++    /** A headless shade sweep shares the measurement executor with Flutter. */
++    fun measureForShade(config: String, tags: String, url: String): Map<String, Any> {
++        val generation = measureGeneration.get()
++        val task = measureExecutor.submit(Callable {
++            if (generation != measureGeneration.get()) {
++                mapOf<String, Any>("ok" to false, "message" to "measurement cancelled")
++            } else {
++                try {
++                    measure(config, tags, url, 8000, 4)
++                } finally {
++                    stopMeasure()
++                }
++            }
++        })
++        return try {
++            task.get(MEASURE_WAIT_MS, TimeUnit.MILLISECONDS)
++        } catch (error: Exception) {
++            task.cancel(true)
++            mapOf("ok" to false, "message" to (error.message ?: "$error"))
++        }
++    }
++
+     /// What the tunnel's own core has timed so far, as JSON, without measuring anything.
+     private fun observatory(): Map<String, Any> {
+         ensureLibrary()?.let { problem ->
+diff --git a/android/service/src/main/java/com/follow/clashx/service/models/NotificationParams.kt b/android/service/src/main/java/com/follow/clashx/service/models/NotificationParams.kt
+index 776cd65c..8bbfeff2 100644
+--- a/android/service/src/main/java/com/follow/clashx/service/models/NotificationParams.kt
++++ b/android/service/src/main/java/com/follow/clashx/service/models/NotificationParams.kt
+@@ -12,7 +12,7 @@ data class NotificationParams(
+     val showStopAction: Boolean = true,
+     val pingText: String = "PING",
+     val showPing: Boolean = false,
+-    /// True in the simple portal: the shade's button cycles the xray node instead of pinging.
++    /// Legacy view flag. The current state mapper keeps it false in both modes.
+     val nextAction: Boolean = false,
+     /// The localized failure line the shade shows after a failed Test; '' means no failure.
+     val pingError: String = "",
+diff --git a/android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt b/android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt
+index 811b7042..c0e1c888 100644
+--- a/android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt
++++ b/android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt
+@@ -73,7 +73,7 @@ internal class NotificationModule(
+     // to the foreground — the ping just runs in the service.
+     private val pingIntent by lazy { BroadcastAction.PING.toPendingBroadcast }
+ 
+-    // In the simple portal the same slot cycles the xray node, also without the app.
++    // Kept for old view parameters; the receiver now treats this intent as PING too.
+     private val nextIntent by lazy { BroadcastAction.NEXT_SERVER.toPendingBroadcast }
+ 
+     // Decodes the selected filter's own icon only when its source changes; a re-post of the
+diff --git a/android/tests/app/NotificationPingActionTest.kt b/android/tests/app/NotificationPingActionTest.kt
+index 4386e4ad..5957e684 100644
+--- a/android/tests/app/NotificationPingActionTest.kt
++++ b/android/tests/app/NotificationPingActionTest.kt
+@@ -1,33 +1,32 @@
+ package com.follow.clashx
+ 
+ import com.follow.clashx.models.SharedState
++import org.junit.Assert.assertEquals
+ import org.junit.Assert.assertFalse
+-import org.junit.Assert.assertTrue
+ import org.junit.Test
+ 
+ /**
+- * The shade's single button slot is mode-specific: the simple portal cycles the xray node
+- * (NEXT_SERVER), the network mode always tests (PING). The action identity must come from the
+- * mode Dart wrote into `nextAction`, never from whether a ping target happens to be present —
+- * a network filter with no resolvable leaf still tests, it must not silently cycle the portal.
++ * Both modes use PING. The legacy shared-state mode bit must never select NEXT_SERVER.
+  */
+ class NotificationPingActionTest {
+     @Test
+-    fun `the simple portal asks for the next-server action`() {
++    fun `the simple portal asks for ping instead of next-server`() {
+         val params = ServiceStateMachine.notificationParams(
+-            SharedState(nextAction = true, pingServers = emptyList()),
++            SharedState(nextAction = true, pingText = "Next server", pingServers = emptyList()),
+         )
+ 
+-        assertTrue(params.nextAction)
++        assertFalse(params.nextAction)
++        assertEquals("⚡", params.pingText)
+     }
+ 
+     @Test
+     fun `the network mode asks to test even with no ping target`() {
+         val params = ServiceStateMachine.notificationParams(
+-            SharedState(nextAction = false, pingServers = emptyList()),
++            SharedState(nextAction = false, pingText = "Test", pingServers = emptyList()),
+         )
+ 
+         assertFalse(params.nextAction)
++        assertEquals("Test", params.pingText)
+     }
+ 
+     @Test
+diff --git a/android/tests/app/XrayPingSelectionTest.kt b/android/tests/app/XrayPingSelectionTest.kt
+new file mode 100644
+index 00000000..46322e5b
+--- /dev/null
++++ b/android/tests/app/XrayPingSelectionTest.kt
+@@ -0,0 +1,104 @@
++package com.follow.clashx
++
++import com.google.gson.JsonParser
++import org.junit.Assert.*
++import org.junit.Test
++
++class XrayPingSelectionTest {
++    private val document = """{
++        "inbounds":[{"protocol":"tun"}],
++        "outbounds":[
++            {"tag":"node:Current","protocol":"socks","settings":{"port":1}},
++            {"tag":"portal-selected","protocol":"socks","settings":{"port":1}},
++            {"tag":"node:Next","protocol":"socks","settings":{"port":2}},
++            {"tag":"node:Fastest","protocol":"socks","settings":{"port":3}},
++            {"tag":"portal-direct","protocol":"freedom"}
++        ],
++        "routing":{"rules":[{"outboundTag":"portal-selected"}]},
++        "burstObservatory":{"pingConfig":{"destination":"https://probe.invalid/204"}}
++    }"""
++
++    @Test
++    fun `fresh fastest wins instead of the next node and preserves routing`() {
++        val choice = XrayPingSelection.parse(document)!!.best("""{"rows":[
++            {"tag":"node:Current","delay":80},
++            {"tag":"node:Next","delay":60},
++            {"tag":"node:Fastest","delay":20},
++            {"tag":"node:Foreign","delay":1}
++        ]}""", "Current")!!
++        assertEquals("Fastest", choice.name)
++        assertEquals(20, choice.delay)
++        val root = JsonParser.parseString(choice.document).asJsonObject
++        assertEquals(JsonParser.parseString(document).asJsonObject["routing"], root["routing"])
++        val outbounds = root.getAsJsonArray("outbounds").map { it.asJsonObject }
++        val selected = outbounds.single { it["tag"].asString == "portal-selected" }
++        assertEquals(3, selected.getAsJsonObject("settings")["port"].asInt)
++        val index = outbounds.indexOf(selected)
++        assertEquals("node:Fastest", outbounds[index - 1]["tag"].asString)
++        assertNotNull(root["burstObservatory"])
++    }
++
++    @Test
++    fun `ties prefer the current server regardless of result order`() {
++        val choice = XrayPingSelection.parse(document)!!.best("""{"rows":[
++            {"tag":"node:Next","delay":20},
++            {"tag":"node:Current","delay":20}
++        ]}""", "Current")!!
++        assertEquals("Current", choice.name)
++    }
++
++    @Test
++    fun `failed malformed and foreign results do not become a selection`() {
++        val selection = XrayPingSelection.parse(document)!!
++        for (rows in listOf("invalid", "{}", """{"rows":[]}""", """{"rows":[
++            {"tag":"node:Current","delay":0},
++            {"tag":"node:Next","delay":-1},
++            {"tag":"node:Fastest","delay":4,"error":"failed"},
++            {"tag":"node:Foreign","delay":1},
++            {"tag":"portal-direct","delay":1},
++            {"tag":"node:Next"}
++        ]}""")) {
++            assertNull(selection.best(rows, "Current"))
++        }
++    }
++
++    @Test
++    fun `a one-node list still measures without needing a next node`() {
++        val one = """{"outbounds":[
++            {"tag":"node:Only","protocol":"socks"},
++            {"tag":"portal-selected","protocol":"socks"}
++        ]}"""
++        val choice = XrayPingSelection.parse(one)!!.best(
++            """{"rows":[{"tag":"node:Only","delay":20}]}""", "Only",
++        )!!
++        assertEquals("Only", choice.name)
++    }
++
++    @Test
++    fun `the measurement carries the whole list without starting a tunnel or scheduled probes`() {
++        val selection = XrayPingSelection.parse(document)!!
++        assertEquals(listOf("node:Current", "node:Next", "node:Fastest"),
++            JsonParser.parseString(selection.tags).asJsonArray.map { it.asString })
++        val root = JsonParser.parseString(selection.measurementDocument).asJsonObject
++        assertFalse(root.has("inbounds"))
++        assertFalse(root.has("routing"))
++        assertFalse(root.has("burstObservatory"))
++        assertEquals(5, root.getAsJsonArray("outbounds").size())
++        assertEquals("https://probe.invalid/204", selection.probeUrl("fallback"))
++    }
++
++    @Test
++    fun `duplicate names cannot win a name-based selection`() {
++        val duplicate = document.replace("node:Next", "node:Fastest#1")
++        val selection = XrayPingSelection.parse(duplicate)!!
++        assertEquals("[\"node:Current\"]", selection.tags)
++        assertNull(selection.best("""{"rows":[{"tag":"node:Fastest","delay":1}]}""", "Current"))
++    }
++
++    @Test
++    fun `invalid or empty documents cannot be switched`() {
++        for (raw in listOf("invalid", "{}", """{"outbounds":[]}""")) {
++            assertNull(XrayPingSelection.parse(raw))
++        }
++    }
++}
+diff --git a/lib/manager/android_manager.dart b/lib/manager/android_manager.dart
+index 3e61a08b..19ed83c6 100644
+--- a/lib/manager/android_manager.dart
++++ b/lib/manager/android_manager.dart
+@@ -5,11 +5,13 @@ import 'package:fl_clash/core/core.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/plugins/app.dart';
+-import 'package:fl_clash/plugins/portal_runtime.dart' show PortalOwner;
+ import 'package:fl_clash/plugins/service.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+-    show testDelayWithChild, testDelayWithEngine, delayRunMessageProvider;
++    show
++        xrayBestAfterPingProvider,
++        testDelayWithEngine,
++        delayRunMessageProvider;
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
+@@ -131,7 +133,7 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
+     super.onServiceStopped();
+   }
+ 
+-  /// The shade's ping button tests the selected filter's current route.
++  /// The shade's bolt selects Xray's best measured node or tests Mihomo's route.
+   @override
+   void onPingRequested() {
+     unawaited(_runShadePing());
+@@ -139,15 +141,8 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
+ 
+   Future<void> _runShadePing() async {
+     final simple = ref.read(patchClashConfigProvider).mode == Mode.global;
+-    final runStatus = ref.read(portalStatusProvider);
+     if (simple) {
+-      final servers = await ref.read(xrayServersProvider.future);
+-      await testDelayWithChild(
+-        ref.read,
+-        servers,
+-        wasRunning: runStatus.active && runStatus.owner == PortalOwner.xray,
+-        force: true,
+-      );
++      await ref.read(xrayBestAfterPingProvider)();
+       return;
+     }
+     // The shade's Test re-picks the selected filter's URLTest group, when its
+@@ -186,14 +181,15 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
+     }
+     final target = shared.pingServers.firstOrNull;
+     if (target == null) return;
+-    await testDelayWithEngine(ref.read, [Proxy(name: target, type: '')], force: true);
++    await testDelayWithEngine(ref.read, [
++      Proxy(name: target, type: ''),
++    ], force: true);
+   }
+ 
+-  /// The shade's "next server" cycled the child onto a new node; record the pick so the
+-  /// notification names the node the tunnel is really on.
++  /// The legacy callback carries the node committed by the native shade ping.
+   @override
+   void onNextServerDone(String selectedName) {
+-    commonPrint.log('portal next server done: $selectedName');
++    commonPrint.log('portal shade selected: $selectedName');
+     if (selectedName.isEmpty) return;
+     final profileId = ref.read(currentProfileIdProvider);
+     ref
+diff --git a/lib/models/state.dart b/lib/models/state.dart
+index e98c4b75..94c801c4 100644
+--- a/lib/models/state.dart
++++ b/lib/models/state.dart
+@@ -206,9 +206,8 @@ abstract class SharedState with _$SharedState {
+     /// The URLTest group whose members the shade's Test re-picks, when the
+     /// selected filter's route resolves through one; '' otherwise.
+     @Default('') String pingGroup,
+-    /// True in the simple portal (global mode): the shade's button cycles the
+-    /// xray node instead of pinging. Carried explicitly so the native layer
+-    /// never infers the action from an empty ping target (R-074).
++    /// Legacy wire name for simple (Xray) mode. Both modes now ping; Android
++    /// still needs this bit to resolve the route and choose the measuring core.
+     @Default(false) bool nextAction,
+     /// True when the selected filter has no flag of its own: the shade draws the generic
+     /// filter icon instead of a leading flag or a bare first letter (R-075).
+diff --git a/lib/providers/state/system.dart b/lib/providers/state/system.dart
+index 9e682197..3e7f5f6b 100644
+--- a/lib/providers/state/system.dart
++++ b/lib/providers/state/system.dart
+@@ -279,7 +279,7 @@ SharedState sharedState(Ref ref) {
+   );
+   final latency = connectedDelay > 0 ? '⚡ $connectedDelay ms' : '';
+   final pingText = mode == Mode.global
+-      ? currentAppLocalizations.nextServer
++      ? '⚡'
+       : currentAppLocalizations.testShort;
+   // The info line: used traffic and the subscription's end date. This panel states usage only
+   // in its own title and sends no subscription-userinfo, so the title's number is the fallback.
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 77b5ca4e..933fe56f 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1574,28 +1574,18 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+                           final simple =
+                               ref.read(patchClashConfigProvider).mode ==
+                               Mode.global;
+-                          final runStatus = ref.read(portalStatusProvider);
+                           if (simple) {
+                             // The list the screen is drawing, not a fresh fetch: the provider is
+                             // awaited so a press works even before the list has finished loading —
+                             // reading `.value` here was null on a cold screen and the press did
+                             // nothing at all.
+-                            unawaited(() async {
+-                              final servers = await ref.read(
+-                                xrayServersProvider.future,
+-                              );
+-                              await testDelayWithChild(
+-                                ref.read,
+-                                servers,
+-                                wasRunning:
+-                                    runStatus.active &&
+-                                    runStatus.owner == PortalOwner.xray,
+-                                force: true,
++                            unawaited(
++                              ref.read(xrayBestAfterPingProvider)(
+                                 onRequest: () => TutorialBus.fire(
+                                   TutorialEvent.pingAllStarted,
+                                 ),
+-                              );
+-                            }());
++                              ),
++                            );
+                             return;
+                           }
+                           unawaited(forceMihomoUrlTest(ref.read));
+@@ -2158,6 +2148,111 @@ final xrayServerSelectionProvider =
+           (server) => _startFromList(ref, server),
+     );
+ 
++/// A manual bolt press always requests fresh measurements, even with AUTO off.
++final xrayManualSweepProvider =
++    Provider<
++      Future<void> Function(
++        List<XrayServerConfig>, {
++        void Function()? onRequest,
++      })
++    >(
++      (ref) =>
++          (servers, {onRequest}) => testDelayWithChild(
++            ref.read,
++            servers,
++            wasRunning: ref.read(portalStatusProvider).active,
++            force: true,
++            onRequest: onRequest,
++          ),
++    );
++
++/// Shared by the dashboard and Android's Flutter action. Only this press's
++/// results can win; a profile, mode or manual selection change cancels the pick.
++final xrayBestAfterPingProvider =
++    Provider<Future<void> Function({void Function()? onRequest})>((ref) {
++      Future<void>? pending;
++      Future<void> run({void Function()? onRequest}) async {
++        final read = ref.read;
++        final profile = read(currentProfileIdProvider);
++        final selected = read(portalSelectionProvider).xray;
++        final algorithm = read(appSettingProvider).portalPingXrayAlgorithm;
++        bool current() =>
++            ref.mounted &&
++            !portalModeSwitching.value &&
++            read(patchClashConfigProvider).mode == Mode.global &&
++            read(currentProfileIdProvider) == profile &&
++            read(portalSelectionProvider).xray == selected &&
++            read(appSettingProvider).portalPingXrayAlgorithm == algorithm;
++        if (!current()) return;
++        // The shade can ask while no dashboard listens to this auto-disposed list.
++        final source = ref.listen(xrayServersProvider, (_, _) {});
++        try {
++          final list = read(xrayServersProvider.future);
++          final servers = await list;
++          if (!current() ||
++              !identical(read(xrayServersProvider.future), list) ||
++              servers.isEmpty) {
++            return;
++          }
++          final before = read(tcpDelayProvider);
++          await read(xrayManualSweepProvider)(servers, onRequest: onRequest);
++          if (!current() ||
++              !identical(read(xrayServersProvider.future), list)) {
++            return;
++          }
++          final after = read(tcpDelayProvider);
++          await _pickBestXray(
++            read,
++            servers,
++            candidates: {
++              for (final name in after.keys)
++                if (!identical(before[name], after[name])) name,
++            },
++          );
++        } finally {
++          source.close();
++        }
++      }
++
++      return ({onRequest}) => pending ??= run(
++        onRequest: onRequest,
++      ).whenComplete(() => pending = null);
++    });
++
++Future<void> _pickBestXray(
++  ProviderReader read,
++  List<XrayServerConfig> servers, {
++  Set<String>? candidates,
++}) async {
++  final selected = read(portalSelectionProvider).xray;
++  final delays = read(tcpDelayProvider);
++  final notifier = read(tcpDelayProvider.notifier);
++  XrayServerConfig? best;
++  int? fastest;
++  final names = <String, int>{};
++  for (final server in servers) {
++    names.update(server.name, (count) => count + 1, ifAbsent: () => 1);
++  }
++  for (final server in servers) {
++    final ms = newestDelay(delays[server.name]);
++    if (ms == null || ms <= 0) continue;
++    if (candidates != null
++        ? !candidates.contains(server.name)
++        : !notifier.isFresh(server.name)) {
++      continue;
++    }
++    if (names[server.name] != 1) continue;
++    if (fastest == null ||
++        ms < fastest ||
++        (ms == fastest && server.name == selected)) {
++      best = server;
++      fastest = ms;
++    }
++  }
++  if (best == null || best.name == selected) return;
++  await read(xrayServerSelectionProvider)(best);
++}
++
+ /// The failure as a sentence, in the app's own log and on the screen.
+ void _reportPortalFailure(String reason) {
+   commonPrint.log('portal did not start: $reason', logLevel: LogLevel.error);
+@@ -2311,36 +2406,8 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
+     );
+   }
+ 
+-  Future<void> _pickBest({Set<String>? candidates}) async {
+-    final selected = ref.read(portalSelectionProvider).xray;
+-    final delays = ref.read(tcpDelayProvider);
+-    final notifier = ref.read(tcpDelayProvider.notifier);
+-    XrayServerConfig? best;
+-    int? fastest;
+-    final names = <String, int>{};
+-    for (final server in widget.servers) {
+-      names.update(server.name, (count) => count + 1, ifAbsent: () => 1);
+-    }
+-    for (final server in widget.servers) {
+-      final ms = newestDelay(delays[server.name]);
+-      if (ms == null || ms <= 0) continue;
+-      if (candidates != null
+-          ? !candidates.contains(server.name)
+-          : !notifier.isFresh(server.name)) {
+-        continue;
+-      }
+-      // Ambiguous row names cannot be attributed to a single child server.
+-      if (names[server.name] != 1) continue;
+-      if (fastest == null ||
+-          ms < fastest ||
+-          (ms == fastest && server.name == selected)) {
+-        best = server;
+-        fastest = ms;
+-      }
+-    }
+-    if (best == null || best.name == selected) return;
+-    await ref.read(xrayServerSelectionProvider)(best);
+-  }
++  Future<void> _pickBest({Set<String>? candidates}) =>
++      _pickBestXray(ref.read, widget.servers, candidates: candidates);
+ 
+   Future<Set<String>> _readObservatory() => _observatoryRead ??=
+       _importObservatory().whenComplete(() => _observatoryRead = null);
+diff --git a/test/manager/android_manager_test.dart b/test/manager/android_manager_test.dart
+index a716fd39..839e0a7e 100644
+--- a/test/manager/android_manager_test.dart
++++ b/test/manager/android_manager_test.dart
+@@ -10,6 +10,7 @@ import 'package:fl_clash/providers/config.dart';
+ import 'package:fl_clash/providers/database.dart';
+ import 'package:fl_clash/providers/state.dart';
+ import 'package:fl_clash/state.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+@@ -34,15 +35,20 @@ void main() {
+ 
+   late ProviderContainer container;
+   late SharedPreferences store;
++  var shadePings = 0;
+ 
+   setUp(() async {
+     await mockPreferences();
+     store = await SharedPreferences.getInstance();
+     _RecordingSetupAction.requests.clear();
++    shadePings = 0;
+     container = ProviderContainer(
+       overrides: [
+         profilesProvider.overrideWith(TestProfiles.new),
+         setupActionProvider.overrideWith(_RecordingSetupAction.new),
++        xrayBestAfterPingProvider.overrideWithValue(({onRequest}) async {
++          shadePings++;
++        }),
+         // Bypassing private addresses computes the routes in Isolate.run, which
+         // the fake clock never lets finish.
+         networkSettingProvider.overrideWithBuild(
+@@ -126,6 +132,22 @@ void main() {
+     await tester.pumpWidget(const SizedBox.shrink());
+   });
+ 
++  testWidgets('the Xray shade ping uses the shared best-after-ping action', (
++    tester,
++  ) async {
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.global));
++    await pumpAndroidManager(tester);
++    final listener =
++        tester.state(find.byType(AndroidManager)) as ServiceListener;
++    listener.onPingRequested();
++    await tester.pumpAndSettle();
++    expect(shadePings, 1);
++    expect(_RecordingSetupAction.requests, isEmpty);
++    await tester.pumpWidget(const SizedBox.shrink());
++  });
++
+   testWidgets('a stop the service reports turns the running state off', (
+     tester,
+   ) async {
+diff --git a/test/providers/state/shade_latency_one_truth_test.dart b/test/providers/state/shade_latency_one_truth_test.dart
+index 129b6237..1c755ed8 100644
+--- a/test/providers/state/shade_latency_one_truth_test.dart
++++ b/test/providers/state/shade_latency_one_truth_test.dart
+@@ -58,6 +58,22 @@ void main() {
+ 
+   String latency() => container.read(sharedStateProvider).latency;
+ 
++  test('Xray shows the lightning and Mihomo keeps its test label', () {
++    final network = container.read(sharedStateProvider);
++    expect(network.pingText, AppLocalizations.current.testShort);
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.global));
++    final simple = container.read(sharedStateProvider);
++    expect(simple.pingText, '⚡');
++    expect(simple.showPing, isTrue);
++    expect(
++      simple.nextAction,
++      isTrue,
++      reason: 'legacy wire bit still identifies Xray',
++    );
++  });
++
+   test('the shade reads the newest trail record, not a stale scalar', () {
+     // A stale scalar value the value-deduped map still holds...
+     container
+diff --git a/test/views/dashboard/xray_best_after_ping_test.dart b/test/views/dashboard/xray_best_after_ping_test.dart
+new file mode 100644
+index 00000000..18c9bd5f
+--- /dev/null
++++ b/test/views/dashboard/xray_best_after_ping_test.dart
+@@ -0,0 +1,165 @@
++import 'dart:async';
++
++import 'package:fl_clash/core/xray_subscription.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../../helpers/test_profiles.dart';
++
++const _servers = [
++  XrayServerConfig(name: 'Current', protocol: 'socks', port: 1, config: {}),
++  XrayServerConfig(name: 'Next', protocol: 'socks', port: 2, config: {}),
++  XrayServerConfig(name: 'Fastest', protocol: 'socks', port: 3, config: {}),
++  XrayServerConfig(name: 'Cached', protocol: 'socks', port: 4, config: {}),
++];
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  late ProviderContainer container;
++  late Completer<void> measured;
++  late Map<String, int?> results;
++  late List<String> picks;
++  var sweeps = 0;
++
++  void mount({List<XrayServerConfig> servers = _servers}) {
++    measured = Completer<void>();
++    results = {'Current': 80, 'Next': 60, 'Fastest': 20, 'Not in list': 1};
++    picks = [];
++    sweeps = 0;
++    container = ProviderContainer(
++      overrides: [
++        profilesProvider.overrideWith(TestProfiles.new),
++        xrayServersProvider.overrideWith((ref) async => servers),
++        xrayManualSweepProvider.overrideWithValue((list, {onRequest}) async {
++          expect(list, servers);
++          sweeps++;
++          onRequest?.call();
++          await measured.future;
++          for (final entry in results.entries) {
++            container
++                .read(tcpDelayProvider.notifier)
++                .record(entry.key, entry.value);
++          }
++        }),
++        xrayServerSelectionProvider.overrideWithValue((server) async {
++          picks.add(server.name);
++          container
++              .read(portalSelectionProvider.notifier)
++              .pickXray(server.name);
++        }),
++      ],
++    );
++    addTearDown(container.dispose);
++    container.listen(appSettingProvider, (_, _) {});
++    container.listen(currentProfileIdProvider, (_, _) {});
++    container.read(currentProfileIdProvider.notifier).value = 1;
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((s) => s.copyWith(mode: Mode.global));
++    container
++        .read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(portalPingXrayEnabled: false));
++    container.read(portalSelectionProvider.notifier).pickXray('Current');
++    container.read(tcpDelayProvider.notifier).record('Cached', 1);
++  }
++
++  test(
++    'a press waits for fresh ping and chooses fastest, not next or cached',
++    () async {
++      mount();
++      var requests = 0;
++      final done = container.read(xrayBestAfterPingProvider)(
++        onRequest: () => requests++,
++      );
++      await pumpEventQueue();
++      expect(sweeps, 1);
++      expect(requests, 1);
++      expect(picks, isEmpty);
++      expect(container.read(autoPingProvider).enabled, isFalse);
++
++      measured.complete();
++      await done;
++      expect(picks, ['Fastest']);
++      expect(container.read(portalSelectionProvider).xray, 'Fastest');
++    },
++  );
++
++  test('a repeated press shares the pending ping', () async {
++    mount();
++    final action = container.read(xrayBestAfterPingProvider);
++    final first = action();
++    final second = action();
++    await pumpEventQueue();
++    expect(sweeps, 1);
++    measured.complete();
++    await Future.wait([first, second]);
++    expect(picks, ['Fastest']);
++  });
++
++  test('equal fastest delays keep the current server', () async {
++    mount();
++    results = {'Next': 20, 'Fastest': 20, 'Current': 20};
++    measured.complete();
++    await container.read(xrayBestAfterPingProvider)();
++    expect(picks, isEmpty);
++  });
++
++  test('failed or missing measurements never select a cached winner', () async {
++    mount();
++    results = {'Current': null, 'Next': -1, 'Fastest': 0};
++    measured.complete();
++    await container.read(xrayBestAfterPingProvider)();
++    expect(picks, isEmpty);
++  });
++
++  test(
++    'an empty list cannot select a reported node from another list',
++    () async {
++      mount(servers: []);
++      measured.complete();
++      await container.read(xrayBestAfterPingProvider)();
++      expect(picks, isEmpty);
++      expect(sweeps, 0);
++    },
++  );
++
++  test('ambiguous names do not win', () async {
++    mount(servers: [..._servers, _servers[2]]);
++    measured.complete();
++    await container.read(xrayBestAfterPingProvider)();
++    expect(picks, ['Next']);
++  });
++
++  for (final change in ['profile', 'mode', 'selection', 'algorithm', 'list']) {
++    test('changing $change while pinging cancels the pending choice', () async {
++      mount();
++      final done = container.read(xrayBestAfterPingProvider)();
++      await pumpEventQueue();
++      switch (change) {
++        case 'profile':
++          container.read(currentProfileIdProvider.notifier).value = 2;
++        case 'mode':
++          container
++              .read(patchClashConfigProvider.notifier)
++              .update((s) => s.copyWith(mode: Mode.rule));
++        case 'selection':
++          container.read(portalSelectionProvider.notifier).pickXray('Next');
++        case 'algorithm':
++          container
++              .read(appSettingProvider.notifier)
++              .update(
++                (s) =>
++                    s.copyWith(portalPingXrayAlgorithm: PingAlgorithm.normal),
++              );
++        case 'list':
++          container.invalidate(xrayServersProvider);
++      }
++      measured.complete();
++      await done;
++      expect(picks, isEmpty);
++    });
++  }
++}

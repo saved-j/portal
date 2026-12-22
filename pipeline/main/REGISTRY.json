@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "d39badd13d29165203e00e1445c670779084f60e",
+  "product_tree": "3a17ccf38fb52b3fbeeac85d78e1e7a5f49e9c68",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -1274,6 +1274,131 @@
         "test/tutorial_copy_test.dart",
         "test/views/dashboard/portal_mode_control_test.dart",
         "test/views/dashboard/xray_auto_ping_start_test.dart"
+      ]
+    },
+    {
+      "file": "56-26a054dd.patch",
+      "title": "fix: sort Xray servers by ping when enabling AUTO",
+      "id": "fix-sort-xray-servers-by-ping-when-enabl",
+      "sha256": "79b4eeb7bc1a7e8770b95ee6bf9f588ed9b94bba423fca3ddbc1ee1444f0e2d9",
+      "bytes": 10465,
+      "paths": [
+        "lib/enum/enum.dart",
+        "lib/providers/state/auto_ping.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "test/providers/auto_ping_sort_test.dart",
+        "test/views/dashboard/portal_mode_control_test.dart",
+        "test/views/dashboard/xray_auto_ping_start_test.dart"
+      ]
+    },
+    {
+      "file": "57-37bcf1a5.patch",
+      "title": "fix: widen Xray auto-ping interval stops",
+      "id": "fix-widen-xray-auto-ping-interval-stops",
+      "sha256": "2b8950d39b08604cf5660f7c4cfb0835bdbc66135a48aa5b790fd7365bf8489b",
+      "bytes": 26071,
+      "paths": [
+        "lib/core/auto_ping_period.dart",
+        "lib/providers/state/auto_ping.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "test/core/auto_ping_period_test.dart",
+        "test/providers/auto_ping_test.dart",
+        "test/views/dashboard/auto_ping_period_test.dart",
+        "test/views/dashboard/xray_auto_ping_start_test.dart"
+      ]
+    },
+    {
+      "file": "58-f9553f7e.patch",
+      "title": "fix(android): select fastest Xray server after shade ping",
+      "id": "fix-android-select-fastest-xray-server-a",
+      "sha256": "a0c01e332f808426bca837faae09ee199f2f8d4ef103ecf2db07d9923f3d74cf",
+      "bytes": 51637,
+      "paths": [
+        "android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/ServiceStateMachine.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/XrayPingSelection.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/models/State.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt",
+        "android/service/src/main/java/com/follow/clashx/service/models/NotificationParams.kt",
+        "android/service/src/main/java/com/follow/clashx/service/modules/NotificationModule.kt",
+        "android/tests/app/NotificationPingActionTest.kt",
+        "android/tests/app/XrayPingSelectionTest.kt",
+        "lib/manager/android_manager.dart",
+        "lib/models/state.dart",
+        "lib/providers/state/system.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "test/manager/android_manager_test.dart",
+        "test/providers/state/shade_latency_one_truth_test.dart",
+        "test/views/dashboard/xray_best_after_ping_test.dart"
+      ]
+    },
+    {
+      "file": "59-85ae51ca.patch",
+      "title": "chore: bump build_config core_version to v1.19.35-r1",
+      "id": "chore-bump-build-config-core-version-to",
+      "sha256": "ac25e11b7f253d8bcc5aaf0ecd13ce03468c8b73c994292b25e165efcaf0c10c",
+      "bytes": 347,
+      "paths": [
+        "build_config.yaml"
+      ]
+    },
+    {
+      "file": "60-ebfc9e61.patch",
+      "title": "fix(about): link FlClashX to the upstream repository, not ours",
+      "id": "fix-about-link-flclashx-to-the-upstream",
+      "sha256": "782a2c07182a97da4be59b64edb02a5e900045850e1216c0cdde6ecea079fcc5",
+      "bytes": 922,
+      "paths": [
+        "lib/views/about.dart"
+      ]
+    },
+    {
+      "file": "61-0d2cf218.patch",
+      "title": "feat(about): show bundled Xray version pill (XRAY_VERSION from build_config)",
+      "id": "feat-about-show-bundled-xray-version-pil",
+      "sha256": "cc0607958d18d377b339020c2d19da01fc30e67a9597bcad1f7bccdcd0ec5f48",
+      "bytes": 3349,
+      "paths": [
+        "build_config.yaml",
+        "lib/common/constant.dart",
+        "lib/views/about.dart",
+        "setup.dart"
+      ]
+    },
+    {
+      "file": "62-ac41fb10.patch",
+      "title": "chore(build): read prizrak-core version from its version.go, not a hardcoded yaml value",
+      "id": "chore-build-read-prizrak-core-version-fr",
+      "sha256": "e716fbff60c90b6b06627a7f5bad77cc457d91b548e684362972ad05ea25c7f5",
+      "bytes": 2466,
+      "paths": [
+        "build_config.yaml",
+        "plugins/setup/setup_hooks/lib/src/options.dart",
+        "setup.dart"
+      ]
+    },
+    {
+      "file": "63-831b079c.patch",
+      "title": "fix: retain subscription downloads and validate restore candidates",
+      "id": "fix-retain-subscription-downloads-and-va",
+      "sha256": "aed1af16ce1cb6cc913efff8a94548636cb96da72f945ce33f30136198c866d8",
+      "bytes": 68155,
+      "paths": [
+        "lib/core/profile_restore.dart",
+        "lib/core/profile_restore_validation.dart",
+        "lib/core/profile_rollback.dart",
+        "lib/core/profile_rollback_working.dart",
+        "lib/models/profile.dart",
+        "lib/providers/action.dart",
+        "lib/providers/actions/profiles.dart",
+        "lib/providers/actions/setup.dart",
+        "lib/views/profiles/subscription_lights.dart",
+        "test/core/profile_rollback_working_test.dart",
+        "test/models/profile_refresh_integrity_test.dart",
+        "test/providers/profile_rollback_action_test.dart",
+        "test/providers/setup_action_test.dart",
+        "test/views/subscription_restore_test.dart"
       ]
     }
   ],
