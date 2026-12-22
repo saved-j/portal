@@ -1141,6 +1141,7 @@
   "autoPingDefault": "Par défaut",
   "autoPingHoldHint": "Maintenez le doigt sur un serveur pour tester sa latence immédiatement.",
   "autoPingOff": "Désactivé",
+  "autoPingEnabled": "Auto-ping",
   "autoPingPeriod": "Intervalle de ping auto",
   "autoPingPeriodNote": "Plus l'intervalle est court, plus la batterie est sollicitée : chaque serveur est interrogé à chaque période.",
   "closePortal": "Fermer le portail",

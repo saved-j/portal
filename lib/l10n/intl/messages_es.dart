@@ -465,6 +465,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Como en la suscripción",
     ),
     "autoPingDefault": MessageLookupByLibrary.simpleMessage("Predeterminado"),
+    "autoPingEnabled": MessageLookupByLibrary.simpleMessage("Auto-ping"),
     "autoPingExplainedBody": MessageLookupByLibrary.simpleMessage(
       "Léelo con atención.\n\nA diferencia de otras aplicaciones, la nuestra mide la latencia real a través del túnel, no solo te da cifras bonitas.\n\nEl ping es solo la velocidad de respuesta del servidor y no refleja el ANCHO DE BANDA. Un servidor puede responder rápido y tener un canal muy estrecho: el ping se ve bien y no hay velocidad.\n\nAsí que no descartes los servidores con una latencia menos bonita: pruébalos también.",
     ),

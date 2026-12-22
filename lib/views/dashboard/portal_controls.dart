@@ -1501,16 +1501,11 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
                     // the core measures by itself. Nothing here raises or lowers a tunnel.
 
                     return GestureDetector(
-                      // A long press sets the period, in this mode only: the number of requests a
+                      // A long press sets the period in both modes: the number of requests a
                       // minute is a decision about the phone's battery, so it is the owner's to make.
-                      // The period menu is the engine's url-test override, so it exists in the
-                      // network mode only. In the simple portal a long press has nothing to say and
-                      // must not open a dialog about a timer that does not exist.
+                      // In the network mode it is the engine's url-test override; in the simple
+                      // portal it is the child document's observatory interval (and its on/off).
                       onLongPress: () {
-                        if (ref.read(patchClashConfigProvider).mode ==
-                            Mode.global) {
-                          return;
-                        }
                         HapticFeedback.heavyImpact();
                         unawaited(_showAutoPingPeriod(context, ref));
                       },
@@ -2842,6 +2837,20 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (widget.simple)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.autoPingEnabled),
+                value: _enabled,
+                onChanged: (value) {
+                  setState(() => _enabled = value);
+                  widget.onChanged(
+                    enabled: value,
+                    interval: _interval,
+                    asInSubscription: false,
+                  );
+                },
+              ),
             if (!widget.simple)
               Align(
                 alignment: Alignment.centerLeft,

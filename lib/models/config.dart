@@ -290,14 +290,16 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default(1) int portalDisplay,
 
     /// Auto-ping, per mode: two switches and two periods, stored apart.
-    /// Off by default on both modes: an explicit owner choice turns it on.
-    /// A fresh install must not sweep every node every minute in the background. The owner sees one
+    /// The engine (mihomo) times its nodes natively and cannot be turned off; the rules
+    /// switch only chooses whether the owner's interval overrides the subscription's own.
+    /// The simple portal's child (Xray) has its observable period set by this app, so its
+    /// switch defaults to on. Both periods default to two minutes. The owner sees one
     /// control per list, and each list remembers its own number — a period chosen for the
     /// engine must not become the child's, and vice versa.
     @Default(false) bool portalPingRulesEnabled,
     @Default(120) int portalPingRulesInterval,
     @Default(false) bool portalPingRulesAsInSubscription,
-    @Default(false) bool portalPingXrayEnabled,
+    @Default(true) bool portalPingXrayEnabled,
     @Default(120) int portalPingXrayInterval,
 
     /// The server picked in each mode, kept apart for the same reason the order is: the

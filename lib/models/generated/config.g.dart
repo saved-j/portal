@@ -70,7 +70,7 @@ _AppSettingProps _$AppSettingPropsFromJson(
       (json['portalPingRulesInterval'] as num?)?.toInt() ?? 120,
   portalPingRulesAsInSubscription:
       json['portalPingRulesAsInSubscription'] as bool? ?? false,
-  portalPingXrayEnabled: json['portalPingXrayEnabled'] as bool? ?? false,
+  portalPingXrayEnabled: json['portalPingXrayEnabled'] as bool? ?? true,
   portalPingXrayInterval:
       (json['portalPingXrayInterval'] as num?)?.toInt() ?? 120,
   portalXrayPicks:
