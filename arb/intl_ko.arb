@@ -1141,7 +1141,6 @@
   "autoPingDefault": "기본값",
   "autoPingHoldHint": "서버를 길게 눌러 해당 서버만 바로 테스트할 수 있습니다.",
   "autoPingOff": "꺼짐",
-  "autoPingEnabled": "자동 핑",
   "autoPingPeriod": "자동 ping 간격",
   "autoPingPeriodNote": "간격이 짧을수록 배터리를 더 많이 소모합니다. 각 주기마다 모든 서버에 요청합니다.",
   "closePortal": "포털 닫기",

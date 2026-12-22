@@ -1141,7 +1141,6 @@
   "autoPingDefault": "デフォルト",
   "autoPingHoldHint": "サーバーを長押しすると、そのサーバーだけをすぐにテストできます。",
   "autoPingOff": "オフ",
-  "autoPingEnabled": "自動ピング",
   "autoPingPeriod": "自動ping間隔",
   "autoPingPeriodNote": "間隔が短いほどバッテリーを消費します。各周期で全サーバーに問い合わせます。",
   "closePortal": "ポータルを閉じる",

@@ -110,7 +110,6 @@
   "themeMode": "Оформление",
   "themeStyle": "Режим темы",
   "themeStyleOriginal": "Оригинальный",
-  "autoPingEnabled": "Авто-пинг",
   "autoPingPeriod": "Интервал автопинга",
   "autoPingPeriodNote": "Чем короче интервал, тем больше расход батареи: каждый сервер опрашивается в каждом периоде.",
   "portalBypassFilter": "Напрямую, мимо портала",

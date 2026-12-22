@@ -900,16 +900,6 @@ class AppLocalizations {
     );
   }
 
-  /// `Auto-ping`
-  String get autoPingEnabled {
-    return Intl.message(
-      'Auto-ping',
-      name: 'autoPingEnabled',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Auto-ping interval`
   String get autoPingPeriod {
     return Intl.message(

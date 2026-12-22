@@ -2837,20 +2837,6 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (widget.simple)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.autoPingEnabled),
-                value: _enabled,
-                onChanged: (value) {
-                  setState(() => _enabled = value);
-                  widget.onChanged(
-                    enabled: value,
-                    interval: _interval,
-                    asInSubscription: false,
-                  );
-                },
-              ),
             if (!widget.simple)
               Align(
                 alignment: Alignment.centerLeft,

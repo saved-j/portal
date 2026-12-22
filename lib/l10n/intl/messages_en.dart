@@ -454,7 +454,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "As in the subscription",
     ),
     "autoPingDefault": MessageLookupByLibrary.simpleMessage("Default"),
-    "autoPingEnabled": MessageLookupByLibrary.simpleMessage("Auto-ping"),
     "autoPingExplainedBody": MessageLookupByLibrary.simpleMessage(
       "Please read this carefully.\n\nUnlike other apps, ours measures the real delay through the tunnel instead of giving you pretty numbers.\n\nPing is only how fast a server answers, and it says nothing about THROUGHPUT. A server can answer fast and still have a very narrow channel: the ping looks great and there is no speed.\n\nSo do not dismiss servers with a less pretty delay — try them too.",
     ),
