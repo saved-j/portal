@@ -3,6 +3,7 @@ package core
 import (
 	"sync/atomic"
 
+	"github.com/metacubex/mihomo/component/powersave"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
@@ -20,6 +21,15 @@ func hostWantsEvents() bool {
 func handleSetHostActive(active bool) bool {
 	if hostActive.Swap(active) == active {
 		return true
+	}
+	// The core's own powersave decides what the periodic work may do while the device is
+	// in use: with the host out of sight the statistic ticker sleeps once traffic is zero
+	// and idle sessions are closed; back in sight everything runs as configured. Built
+	// with with_powersave (build_config.yaml), Set is a no-op without the tag.
+	if active {
+		powersave.Set(powersave.Active)
+	} else {
+		powersave.Set(powersave.Background)
 	}
 	if !active {
 		stopDelayWatch()
