@@ -25,8 +25,6 @@ class FlClashApplication : Application() {
             // profile never named one: the probe answers with those that really listen.
             listOfNotNull(options?.port) + listOf(10810, 7890, 9090)
         }
-        // The record is an in-process diagnostic, off unless the owner turns on
-        // developer mode; nothing here sends anything off the device.
-        // start() is called again from the portal plugin when the setting changes.
+        PortalTelemetry.start()
     }
 }

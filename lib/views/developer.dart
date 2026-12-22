@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/common.dart';
-import 'package:fl_clash/plugins/portal_runtime.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -108,9 +107,6 @@ class DeveloperView extends ConsumerWidget {
                   ref
                       .read(appSettingProvider.notifier)
                       .update((state) => state.copyWith(developerMode: value));
-                  unawaited(
-                    portalRuntime.setTelemetry(enabled: value),
-                  );
                 },
               ),
             ],
