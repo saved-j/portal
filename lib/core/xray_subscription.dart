@@ -423,25 +423,99 @@ String? _firstProxyTag(Map<String, dynamic> config) {
   return null;
 }
 
-/// The balancer used by this document's default traffic route, if any.
+/// The default route's balancer, only when it selects at least two real proxies.
+///
+/// Happ wraps an ordinary node in a single-member balancer and routes fallback
+/// traffic through a separate tier. Neither makes that node a balancer row.
 String? xrayBalancerTag(Map<String, dynamic> config) {
   final routing = config['routing'];
   if (routing is! Map) return null;
   final rules = routing['rules'];
-  final balancers = routing['balancers'];
-  if (rules is! List || balancers is! List) return null;
-  final tags = {
-    for (final b in balancers)
-      if (b is Map) b['tag'],
-  };
+  if (rules is! List) return null;
   for (final rule in rules) {
-    if (rule is Map &&
-        rule['balancerTag'] is String &&
-        tags.contains(rule['balancerTag'])) {
-      return rule['balancerTag'] as String;
-    }
+    if (rule is! Map || !_isDefaultTrafficRule(rule)) continue;
+    // Routing is ordered: a later catch-all cannot replace this default, even
+    // when this one targets an ordinary outbound or a single-member balancer.
+    final tag = rule['balancerTag'];
+    return tag is String &&
+            tag.isNotEmpty &&
+            balancerMembers(config, tag).length >= 2
+        ? tag
+        : null;
   }
   return null;
+}
+
+bool _isDefaultTrafficRule(Map rule) {
+  const routingFields = {
+    'type',
+    'ruleTag',
+    'domainMatcher',
+    'outboundTag',
+    'balancerTag',
+    'network',
+  };
+  for (final entry in rule.entries) {
+    if (routingFields.contains(entry.key)) continue;
+    final value = entry.value;
+    if (value == null ||
+        value == '' ||
+        (value is List && value.isEmpty) ||
+        (value is Map && value.isEmpty)) {
+      continue;
+    }
+    // Any nonempty traffic matcher, including an inbound or source restriction,
+    // makes this a conditional route rather than the document's default.
+    return false;
+  }
+  final network = rule['network'];
+  if (network == null || network == '') return true;
+  if (network is! String) return false;
+  final networks = network.split(',').map((value) => value.trim()).toSet();
+  return networks.length == 2 && networks.containsAll({'tcp', 'udp'});
+}
+
+/// The proxy outbounds matching a balancer's static selector, in document order.
+///
+/// Xray matches a balancer's selector by tag prefix, so `auto` claims `auto`, `auto-2` and the
+/// rest of the group. A strategy may further filter these candidates dynamically, so these
+/// are configured members, not the selected route. Freedom, blackhole, DNS and loopback
+/// are not nodes. Fallback tags and observatory subjects do not add selector members.
+List<Map<String, Object?>> balancerMembers(
+  Map<String, dynamic> config,
+  String balancerTag,
+) {
+  final routing = config['routing'];
+  final outbounds = config['outbounds'];
+  if (routing is! Map || outbounds is! List) return const [];
+  final balancers = routing['balancers'];
+  if (balancers is! List) return const [];
+  final selectors = <String>[];
+  for (final balancer in balancers) {
+    if (balancer is! Map || balancer['tag'] != balancerTag) continue;
+    final selector = balancer['selector'];
+    if (selector is! List) continue;
+    for (final item in selector) {
+      final text = '${item ?? ''}';
+      if (text.isNotEmpty) selectors.add(text);
+    }
+  }
+  if (selectors.isEmpty) return const [];
+  final members = <Map<String, Object?>>[];
+  for (final item in outbounds) {
+    if (item is! Map) continue;
+    final tag = '${item['tag'] ?? ''}';
+    if (tag.isEmpty) continue;
+    if (!selectors.any(tag.startsWith)) continue;
+    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
+    if (protocol.isEmpty ||
+        const {'blackhole', 'freedom', 'dns', 'loopback'}.contains(protocol)) {
+      continue;
+    }
+    if (item.containsKey('balancers') || item.containsKey('selector')) continue;
+    members.add(Map<String, Object?>.from(item));
+  }
+  return members;
 }
 
 /// The server the owner means, by name; the first one when the name is unknown.

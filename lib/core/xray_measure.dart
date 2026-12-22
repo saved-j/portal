@@ -15,6 +15,8 @@ import 'dart:convert';
 
 import 'xray_subscription.dart';
 
+export 'xray_subscription.dart' show balancerMembers;
+
 /// A measurement document for [servers] plus the tag of every node in it.
 ///
 /// The panel's own element is passed through per node: its first real outbound is the node, and
@@ -66,49 +68,6 @@ import 'xray_subscription.dart';
     }),
     entries: entries,
   );
-}
-
-/// The proxy outbounds matching a balancer's static selector, in document order.
-///
-/// Xray matches a balancer's selector by tag prefix, so `auto` claims `auto`, `auto-2` and the
-/// rest of the group. A strategy may further filter these candidates dynamically, so these
-/// measurements describe configured members, not the selected route. Freedom and blackhole
-/// are not nodes: timing them would report the local machine's own speed under a server's name.
-List<Map<String, Object?>> balancerMembers(
-  Map<String, dynamic> config,
-  String balancerTag,
-) {
-  final routing = config['routing'];
-  final outbounds = config['outbounds'];
-  if (routing is! Map || outbounds is! List) return const [];
-  final balancers = routing['balancers'];
-  if (balancers is! List) return const [];
-  final selectors = <String>[];
-  for (final balancer in balancers) {
-    if (balancer is! Map || balancer['tag'] != balancerTag) continue;
-    final selector = balancer['selector'];
-    if (selector is! List) continue;
-    for (final item in selector) {
-      final text = '${item ?? ''}';
-      if (text.isNotEmpty) selectors.add(text);
-    }
-  }
-  if (selectors.isEmpty) return const [];
-  final members = <Map<String, Object?>>[];
-  for (final item in outbounds) {
-    if (item is! Map) continue;
-    final tag = '${item['tag'] ?? ''}';
-    if (tag.isEmpty) continue;
-    if (!selectors.any(tag.startsWith)) continue;
-    final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
-    if (protocol.isEmpty ||
-        const {'blackhole', 'freedom', 'dns', 'loopback'}.contains(protocol)) {
-      continue;
-    }
-    if (item.containsKey('balancers') || item.containsKey('selector')) continue;
-    members.add(Map<String, Object?>.from(item));
-  }
-  return members;
 }
 
 /// The number each named row should carry, given the tags that were asked for.

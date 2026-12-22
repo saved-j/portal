@@ -1,0 +1,64 @@
+{
+  "remarks": "🇪🇪 Эстония",
+  "meta": {"serverDescription": "Максимальная скорость"},
+  "inbounds": [
+    {"tag": "socks-in", "listen": "127.0.0.1", "port": 10808, "protocol": "socks", "settings": {"udp": true}}
+  ],
+  "outbounds": [
+    {
+      "tag": "proxy",
+      "protocol": "vless",
+      "settings": {
+        "vnext": [{"address": "ee.bb008.co.uk", "port": 443, "users": [{"id": "11111111-2222-3333-4444-555555555555", "encryption": "none"}]}]
+      },
+      "streamSettings": {
+        "network": "xhttp",
+        "security": "tls",
+        "tlsSettings": {"serverName": "ee.bb008.co.uk"},
+        "xhttpSettings": {"path": "/test", "mode": "auto"}
+      }
+    },
+    {
+      "tag": "fb1",
+      "protocol": "vless",
+      "settings": {
+        "vnext": [{"address": "fb1.example.test", "port": 443, "users": [{"id": "11111111-2222-3333-4444-555555555555", "encryption": "none"}]}]
+      },
+      "streamSettings": {"network": "tcp", "security": "tls"}
+    },
+    {
+      "tag": "fb2",
+      "protocol": "vless",
+      "settings": {
+        "vnext": [{"address": "fb2.example.test", "port": 443, "users": [{"id": "11111111-2222-3333-4444-555555555555", "encryption": "none"}]}]
+      },
+      "streamSettings": {"network": "tcp", "security": "tls"}
+    },
+    {
+      "tag": "fb3",
+      "protocol": "vless",
+      "settings": {
+        "vnext": [{"address": "fb3.example.test", "port": 443, "users": [{"id": "11111111-2222-3333-4444-555555555555", "encryption": "none"}]}]
+      },
+      "streamSettings": {"network": "tcp", "security": "tls"}
+    },
+    {"tag": "direct", "protocol": "freedom"},
+    {"tag": "block", "protocol": "blackhole"},
+    {"tag": "loop-to-fb", "protocol": "loopback", "settings": {"inboundTag": "from-loop-fb"}}
+  ],
+  "routing": {
+    "domainStrategy": "AsIs",
+    "balancers": [
+      {"tag": "tier1", "selector": ["proxy"], "strategy": {"type": "random"}, "fallbackTag": "loop-to-fb"},
+      {"tag": "tier2", "selector": ["fb1", "fb2"], "strategy": {"type": "random"}, "fallbackTag": "fb3"}
+    ],
+    "rules": [
+      {"type": "field", "inboundTag": ["from-loop-fb"], "balancerTag": "tier2"},
+      {"type": "field", "network": "tcp,udp", "balancerTag": "tier1"}
+    ]
+  },
+  "burstObservatory": {
+    "subjectSelector": ["proxy", "fb1", "fb2"],
+    "pingConfig": {"destination": "https://www.gstatic.com/generate_204", "interval": "1m", "timeout": "3s", "sampling": 1}
+  }
+}

@@ -15,7 +15,6 @@ library;
 import 'dart:convert';
 
 import 'xray_subscription.dart';
-import 'xray_measure.dart' show balancerMembers;
 import 'xray_ping.dart';
 import '../enum/enum.dart';
 

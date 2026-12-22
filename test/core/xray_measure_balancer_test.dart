@@ -68,6 +68,20 @@ const plainServer = XrayServerConfig(
 );
 
 void main() {
+  test(
+    'AutoEU remains a default balancer with three prefix-selected members',
+    () {
+      expect(xrayBalancerTag(balancerServer.config), 'AutoEU');
+      expect(
+        balancerMembers(
+          balancerServer.config,
+          'AutoEU',
+        ).map((node) => node['tag']),
+        ['auto', 'auto-2', 'auto-3'],
+      );
+    },
+  );
+
   test('native child preserves burst observer and creates no probe copies', () {
     final document = jsonDecode(
       portalChildDocument(
