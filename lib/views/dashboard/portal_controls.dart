@@ -2862,9 +2862,8 @@ Future<void> testDelayWithChild(
 ///
 /// Short periods are a real cost on a VPN app — every node is asked in every period, and the
 /// battery is the price — so the choices are bounded, and the sentence under them says why the
-/// short ones are the expensive ones. The phone's shortest stop is also the one that asks first:
-/// thirty seconds wakes the radio twice as often as a minute, so the dialog gets the owner's
-/// answer before it writes anything.
+/// short ones are the expensive ones. Thirty seconds asks first on phones and in Simple/Xray
+/// on either platform, so the dialog gets the owner's answer before it writes anything.
 Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
   final l10n = context.appLocalizations;
   final auto = ref.read(autoPingProvider.notifier);
@@ -2875,10 +2874,9 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
   final beforeAlgorithm = simple
       ? settings.portalPingXrayAlgorithm
       : PingAlgorithm.native;
-  // Which stops exist is the platform's answer, not this dialog's: a phone's list starts at its
-  // floor, and it is the same list the state has already resolved the stored period against.
+  // The mode and platform select the same stops used to resolve the stored period.
   final mobile = ref.read(autoPingMobileProvider);
-  final stops = autoPingStopsFor(mobile: mobile);
+  final stops = autoPingStopsFor(mobile: mobile, simple: simple);
   // What "as in the subscription" would mean, read from the profile itself. That number is the
   // provider's, not ours: it is not one of the stops, it is not rounded to one, and the phone's
   // floor does not touch it — the groups that carry it are mihomo's, and the switch is only an
@@ -2962,8 +2960,7 @@ void _reapplyXrayAutoPing(WidgetRef ref) {
 /// network mode adds "По умолчанию": pressed, it hands the number back to the subscription and
 /// the slider goes grey, because then the number is not his to move until he moves it again.
 ///
-/// The stops are handed in rather than read here: a phone offers fewer of them, and the dialog
-/// has to draw the platform's list, not a list of its own.
+/// The stops are handed in so the dialog and state use the same list for the mode and platform.
 class _AutoPingPeriodDialog extends StatefulWidget {
   const _AutoPingPeriodDialog({
     required this.simple,
@@ -3048,7 +3045,11 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
     final interval = widget.stops[index];
     final alreadyRunning = _enabled && !_default && _interval == interval;
     if (!alreadyRunning &&
-        autoPingNeedsConfirmation(interval, mobile: widget.mobile)) {
+        autoPingNeedsConfirmation(
+          interval,
+          mobile: widget.mobile,
+          simple: widget.simple,
+        )) {
       unawaited(_askBeforeThirty(index));
       return;
     }

@@ -369,19 +369,19 @@ void main() {
       );
       container
           .read(autoPingProvider.notifier)
-          .setInterval(const Duration(seconds: 15));
+          .setInterval(const Duration(seconds: 30));
       await tester.pump();
-      await tester.pump(const Duration(seconds: 15));
+      await tester.pump(const Duration(seconds: 30));
       await tester.pumpAndSettle();
       expect(calls, 1);
       expect(container.read(portalSelectionProvider).xray, 'Other');
       sample = 1;
-      await tester.pump(const Duration(seconds: 15));
+      await tester.pump(const Duration(seconds: 30));
       await tester.pumpAndSettle();
       expect(calls, 2, reason: 'interval is shorter than the two-minute cache');
       expect(container.read(portalSelectionProvider).xray, 'Node');
       sample = 2;
-      await tester.pump(const Duration(seconds: 15));
+      await tester.pump(const Duration(seconds: 30));
       await tester.pumpAndSettle();
       expect(container.read(portalSelectionProvider).xray, 'Node');
       container.read(autoPingProvider.notifier).setEnabled(false);

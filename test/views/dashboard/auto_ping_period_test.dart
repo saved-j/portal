@@ -29,8 +29,7 @@ class _RecordingPeriodSetup extends SetupAction {
   }
 }
 
-/// The dialog a phone draws: thirty seconds at the shortest, and that one stop asks first.
-/// The other stops, the battery sentence, and every write the owner confirms stay as they were.
+/// Each mode draws its own stops and confirms thirty seconds before saving when required.
 void main() {
   Group group(String name) => Group(
     type: GroupType.Selector,
@@ -82,10 +81,12 @@ void main() {
       container
           .read(appSettingProvider.notifier)
           .update(
-            (s) => s.copyWith(
-              portalPingRulesInterval: storedInterval,
-              portalPingRulesAsInSubscription: false,
-            ),
+            (s) => simple
+                ? s.copyWith(portalPingXrayInterval: storedInterval)
+                : s.copyWith(
+                    portalPingRulesInterval: storedInterval,
+                    portalPingRulesAsInSubscription: false,
+                  ),
           );
     }
     container
@@ -116,8 +117,9 @@ void main() {
   Future<List<int>> storedStops(
     WidgetTester tester,
     ProviderContainer container,
-    AppLocalizations l10n,
-  ) async {
+    AppLocalizations l10n, {
+    bool simple = false,
+  }) async {
     final stops = <int>[];
     for (var stop = 1; stop <= 9; stop++) {
       final slider = find.byType(Slider);
@@ -133,7 +135,12 @@ void main() {
         await tester.tap(accept);
         await tester.pumpAndSettle();
       }
-      stops.add(container.read(appSettingProvider).portalPingRulesInterval);
+      final settings = container.read(appSettingProvider);
+      final seconds = simple
+          ? settings.portalPingXrayInterval
+          : settings.portalPingRulesInterval;
+      expect(container.read(autoPingProvider).interval.inSeconds, seconds);
+      stops.add(seconds);
     }
     return stops;
   }
@@ -242,6 +249,152 @@ void main() {
       await close(tester, opened.container);
     },
   );
+
+  for (final mobile in [true, false]) {
+    testWidgets('Xray offers all nine stops with mobile=$mobile', (
+      tester,
+    ) async {
+      final opened = await openDialog(
+        tester,
+        mobile: mobile,
+        simple: true,
+        locale: const Locale('ru'),
+      );
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      expect(slider.min, 0);
+      expect(slider.divisions, 9);
+      expect(slider.value, 3);
+      expect(find.text(opened.l10n.profileMinutesFigure(2)), findsOneWidget);
+      final selector = find.byKey(const ValueKey('ping-algorithm'));
+      expect(
+        tester
+            .widget<SegmentedControl<PingAlgorithm>>(selector)
+            .segments
+            .map((s) => s.$2),
+        ['Красивый', 'Обычный', 'Истинный'],
+      );
+      expect(
+        tester.getTopLeft(selector).dy,
+        greaterThan(
+          tester.getBottomLeft(find.text(opened.l10n.autoPingPeriodNote)).dy,
+        ),
+      );
+      expect(
+        await storedStops(tester, opened.container, opened.l10n, simple: true),
+        [30, 60, 120, 180, 300, 600, 900, 1800, 3600],
+      );
+      expect(find.text(opened.l10n.profileMinutesFigure(60)), findsOneWidget);
+      expect(
+        opened.container.read(appSettingProvider).portalPingRulesInterval,
+        120,
+      );
+
+      await tester.tap(find.text(opened.l10n.confirm));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('tv-auto-ping-period')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 9);
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 3600);
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(0);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 0);
+      expect(find.text(opened.l10n.autoPingOff), findsOneWidget);
+      expect(
+        opened.container.read(appSettingProvider).portalPingXrayEnabled,
+        isFalse,
+      );
+      expect(
+        opened.container.read(appSettingProvider).portalPingXrayInterval,
+        3600,
+      );
+
+      await tester.tap(find.text(opened.l10n.autoPingDefault));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 3);
+      expect(
+        opened.container.read(appSettingProvider).portalPingXrayEnabled,
+        isTrue,
+      );
+      expect(
+        opened.container.read(appSettingProvider).portalPingXrayInterval,
+        120,
+      );
+      expect(find.text(opened.l10n.profileMinutesFigure(2)), findsOneWidget);
+      await close(tester, opened.container);
+    });
+
+    testWidgets('Xray confirms 30s before saving with mobile=$mobile', (
+      tester,
+    ) async {
+      final opened = await openDialog(tester, mobile: mobile, simple: true);
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(1);
+      await tester.pumpAndSettle();
+      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsOneWidget);
+      expect(
+        opened.container.read(appSettingProvider).portalPingXrayInterval,
+        120,
+      );
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+
+      await tester.tap(find.text(opened.l10n.autoPingThirtyCancel));
+      await tester.pumpAndSettle();
+      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 3);
+      expect(
+        opened.container.read(appSettingProvider).portalPingXrayInterval,
+        120,
+      );
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(1);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(opened.l10n.autoPingThirtyAccept));
+      await tester.pumpAndSettle();
+      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 1);
+      expect(
+        opened.container.read(appSettingProvider).portalPingXrayInterval,
+        30,
+      );
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 30);
+      expect(
+        opened.container.read(appSettingProvider).portalPingRulesInterval,
+        120,
+      );
+      await close(tester, opened.container);
+    });
+
+    testWidgets(
+      'Xray asks again when enabling stored 30s with mobile=$mobile',
+      (tester) async {
+        final opened = await openDialog(
+          tester,
+          mobile: mobile,
+          simple: true,
+          storedInterval: 30,
+        );
+        expect(tester.widget<Slider>(find.byType(Slider)).value, 1);
+        expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
+        tester.widget<Slider>(find.byType(Slider)).onChanged!(0);
+        await tester.pumpAndSettle();
+        tester.widget<Slider>(find.byType(Slider)).onChanged!(1);
+        await tester.pumpAndSettle();
+        expect(find.text(opened.l10n.autoPingThirtyConfirm), findsOneWidget);
+        expect(
+          opened.container.read(appSettingProvider).portalPingXrayEnabled,
+          isFalse,
+        );
+        await tester.tap(find.text(opened.l10n.autoPingThirtyCancel));
+        await tester.pumpAndSettle();
+        expect(tester.widget<Slider>(find.byType(Slider)).value, 0);
+        expect(
+          opened.container.read(appSettingProvider).portalPingXrayEnabled,
+          isFalse,
+        );
+        await close(tester, opened.container);
+      },
+    );
+  }
 
   testWidgets(
     'confirming a new network period reapplies the warm native core once',

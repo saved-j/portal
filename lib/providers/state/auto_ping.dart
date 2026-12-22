@@ -30,18 +30,16 @@ class AutoPingState {
     bool? enabled,
     Duration? interval,
     bool? asInSubscription,
-  }) =>
-      AutoPingState(
-        enabled: enabled ?? this.enabled,
-        interval: interval ?? this.interval,
-        asInSubscription: asInSubscription ?? this.asInSubscription,
-      );
+  }) => AutoPingState(
+    enabled: enabled ?? this.enabled,
+    interval: interval ?? this.interval,
+    asInSubscription: asInSubscription ?? this.asInSubscription,
+  );
 }
 
 class AutoPingNotifier extends Notifier<AutoPingState> {
-  // No Dart timer here: the scheduler lives in the core (mihomo health-check and
-  // Xray's burstObservatory), and a Dart `Timer.periodic` with a callback nobody
-  // assigns only woke the isolate for nothing every period.
+  // This notifier owns the settings. Mihomo uses native health checks; the Xray
+  // view schedules its periodic sweeps using the resolved interval.
 
   bool get _simple =>
       ref.read(patchClashConfigProvider.select((s) => s.mode)) == Mode.global;
@@ -52,7 +50,8 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
   AutoPingState build() {
     // The mode is part of the state, not a detail of the caller: switching the portal hands the
     // control the other mode's numbers instead of carrying one mode's period into the other.
-    final xray = ref.watch(patchClashConfigProvider.select((s) => s.mode)) ==
+    final xray =
+        ref.watch(patchClashConfigProvider.select((s) => s.mode)) ==
         Mode.global;
     final settings = ref.watch(appSettingProvider);
     final mobile = ref.watch(autoPingMobileProvider);
@@ -62,11 +61,11 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
           : settings.portalPingRulesInterval,
     );
     final built = AutoPingState(
-      enabled:
-          xray ? settings.portalPingXrayEnabled : settings.portalPingRulesEnabled,
-      interval: resolveAutoPingPeriod(stored, mobile: mobile),
-      asInSubscription:
-          xray ? false : settings.portalPingRulesAsInSubscription,
+      enabled: xray
+          ? settings.portalPingXrayEnabled
+          : settings.portalPingRulesEnabled,
+      interval: resolveAutoPingPeriod(stored, mobile: mobile, simple: xray),
+      asInSubscription: xray ? false : settings.portalPingRulesAsInSubscription,
     );
     // A stored number this platform does not offer is moved onto one it does: on a phone that is
     // the floor, so a period chosen on the desk is never read back or run here, and elsewhere it
@@ -99,7 +98,7 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
       enabled: enabled,
       interval: interval == null
           ? null
-          : resolveAutoPingPeriod(interval, mobile: _mobile),
+          : resolveAutoPingPeriod(interval, mobile: _mobile, simple: _simple),
       asInSubscription: asInSubscription,
     );
     if (next.enabled == state.enabled &&
@@ -157,8 +156,9 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
   }
 }
 
-final autoPingProvider =
-    NotifierProvider<AutoPingNotifier, AutoPingState>(AutoPingNotifier.new);
+final autoPingProvider = NotifierProvider<AutoPingNotifier, AutoPingState>(
+  AutoPingNotifier.new,
+);
 
 /// Whether this build is the phone's, and so whether the period is bounded by the phone's floor.
 ///

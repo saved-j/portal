@@ -1,10 +1,7 @@
 import 'package:fl_clash/core/auto_ping_period.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The stops are a platform's answer, not one list for every screen: a desk can afford a
-/// fifteen-second sweep, a phone pays for every stop with its battery, and the number that
-/// arrives from the other platform must not slip through. A phone now offers thirty seconds,
-/// but picking it is a question the owner has to answer first.
+/// Mihomo keeps its platform-specific stops; Xray gets a wider range and always confirms 30s.
 void main() {
   test('the desk offers the short stops, in order', () {
     expect(autoPingStopsFor(mobile: false), const <Duration>[
@@ -38,6 +35,53 @@ void main() {
       );
     }
   });
+
+  for (final mobile in [true, false]) {
+    test('Xray offers 30s through 60m with mobile=$mobile', () {
+      final stops = autoPingStopsFor(mobile: mobile, simple: true);
+      expect(stops, const <Duration>[
+        Duration(seconds: 30),
+        Duration(minutes: 1),
+        Duration(minutes: 2),
+        Duration(minutes: 3),
+        Duration(minutes: 5),
+        Duration(minutes: 10),
+        Duration(minutes: 15),
+        Duration(minutes: 30),
+        Duration(minutes: 60),
+      ]);
+      for (final stop in stops) {
+        expect(resolveAutoPingPeriod(stop, mobile: mobile, simple: true), stop);
+        expect(
+          autoPingNeedsConfirmation(stop, mobile: mobile, simple: true),
+          stop == const Duration(seconds: 30),
+        );
+      }
+    });
+
+    test('Xray resolves old and out-of-range periods with mobile=$mobile', () {
+      for (final (seconds, expected) in [
+        (0, 30),
+        (15, 30),
+        (40, 30),
+        (45, 60),
+        (90, 120),
+        (240, 300),
+        (450, 600),
+        (7200, 3600),
+      ]) {
+        expect(
+          resolveAutoPingPeriod(
+            Duration(seconds: seconds),
+            mobile: mobile,
+            simple: true,
+          ),
+          Duration(seconds: expected),
+          reason: 'stored $seconds seconds',
+        );
+      }
+    });
+  }
 
   test('a stop common to both platforms resolves to itself', () {
     for (final mobile in [true, false]) {

@@ -134,10 +134,81 @@ void main() {
 
     container
         .read(autoPingProvider.notifier)
-        .setInterval(const Duration(seconds: 45));
-    expect(container.read(appSettingProvider).portalPingXrayInterval, 45);
+        .setInterval(const Duration(minutes: 60));
+    expect(container.read(appSettingProvider).portalPingXrayInterval, 3600);
     expect(container.read(appSettingProvider).portalPingRulesInterval, 15);
+
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    expect(container.read(autoPingProvider).interval.inSeconds, 15);
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.global));
+    expect(container.read(autoPingProvider).interval.inSeconds, 3600);
   });
+
+  for (final mobile in [true, false]) {
+    test(
+      'Xray preserves its default and every stop with mobile=$mobile',
+      () async {
+        final container = live(mobile: mobile);
+        addTearDown(container.dispose);
+        container
+            .read(patchClashConfigProvider.notifier)
+            .update((state) => state.copyWith(mode: Mode.global));
+        expect(container.read(autoPingProvider).interval.inSeconds, 120);
+        expect(container.read(autoPingProvider).enabled, isTrue);
+        expect(container.read(autoPingProvider).asInSubscription, isFalse);
+
+        for (final seconds in [30, 60, 120, 180, 300, 600, 900, 1800, 3600]) {
+          container
+              .read(autoPingProvider.notifier)
+              .setInterval(Duration(seconds: seconds));
+          expect(
+            container.read(appSettingProvider).portalPingXrayInterval,
+            seconds,
+          );
+          container.invalidate(autoPingProvider);
+          expect(container.read(autoPingProvider).interval.inSeconds, seconds);
+          await Future<void>.delayed(Duration.zero);
+          expect(
+            container.read(appSettingProvider).portalPingXrayInterval,
+            seconds,
+          );
+          expect(
+            container.read(appSettingProvider).portalPingRulesInterval,
+            120,
+          );
+        }
+      },
+    );
+
+    test('Xray migrates old stops with mobile=$mobile', () async {
+      final container = live(mobile: mobile);
+      addTearDown(container.dispose);
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.global));
+      for (final (stored, expected) in [
+        (15, 30),
+        (45, 60),
+        (90, 120),
+        (240, 300),
+      ]) {
+        container
+            .read(appSettingProvider.notifier)
+            .update((s) => s.copyWith(portalPingXrayInterval: stored));
+        expect(container.read(autoPingProvider).interval.inSeconds, expected);
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          container.read(appSettingProvider).portalPingXrayInterval,
+          expected,
+        );
+        expect(container.read(appSettingProvider).portalPingRulesInterval, 120);
+      }
+    });
+  }
 
   test('"as in the subscription" leaves the number alone', () {
     final container = live(mobile: true);

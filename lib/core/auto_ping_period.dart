@@ -1,4 +1,4 @@
-/// The stops the auto-ping period may take, and which of them a platform offers.
+/// Auto-ping stops by mode and platform.
 ///
 /// The period is the owner's, within reason. On a desk the short stops are cheap: the machine
 /// sits on mains and has nothing better to do with a spare core. On a phone every stop is paid
@@ -6,7 +6,8 @@
 /// fifteen seconds — the owner asked for fresh numbers, not for the radio to stay awake. So the
 /// phone's list starts at thirty seconds, and no number that arrived from somewhere else can
 /// slip below it. Thirty is still a real cost, so it is the one stop the owner has to confirm
-/// before it is applied; the longer stops are left to the thumb.
+/// before it is applied; the longer stops are left to the thumb. Simple/Xray uses a wider
+/// range on both platforms because its sweeps cost more than Mihomo's native checks.
 library;
 
 /// How often a desk may ask: fifteen seconds at the shortest, five minutes at the longest.
@@ -38,22 +39,39 @@ const autoPingMobileStops = <Duration>[
   Duration(minutes: 5),
 ];
 
+/// Simple/Xray offers the same wider range on phones and desktops.
+const autoPingSimpleStops = <Duration>[
+  Duration(seconds: 30),
+  Duration(minutes: 1),
+  Duration(minutes: 2),
+  Duration(minutes: 3),
+  Duration(minutes: 5),
+  Duration(minutes: 10),
+  Duration(minutes: 15),
+  Duration(minutes: 30),
+  Duration(minutes: 60),
+];
+
 /// The shortest period a phone will run, whatever was stored for it.
 const autoPingMobileFloor = Duration(seconds: 30);
 
-/// The stops this platform offers, shortest first.
-List<Duration> autoPingStopsFor({required bool mobile}) =>
-    mobile ? autoPingMobileStops : autoPingDesktopStops;
+/// The stops this mode and platform offer, shortest first.
+List<Duration> autoPingStopsFor({required bool mobile, bool simple = false}) =>
+    simple
+    ? autoPingSimpleStops
+    : (mobile ? autoPingMobileStops : autoPingDesktopStops);
 
-/// Whether choosing [value] on this platform must be confirmed by the owner first.
+/// Whether choosing [value] must be confirmed by the owner first.
 ///
-/// On a phone the thirty-second stop is paid for by the battery in a way the longer stops are
-/// not — every server is asked in every period — so the owner is asked before it is applied.
-/// The desk's thirty seconds needs no such question: the machine is plugged in.
-bool autoPingNeedsConfirmation(Duration value, {required bool mobile}) =>
-    mobile && value == const Duration(seconds: 30);
+/// Thirty-second sweeps need confirmation on phones and in Simple/Xray on either platform.
+/// Mihomo's desktop checks retain their existing behavior.
+bool autoPingNeedsConfirmation(
+  Duration value, {
+  required bool mobile,
+  bool simple = false,
+}) => (mobile || simple) && value == const Duration(seconds: 30);
 
-/// [value] moved onto the nearest stop this platform offers.
+/// [value] moved onto the nearest stop this mode and platform offer.
 ///
 /// A stored number can be one this platform does not offer: a period chosen on the desk and
 /// carried to the phone, or a stop an older build offered and this one does not. Both are the
@@ -66,8 +84,12 @@ bool autoPingNeedsConfirmation(Duration value, {required bool mobile}) =>
 ///
 /// A tie takes the longer period: the two are equally far from the stored number, and the
 /// longer one is the cheaper one.
-Duration resolveAutoPingPeriod(Duration value, {required bool mobile}) {
-  final stops = autoPingStopsFor(mobile: mobile);
+Duration resolveAutoPingPeriod(
+  Duration value, {
+  required bool mobile,
+  bool simple = false,
+}) {
+  final stops = autoPingStopsFor(mobile: mobile, simple: simple);
   if (value <= stops.first) return stops.first;
   if (value >= stops.last) return stops.last;
   var best = stops.first;
