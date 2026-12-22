@@ -279,7 +279,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     }
 
     /// Records the simple portal's committed native node after a successful
-    /// Next Server cycle: the notification names what the child really runs and
+    /// best-after-ping selection: the notification names what the child really runs and
     /// the previous node's milliseconds are cleared instead of shown as fresh.
     @Synchronized
     fun commitNativeRoute(selectedName: String) {
@@ -744,11 +744,12 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
                 server = route.server,
                 stopText = state.stopText,
                 showStopAction = state.showStopAction,
-                pingText = state.pingText,
+                // Old saved snapshots may still say "Next server" until Flutter opens.
+                pingText = if (state.nextAction) "⚡" else state.pingText,
                 showPing = state.showPing,
-                // The action identity comes from the mode Dart wrote, never from an empty ping
-                // target: a network filter with no resolvable leaf still tests, it never cycles.
-                nextAction = state.nextAction,
+                // Both modes use the bolt. SharedState.nextAction remains the legacy Xray
+                // mode bit for route formatting, never an instruction to cycle servers.
+                nextAction = false,
                 pingError = pingError,
                 pingInFlight = pingInFlight,
                 // A flagless selected filter draws the generic filter icon; a flagged one keeps its

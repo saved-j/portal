@@ -5,11 +5,13 @@ import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
-import 'package:fl_clash/plugins/portal_runtime.dart' show PortalOwner;
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
-    show testDelayWithChild, testDelayWithEngine, delayRunMessageProvider;
+    show
+        xrayBestAfterPingProvider,
+        testDelayWithEngine,
+        delayRunMessageProvider;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -131,7 +133,7 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
     super.onServiceStopped();
   }
 
-  /// The shade's ping button tests the selected filter's current route.
+  /// The shade's bolt selects Xray's best measured node or tests Mihomo's route.
   @override
   void onPingRequested() {
     unawaited(_runShadePing());
@@ -139,15 +141,8 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
 
   Future<void> _runShadePing() async {
     final simple = ref.read(patchClashConfigProvider).mode == Mode.global;
-    final runStatus = ref.read(portalStatusProvider);
     if (simple) {
-      final servers = await ref.read(xrayServersProvider.future);
-      await testDelayWithChild(
-        ref.read,
-        servers,
-        wasRunning: runStatus.active && runStatus.owner == PortalOwner.xray,
-        force: true,
-      );
+      await ref.read(xrayBestAfterPingProvider)();
       return;
     }
     // The shade's Test re-picks the selected filter's URLTest group, when its
@@ -186,14 +181,15 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
     }
     final target = shared.pingServers.firstOrNull;
     if (target == null) return;
-    await testDelayWithEngine(ref.read, [Proxy(name: target, type: '')], force: true);
+    await testDelayWithEngine(ref.read, [
+      Proxy(name: target, type: ''),
+    ], force: true);
   }
 
-  /// The shade's "next server" cycled the child onto a new node; record the pick so the
-  /// notification names the node the tunnel is really on.
+  /// The legacy callback carries the node committed by the native shade ping.
   @override
   void onNextServerDone(String selectedName) {
-    commonPrint.log('portal next server done: $selectedName');
+    commonPrint.log('portal shade selected: $selectedName');
     if (selectedName.isEmpty) return;
     final profileId = ref.read(currentProfileIdProvider);
     ref

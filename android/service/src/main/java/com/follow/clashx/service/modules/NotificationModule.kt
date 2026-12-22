@@ -73,7 +73,7 @@ internal class NotificationModule(
     // to the foreground — the ping just runs in the service.
     private val pingIntent by lazy { BroadcastAction.PING.toPendingBroadcast }
 
-    // In the simple portal the same slot cycles the xray node, also without the app.
+    // Kept for old view parameters; the receiver now treats this intent as PING too.
     private val nextIntent by lazy { BroadcastAction.NEXT_SERVER.toPendingBroadcast }
 
     // Decodes the selected filter's own icon only when its source changes; a re-post of the

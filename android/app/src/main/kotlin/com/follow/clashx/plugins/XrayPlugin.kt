@@ -454,6 +454,28 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
         return mapOf("ok" to true, "message" to "", "rows" to answer)
     }
 
+    /** A headless shade sweep shares the measurement executor with Flutter. */
+    fun measureForShade(config: String, tags: String, url: String): Map<String, Any> {
+        val generation = measureGeneration.get()
+        val task = measureExecutor.submit(Callable {
+            if (generation != measureGeneration.get()) {
+                mapOf<String, Any>("ok" to false, "message" to "measurement cancelled")
+            } else {
+                try {
+                    measure(config, tags, url, 8000, 4)
+                } finally {
+                    stopMeasure()
+                }
+            }
+        })
+        return try {
+            task.get(MEASURE_WAIT_MS, TimeUnit.MILLISECONDS)
+        } catch (error: Exception) {
+            task.cancel(true)
+            mapOf("ok" to false, "message" to (error.message ?: "$error"))
+        }
+    }
+
     /// What the tunnel's own core has timed so far, as JSON, without measuring anything.
     private fun observatory(): Map<String, Any> {
         ensureLibrary()?.let { problem ->

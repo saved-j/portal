@@ -206,9 +206,8 @@ abstract class SharedState with _$SharedState {
     /// The URLTest group whose members the shade's Test re-picks, when the
     /// selected filter's route resolves through one; '' otherwise.
     @Default('') String pingGroup,
-    /// True in the simple portal (global mode): the shade's button cycles the
-    /// xray node instead of pinging. Carried explicitly so the native layer
-    /// never infers the action from an empty ping target (R-074).
+    /// Legacy wire name for simple (Xray) mode. Both modes now ping; Android
+    /// still needs this bit to resolve the route and choose the measuring core.
     @Default(false) bool nextAction,
     /// True when the selected filter has no flag of its own: the shade draws the generic
     /// filter icon instead of a leading flag or a bare first letter (R-075).

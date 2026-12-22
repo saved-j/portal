@@ -41,7 +41,8 @@ class ServiceBroadcastReceiver : BroadcastReceiver() {
 
             BroadcastAction.PING.action -> handlePingAction(context)
 
-            BroadcastAction.NEXT_SERVER.action -> PortalRuntimeCoordinator.nextServer()
+            // An already posted notification may still carry the old pending intent.
+            BroadcastAction.NEXT_SERVER.action -> handlePingAction(context)
         }
     }
 

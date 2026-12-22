@@ -58,6 +58,22 @@ void main() {
 
   String latency() => container.read(sharedStateProvider).latency;
 
+  test('Xray shows the lightning and Mihomo keeps its test label', () {
+    final network = container.read(sharedStateProvider);
+    expect(network.pingText, AppLocalizations.current.testShort);
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.global));
+    final simple = container.read(sharedStateProvider);
+    expect(simple.pingText, '⚡');
+    expect(simple.showPing, isTrue);
+    expect(
+      simple.nextAction,
+      isTrue,
+      reason: 'legacy wire bit still identifies Xray',
+    );
+  });
+
   test('the shade reads the newest trail record, not a stale scalar', () {
     // A stale scalar value the value-deduped map still holds...
     container

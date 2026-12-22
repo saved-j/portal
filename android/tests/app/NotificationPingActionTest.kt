@@ -1,33 +1,32 @@
 package com.follow.clashx
 
 import com.follow.clashx.models.SharedState
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The shade's single button slot is mode-specific: the simple portal cycles the xray node
- * (NEXT_SERVER), the network mode always tests (PING). The action identity must come from the
- * mode Dart wrote into `nextAction`, never from whether a ping target happens to be present —
- * a network filter with no resolvable leaf still tests, it must not silently cycle the portal.
+ * Both modes use PING. The legacy shared-state mode bit must never select NEXT_SERVER.
  */
 class NotificationPingActionTest {
     @Test
-    fun `the simple portal asks for the next-server action`() {
+    fun `the simple portal asks for ping instead of next-server`() {
         val params = ServiceStateMachine.notificationParams(
-            SharedState(nextAction = true, pingServers = emptyList()),
+            SharedState(nextAction = true, pingText = "Next server", pingServers = emptyList()),
         )
 
-        assertTrue(params.nextAction)
+        assertFalse(params.nextAction)
+        assertEquals("⚡", params.pingText)
     }
 
     @Test
     fun `the network mode asks to test even with no ping target`() {
         val params = ServiceStateMachine.notificationParams(
-            SharedState(nextAction = false, pingServers = emptyList()),
+            SharedState(nextAction = false, pingText = "Test", pingServers = emptyList()),
         )
 
         assertFalse(params.nextAction)
+        assertEquals("Test", params.pingText)
     }
 
     @Test

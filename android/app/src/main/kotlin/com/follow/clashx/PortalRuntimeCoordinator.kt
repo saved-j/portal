@@ -9,10 +9,11 @@ import com.follow.clashx.common.PortalRuntime
 import com.follow.clashx.common.PortalRuntimeState
 import com.follow.clashx.common.XrayTunHolder
 import com.follow.clashx.models.SharedState
-import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -102,10 +103,6 @@ object PortalRuntimeCoordinator {
 
     /// The last document a run actually started on, for a start with no Flutter engine.
     private const val SAVED_DOCUMENT = "portal-last-node.json"
-
-    // The tags the child document marks its nodes with; they mirror `portal_document.dart`.
-    private const val NODE_TAG_PREFIX = "node:"
-    private const val SELECTED_TAG = "portal-selected"
 
     private val mutex = Mutex()
 
@@ -210,19 +207,17 @@ object PortalRuntimeCoordinator {
     /** A row tap: the same owner, a new document, under the same lock. */
     suspend fun startChild(config: String): PortalOutcome = mutex.withLock {
         GlobalState.log("$TAG entry=startChild")
-        guarded {
-            val seen = PortalRuntimeState.current()
-            if (seen is PortalRuntime.Active && seen.owner == PortalOwner.Xray) {
-                // The tunnel stays: only the core reading it is replaced, and the same
-                // generation moves through Starting to Active so a late answer from the
-                // core that was just replaced cannot claim the record.
-                val generation = PortalRuntimeState.nextGeneration()
-                PortalRuntimeState.publish(PortalRuntime.Starting(generation, PortalOwner.Xray), "row")
-                startChildLocked(generation, config, "row")
-            } else {
-                openLocked(PortalOwner.Xray, config, "row")
-            }
+        guarded { replaceChildLocked(config, "row") }
+    }
+
+    private suspend fun replaceChildLocked(config: String, why: String): PortalOutcome {
+        val seen = PortalRuntimeState.current()
+        if (seen is PortalRuntime.Active && seen.owner == PortalOwner.Xray) {
+            val generation = PortalRuntimeState.nextGeneration()
+            PortalRuntimeState.publish(PortalRuntime.Starting(generation, PortalOwner.Xray), why)
+            return startChildLocked(generation, config, why)
         }
+        return openLocked(PortalOwner.Xray, config, why)
     }
 
     /** Quick Settings and the launcher's quick action. */
@@ -237,22 +232,70 @@ object PortalRuntimeCoordinator {
         }
     }
 
-    /// The notification's bolt re-picks the selected filter's URLTest group,
-    /// or measures its resolved leaf when the route is not a URLTest group.
+    /// The bolt measures Xray's current list and selects its fastest node. In Mihomo
+    /// it re-picks the selected filter's URLTest group or measures its resolved leaf.
     /// The Flutter-live path in AndroidManager._runShadePing reads the same
     /// pingGroup and makes the same call, so the two agree.
-    suspend fun ping(): PortalOutcome = mutex.withLock {
-        val state = loadState()
-        val group = state.pingGroup.takeIf { it.isNotBlank() }
-        if (group != null) {
-            // The scoped URLTest result now carries the settled leaf's measured delay and
-            // record-id directly (ForceNativeUrlTestResult leaf/delay/record-id), so the shade
-            // consumes the measured record with no follow-up dial.
-            return@withLock forceNativeUrlTestGroup(group)
+    suspend fun ping(): PortalOutcome {
+        val state = mutex.withLock {
+            val state = loadState()
+            if (state.nextAction) return@withLock state
+            val group = state.pingGroup.takeIf { it.isNotBlank() }
+            if (group != null) {
+                return forceNativeUrlTestGroup(group)
+            }
+            val server = state.pingServers.singleOrNull()
+                ?: return PortalOutcome(ok = false, reason = "selected filter route unavailable")
+            return measureDelay(server, state)
         }
-        val server = state.pingServers.singleOrNull()
-            ?: return@withLock PortalOutcome(ok = false, reason = "selected filter route unavailable")
-        measureDelay(server, state)
+        return pingXray(state)
+    }
+
+    private suspend fun pingXray(state: SharedState): PortalOutcome {
+        val (runtime, document) = mutex.withLock {
+            val runtime = PortalRuntimeState.current()
+            if (runtime !is PortalRuntime.Active || runtime.owner != PortalOwner.Xray) {
+                return PortalOutcome(ok = false, reason = "Xray is not active")
+            }
+            runtime to (savedDocument()
+                ?: return PortalOutcome(ok = false, reason = "no saved Xray list"))
+        }
+        val selection = XrayPingSelection.parse(document)
+            ?: return PortalOutcome(ok = false, reason = "no selectable Xray nodes")
+        val url = selection.probeUrl(
+            state.setupParams?.testUrl?.takeIf { it.isNotBlank() }
+                ?: "https://www.gstatic.com/generate_204",
+        )
+        // Measuring never holds the tunnel lock: Stop and a profile change must remain usable.
+        val answer = withContext(Dispatchers.IO) {
+            XrayPlugin.obtain().measureForShade(selection.measurementDocument, selection.tags, url)
+        }
+        if (answer["ok"] != true) return PortalOutcome(ok = false, reason = "Xray measurement failed")
+        val best = selection.best(answer["rows"] as? String ?: "", state.currentServer)
+            ?: return PortalOutcome(ok = false, reason = "no Xray node answered")
+        return mutex.withLock {
+            val current = loadState()
+            if (PortalRuntimeState.current() != runtime ||
+                !current.nextAction || current.profileId != state.profileId ||
+                current.routeRevision != state.routeRevision || savedDocument() != document
+            ) {
+                return@withLock PortalOutcome(ok = false, cancelled = true, reason = "Xray list changed")
+            }
+            if (best.name == state.currentServer) {
+                return@withLock PortalOutcome(ok = true, latency = best.delay, settledLeaf = best.name)
+            }
+            guarded {
+                val outcome = replaceChildLocked(best.document, "shade-ping")
+                if (!outcome.ok) {
+                    if (!outcome.cancelled && PortalRuntimeState.current().generation == outcome.runtime.generation) {
+                        replaceChildLocked(document, "shade-ping-restore")
+                    }
+                    return@guarded outcome
+                }
+                finishNextServerCommit(outcome, best.name)
+                outcome.copy(latency = best.delay, settledLeaf = best.name)
+            }
+        }
     }
 
     /// Measures one leaf through the core's `asyncTestDelay` and carries the numeric value and
@@ -361,35 +404,8 @@ object PortalRuntimeCoordinator {
             ?: PortalOutcome(ok = false, reason = "URLTest re-pick did not answer")
     }
 
-    /// The shade's "next server" in the simple portal: the saved document holds every node with
-    /// the selected one tagged `portal-selected`, so cycling rewrites that one outbound to the
-    /// next node and starts the child on it — no Flutter, the same way the bolt pings.
-    suspend fun nextServer(): PortalOutcome = mutex.withLock {
-        GlobalState.log("$TAG entry=nextServer")
-        guarded {
-            val document = savedDocument()
-            if (document == null) {
-                GlobalState.log("$TAG nextServer: no saved document to cycle")
-                return@guarded PortalOutcome(ok = false, reason = "no saved document to cycle")
-            }
-            val cycled = cycleSelectedNode(document)
-            if (cycled == null) {
-                GlobalState.log("$TAG nextServer: nothing to cycle (document ${document.length} chars)")
-                return@guarded PortalOutcome(ok = false, reason = "nothing to cycle")
-            }
-            val owner = desiredOwner()
-            val closed = closeLocked("next-server")
-            val outcome = if (!closed.ok) closed else openLocked(owner, cycled.first, "next-server")
-            // Only a committed cycle updates the native notification and the app's pick: a
-            // refused start leaves the previous node active and must not rename it.
-            finishNextServerCommit(outcome, cycled.second)
-            outcome
-            }
-            }
-
-    /// Applies the committed simple-portal node after a successful Next Server cycle. The
-    /// native notification names the node the child really started, which also works with no
-    /// Flutter engine; Dart receives the same name through its channel when one exists.
+    /// The legacy callback name is retained for the Flutter channel. A failed selection
+    /// never changes the notification or the app's pick.
     internal fun finishNextServerCommit(
         outcome: PortalOutcome,
         selectedName: String,
@@ -399,57 +415,6 @@ object PortalRuntimeCoordinator {
         if (!outcome.ok) return
         commitNative(selectedName)
         notifyDart(selectedName)
-    }
-
-    /// Rewrites the document's `portal-selected` outbound to the next node (wrapping after the
-    /// last) and returns the new document, or null when there is no next node to switch to.
-    private fun cycleSelectedNode(document: String): Pair<String, String>? {
-        val root = runCatching { JsonParser.parseString(document).asJsonObject }.getOrNull()
-            ?: return null
-        val outbounds = root.getAsJsonArray("outbounds") ?: return null
-        val nodes = mutableListOf<JsonObject>()
-        var selectedIndex = -1
-        var lastNodeIndex = -1
-        for (element in outbounds) {
-            val item = element as? JsonObject ?: continue
-            val tag = item.get("tag")?.asString ?: continue
-            when {
-                tag.startsWith(NODE_TAG_PREFIX) -> {
-                    nodes.add(item)
-                    lastNodeIndex = nodes.size - 1
-                }
-
-                tag == SELECTED_TAG -> selectedIndex = lastNodeIndex
-            }
-        }
-        // Two nodes are the minimum for a cycle; one node (or no selection) has no next.
-        if (nodes.size < 2 || selectedIndex < 0) return null
-        val nextNode = nodes[(selectedIndex + 1) % nodes.size]
-        // The name the shade and the app both read: the node's tag says the name, not a position,
-        // and a duplicate name carries a `#<n>` suffix that is not part of the pick.
-        val nextTag = nextNode.get("tag")?.asString ?: ""
-        var nextName = nextTag.removePrefix(NODE_TAG_PREFIX)
-        val repeat = nextName.lastIndexOf('#')
-        if (repeat > 0 && nextName.substring(repeat + 1).toIntOrNull() != null) {
-            nextName = nextName.substring(0, repeat)
-        }
-        val selectedCopy = nextNode.deepCopy()
-        selectedCopy.addProperty("tag", SELECTED_TAG)
-        // The selected handle must sit right after the node it names: only then does the next
-        // cycle read the new position. Replacing the old handle in place left it anchored to the
-        // previous node, so every press cycled to the same server.
-        val rebuilt = JsonArray()
-        for (element in outbounds) {
-            val item = element as? JsonObject ?: continue
-            val tag = item.get("tag")?.asString ?: ""
-            if (tag == SELECTED_TAG) continue
-            rebuilt.add(item)
-            if (tag == nextTag) {
-                rebuilt.add(selectedCopy)
-            }
-        }
-        root.add("outbounds", rebuilt)
-        return Pair(root.toString(), nextName)
     }
 
     // Any throw is this transaction's own failure; it must not leave a Starting record that

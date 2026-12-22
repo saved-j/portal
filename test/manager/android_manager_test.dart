@@ -10,6 +10,7 @@ import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/views/dashboard/portal_controls.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,15 +35,20 @@ void main() {
 
   late ProviderContainer container;
   late SharedPreferences store;
+  var shadePings = 0;
 
   setUp(() async {
     await mockPreferences();
     store = await SharedPreferences.getInstance();
     _RecordingSetupAction.requests.clear();
+    shadePings = 0;
     container = ProviderContainer(
       overrides: [
         profilesProvider.overrideWith(TestProfiles.new),
         setupActionProvider.overrideWith(_RecordingSetupAction.new),
+        xrayBestAfterPingProvider.overrideWithValue(({onRequest}) async {
+          shadePings++;
+        }),
         // Bypassing private addresses computes the routes in Isolate.run, which
         // the fake clock never lets finish.
         networkSettingProvider.overrideWithBuild(
@@ -123,6 +129,22 @@ void main() {
     expect(find.byKey(const Key('child')), findsOneWidget);
     expect(tester.takeException(), null);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('the Xray shade ping uses the shared best-after-ping action', (
+    tester,
+  ) async {
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.global));
+    await pumpAndroidManager(tester);
+    final listener =
+        tester.state(find.byType(AndroidManager)) as ServiceListener;
+    listener.onPingRequested();
+    await tester.pumpAndSettle();
+    expect(shadePings, 1);
+    expect(_RecordingSetupAction.requests, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

@@ -12,7 +12,7 @@ data class NotificationParams(
     val showStopAction: Boolean = true,
     val pingText: String = "PING",
     val showPing: Boolean = false,
-    /// True in the simple portal: the shade's button cycles the xray node instead of pinging.
+    /// Legacy view flag. The current state mapper keeps it false in both modes.
     val nextAction: Boolean = false,
     /// The localized failure line the shade shows after a failed Test; '' means no failure.
     val pingError: String = "",

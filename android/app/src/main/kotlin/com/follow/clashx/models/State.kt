@@ -17,6 +17,7 @@ data class SharedState(
     val showPing: Boolean = false,
     val pingServers: List<String> = emptyList(),
     val pingGroup: String = "",
+    // Legacy wire name for Xray mode; both modes now use the ping action.
     val nextAction: Boolean = false,
     val showFilterIcon: Boolean = false,
     val filterIcon: String = "",

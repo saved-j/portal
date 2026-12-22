@@ -1574,28 +1574,18 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
                           final simple =
                               ref.read(patchClashConfigProvider).mode ==
                               Mode.global;
-                          final runStatus = ref.read(portalStatusProvider);
                           if (simple) {
                             // The list the screen is drawing, not a fresh fetch: the provider is
                             // awaited so a press works even before the list has finished loading —
                             // reading `.value` here was null on a cold screen and the press did
                             // nothing at all.
-                            unawaited(() async {
-                              final servers = await ref.read(
-                                xrayServersProvider.future,
-                              );
-                              await testDelayWithChild(
-                                ref.read,
-                                servers,
-                                wasRunning:
-                                    runStatus.active &&
-                                    runStatus.owner == PortalOwner.xray,
-                                force: true,
+                            unawaited(
+                              ref.read(xrayBestAfterPingProvider)(
                                 onRequest: () => TutorialBus.fire(
                                   TutorialEvent.pingAllStarted,
                                 ),
-                              );
-                            }());
+                              ),
+                            );
                             return;
                           }
                           unawaited(forceMihomoUrlTest(ref.read));
@@ -2158,6 +2148,111 @@ final xrayServerSelectionProvider =
           (server) => _startFromList(ref, server),
     );
 
+/// A manual bolt press always requests fresh measurements, even with AUTO off.
+final xrayManualSweepProvider =
+    Provider<
+      Future<void> Function(
+        List<XrayServerConfig>, {
+        void Function()? onRequest,
+      })
+    >(
+      (ref) =>
+          (servers, {onRequest}) => testDelayWithChild(
+            ref.read,
+            servers,
+            wasRunning: ref.read(portalStatusProvider).active,
+            force: true,
+            onRequest: onRequest,
+          ),
+    );
+
+/// Shared by the dashboard and Android's Flutter action. Only this press's
+/// results can win; a profile, mode or manual selection change cancels the pick.
+final xrayBestAfterPingProvider =
+    Provider<Future<void> Function({void Function()? onRequest})>((ref) {
+      Future<void>? pending;
+      Future<void> run({void Function()? onRequest}) async {
+        final read = ref.read;
+        final profile = read(currentProfileIdProvider);
+        final selected = read(portalSelectionProvider).xray;
+        final algorithm = read(appSettingProvider).portalPingXrayAlgorithm;
+        bool current() =>
+            ref.mounted &&
+            !portalModeSwitching.value &&
+            read(patchClashConfigProvider).mode == Mode.global &&
+            read(currentProfileIdProvider) == profile &&
+            read(portalSelectionProvider).xray == selected &&
+            read(appSettingProvider).portalPingXrayAlgorithm == algorithm;
+        if (!current()) return;
+        // The shade can ask while no dashboard listens to this auto-disposed list.
+        final source = ref.listen(xrayServersProvider, (_, _) {});
+        try {
+          final list = read(xrayServersProvider.future);
+          final servers = await list;
+          if (!current() ||
+              !identical(read(xrayServersProvider.future), list) ||
+              servers.isEmpty) {
+            return;
+          }
+          final before = read(tcpDelayProvider);
+          await read(xrayManualSweepProvider)(servers, onRequest: onRequest);
+          if (!current() ||
+              !identical(read(xrayServersProvider.future), list)) {
+            return;
+          }
+          final after = read(tcpDelayProvider);
+          await _pickBestXray(
+            read,
+            servers,
+            candidates: {
+              for (final name in after.keys)
+                if (!identical(before[name], after[name])) name,
+            },
+          );
+        } finally {
+          source.close();
+        }
+      }
+
+      return ({onRequest}) => pending ??= run(
+        onRequest: onRequest,
+      ).whenComplete(() => pending = null);
+    });
+
+Future<void> _pickBestXray(
+  ProviderReader read,
+  List<XrayServerConfig> servers, {
+  Set<String>? candidates,
+}) async {
+  final selected = read(portalSelectionProvider).xray;
+  final delays = read(tcpDelayProvider);
+  final notifier = read(tcpDelayProvider.notifier);
+  XrayServerConfig? best;
+  int? fastest;
+  final names = <String, int>{};
+  for (final server in servers) {
+    names.update(server.name, (count) => count + 1, ifAbsent: () => 1);
+  }
+  for (final server in servers) {
+    final ms = newestDelay(delays[server.name]);
+    if (ms == null || ms <= 0) continue;
+    if (candidates != null
+        ? !candidates.contains(server.name)
+        : !notifier.isFresh(server.name)) {
+      continue;
+    }
+    if (names[server.name] != 1) continue;
+    if (fastest == null ||
+        ms < fastest ||
+        (ms == fastest && server.name == selected)) {
+      best = server;
+      fastest = ms;
+    }
+  }
+  if (best == null || best.name == selected) return;
+  await read(xrayServerSelectionProvider)(best);
+}
+
 /// The failure as a sentence, in the app's own log and on the screen.
 void _reportPortalFailure(String reason) {
   commonPrint.log('portal did not start: $reason', logLevel: LogLevel.error);
@@ -2311,36 +2406,8 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
     );
   }
 
-  Future<void> _pickBest({Set<String>? candidates}) async {
-    final selected = ref.read(portalSelectionProvider).xray;
-    final delays = ref.read(tcpDelayProvider);
-    final notifier = ref.read(tcpDelayProvider.notifier);
-    XrayServerConfig? best;
-    int? fastest;
-    final names = <String, int>{};
-    for (final server in widget.servers) {
-      names.update(server.name, (count) => count + 1, ifAbsent: () => 1);
-    }
-    for (final server in widget.servers) {
-      final ms = newestDelay(delays[server.name]);
-      if (ms == null || ms <= 0) continue;
-      if (candidates != null
-          ? !candidates.contains(server.name)
-          : !notifier.isFresh(server.name)) {
-        continue;
-      }
-      // Ambiguous row names cannot be attributed to a single child server.
-      if (names[server.name] != 1) continue;
-      if (fastest == null ||
-          ms < fastest ||
-          (ms == fastest && server.name == selected)) {
-        best = server;
-        fastest = ms;
-      }
-    }
-    if (best == null || best.name == selected) return;
-    await ref.read(xrayServerSelectionProvider)(best);
-  }
+  Future<void> _pickBest({Set<String>? candidates}) =>
+      _pickBestXray(ref.read, widget.servers, candidates: candidates);
 
   Future<Set<String>> _readObservatory() => _observatoryRead ??=
       _importObservatory().whenComplete(() => _observatoryRead = null);
