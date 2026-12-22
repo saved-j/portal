@@ -62,7 +62,7 @@ ANDROID_TRIPLE = {
     'x86_64': ('amd64', 'x86_64-linux-android'),
 }
 NATIVE_XRAY_CLI = ROOT / 'pipeline/0.7.84/native/xray-cli'
-NATIVE_XRAY_ANDROID = ROOT / 'pipeline/0.7.84/native/xray-android'
+NATIVE_XRAY_ANDROID = ROOT / 'native/xray'
 WINDOWS_OVERLAY = ROOT / 'pipeline/0.7.84/overlays/windows-stage.patch'
 OVERLAY_REGISTRY = ROOT / 'pipeline/0.7.84/overlays/REGISTRY.json'
 EXPECTED_GO = 'go1.27.4'
@@ -840,7 +840,7 @@ def verify_artifacts(output, apksigner=None, env=None):
 
 def libxray_invocation(abi, native_dir, ndk, source, output, go, python=None):
     driver = Path(native_dir) / 'build.py'
-    return [python or sys.executable, str(driver), '--abi', abi,
+    return [python or sys.executable, str(driver), '--target', 'android', '--abi', abi,
             '--output', str(output), '--ndk', str(ndk),
             '--source', str(source), '--go', str(go)]
 
@@ -867,7 +867,7 @@ def plan_steps(platform, repo, work, xray_source, ndk, dart, archs=('arm64', 'am
     repo, work = Path(repo), Path(work)
     steps = [{'label': 'source.prepare', 'detail': 'git archive HEAD -> unique work copy'}]
     if platform in ('android', 'all'):
-        steps += [{'label': f'android.libxray.{abi}', 'detail': 'pipeline/0.7.84/native/xray-android/build.py'}
+        steps += [{'label': f'android.libxray.{abi}', 'detail': 'native/xray/build.py --target android'}
                   for abi in ANDROID_ABIS]
         steps += [{'label': 'android.setup.multi-abi', 'detail': 'setup.dart android --env stable'},
                   {'label': 'android.setup.arm64-per-arch', 'detail': 'setup.dart android --env stable --arch arm64'}]
@@ -1145,7 +1145,7 @@ def _receipt(args, platform_name, source_info, toolchain, artifacts, extra=None)
         'inputs': {
             'xray_source': str(Path(args.xray_source).resolve()) if args.xray_source else None,
             'xray_manifest': str(NATIVE_XRAY_CLI / 'MANIFEST.json'),
-            'android_xray_manifest': str(NATIVE_XRAY_ANDROID / 'MANIFEST.json'),
+            'android_xray_module': str(NATIVE_XRAY_ANDROID / 'go.mod'),
             'signing': {
                 'android_keystore_sha256': (sha256_file(args.keystore)
                                             if platform_name == 'android' and not args.allow_debug_sign else None),
@@ -1196,7 +1196,7 @@ def build_android(args, run, executor):
     for abi in ANDROID_ABIS:
         out = run / 'native' / f'libxray-{abi}'
         executor.run(libxray_invocation(
-            abi, NATIVE_XRAY_ANDROID, Path(args.ndk).resolve(),
+            abi, src / NATIVE_XRAY_ANDROID.relative_to(ROOT), Path(args.ndk).resolve(),
             Path(args.xray_source).resolve(), out, args.go),
             cwd=src, env=env, label=f'android.libxray.{abi}')
         binary = out / 'libxray.so'

@@ -492,10 +492,34 @@ class RecipeChecks(unittest.TestCase):
         for abi in build_release.ANDROID_ABIS:
             cmd = build_release.libxray_invocation(abi, Path('/native'), Path('/ndk'),
                                                    Path('/xray'), Path('/out'), Path('/go'))
+            self.assertEqual(cmd[cmd.index('--target') + 1], 'android')
             self.assertIn('--abi', cmd)
             self.assertIn(abi, cmd)
             self.assertIn('--ndk', cmd)
             self.assertIn('--source', cmd)
+
+    def test_android_release_builds_product_xray_from_archived_source(self):
+        from unittest import mock
+
+        class NativeBuildReached(Exception):
+            pass
+
+        args = build_release.build_parser().parse_args([
+            'android', '--xray-source', '/inputs/xray', '--ndk', '/inputs/ndk',
+            '--allow-debug-sign', '--skip-pub-get',
+        ])
+        run = Path('/isolated/run')
+        executor = mock.Mock()
+        executor.run.side_effect = NativeBuildReached
+        with mock.patch.object(build_release, 'find_apksigner'), \
+                mock.patch.object(build_release, 'prepare_source'), \
+                mock.patch.object(build_release, 'check_toolchain'), \
+                mock.patch.object(build_release, '_log_env'):
+            with self.assertRaises(NativeBuildReached):
+                build_release.build_android(args, run, executor)
+        cmd = executor.run.call_args.args[0]
+        self.assertEqual(Path(cmd[1]), run / 'source/native/xray/build.py')
+        self.assertEqual(cmd[cmd.index('--target') + 1], 'android')
 
     def test_plan_contains_no_host_scratch_paths(self):
         steps = build_release.plan_steps(platform='android', repo=Path('/checkout/portal'),
