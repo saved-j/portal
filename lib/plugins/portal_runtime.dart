@@ -310,6 +310,20 @@ class PortalRuntime {
     }
   }
 
+  /// Turns the in-process record on or off (developer mode). Nothing here leaves the device.
+  Future<void> setTelemetry({required bool enabled}) async {
+    try {
+      await _channel.invokeMethod<void>('setTelemetry', {'enabled': enabled});
+    } on MissingPluginException {
+      // Desktop build: no record.
+    } on PlatformException catch (error) {
+      commonPrint.log(
+        'portal telemetry toggle failed: ${error.message}',
+        logLevel: LogLevel.warning,
+      );
+    }
+  }
+
   Future<PortalRuntimeStatus> refresh() async {
     try {
       final result = await _channel.invokeMethod<Map<Object?, Object?>>('status');

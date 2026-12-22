@@ -51,6 +51,10 @@ func handleStartListener() bool {
 	configMu.Lock()
 	defer configMu.Unlock()
 	isRunning.Store(true)
+	// A portal that was stopped paused its providers' automatic checks; the
+	// same providers are reused here, so the schedule resumes with the tunnel.
+	setHealthChecksPaused(false)
+	touchAllProviders()
 	updateListeners(currentConfig)
 	resolver.ResetConnection()
 	// A probe already out left before the TUN routes and over the DNS
@@ -69,6 +73,13 @@ func handleStopListener() bool {
 	handleCloseConnections()
 	closeOpenInbound()
 	resolver.ResetConnection()
+	// A stopped portal has nothing new to read: the watcher would tick for a
+	// core that is not carrying traffic. The same goes for the automatic node
+	// checks: mihomo keeps a provider's HealthCheck goroutine alive for as long
+	// as the applied config holds the providers, so a Stop would otherwise keep
+	// every node probed on the configured interval.
+	stopDelayWatch()
+	setHealthChecksPaused(true)
 	return true
 }
 

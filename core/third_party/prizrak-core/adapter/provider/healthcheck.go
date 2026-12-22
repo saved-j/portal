@@ -46,6 +46,10 @@ type HealthCheck struct {
 	singleDo    *singledo.Single[struct{}]
 	scheduledDo *singledo.Single[struct{}]
 	timeout     time.Duration
+	// paused is set while the portal is stopped: the automatic cycle keeps
+	// its goroutine but skips ticks, so a Stop does not leave every node
+	// being probed on its interval with the tunnel down.
+	pausedFlag atomic.Bool
 }
 
 // process runs the automatic schedule at the configured interval, with the
@@ -138,6 +142,10 @@ func (hc *HealthCheck) check() {
 // provider that has not been touched within the interval skips its tick, as
 // in the stock scheduler.
 func (hc *HealthCheck) scheduledCheck() {
+	if hc.paused() {
+		log.Debugln("Skip health check while the portal is stopped")
+		return
+	}
 	lastTouch := hc.lastTouch.Load()
 	since := time.Since(lastTouch)
 	if !hc.lazy || since < hc.interval {
@@ -222,6 +230,18 @@ func (hc *HealthCheck) execute(b *errgroup.Group, url, uid string, option *extra
 
 func (hc *HealthCheck) close() {
 	hc.ctxCancel()
+}
+
+// paused makes the automatic scheduler skip its ticks without ending the
+// provider: a stopped portal keeps its providers and their histories, and the
+// next Start resumes the same process() goroutine instead of building a new
+// provider. Manual HealthCheck() calls are unaffected.
+func (hc *HealthCheck) paused() bool {
+	return hc.pausedFlag.Load()
+}
+
+func (hc *HealthCheck) setPaused(value bool) {
+	hc.pausedFlag.Store(value)
 }
 
 func NewHealthCheck(proxies []C.Proxy, url string, timeout uint, interval uint, lazy bool, expectedStatus utils.IntRanges[uint16]) *HealthCheck {

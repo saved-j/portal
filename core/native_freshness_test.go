@@ -743,6 +743,7 @@ func (p *dynamicProxyProvider) Version() uint32 {
 func (p *dynamicProxyProvider) RegisterHealthCheckTask(string, utils.IntRanges[uint16], string, uint) {
 }
 func (p *dynamicProxyProvider) HealthCheckURL() string { return "" }
+func (p *dynamicProxyProvider) SetHealthChecksPaused(bool) {}
 
 func TestOfflineConnectivityCheckDoesNotEmitFakeFailure(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(noContentAfterAMillisecond))

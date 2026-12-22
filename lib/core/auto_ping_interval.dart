@@ -23,9 +23,11 @@ int applyAutoPingInterval(Map<String, dynamic> rawConfig, int? seconds) {
     if (group is! Map) continue;
     final type = '${group['type'] ?? ''}'.toLowerCase();
     if (!_timedGroupTypes.contains(type)) continue;
-    if (group['interval'] != seconds || group['lazy'] != false) {
+    // The owner's period replaces the number, not the subscription's lazy
+    // flag: a lazy group must stay lazy or the core probes every node even
+    // while nothing uses the tunnel.
+    if (group['interval'] != seconds) {
       group['interval'] = seconds;
-      group['lazy'] = false;
       written++;
     }
     final use = group['use'];
@@ -47,7 +49,6 @@ int applyAutoPingInterval(Map<String, dynamic> rawConfig, int? seconds) {
         : <String, dynamic>{};
     if (health['enable'] == true &&
         health['interval'] == seconds &&
-        health['lazy'] == false &&
         '${health['url'] ?? ''}'.trim().isNotEmpty) {
       continue;
     }
@@ -56,7 +57,6 @@ int applyAutoPingInterval(Map<String, dynamic> rawConfig, int? seconds) {
     }
     health['enable'] = true;
     health['interval'] = seconds;
-    health['lazy'] = false;
     provider['health-check'] = health;
     written++;
   }

@@ -33,15 +33,16 @@ void main() {
       .read(appSettingProvider.notifier)
       .update((s) => s.copyWith(portalPingRulesInterval: interval.inSeconds));
 
-  test('the out-of-the-box period is a minute on both platforms', () {
+  test('out of the box auto-ping is off and its period is two minutes', () {
     for (final mobile in [true, false]) {
       final container = live(mobile: mobile);
       addTearDown(container.dispose);
+      expect(container.read(autoPingProvider).enabled, isFalse);
       expect(
         container.read(autoPingProvider).interval,
-        const Duration(seconds: 60),
+        const Duration(seconds: 120),
       );
-      expect(container.read(appSettingProvider).portalPingRulesInterval, 60);
+      expect(container.read(appSettingProvider).portalPingRulesInterval, 120);
     }
   });
 
@@ -117,14 +118,14 @@ void main() {
         .read(autoPingProvider.notifier)
         .setInterval(const Duration(seconds: 15));
     expect(container.read(appSettingProvider).portalPingRulesInterval, 15);
-    expect(container.read(appSettingProvider).portalPingXrayInterval, 60);
+    expect(container.read(appSettingProvider).portalPingXrayInterval, 120);
 
     container
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: Mode.global));
     expect(
       container.read(autoPingProvider).interval,
-      const Duration(seconds: 60),
+      const Duration(seconds: 120),
     );
 
     container
@@ -142,8 +143,8 @@ void main() {
     expect(state.asInSubscription, isTrue);
     expect(state.enabled, isTrue);
     // The provider's own interval is not ours to round: nothing is stored for it here, so the
-    // default minute stands.
-    expect(state.interval, const Duration(seconds: 60));
+    // default two minutes stands.
+    expect(state.interval, const Duration(seconds: 120));
     expect(
       container.read(appSettingProvider).portalPingRulesAsInSubscription,
       isTrue,

@@ -118,6 +118,12 @@ func (bp *baseProvider) Close() error {
 	return nil
 }
 
+// SetHealthChecksPaused pauses or resumes the automatic health-check cycle
+// of this provider without closing it (used when the portal stops/starts).
+func (bp *baseProvider) SetHealthChecksPaused(paused bool) {
+	bp.healthCheck.setPaused(paused)
+}
+
 // ProxySetProvider for auto gc
 type ProxySetProvider struct {
 	*proxySetProvider

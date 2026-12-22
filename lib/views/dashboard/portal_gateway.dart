@@ -70,7 +70,24 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
     // A late field would only be created on first read — that is, in dispose.
     _ticker = createTicker((elapsed) {
       _clock.value = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
-    })..start();
+      // The opening and closing transitions end on the wall clock, not on a
+      // frame count. When the last one has finished and the portal is still
+      // dark, nothing changes any more: repaint once at its final state and
+      // let go of the display-rate clock behind the static black disc.
+      if (widget.isStart) return;
+      if (_igniting() || _collapse() < 1.0) return;
+      _ticker?.stop();
+      setState(() {});
+    });
+    if (widget.isStart || _igniting() || _collapse() < 1.0) {
+      _ticker?.start();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncTicker();
   }
 
   final _SpaceField _space = _SpaceField.generate(math.Random());
@@ -85,6 +102,23 @@ class _PortalGatewayCoreState extends State<PortalGatewayCore>
       // here (at the actual state transition), rather than only on the tap,
       // so a delayed engine start still feels alive.
       HapticFeedback.heavyImpact();
+    }
+    _syncTicker();
+  }
+
+  /// Runs the endless clock only while there is something to animate: a lit
+  /// portal, the opening ignition, or the closing collapse. A dark, idle hole
+  /// is a still picture and must not burn a frame every refresh tick.
+  void _syncTicker() {
+    final ticker = _ticker;
+    if (ticker == null) return;
+    final wanted =
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) &&
+        (widget.isStart || _igniting() || _collapse() < 1.0);
+    if (wanted && !ticker.isActive) {
+      ticker.start();
+    } else if (!wanted && ticker.isActive) {
+      ticker.stop();
     }
   }
 

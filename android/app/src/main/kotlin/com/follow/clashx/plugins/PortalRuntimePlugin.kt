@@ -155,6 +155,16 @@ class PortalRuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
             "status" -> result.success(PortalRuntimeCoordinator.status())
 
+            // The in-process record (portal-status.log / portal-transitions.log) is a
+            // diagnostics aid: it runs only while the owner has developer mode on and
+            // never sends anything off the device.
+            "setTelemetry" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                PortalTelemetry.setEnabled(enabled)
+                if (enabled) PortalTelemetry.start()
+                result.success(null)
+            }
+
             // The switch's own clock: the tap starts it here, and the record's hook writes
             // `phase=active` when the new owner acknowledges; the screen writes `phase=list`
             // when it has rows to draw. Both lines land in portal-transitions.log.

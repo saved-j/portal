@@ -25,7 +25,7 @@ func handleSetHostActive(active bool) bool {
 		stopDelayWatch()
 		return true
 	}
-	if isRunning.Load() {
+	if isRunning.Load() && hasEventListener() {
 		startDelayWatch()
 	}
 	statistic.DefaultManager.Range(func(tracker statistic.Tracker) bool {

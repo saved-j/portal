@@ -1,3 +1,5 @@
+//go:build android
+
 package core
 
 import "testing"
@@ -32,5 +34,28 @@ func TestAnInactiveHostGetsNoConnectionStreamAndNoDelayWatch(t *testing.T) {
 	handleSetHostActive(true)
 	if !hostWantsEvents() && hasEventListener() {
 		t.Fatal("an active host wants events again")
+	}
+}
+
+func TestAHeadlessHostGetsNoDelayWatch(t *testing.T) {
+	// A tile-only process has no Flutter listener: every Delay message would be
+	// dropped after the scan was paid for, so the watcher must not start at all.
+	oldListener := listening.Load()
+	listening.Store(false)
+	t.Cleanup(func() {
+		listening.Store(oldListener)
+		stopDelayWatch()
+	})
+	stopDelayWatch()
+	waitForDelayWatches(t, 0, "before the headless start")
+	startDelayWatch()
+	if runningDelayWatches() != 0 {
+		t.Fatal("the delay watch runs for a headless host")
+	}
+	delayWatcher.mu.Lock()
+	running := delayWatcher.cancel != nil
+	delayWatcher.mu.Unlock()
+	if running {
+		t.Fatal("the delay watch was cancelled only after starting")
 	}
 }

@@ -345,10 +345,11 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
             XrayTunHolder.clear()
             return failure("the tunnel descriptor is closed: nothing to read")
         }
-        // The core's own log, in the directory adb can read: `filesDir` is unreadable on a
-        // release build, which is why a refused start on the phone could only be described.
-        // Named in full on purpose: this file's only business with the telemetry is this path.
-        val logFile = com.follow.clashx.common.PortalTelemetry.xrayFile
+        // The core's own log, in the app's private files directory: the plugin reads it for
+        // the start acknowledgement. Deliberately NOT the diagnostics path PortalTelemetry
+        // owns — the record is off unless developer mode is on, and a start must not depend
+        // on that. The file is truncated at every start.
+        val logFile = File(appContext.filesDir, LOG_NAME)
         val document = runCatching { tunDocument(config, tun, logFile) }.getOrElse { error ->
             return failure("the node's config cannot take a tun inbound: ${error.message}")
         }

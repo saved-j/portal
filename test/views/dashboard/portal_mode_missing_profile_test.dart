@@ -86,6 +86,8 @@ ProviderContainer _container({
         () => TestProfiles(const [_profileA, _profileB]),
       ),
       currentProfileIdProvider.overrideWithBuild((_, _) => 1),
+      // Auto-ping defaults are off now; this test is about navigation, not timers.
+      autoPingProvider.overrideWith(() => AutoPingNotifier()),
       setupActionProvider.overrideWith(() => setup),
       portalAvailabilityProvider.overrideWith(
         (ref) => (

@@ -289,14 +289,16 @@ abstract class AppSettingProps with _$AppSettingProps {
     /// instead of falling back to the default while nobody is looking.
     @Default(1) int portalDisplay,
 
-    /// Auto-ping, per mode: two switches and two periods, stored apart. The owner sees one
+    /// Auto-ping, per mode: two switches and two periods, stored apart.
+    /// Off by default on both modes: an explicit owner choice turns it on.
+    /// A fresh install must not sweep every node every minute in the background. The owner sees one
     /// control per list, and each list remembers its own number — a period chosen for the
     /// engine must not become the child's, and vice versa.
-    @Default(true) bool portalPingRulesEnabled,
-    @Default(60) int portalPingRulesInterval,
+    @Default(false) bool portalPingRulesEnabled,
+    @Default(120) int portalPingRulesInterval,
     @Default(false) bool portalPingRulesAsInSubscription,
-    @Default(true) bool portalPingXrayEnabled,
-    @Default(60) int portalPingXrayInterval,
+    @Default(false) bool portalPingXrayEnabled,
+    @Default(120) int portalPingXrayInterval,
 
     /// The server picked in each mode, kept apart for the same reason the order is: the
     /// rules list names the engine's servers, the simple portal names the child's, and a

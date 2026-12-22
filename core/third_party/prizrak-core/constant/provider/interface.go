@@ -84,6 +84,8 @@ type ProxyProvider interface {
 	Version() uint32
 	RegisterHealthCheckTask(url string, expectedStatus utils.IntRanges[uint16], filter string, interval uint)
 	HealthCheckURL() string
+	// SetHealthChecksPaused pauses/resumes the automatic schedule without closing the provider.
+	SetHealthChecksPaused(paused bool)
 }
 
 // RuleProvider interface

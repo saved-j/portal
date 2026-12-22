@@ -15,7 +15,9 @@ import (
 // are read instead, often while records arrive and seldom once they stop.
 const (
 	delayWatchFastInterval = time.Second
-	delayWatchSlowInterval = 5 * time.Second
+	// The slow tick is a fallback for measurements nobody pushed as events;
+	// at 5 s it kept the core waking for a headless tile process as well.
+	delayWatchSlowInterval = 15 * time.Second
 	delayWatchQuietAfter   = 10 * time.Second
 )
 
@@ -46,7 +48,10 @@ func startDelayWatch() {
 	delayWatcher.stopLocked()
 	delayWatcher.generation = delayGeneration.Add(1)
 	notifyNativeScopeChanged()
-	if !hostActive.Load() {
+	// Headless tile process: no Flutter listener means every Delay message is
+	// dropped after the whole scan was already paid for. Only a host that can
+	// receive them, and is visible, gets the watcher.
+	if !hostWantsEvents() {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())

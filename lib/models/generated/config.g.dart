@@ -65,14 +65,14 @@ _AppSettingProps _$AppSettingPropsFromJson(
   portalGroupRulesProfile: json['portalGroupRulesProfile'] as String? ?? '',
   portalGroupXrayProfile: json['portalGroupXrayProfile'] as String? ?? '',
   portalDisplay: (json['portalDisplay'] as num?)?.toInt() ?? 1,
-  portalPingRulesEnabled: json['portalPingRulesEnabled'] as bool? ?? true,
+  portalPingRulesEnabled: json['portalPingRulesEnabled'] as bool? ?? false,
   portalPingRulesInterval:
-      (json['portalPingRulesInterval'] as num?)?.toInt() ?? 60,
+      (json['portalPingRulesInterval'] as num?)?.toInt() ?? 120,
   portalPingRulesAsInSubscription:
       json['portalPingRulesAsInSubscription'] as bool? ?? false,
-  portalPingXrayEnabled: json['portalPingXrayEnabled'] as bool? ?? true,
+  portalPingXrayEnabled: json['portalPingXrayEnabled'] as bool? ?? false,
   portalPingXrayInterval:
-      (json['portalPingXrayInterval'] as num?)?.toInt() ?? 60,
+      (json['portalPingXrayInterval'] as num?)?.toInt() ?? 120,
   portalXrayPicks:
       (json['portalXrayPicks'] as Map<String, dynamic>?)?.map(
         (k, e) => MapEntry(k, e as String),

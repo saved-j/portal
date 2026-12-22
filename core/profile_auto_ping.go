@@ -32,7 +32,8 @@ func applyMergedAutoPingInterval(root *yaml.Node, seconds int) error {
 			continue
 		}
 		setNativePingScalar(group, "interval", strconv.Itoa(seconds), "!!int")
-		setNativePingScalar(group, "lazy", "false", "!!bool")
+		// A group the subscription declared lazy stays lazy: the owner's period
+		// must not make the core sweep every node while the portal is unused.
 		use := resolveAlias(mappingValue(group, "use"))
 		if use == nil || use.Kind != yaml.SequenceNode {
 			continue
@@ -71,7 +72,6 @@ func applyMergedAutoPingInterval(root *yaml.Node, seconds int) error {
 		}
 		setNativePingScalar(health, "enable", "true", "!!bool")
 		setNativePingScalar(health, "interval", strconv.Itoa(seconds), "!!int")
-		setNativePingScalar(health, "lazy", "false", "!!bool")
 	}
 	return nil
 }

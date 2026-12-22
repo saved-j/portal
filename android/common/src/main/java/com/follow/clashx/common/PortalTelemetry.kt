@@ -2,8 +2,6 @@ package com.follow.clashx.common
 
 import android.os.Process
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -19,8 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * stays exactly as it was.
  *
  *  - [STATUS_FILE] — a heartbeat every five seconds: owner, generation, tunnel epoch, phase,
- *    whether the engine runs, the app's own listening ports, and the last egress address
- *    seen by the probe;
+ *    whether the engine runs, and the app's own listening ports;
  *  - [TRANSITIONS_FILE] — one line per transition: time, from → to, generation, why, result;
  *  - [XRAY_FILE] — the core's own log, the same file the tun document names.
  *
@@ -37,17 +34,12 @@ object PortalTelemetry {
     const val LEGACY_DIR = "xray-assets"
 
     private const val HEARTBEAT_MS = 5_000L
-    private const val EGRESS_EVERY_TICKS = 6
     private const val MAX_LINES = 600
-    private const val EGRESS_TIMEOUT_MS = 4_000
     private const val PORT_PROBE_MS = 200
 
     private val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US)
 
     private val started = AtomicBoolean(false)
-
-    @Volatile
-    private var lastEgress = "unknown"
 
     /// When the owner tapped the switch, and where the portal was going.
     ///
@@ -91,7 +83,19 @@ object PortalTelemetry {
     val transitionsFile: File get() = File(logDir, TRANSITIONS_FILE)
     val xrayFile: File get() = File(logDir, XRAY_FILE)
 
+    /// Whether the heartbeat thread is allowed to run.
+    ///
+    /// The record is an in-process diagnostic for whoever holds the phone; it is not sent
+    /// anywhere. It used to start on every process (including a tile-only start and a
+    /// stopped VPN), waking every five seconds and making an HTTPS request every thirty.
+    /// It is now opened only from the developer option, which the app sets when the
+    /// owner enables it, and it never touches the network.
+    @Volatile
+    var enabled: Boolean = false
+        private set
+
     fun start() {
+        if (!enabled) return
         if (!started.compareAndSet(false, true)) return
         // The one line per transition comes from the record, which is what makes it true
         // for every entry instead of only for the ones that remembered to write it.
@@ -103,16 +107,15 @@ object PortalTelemetry {
         GlobalState.log("PortalTelemetry writing to ${logDir.absolutePath}")
     }
 
+    /// Called by the app module when the owner turns developer mode on.
+    fun setEnabled(value: Boolean) {
+        enabled = value
+    }
+
     private fun loop() {
-        var tick = 0L
         while (true) {
             runCatching { writeStatus() }
                 .onFailure { GlobalState.log("PortalTelemetry heartbeat failed: $it") }
-            if (tick % EGRESS_EVERY_TICKS == 0L) {
-                runCatching { probeEgress() }
-                    .onFailure { GlobalState.log("PortalTelemetry egress probe failed: $it") }
-            }
-            tick++
             runCatching { Thread.sleep(HEARTBEAT_MS) }
         }
     }
@@ -120,6 +123,7 @@ object PortalTelemetry {
     /// One heartbeat line, always in the same shape: the owner first, because that is the
     /// question every defect on this device came back to.
     fun writeStatus() {
+        if (!enabled) return
         val runtime = PortalRuntimeState.current()
         val owner = runtime.owner?.label ?: "Off"
         val engine = if (engineProbe()) "running" else "stopped"
@@ -132,8 +136,7 @@ object PortalTelemetry {
         }
         val line = "time=${stamp.format(Date())} owner=$owner generation=${runtime.generation} " +
             "fdEpoch=${runtime.fdEpoch} phase=${runtime.phase} engine=$engine " +
-            "child=$child " +
-            "listeners=${listeners()} egress=$lastEgress"
+            "child=$child listeners=${listeners()}"
         append(statusFile, line)
     }
 
@@ -143,6 +146,7 @@ object PortalTelemetry {
     /// entry can move the tunnel without appearing here. A refusal of an older generation
     /// never reaches this: `publish` returns before it.
     fun noteTransition(seen: PortalRuntime, next: PortalRuntime, why: String) {
+        if (!enabled) return
         val result = when (next) {
             is PortalRuntime.Failed -> "failed: ${next.reason}"
             is PortalRuntime.Active -> "ok fdEpoch=${next.fdEpoch}"
@@ -159,6 +163,7 @@ object PortalTelemetry {
 
     /// The tap, from the screen that owns it: where the portal is going and when it started.
     fun noteSwitchStart(to: String) {
+        if (!enabled) return
         switchTo = to
         switchFrom = PortalRuntimeState.current().owner?.label ?: "Off"
         switchClickAt.set(System.nanoTime())
@@ -171,6 +176,7 @@ object PortalTelemetry {
     /// a wait for a config. `0` means the tap was never registered — a transition from Quick
     /// Settings or a revoke — and those keep the plain line above and nothing invented.
     private fun noteSwitchConfirmed(next: PortalRuntime.Active) {
+        if (!enabled) return
         val click = switchClickAt.getAndSet(0L)
         if (click == 0L) return
         val elapsedMs = (System.nanoTime() - click) / 1_000_000L
@@ -189,6 +195,7 @@ object PortalTelemetry {
     /// the last non-empty group the list drew (`source=held`), or the profile's `proxies:`
     /// (`source=profile`). The three are different facts and only the first is the new owner's.
     fun noteSwitchTiming(phase: String, durationMs: Long, detail: String) {
+        if (!enabled) return
         val to = switchTo
         append(
             transitionsFile,
@@ -196,10 +203,6 @@ object PortalTelemetry {
                 "duration_ms=$durationMs from=$switchFrom to=$to" +
                 (if (detail.isEmpty()) "" else " $detail"),
         )
-    }
-
-    fun noteEgress(value: String) {
-        lastEgress = value
     }
 
     /// A delay test that had to raise a tunnel, and how long that took.
@@ -314,41 +317,21 @@ object PortalTelemetry {
         return "$address:$port"
     }
 
-    /// The last public address this app's own traffic left by, or `unknown`.
-    ///
-    /// A probe from the app, so in the simple portal it leaves *outside* the tunnel by
-    /// design (the service keeps this uid out of it) — it answers "is there egress at all,
-    /// and where", not "which node is the portal on". A device-side `curl` is what proves
-    /// the node's own address.
-    private fun probeEgress() {
-        val connection = runCatching {
-            (URL("https://api.ipify.org").openConnection() as HttpURLConnection).apply {
-                connectTimeout = EGRESS_TIMEOUT_MS
-                readTimeout = EGRESS_TIMEOUT_MS
-                requestMethod = "GET"
-            }
-        }.getOrNull() ?: return
-        try {
-            if (connection.responseCode !in 200..299) return
-            val body = connection.inputStream.bufferedReader().use { it.readText() }.trim()
-            if (body.isNotEmpty() && body.length <= 64) lastEgress = body
-        } catch (_: Exception) {
-            // Kept as the last value that answered: an unanswered probe is not a fact.
-        } finally {
-            runCatching { connection.disconnect() }
-        }
-    }
-
     private fun append(file: File, line: String) {
+        if (!enabled) return
         synchronized(this) {
             runCatching {
                 val parent = file.parentFile
                 if (parent != null && !parent.exists()) parent.mkdirs()
-                file.appendText(line + "\n", Charsets.UTF_8)
                 // A log that grows without a bound is a file nobody can pull: the last
-                // [MAX_LINES] lines are what a device check reads anyway.
-                val lines = file.readLines()
-                if (lines.size > MAX_LINES) {
+                // [MAX_LINES] lines are what a device check reads anyway. Counting lines
+                // with a streaming pass and rewriting only at the cap keeps a write from
+                // reading the whole file twice for every single line.
+                file.appendText(line + "\n", Charsets.UTF_8)
+                var count = 0
+                file.forEachLine { count++ }
+                if (count > MAX_LINES) {
+                    val lines = file.readLines()
                     file.writeText(lines.takeLast(MAX_LINES).joinToString("\n") + "\n")
                 }
             }

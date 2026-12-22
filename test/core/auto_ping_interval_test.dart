@@ -31,7 +31,8 @@ void main() {
     ]);
     expect(applyAutoPingInterval(doc, 60), 1);
     expect(doc['proxy-groups'][0]['interval'], 60);
-    expect(doc['proxy-groups'][0]['lazy'], false);
+    // The subscription's lazy flag is preserved: the owner overrides the period, not lazy.
+    expect(doc['proxy-groups'][0]['lazy'], true);
   });
 
   test('a use group applies the selected period to its native provider', () {
@@ -62,12 +63,12 @@ void main() {
     final provider = (doc['proxy-providers'] as Map)['nodes'] as Map;
     final health = provider['health-check'] as Map;
     expect(group['interval'], 60);
-    expect(group['lazy'], false);
+    expect(group.containsKey('lazy'), false);
     expect(group.containsKey('url'), false);
     expect(health, containsPair('url', 'https://example.test/native'));
     expect(health, containsPair('enable', true));
     expect(health, containsPair('interval', 60));
-    expect(health, containsPair('lazy', false));
+    expect(health, containsPair('lazy', true));
   });
 
   test('a provider without a health-check gets the engine default URL', () {
@@ -90,7 +91,7 @@ void main() {
     expect(health['url'], defaultTestUrl);
     expect(health['enable'], true);
     expect(health['interval'], 60);
-    expect(health['lazy'], false);
+    expect(health.containsKey('lazy'), false);
   });
 
   test('a select group is left alone: it has no clock', () {

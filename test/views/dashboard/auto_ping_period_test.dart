@@ -163,17 +163,24 @@ void main() {
     final slider = tester.widget<Slider>(find.byType(Slider));
     // Off plus seven periods, preserving the older four-minute stop.
     expect(slider.divisions, 7);
-    expect(slider.value, 2.0);
+    // Off is the first stop while the switch is off, and the period under it is two minutes.
+    expect(slider.value, 0.0);
     expect(
       opened.container.read(appSettingProvider).portalPingRulesInterval,
-      60,
+      120,
     );
-    expect(opened.container.read(autoPingProvider).interval.inSeconds, 60);
+    expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+    expect(opened.container.read(autoPingProvider).enabled, isFalse);
     expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
+    // Turning it on shows the period stop, at two minutes.
+    final dialog = tester.widget<Slider>(find.byType(Slider));
+    dialog.onChanged!(3.0);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 3.0);
     await close(tester, opened.container);
   });
 
-  testWidgets('a phone asks before thirty seconds; "not now" keeps the minute', (
+  testWidgets('a phone asks before thirty seconds; "not now" keeps the current period', (
     tester,
   ) async {
     final opened = await openDialog(tester, mobile: true);
@@ -187,9 +194,9 @@ void main() {
     // The question is asked before anything is written, run, or restarted.
     expect(
       opened.container.read(appSettingProvider).portalPingRulesInterval,
-      60,
+      120,
     );
-    expect(opened.container.read(autoPingProvider).interval.inSeconds, 60);
+    expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
 
     await tester.tap(find.text(opened.l10n.autoPingThirtyCancel));
     await tester.pumpAndSettle();
@@ -197,10 +204,11 @@ void main() {
     expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
     expect(
       opened.container.read(appSettingProvider).portalPingRulesInterval,
-      60,
+      120,
     );
-    expect(opened.container.read(autoPingProvider).interval.inSeconds, 60);
-    expect(tester.widget<Slider>(find.byType(Slider)).value, 2.0);
+    expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 0.0);
+    expect(opened.container.read(autoPingProvider).enabled, isFalse);
     await close(tester, opened.container);
   });
 
@@ -213,7 +221,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       opened.container.read(appSettingProvider).portalPingRulesInterval,
-      60,
+      120,
     );
 
     await tester.tap(find.text(opened.l10n.autoPingThirtyAccept));
@@ -240,16 +248,16 @@ void main() {
     );
     expect(opened.container.read(autoPingProvider).interval.inSeconds, 30);
     final slider = tester.widget<Slider>(find.byType(Slider));
-    expect(slider.value, 1.0);
+    // A stored 30 s period is honored, but off by default, so the thumb rests on Off.
+    expect(slider.value, 0.0);
     expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
-    expect(find.text(opened.l10n.secondsCount(30)), findsOneWidget);
 
-    slider.onChanged!(1.0);
+    slider.onChanged!(2.0);
     await tester.pumpAndSettle();
     expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
     expect(
       opened.container.read(appSettingProvider).portalPingRulesInterval,
-      30,
+      60,
     );
     await close(tester, opened.container);
   });
@@ -380,9 +388,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('15 '), findsNothing);
     final l10n = await AppLocalizations.load(const Locale('en'));
-    // The value under the thumb is the phone's floor, named with the app's own units.
-    expect(find.text(l10n.secondsCount(30)), findsOneWidget);
+    // The stored period follows the phone's floor: 15 s becomes 30 s, off by default.
     expect(container.read(autoPingProvider).interval.inSeconds, 30);
+    expect(container.read(autoPingProvider).enabled, isFalse);
     await close(tester, container);
   });
 }

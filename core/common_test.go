@@ -256,6 +256,7 @@ func (f *fakeProxyProvider) Version() uint32             { return 0 }
 func (f *fakeProxyProvider) RegisterHealthCheckTask(string, utils.IntRanges[uint16], string, uint) {
 }
 func (f *fakeProxyProvider) HealthCheckURL() string { return "" }
+func (f *fakeProxyProvider) SetHealthChecksPaused(bool) {}
 
 type fakeRuleProvider struct {
 	name    string

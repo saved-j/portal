@@ -39,8 +39,9 @@ class AutoPingState {
 }
 
 class AutoPingNotifier extends Notifier<AutoPingState> {
-  Timer? _timer;
-  VoidCallback? _tick;
+  // No Dart timer here: the scheduler lives in the core (mihomo health-check and
+  // Xray's burstObservatory), and a Dart `Timer.periodic` with a callback nobody
+  // assigns only woke the isolate for nothing every period.
 
   bool get _simple =>
       ref.read(patchClashConfigProvider.select((s) => s.mode)) == Mode.global;
@@ -55,7 +56,6 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
         Mode.global;
     final settings = ref.watch(appSettingProvider);
     final mobile = ref.watch(autoPingMobileProvider);
-    ref.onDispose(() => _timer?.cancel());
     final stored = Duration(
       seconds: xray
           ? settings.portalPingXrayInterval
@@ -87,14 +87,6 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
         _persist(built);
       });
     }
-    // A timer cannot be started while the state is still being built, so the first period is
-    // scheduled for the next microtask.
-    if (built.enabled) {
-      Future<void>.microtask(() {
-        if (!ref.mounted) return;
-        _restart(built.interval);
-      });
-    }
     return built;
   }
 
@@ -117,12 +109,6 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
     }
     state = next;
     _persist(next);
-    if (next.enabled) {
-      _restart(next.interval);
-    } else {
-      _timer?.cancel();
-      _timer = null;
-    }
     commonPrint.log(
       'portal auto ping (${_simple ? 'xray' : 'engine'}): '
       '${next.enabled ? 'on' : 'off'} '
@@ -130,21 +116,18 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
     );
   }
 
-  /// Turns the switch on or off; [tick] is the work one period does.
+  /// Turns the switch on or off.
   void setEnabled(bool value, {VoidCallback? tick}) {
-    if (tick != null) _tick = tick;
     apply(enabled: value);
   }
 
   /// The provider's own value stands; nothing is overridden. Network mode only.
   void setAsInSubscription({VoidCallback? tick}) {
-    if (tick != null) _tick = tick;
     apply(enabled: true, asInSubscription: true);
   }
 
   /// A period of our own: this is what turns an override on.
   void setInterval(Duration interval, {VoidCallback? tick}) {
-    if (tick != null) _tick = tick;
     apply(interval: interval, asInSubscription: false);
   }
 
@@ -166,11 +149,6 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
         portalPingRulesAsInSubscription: value.asInSubscription,
       ),
     );
-  }
-
-  void _restart(Duration period) {
-    _timer?.cancel();
-    _timer = Timer.periodic(period, (_) => _tick?.call());
   }
 }
 

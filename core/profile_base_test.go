@@ -244,13 +244,13 @@ proxy-groups:
 			}
 			continue
 		}
-		if group["interval"] != 60 || group["lazy"] != false {
-			t.Fatalf("merged group did not receive the chosen native period: %v", group["name"])
+		if group["interval"] != 60 || group["lazy"] != true {
+			t.Fatalf("merged group did not receive the chosen native period (lazy kept): %v", group["name"])
 		}
 	}
 	providers := built["proxy-providers"].(map[string]any)
 	health := providers["nodes"].(map[string]any)["health-check"].(map[string]any)
-	if health["enable"] != true || health["interval"] != 60 || health["lazy"] != false ||
+	if health["enable"] != true || health["interval"] != 60 || health["lazy"] != true ||
 		health["url"] != "https://example.test/native" {
 		t.Fatalf("merged provider did not receive the chosen native period: %+v", health)
 	}
