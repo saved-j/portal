@@ -10,12 +10,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/xtls/xray-core/app/observatory"
 	"github.com/xtls/xray-core/core"
-	"github.com/xtls/xray-core/features/extension"
+	vlessoutbound "github.com/xtls/xray-core/proxy/vless/outbound"
 )
 
 const portalTestConfig = `{"outbounds":[{"tag":"node","protocol":"freedom"}]}`
@@ -68,7 +69,7 @@ func TestPortalBurstMeasuresImmediately(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer inst.Close()
-			observer := inst.GetFeature(extension.ObservatoryType()).(extension.Observatory)
+			observer := inst.Observatory
 			deadline := time.Now().Add(2 * time.Second)
 			for time.Now().Before(deadline) {
 				result, err := observer.GetObservation(context.Background())
@@ -136,6 +137,18 @@ func TestPortalMeasuresResponseThroughVLESSWithMux(t *testing.T) {
 	defer server.Close()
 	for _, mux := range []bool{false, true} {
 		config := fmt.Sprintf(`{"outbounds":[{"tag":"node","protocol":"vless","settings":{"vnext":[{"address":"127.0.0.1","port":%d,"users":[{"id":%q,"encryption":"none"}]}]},"mux":{"enabled":%t,"concurrency":4}}]}`, port, id, mux)
+		parsed, err := core.LoadConfig("json", strings.NewReader(config))
+		if err != nil {
+			t.Fatal(err)
+		}
+		settings, err := parsed.Outbound[0].ProxySettings.GetInstance()
+		if err != nil {
+			t.Fatal(err)
+		}
+		multiplex := settings.(*vlessoutbound.Config).Multiplex
+		if (multiplex != nil) != mux || (mux && multiplex.MaxInnerConns != 4) {
+			t.Fatalf("legacy mux was not carried into the built config: %+v", multiplex)
+		}
 		for _, method := range []string{"native", "normal", "beautiful"} {
 			t.Run(fmt.Sprintf("%s/mux=%t", method, mux), func(t *testing.T) {
 				target := origin.URL + "/204?q=1"
@@ -207,7 +220,7 @@ func TestPortalBurstFallsBackToItsNativeMethod(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer inst.Close()
-			observer := inst.GetFeature(extension.ObservatoryType()).(extension.Observatory)
+			observer := inst.Observatory
 			deadline := time.Now().Add(2 * time.Second)
 			for time.Now().Before(deadline) {
 				result, err := observer.GetObservation(context.Background())

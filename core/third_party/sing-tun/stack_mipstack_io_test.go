@@ -368,7 +368,14 @@ func TestMipsWindowsReadFailureExitsReadLoop(t *testing.T) {
 		readFailure: errors.New("send ring corrupt"),
 	}
 	t.Cleanup(func() { _ = d.Close() })
-	s := &Mipstack{tun: d, logger: logger.NOP()}
+	// readLoop configures RX offload before reading a system TUN. Supply the
+	// stack that Start normally initializes, even when the first read fails.
+	stack, err := mipstack.New(mipstack.Config{MTU: 1500, Promiscuous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = stack.Close() })
+	s := &Mipstack{tun: d, stack: stack, logger: logger.NOP()}
 	done := make(chan struct{})
 	go func() { s.readLoop(); close(done) }()
 	select {

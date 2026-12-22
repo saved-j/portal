@@ -36,9 +36,8 @@ func handleDecodeShareLinks(lines []string) [][]map[string]any {
 		if err != nil {
 			proxies = []map[string]any{}
 		}
-		for _, proxy := range proxies {
-			unescapeHysteria2Password(proxy)
-		}
+		// Prizrak v1.19.35-r1 decodes URI credentials itself. A second
+		// unescape would corrupt literal percent sequences in passwords.
 		results[i] = proxies
 	}
 	return results
@@ -60,17 +59,6 @@ func decodeBody(body string) ([]map[string]any, error) {
 		return convert.ConvertsXrayJSON(buf)
 	}
 	return convert.ConvertsV2Ray(buf)
-}
-
-func unescapeHysteria2Password(proxy map[string]any) {
-	if proxy["type"] != "hysteria2" || proxy["realm-opts"] != nil {
-		return
-	}
-	if password, ok := proxy["password"].(string); ok {
-		if unescaped, err := url.PathUnescape(password); err == nil {
-			proxy["password"] = unescaped
-		}
-	}
 }
 
 type proxyFields map[string]any

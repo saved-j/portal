@@ -3,6 +3,7 @@
 package burst
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -21,7 +22,7 @@ func TestPortalNativeClientKeepsHTTPMeasurement(t *testing.T) {
 		w.WriteHeader(204)
 	}))
 	defer server.Close()
-	delay, err := newDirectPingClient(server.URL, time.Second).MeasureDelay(http.MethodHead)
+	delay, err := newDirectPingClient(server.URL, time.Second).MeasureDelay(context.Background(), http.MethodHead)
 	if err != nil || delay < 30*time.Millisecond {
 		t.Fatalf("%v %v", delay, err)
 	}

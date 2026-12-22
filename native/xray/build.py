@@ -19,6 +19,8 @@ def replace(path, old, new):
 
 
 def instrument_measure(path):
+    replace(path, '\n\t"github.com/xtls/xray-core/features/outbound"', '')
+    replace(path, 'manager, _ := inst.GetFeature(outbound.ManagerType()).(outbound.Manager)', 'manager := inst.Outbound')
     replace(path, '"context"', '''"context"
     "sync/atomic"
     "github.com/xtls/xray-core/app/observatory/burst"
@@ -67,49 +69,44 @@ def stage(source, output, target):
     work.chmod(work.stat().st_mode | 0o700)
     with (work / 'go.mod').open('a') as mod:
         mod.write(f'\nrequire portal/xray v0.0.0\nreplace portal/xray => {HERE}\n')
+    # Portal subscriptions may still use the pre-26.12 outbound shape. Adapt
+    # at Build so JSON/YAML/TOML, CLI/JNI and manual probes share one boundary.
+    config = work / 'infra/conf/xray.go'
+    replace(config, '"encoding/json"', '"encoding/json"\n portalcompat "portal/xray/compat"')
+    replace(config, 'rawConfig, err := outboundConfigLoader.LoadWithID(settings, c.Protocol)', '''settings, err := portalcompat.OutboundSettings(c.Protocol, settings, c.LegacyMux)
+    if err != nil { return nil, err }
+    rawConfig, err := outboundConfigLoader.LoadWithID(settings, c.Protocol)''')
+    replace(config, 'if c.LegacyMux != nil {', 'if c.LegacyMux != nil && c.Protocol != "vless" && c.Protocol != "vmess" {')
     burst = work / 'app/observatory/burst/ping.go'
     replace(burst, '"context"', '''"context"
         "strings"
         portalprobe "portal/xray/probe"''')
     replace(burst, 'type pingClient struct {', '''type pingClient struct {
-        ctx context.Context
         dispatcher routing.Dispatcher
         handler string
         timeout time.Duration''')
-    replace(burst, 'destination: destination,', 'ctx: ctx, dispatcher: dispatcher, handler: handler, timeout: timeout,\n destination: destination,')
-    replace(burst, 'func (s *pingClient) MeasureDelay(httpMethod string) (time.Duration, error) {', '''func (s *pingClient) MeasureDelay(httpMethod string) (time.Duration, error) {
+    replace(burst, 'destination: destination,', 'dispatcher: dispatcher, handler: handler, timeout: timeout,\n destination: destination,')
+    replace(burst, 'func (s *pingClient) MeasureDelay(ctx context.Context, httpMethod string) (time.Duration, error) {', '''func (s *pingClient) MeasureDelay(ctx context.Context, httpMethod string) (time.Duration, error) {
         if strings.HasPrefix(s.destination, "portal-ping:") {
-            return portalprobe.Measure(s.ctx, s.destination, s.handler, s.timeout, func(ctx context.Context, target string) (time.Duration, error) {
-                return newPingClient(ctx, s.dispatcher, target, s.timeout, s.handler).MeasureDelay(http.MethodHead)
+            return portalprobe.Measure(ctx, s.destination, s.handler, s.timeout, func(ctx context.Context, target string) (time.Duration, error) {
+                return newPingClient(s.dispatcher, target, s.timeout, s.handler).MeasureDelay(ctx, http.MethodHead)
             }, func(ctx context.Context, target string) (time.Duration, error) {
-                return newPingClient(ctx, s.dispatcher, target, s.timeout, s.handler).MeasureDelay(httpMethod)
+                return newPingClient(s.dispatcher, target, s.timeout, s.handler).MeasureDelay(ctx, httpMethod)
             })
         }''')
-    replace(burst, 'req, err := http.NewRequest(httpMethod, s.destination, nil)', '\n'.join([
-        'ctx := s.ctx', 'if ctx == nil { ctx = context.Background() }',
-        'req, err := http.NewRequestWithContext(ctx, httpMethod, s.destination, nil)',
-    ]))
     (work / 'app/observatory/burst/portal_algorithm.go').write_text('''package burst
 import (
     "context"
     "net/http"
     "net/url"
     "time"
-    "github.com/xtls/xray-core/common/net"
-    "github.com/xtls/xray-core/common/session"
-    "github.com/xtls/xray-core/core"
+    xruntime "github.com/xtls/xray-core/core/runtime"
 )
-// CLI/JNI callers have no internal instance context. core.Dial supplies it via
-// the supported API; HTTP timing, headers and redirects stay the burst client's.
-func PortalHTTPing(ctx context.Context, inst *core.Instance, target string, timeout time.Duration, tag string) (time.Duration, error) {
-    client := newPingClient(ctx, nil, target, timeout, tag)
-    client.httpClient.Transport.(*http.Transport).DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
-        dest, err := net.ParseDestination(network + ":" + address)
-        if err != nil { return nil, err }
-        ctx = session.SetForcedOutboundTagToContext(ctx, tag)
-        return core.Dial(ctx, inst, dest)
-    }
-    return client.MeasureDelay(http.MethodHead)
+// Mount the instance just as core.Dial does, keeping the caller's cancellation.
+// HTTP timing, tagged dialing, headers and redirects stay the burst client's.
+func PortalHTTPing(ctx context.Context, inst *xruntime.Instance, target string, timeout time.Duration, tag string) (time.Duration, error) {
+    ctx = xruntime.ContextWithInstance(ctx, inst)
+    return newPingClient(inst.Dispatcher, target, timeout, tag).MeasureDelay(ctx, http.MethodHead)
 }
 func (o *Observer) PortalPingAlgorithm() string {
     if o.config.PingConfig == nil { return "" }
@@ -119,10 +116,7 @@ func (o *Observer) PortalPingAlgorithm() string {
 }
 ''')
     replace(work / 'app/observatory/burst/burstobserver.go', 'LastTryTime:     0,', 'LastTryTime:     value.rtts[value.idx].time.UnixNano(),')
-    # Pending observatory probes inherit the scheduler cancellation, including
-    # direct TCP/ICMP that do not own an Xray dispatcher connection.
-    health = work / 'app/observatory/burst/healthping.go'
-    replace(health, 'client := newPingClient(\n\t\t\th.ctx,', 'client := newPingClient(\n\t\t\tctx,')
+    # Upstream now passes the scheduler context to MeasureDelay itself.
     if target == 'desktop':
         subprocess.run(['git', 'apply', str(ARCHIVE / 'xray-cli/portal-measure.patch')], cwd=work, check=True)
         instrument_measure(work / 'main/pmeasure.go')
@@ -135,7 +129,11 @@ func (o *Observer) PortalPingAlgorithm() string {
         lib.mkdir(parents=True, exist_ok=True)
         for name in ['main.go', 'measure.go', 'observatory.go', 'jni_bridge.c']:
             shutil.copyfile(ARCHIVE / 'xray-android/lib' / name, lib / name)
+        # JSON loading is registered in core itself since v26.12.
+        replace(lib / 'main.go', '\n\t_ "github.com/xtls/xray-core/main/json"       // register the "json" config loader', '')
         instrument_measure(lib / 'measure.go')
+        replace(lib / 'observatory.go', '\n\t"github.com/xtls/xray-core/features/extension"', '')
+        replace(lib / 'observatory.go', 'instance.GetFeature(extension.ObservatoryType())', 'instance.Observatory')
         replace(lib / 'observatory.go', '"context"', '"context"\n "strconv"')
         replace(lib / 'observatory.go', 'type observatoryRow struct {', 'type observatoryRow struct {\n RecordID string `json:"record-id"`')
         replace(lib / 'observatory.go', 'Tag:   status.OutboundTag,', 'Tag: status.OutboundTag, RecordID: strconv.FormatInt(status.LastTryTime,10),')
