@@ -38,6 +38,9 @@ const appVersionDefine = String.fromEnvironment('APP_VERSION');
 /// The mihomo release the core was linked with, for when it cannot be asked.
 const coreVersionDefine = String.fromEnvironment('CORE_VERSION');
 
+/// The Xray release bundled with this build.
+const xrayVersionDefine = String.fromEnvironment('XRAY_VERSION');
+
 const disclaimerVersion = 2;
 
 String _randomPipeId() {

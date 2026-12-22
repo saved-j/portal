@@ -151,9 +151,11 @@ Map<String, String> createBuildEnvironment(String env) {
 List<String> createBuildDefines({
   required String appVersion,
   required String coreVersion,
+  String xrayVersion = '',
 }) => [
   '--dart-define=APP_VERSION=$appVersion',
   if (coreVersion.isNotEmpty) '--dart-define=CORE_VERSION=$coreVersion',
+  if (xrayVersion.isNotEmpty) '--dart-define=XRAY_VERSION=$xrayVersion',
 ];
 
 /// The tag CI builds from when it is a release tag, else the pubspec version.
@@ -454,6 +456,7 @@ class _Build {
           environment: Platform.environment,
         );
   late final String coreVersion = _readCoreVersion();
+  late final String xrayVersion = _readXrayVersion();
   late final String helperName = _readHelperName();
   late final String distPath = p.join(rootDir, _distDir);
 
@@ -470,6 +473,13 @@ class _Build {
       File(p.join(rootDir, 'build_config.yaml')).readAsStringSync(),
     );
     return ((config as Map?)?['core_version'] as String?) ?? '';
+  }
+
+  String _readXrayVersion() {
+    final config = loadYaml(
+      File(p.join(rootDir, 'build_config.yaml')).readAsStringSync(),
+    );
+    return ((config as Map?)?['xray_version'] as String?) ?? '';
   }
 
   String _readHelperName() => helperNameOfBuildConfig(
@@ -492,7 +502,7 @@ class _Build {
       '--$arg',
     if (androidArch != null)
       '--target-platform=${_androidFlutterTarget[androidArch]!}',
-    ...createBuildDefines(appVersion: appVersion, coreVersion: coreVersion),
+    ...createBuildDefines(appVersion: appVersion, coreVersion: coreVersion, xrayVersion: xrayVersion),
   ];
 
   Future<int> run(

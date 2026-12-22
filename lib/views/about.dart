@@ -285,6 +285,12 @@ class _AboutHero extends ConsumerWidget {
                   color: colorScheme.secondaryContainer,
                   foregroundColor: colorScheme.onSecondaryContainer,
                 ),
+              if (xrayVersionDefine.isNotEmpty)
+                _Pill(
+                  label: 'Xray: $xrayVersionDefine',
+                  color: colorScheme.secondaryContainer,
+                  foregroundColor: colorScheme.onSecondaryContainer,
+                ),
               _Pill(
                 label: 'GPL-3.0',
                 color: raised,
