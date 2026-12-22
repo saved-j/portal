@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "e32519535e3cb885d80555dafb85bb16a785d27d",
+  "product_tree": "b50f311c38481663f1efb2698baf73e51ab281eb",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -957,6 +957,16 @@
         "test/views/dashboard/filter_editor_handle_test.dart",
         "test/views/dashboard/hero_test.dart",
         "test/views/tutorial_overlay_completion_test.dart"
+      ]
+    },
+    {
+      "file": "49-ping-selector-at-bottom.patch",
+      "title": "Ping algorithm selector at the bottom of the period dialog",
+      "id": "ping-selector-at-bottom",
+      "sha256": "a45de68321cd514f4d1edb0279d7f2de1e7506e2a0ac8a39fc04770a11f5f38a",
+      "bytes": 3355,
+      "paths": [
+        "lib/views/dashboard/portal_controls.dart"
       ]
     }
   ],
