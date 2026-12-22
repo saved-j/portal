@@ -60,6 +60,31 @@ void main() {
   tearDownAll(() => trashDir(tempDir));
 
   group('working verdict', () {
+    test(
+      'a changed variant cannot inherit a whole-generation success',
+      () async {
+        final path = '${tempDir.path}/variant-generation.yaml';
+        final profile = Profile.normal(label: 'variant generation');
+        await File(path).writeAsString('main');
+        final variant = File('$path.simple.alpha.txt');
+        await variant.writeAsString('variant A');
+        final digest = (await captureLiveWorkingDigest(path))!;
+        final at = DateTime(2026, 11, 11, 12, 30);
+        await recordLiveWorking(
+          path,
+          profile,
+          expectedDigest: digest,
+          connectedAt: at,
+        );
+        expect(await readLiveWorking(path, profile), at);
+        // Even an unchanged database revision must not certify different bytes.
+        await variant.writeAsString('variant B');
+        expect(await readLiveWorking(path, profile), isNull);
+        await recordLiveWorking(path, profile, expectedDigest: digest);
+        expect(await readLiveWorking(path, profile), isNull);
+      },
+    );
+
     test('records and reads a verdict tied to the snapshot and revision',
         () async {
       final path = '${tempDir.path}/working.yaml';

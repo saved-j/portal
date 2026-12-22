@@ -13,6 +13,7 @@ import 'package:fl_clash/core/desktop/xray_child.dart';
 import 'package:fl_clash/core/auto_ping_interval.dart';
 import 'package:fl_clash/core/portal_document.dart';
 import 'package:fl_clash/core/profile_restore.dart';
+import 'package:fl_clash/core/profile_restore_validation.dart';
 import 'package:fl_clash/core/profile_rollback.dart';
 import 'package:fl_clash/core/profile_rollback_rotation.dart';
 import 'package:fl_clash/core/profile_rollback_working.dart';

@@ -109,7 +109,12 @@ class ProfileRestorePlan {
   final List<String> members;
 }
 
-typedef ConfigRestoreTarget = ({String snapshotSha256, String liveSha256});
+typedef ConfigRestoreTarget = ({
+  String snapshotSha256,
+  String liveSha256,
+  String configSha256,
+  DateTime? connectedAt,
+});
 
 /// Eligibility is tied to the selected row, its sealed prior bytes, and the
 /// current file identity. An untested row or an unchanged row has no action.
@@ -140,7 +145,12 @@ Future<ConfigRestoreTarget?> readConfigRestoreTarget(
   if (await _type(live.path) != FileSystemEntityType.file) return null;
   final now = sha256.convert(await live.readAsBytes()).toString();
   if (now == sha256.convert(prior).toString()) return null;
-  return (snapshotSha256: sha, liveSha256: now);
+  return (
+    snapshotSha256: sha,
+    liveSha256: now,
+    configSha256: sha256.convert(prior).toString(),
+    connectedAt: snapshot.meta.configConnectedAt[key],
+  );
 }
 
 /// Keep the legacy profile-wide snapshot while one of its rows still has a

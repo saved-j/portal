@@ -92,6 +92,7 @@ class _SubscriptionFormatsLightsState
   bool _amnezia = false;
   bool _loaded = false;
   Map<String, FormatHealth> _variantHealths = {};
+  Set<FormatKind> _restorableKinds = {};
 
   @override
   void initState() {
@@ -116,6 +117,7 @@ class _SubscriptionFormatsLightsState
     if (oldWidget.profile.id != widget.profile.id ||
         oldWidget.profile.lastUpdateDate != widget.profile.lastUpdateDate) {
       _loaded = false;
+      _restorableKinds = {};
       unawaited(_load());
     }
   }
@@ -150,6 +152,36 @@ class _SubscriptionFormatsLightsState
       _amnezia = result.amnezia;
       _variantHealths = variantHealths;
       _loaded = true;
+    });
+    // A broken update must not hide the only route back to a working legacy
+    // format. Keep health rendering immediate while history is read from disk.
+    final restorable = <FormatKind>{};
+    var restoreAmnezia = false;
+    try {
+      final path = await appPath.getProfilePath(profile.id.toString());
+      for (final entry in [
+        (FormatKind.mihomo, 'network:mihomo', 'main'),
+        (FormatKind.xray, 'simple:xray:legacy', 'xray'),
+        (FormatKind.wireguard, 'simple:wireguard:legacy', 'main'),
+        (FormatKind.wireguard, 'simple:amneziawg:legacy', 'main'),
+      ]) {
+        if (await readConfigRestoreTarget(path, entry.$2, entry.$3) != null) {
+          restorable.add(entry.$1);
+          if (entry.$2 == 'simple:amneziawg:legacy') restoreAmnezia = true;
+        }
+      }
+    } catch (_) {
+      // An unavailable history cannot offer a restore.
+    }
+    if (!mounted ||
+        profile.id != widget.profile.id ||
+        profile.lastUpdateDate != widget.profile.lastUpdateDate) {
+      return;
+    }
+    if (restorable.isEmpty && _restorableKinds.isEmpty) return;
+    setState(() {
+      _restorableKinds = restorable;
+      if (!_wireGuard.usable && restoreAmnezia) _amnezia = true;
     });
   }
 
@@ -230,7 +262,10 @@ class _SubscriptionFormatsLightsState
       widget.profile.lastUpdateDate,
       kind,
     );
-    return _loaded && (health.usable || verdict == LaunchVerdict.accepted);
+    return _loaded &&
+        (health.usable ||
+            verdict == LaunchVerdict.accepted ||
+            _restorableKinds.contains(kind));
   }
 
   Future<ConfigRestoreTarget?> _restoreTarget(String key, String member) async {
@@ -249,7 +284,16 @@ class _SubscriptionFormatsLightsState
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(l10n.subscriptionRestoreQuestion),
-        content: Text(label),
+        content: Text(
+          [
+            label,
+            expected.configSha256.substring(0, 12),
+            if (expected.connectedAt case final at?)
+              ('${l10n.subscriptionConnectedSuccessfully}: '
+                  '${MaterialLocalizations.of(dialogContext).formatShortDate(at.toLocal())} '
+                  '${TimeOfDay.fromDateTime(at.toLocal()).format(dialogContext)}'),
+          ].join('\n'),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -276,6 +320,8 @@ class _SubscriptionFormatsLightsState
         l10n.subscriptionRestoreFailed,
         level: MessageLevel.error,
       );
+    } else if (restored && mounted) {
+      await _load();
     }
   }
 

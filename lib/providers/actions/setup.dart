@@ -9,6 +9,15 @@ typedef _SetupInputs = (
   SetupParams,
 );
 
+typedef _WorkingConfig = ({
+  Mode mode,
+  PortalProfileSlots slots,
+  String key,
+  String member,
+  String sha256,
+  String? generationDigest,
+});
+
 typedef BuiltProfile = ({
   String yaml,
   String md5,
@@ -51,15 +60,29 @@ class _RunRequest {
 class SetupAction extends _$SetupAction {
   CoreController get _core => ref.read(coreHandlerProvider);
 
-  Future<String?> _captureWorkingDigest(Profile profile, Mode mode) async {
+  Future<_WorkingConfig?> _captureWorkingConfig(
+    Profile profile,
+    Mode mode,
+  ) async {
     final slots = ref.read(portalProfileSlotsProvider);
+    final format = slots.simpleProfileFormat;
+    if (mode != Mode.rule &&
+        (format == null || slots.simpleProfileId != profile.id)) {
+      return null;
+    }
+    final variantId = slots.simpleProfileVariantId;
+    final key = mode == Mode.rule
+        ? 'network:mihomo'
+        : 'simple:${format!.name}:${variantId ?? 'legacy'}';
     final member = mode == Mode.rule
         ? 'main'
-        : slots.simpleProfileVariantId == null
-        ? slots.simpleProfileFormat == SimplePortalFormat.xray ? 'xray' : 'main'
-        : slots.simpleProfileVariantId == ProfileExtension.primaryXrayVariantId
+        : variantId == null
+        ? format == SimplePortalFormat.xray
+              ? 'xray'
+              : 'main'
+        : variantId == ProfileExtension.primaryXrayVariantId
         ? 'xray'
-        : rollbackVariantMemberName(slots.simpleProfileVariantId!);
+        : rollbackVariantMemberName(variantId);
     final base = await appPath.getProfilePath(profile.id.toString());
     final path = member == 'main'
         ? base
@@ -68,52 +91,54 @@ class SetupAction extends _$SetupAction {
         FileSystemEntityType.file) {
       return null;
     }
-    return sha256.convert(await File(path).readAsBytes()).toString();
+    return (
+      mode: mode,
+      slots: slots,
+      key: key,
+      member: member,
+      sha256: sha256.convert(await File(path).readAsBytes()).toString(),
+      generationDigest: await captureLiveWorkingDigest(base),
+    );
   }
 
-  void _recordWorkingConnection(Profile profile, String? expectedConfigSha) {
-    final mode = ref.read(patchClashConfigProvider).mode;
-    final slots = ref.read(portalProfileSlotsProvider);
-    unawaited(
-      () async {
-        final current = ref.read(currentProfileProvider);
-        if (current?.fileRevision != profile.fileRevision) return;
-        final path = await appPath.getProfilePath(profile.id.toString());
-        if (ref.read(patchClashConfigProvider).mode != mode ||
-            ref.read(portalProfileSlotsProvider) != slots ||
-            ref.read(currentProfileProvider)?.fileRevision != profile.fileRevision) {
-          return;
-        }
-        await recordLiveWorking(path, profile);
-        if (expectedConfigSha == null) return;
-        if (mode == Mode.rule) {
-          await recordLiveConfigWorking(path, 'network:mihomo', 'main',
-              expectedSha256: expectedConfigSha);
-        } else if (slots.simpleProfileId == profile.id) {
-          final format = slots.simpleProfileFormat;
-          final variantId = slots.simpleProfileVariantId;
-          if (format != null) {
-            final key = variantId == null
-                ? 'simple:${format.name}:legacy'
-                : 'simple:${format.name}:$variantId';
-            final member = variantId == null
-                ? format == SimplePortalFormat.xray
-                      ? 'xray'
-                      : 'main'
-                : variantId == ProfileExtension.primaryXrayVariantId
-                ? 'xray'
-                : rollbackVariantMemberName(variantId);
-            await recordLiveConfigWorking(path, key, member,
-                expectedSha256: expectedConfigSha);
-          }
-        }
-      }().catchError((Object error) {
-        commonPrint.log(
-          'working revision marker unavailable: ${compactError(error)}',
-          logLevel: LogLevel.warning,
+  Future<void> _recordWorkingConnection(
+    Profile profile,
+    _WorkingConfig? expected,
+  ) async {
+    if (expected == null) return;
+    final connectedAt = DateTime.now();
+    try {
+      final path = await appPath.getProfilePath(profile.id.toString());
+      if (!ref.read(isStartProvider) ||
+          ref.read(patchClashConfigProvider).mode != expected.mode ||
+          ref.read(portalProfileSlotsProvider) != expected.slots ||
+          ref.read(currentProfileProvider)?.id != profile.id ||
+          ref.read(currentProfileProvider)?.fileRevision !=
+              profile.fileRevision) {
+        return;
+      }
+      final recorded = await recordLiveConfigWorking(
+        path,
+        expected.key,
+        expected.member,
+        expectedSha256: expected.sha256,
+        connectedAt: connectedAt,
+      );
+      if (!recorded) return;
+      if (expected.generationDigest case final digest?) {
+        await recordLiveWorking(
+          path,
+          profile,
+          expectedDigest: digest,
+          connectedAt: connectedAt,
         );
-      }),
-    );
+      }
+    } catch (error) {
+      commonPrint.log(
+        'working revision marker unavailable: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+    }
   }
 
   Timer? _runtimeTimer;
@@ -415,10 +440,10 @@ class SetupAction extends _$SetupAction {
               ? FormatKind.xray
               : FormatKind.wireguard
         : FormatKind.mihomo;
-    final expectedConfigSha = profile == null
+    final workingConfig = profile == null
         ? null
-        : await _captureWorkingDigest(profile, mode);
-    void record(bool accepted) {
+        : await _captureWorkingConfig(profile, mode);
+    Future<void> record(bool accepted) async {
       if (profile == null ||
           ref.read(safeModeProvider) ||
           ref.read(patchClashConfigProvider).mode != mode) {
@@ -435,18 +460,18 @@ class SetupAction extends _$SetupAction {
         kind,
         accepted ? LaunchVerdict.accepted : LaunchVerdict.failed,
       );
-      if (accepted) _recordWorkingConnection(profile, expectedConfigSha);
+      if (accepted) await _recordWorkingConnection(profile, workingConfig);
     }
 
     try {
       final opened = await _run(running, initialize: running && initialize);
       if (running && (!opened || kind == FormatKind.xray || initialize)) {
         // On a normal Mihomo start, the config push completes later in _runSetup.
-        record(opened);
+        await record(opened);
       }
       return opened;
     } catch (_) {
-      if (running) record(false);
+      if (running) await record(false);
       rethrow;
     }
   }
@@ -1170,12 +1195,19 @@ class SetupAction extends _$SetupAction {
   /// document that cannot be built leaves the running child exactly as it was.
   Future<bool> reapplyPortalDocument() async {
     if (!_isSimplePortal || !ref.read(isStartProvider)) return false;
+    final profile = ref.read(currentProfileProvider);
+    final workingConfig = profile == null
+        ? null
+        : await _captureWorkingConfig(profile, Mode.global);
     final document = await _portalChildDocument();
     if (document == null) return false;
     final previous = DesktopXrayChild.document;
     final answer = await startPortalChild(document.config);
     if (answer.ok) {
       _commitPortalPick(document);
+      if (profile != null && !ref.read(safeModeProvider)) {
+        await _recordWorkingConnection(profile, workingConfig);
+      }
       commonPrint.log('portal child reloaded on ${document.name}');
       return true;
     }
@@ -1255,10 +1287,10 @@ class SetupAction extends _$SetupAction {
   }) async {
     _configRequests++;
     final profile = ref.read(currentProfileProvider);
-    final expectedConfigSha = profile == null
+    final workingConfig = profile == null
         ? null
-        : await _captureWorkingDigest(profile, Mode.rule);
-    void recordEngineAnswer(bool accepted) {
+        : await _captureWorkingConfig(profile, Mode.rule);
+    Future<void> recordEngineAnswer(bool accepted) async {
       if (profile == null ||
           ref.read(safeModeProvider) ||
           ref.read(patchClashConfigProvider).mode != Mode.rule ||
@@ -1279,7 +1311,7 @@ class SetupAction extends _$SetupAction {
         kind,
         accepted ? LaunchVerdict.accepted : LaunchVerdict.failed,
       );
-      if (accepted) _recordWorkingConnection(profile, expectedConfigSha);
+      if (accepted) await _recordWorkingConnection(profile, workingConfig);
     }
 
     final _SetupTaskResult result;
@@ -1299,7 +1331,7 @@ class SetupAction extends _$SetupAction {
       // The engine's own complaint, kept for whoever is waiting on this push: a switch that
       // times out should say what the Core said, not how long it waited.
       _lastConfigError = compactError(error);
-      recordEngineAnswer(false);
+      await recordEngineAnswer(false);
       rethrow;
     }
     if (result == _SetupTaskResult.failed) {
@@ -1310,13 +1342,13 @@ class SetupAction extends _$SetupAction {
       _lastConfigError = '';
     }
     if (result != _SetupTaskResult.handoffToCoreRestart) {
-      recordEngineAnswer(result == _SetupTaskResult.completed);
+      await recordEngineAnswer(result == _SetupTaskResult.completed);
       if (result == _SetupTaskResult.completed) _reconcileTun();
       return result;
     }
     // Release the current serial task before restartCore reapplies the profile.
     final restarted = await _restartCoreAfterAuthorization();
-    if (!restarted) recordEngineAnswer(false);
+    if (!restarted) await recordEngineAnswer(false);
     return restarted ? _SetupTaskResult.completed : _SetupTaskResult.failed;
   }
 

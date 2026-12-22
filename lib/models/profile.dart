@@ -568,6 +568,7 @@ extension ProfileExtension on Profile {
     // generation together instead of leaving a mixed one.
     final variantWrites = <_StagedVariant>[];
     final changedVariantMembers = <String>{};
+    late final Profile savedProfile;
     try {
       await target.parent.create(recursive: true);
       // The Helper Core runs as LocalSystem and only reads these files.
@@ -605,7 +606,50 @@ extension ProfileExtension on Profile {
           changedVariantMembers.add(rollbackVariantMemberName(variant.id));
         }
       }
-      if (!mainChanged && !xrayChanged && variantWrites.isEmpty) {
+      final changed = mainChanged || xrayChanged || variantWrites.isNotEmpty;
+      final now = DateTime.now();
+      savedProfile = changed
+          ? copyWith(
+              lastUpdateDate: now == lastUpdateDate
+                  ? now.add(const Duration(microseconds: 1))
+                  : now,
+              subscriptionVariants: [
+                for (final (variant, _) in variants) variant,
+              ],
+            )
+          : this;
+      Future<void> backupDownload() async {
+        final savedVariants = await liveRollbackVariants(target.path);
+        for (final (variant, body) in variants) {
+          if (variant.id != primaryXrayVariantId && body != null) {
+            savedVariants[variant.id] = body;
+          }
+        }
+        final cache = File('${target.path}.endpoints.json');
+        await backupProfileDownload(
+          savedProfile,
+          target.path,
+          files: (
+            main: accepted,
+            xray:
+                newXray ??
+                (await sibling.exists() ? await sibling.readAsBytes() : null),
+            endpoints: (mainChanged || xrayChanged) &&
+                    await stagedEndpoints.exists()
+                ? await stagedEndpoints.readAsBytes()
+                : await cache.exists()
+                ? await cache.readAsBytes()
+                : null,
+          ),
+          variants: savedVariants,
+        );
+      }
+
+      if (isCurrent != null && !isCurrent()) {
+        throw const ProfileUpdateSupersededException();
+      }
+      if (!changed) {
+        await backupDownload();
         await _quarantine(staging);
         onUnchanged?.call();
         return this;
@@ -631,6 +675,7 @@ extension ProfileExtension on Profile {
       if (await hasProfileRestoreIntent(target.path)) {
         throw StateError('pending restore must recover before refresh');
       }
+      await backupDownload();
       // Retain the outgoing generation only if the core actually connected
       // with these exact bytes. A later unverified refresh must not replace the
       // last known-working rollback target.
@@ -733,13 +778,7 @@ extension ProfileExtension on Profile {
     ]) {
       await _quarantine(file);
     }
-    final now = DateTime.now();
-    return copyWith(
-      lastUpdateDate: now == lastUpdateDate
-          ? now.add(const Duration(microseconds: 1))
-          : now,
-      subscriptionVariants: [for (final (variant, _) in variants) variant],
-    );
+    return savedProfile;
   }
 
   /// The saved file a variant's body lives in: the primary xray variant keeps

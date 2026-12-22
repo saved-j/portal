@@ -38,6 +38,77 @@ void main() {
   tearDownAll(() => trashDir(tempDir));
 
   group('Profile.saveFile integrity', () {
+    test(
+      'every accepted download is backed up before any core verdict',
+      () async {
+        final profile = Profile.normal(label: 'all downloads');
+        final first = await profile.saveFile(_bytes(_nodeBody), validate: _ok);
+        final path = (await first.file).path;
+        final secondBody = _nodeBody.replaceAll('de-3', 'de-4');
+        final second = await first.saveFile(_bytes(secondBody), validate: _ok);
+        final repeated = await second.saveFile(
+          _bytes(secondBody),
+          validate: _ok,
+        );
+        // An accepted secondary body can still be unreadable by the child core.
+        const variant = SubscriptionVariant(
+          id: 'alpha',
+          format: SimplePortalFormat.xray,
+          userAgent: 'alpha',
+          serverCount: 1,
+        );
+        await repeated.saveFile(
+          _bytes(_nodeBody),
+          validate: _ok,
+          variants: [(variant, _bytes('proxies: broken-for-xray'))],
+        );
+
+        final archives = (await File(path).parent.list().toList())
+            .whereType<Directory>()
+            .where((entry) => entry.path.startsWith('$path.rollback.download.'))
+            .toList();
+        expect(archives, hasLength(4));
+        final bodies = <String>[];
+        var savedBrokenVariant = false;
+        for (final archive in archives) {
+          expect(
+            await validateRollbackSnapshot(
+              archive.path,
+              File(path).uri.pathSegments.last,
+            ),
+            isTrue,
+          );
+          bodies.add(await File('${archive.path}/main').readAsString());
+          final meta = ProfileRollbackMeta.fromJson(
+            Map<String, Object?>.from(
+              jsonDecode(await File('${archive.path}/meta.json').readAsString())
+                  as Map,
+            ),
+          );
+          expect(meta.connectedAt, isNull);
+          expect(meta.workingConfigs, isEmpty);
+          final variantFile = File('${archive.path}/simple.alpha.txt');
+          if (await variantFile.exists()) {
+            savedBrokenVariant = true;
+            expect(
+              await variantFile.readAsString(),
+              'proxies: broken-for-xray',
+            );
+          }
+        }
+        expect(
+          bodies,
+          unorderedEquals([_nodeBody, secondBody, secondBody, _nodeBody]),
+        );
+        expect(savedBrokenVariant, isTrue);
+        expect(
+          await readConfigRestoreTarget(path, 'network:mihomo', 'main'),
+          isNull,
+        );
+        expect(await readLiveWorking(path, repeated), isNull);
+      },
+    );
+
     Future<File> endpointsFile(Profile profile) async =>
         File('${(await profile.file).path}.endpoints.json');
 
@@ -141,7 +212,13 @@ proxies:
       final profile = Profile.normal(label: 'p');
       final first = await profile.saveFile(_bytes(_nodeBody), validate: _ok);
       // Only a revision confirmed connected by the core is a rollback target.
-      await recordLiveWorking((await first.file).path, first);
+      await recordLiveWorking(
+        (await first.file).path,
+        first,
+        expectedDigest: (await captureLiveWorkingDigest(
+          (await first.file).path,
+        ))!,
+      );
       final changed = _bytes('''
 proxies:
   - name: de-4

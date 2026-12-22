@@ -59,7 +59,22 @@ class ProfileRollbackMeta {
     this.revisionKey = '',
     this.connectedAt,
     this.workingConfigs = const {},
+    this.configConnectedAt = const {},
   });
+
+  factory ProfileRollbackMeta.fromProfile(Profile profile) =>
+      ProfileRollbackMeta(
+        label: profile.label,
+        url: profile.url,
+        ageSecretKey: profile.ageSecretKey,
+        autoUpdateDuration: profile.autoUpdateDuration,
+        lastUpdateDate: profile.lastUpdateDate,
+        subscriptionInfo: profile.subscriptionInfo,
+        providerHeaders: profile.providerHeaders,
+        sendDeviceHeaders: profile.sendDeviceHeaders,
+        subscriptionVariants: profile.subscriptionVariants,
+        revisionKey: rollbackRevisionKey(profile),
+      );
 
   factory ProfileRollbackMeta.fromJson(Map<String, Object?> json) {
     final info = json['subscriptionInfo'];
@@ -107,6 +122,14 @@ class ProfileRollbackMeta {
             if (entry.key is String && entry.value is String)
               entry.key as String: entry.value as String,
       },
+      configConnectedAt: {
+        if (json['configConnectedAtMicros'] is Map)
+          for (final entry in (json['configConnectedAtMicros'] as Map).entries)
+            if (entry.key is String && entry.value is num)
+              entry.key as String: DateTime.fromMicrosecondsSinceEpoch(
+                (entry.value as num).toInt(),
+              ),
+      },
     );
   }
 
@@ -133,6 +156,7 @@ class ProfileRollbackMeta {
 
   /// Row identity -> file member, certified by a core connection.
   final Map<String, String> workingConfigs;
+  final Map<String, DateTime> configConnectedAt;
 
   Map<String, Object?> toJson() => {
     'label': label,
@@ -149,7 +173,71 @@ class ProfileRollbackMeta {
     'revisionKey': revisionKey,
     'connectedAtMicros': connectedAt?.microsecondsSinceEpoch,
     'workingConfigs': workingConfigs,
+    'configConnectedAtMicros': configConnectedAt.map(
+      (key, at) => MapEntry(key, at.microsecondsSinceEpoch),
+    ),
   };
+}
+
+Future<Directory> _stageSnapshot(
+  String profilePath,
+  ProfileRollback snapshot, {
+  PrivatePathPolicy? privatePathPolicy,
+}) async {
+  final staging = Directory('$profilePath.rollback.staging.$uniqueId');
+  final secure =
+      privatePathPolicy ??
+      (String path, bool directory) =>
+          secureProfilePrivatePath(path, directory: directory);
+  try {
+    await secure(staging.parent.path, true);
+    await staging.create(recursive: true);
+    await secure(staging.path, true);
+    final members = <String, List<int>>{
+      'main': snapshot.mainFile,
+      if (snapshot.xraySibling != null) 'xray': snapshot.xraySibling!,
+      if (snapshot.endpoints != null) 'endpoints.json': snapshot.endpoints!,
+      for (final entry in snapshot.variants.entries)
+        rollbackVariantMemberName(entry.key): entry.value,
+      'meta.json': utf8.encode(jsonEncode(snapshot.meta.toJson())),
+    };
+    for (final entry in members.entries) {
+      final path = '${staging.path}/${entry.key}';
+      await File(path).writeAsBytes(entry.value, flush: true);
+      await secure(path, false);
+    }
+    await sealRollbackSnapshot(
+      staging.path,
+      File(profilePath).uri.pathSegments.last,
+    );
+    await secure('${staging.path}/manifest.json', false);
+    return staging;
+  } catch (_) {
+    await moveToTrash(staging.path);
+    rethrow;
+  }
+}
+
+/// Keep every accepted download, including the first and identical responses.
+/// These immutable receipts are independent of the core-confirmed restore slots.
+/// Downloading or parsing a body never certifies it as working.
+Future<void> backupProfileDownload(
+  Profile profile,
+  String profilePath, {
+  required RollbackFiles files,
+  required Map<String, Uint8List> variants,
+}) async {
+  final staged = await _stageSnapshot(
+    profilePath,
+    ProfileRollback(
+      mainFile: files.main,
+      xraySibling: files.xray,
+      endpoints: files.endpoints,
+      variants: variants,
+      meta: ProfileRollbackMeta.fromProfile(profile),
+    ),
+  );
+  await staged.rename('$profilePath.rollback.download.$uniqueId');
 }
 
 String _rollbackDirPath(String profilePath) => '$profilePath.rollback';
@@ -250,9 +338,25 @@ Future<void> snapshotProfileRollback(
           : rollbackVariantMemberName(variant.id),
   };
   final workingConfigs = <String, String>{};
+  final configConnectedAt = <String, DateTime>{};
   for (final entry in configMembers.entries) {
-    if (await readLiveConfigWorking(profilePath, entry.key, entry.value)) {
+    final working = await readLiveConfigWorkingRecord(
+      profilePath,
+      entry.key,
+      entry.value,
+    );
+    final savedBytes = switch (entry.value) {
+      'main' => mainBytes,
+      'xray' => xrayBytes,
+      _ => liveVariants[rollbackVariantId(entry.value)],
+    };
+    if (working != null &&
+        savedBytes != null &&
+        working.sha256 == sha256.convert(savedBytes).toString()) {
       workingConfigs[entry.key] = entry.value;
+      if (working.connectedAt != null) {
+        configConnectedAt[entry.key] = working.connectedAt!;
+      }
     }
   }
   final meta = ProfileRollbackMeta(
@@ -266,44 +370,25 @@ Future<void> snapshotProfileRollback(
     sendDeviceHeaders: profile.sendDeviceHeaders,
     subscriptionVariants: profile.subscriptionVariants,
     revisionKey: rollbackRevisionKey(profile),
-    connectedAt: connectedAt,
+    connectedAt: configKey == null ? connectedAt : configConnectedAt[configKey],
+    configConnectedAt: configConnectedAt,
     workingConfigs: configKey == null
         ? workingConfigs
         : {configKey: configMember!},
   );
 
-  final staging = Directory('$profilePath.rollback.staging.$uniqueId');
-  final secure =
-      privatePathPolicy ??
-      (String path, bool directory) =>
-          secureProfilePrivatePath(path, directory: directory);
+  final staging = await _stageSnapshot(
+    profilePath,
+    ProfileRollback(
+      mainFile: mainBytes,
+      xraySibling: xrayBytes,
+      endpoints: endpointsBytes,
+      variants: liveVariants,
+      meta: meta,
+    ),
+    privatePathPolicy: privatePathPolicy,
+  );
   try {
-    await secure(staging.parent.path, true);
-    await staging.create(recursive: true);
-    await secure(staging.path, true);
-    await File('${staging.path}/main').writeAsBytes(mainBytes, flush: true);
-    await secure('${staging.path}/main', false);
-    if (xrayBytes != null) {
-      await File('${staging.path}/xray').writeAsBytes(xrayBytes, flush: true);
-      await secure('${staging.path}/xray', false);
-    }
-    if (endpointsBytes != null) {
-      await File('${staging.path}/endpoints.json')
-          .writeAsBytes(endpointsBytes, flush: true);
-      await secure('${staging.path}/endpoints.json', false);
-    }
-    for (final entry in liveVariants.entries) {
-      final member = rollbackVariantMemberName(entry.key);
-      await File('${staging.path}/$member')
-          .writeAsBytes(entry.value, flush: true);
-      await secure('${staging.path}/$member', false);
-    }
-    final metaFile = File('${staging.path}/meta.json');
-    await metaFile.writeAsString(jsonEncode(meta.toJson()), flush: true);
-    await secure(metaFile.path, false);
-    final owner = File(profilePath).uri.pathSegments.last;
-    await sealRollbackSnapshot(staging.path, owner);
-    await secure('${staging.path}/manifest.json', false);
     if (configKey != null) {
       if (workingConfigs[configKey] != configMember) {
         throw StateError('config was not core-connected');

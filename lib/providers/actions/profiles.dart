@@ -1100,7 +1100,7 @@ class ProfilesAction extends _$ProfilesAction {
 
   /// Restores the stored previous version of [id] — files and metadata as one
   /// accepted generation — and only then re-applies the document. A version is
-  /// restorable only when a snapshot exists and its integrity validates. Any
+  /// restorable only when its integrity and candidate configurations validate. Any
   /// failure (absent snapshot, corrupt snapshot, failed file publish, failed
   /// metadata commit) returns false and never touches the live route: the
   /// profile keeps running whatever it ran before the attempt.
@@ -1121,6 +1121,7 @@ class ProfilesAction extends _$ProfilesAction {
       return false;
     }
     final ProfileRollback snapshot;
+    final String snapshotSha256;
     try {
       final working = await readRollbackWorking(profilePath);
       if (working == null ||
@@ -1134,6 +1135,8 @@ class ProfilesAction extends _$ProfilesAction {
         return false;
       }
       snapshot = candidate!;
+      snapshotSha256 = working.snapshotSha256;
+      validateProfileRestore(snapshot);
     } catch (error) {
       commonPrint.log(
         'rollback($id) snapshot not restorable: ${compactError(error)}',
@@ -1158,6 +1161,7 @@ class ProfilesAction extends _$ProfilesAction {
         profilePath,
         snapshot,
         profile,
+        expectedManifestSha256: snapshotSha256,
         commitMetadata: () async =>
             ref.read(profilesProvider.notifier).putAwaiting(restoredProfile),
         readMetadataDigest: () async {
@@ -1210,6 +1214,7 @@ class ProfilesAction extends _$ProfilesAction {
       final configSnapshot = await loadProfileRollback(path, configKey: key);
       final snapshot = configSnapshot ?? await loadProfileRollback(path);
       if (snapshot == null) return false;
+      validateConfigRestore(snapshot, key, member);
       final priorVariant = snapshot.meta.subscriptionVariants
           .where(
             (variant) => key == 'simple:${variant.format.name}:${variant.id}',

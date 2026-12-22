@@ -131,6 +131,14 @@ Profiles are files on disk plus rows in Drift. Their lifecycle is explicit:
 - `lib/core/profile_generation.dart` writes a generation and its private path
   (`profile_private_path.dart`); `profile_restore.dart` recovers at boot; `profile_rollback*.dart`
   rotates and restores previous generations.
+- Every accepted subscription download, including the first or an unchanged
+  response, is sealed in a private `.rollback.download.*` snapshot. These
+  receipts are retained independently of the previous working restore slots.
+  Only a successful core start records a working verdict for the captured
+  config identity and connection time; a download or parser success does not.
+  Manual restore parses the candidate bytes (and builds the Xray child
+  document) before opening the file/metadata transaction. Invalid candidates
+  leave the current files, metadata and route intact and report restore failure.
 - Subscriptions have one parser per format (`subscription_formats.dart`,
   `xray_subscription.dart`, `wireguard_import.dart`), a health/availability ledger
   (`subscription_health.dart`, `subscription_availability.dart`, `subscription_refresh_failures.dart`)

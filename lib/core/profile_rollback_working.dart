@@ -142,21 +142,30 @@ Future<String?> _liveDigest(String profilePath) async {
   final siblingHash = await xray.exists()
       ? sha256.convert(await xray.readAsBytes()).toString()
       : '-';
-  return '$mainHash:$siblingHash';
+  final variants = await liveRollbackVariants(profilePath);
+  if (variants.isEmpty) return '$mainHash:$siblingHash';
+  final ids = variants.keys.toList()..sort();
+  return '$mainHash:$siblingHash:${jsonEncode({for (final id in ids) id: sha256.convert(variants[id]!).toString()})}';
 }
 
 /// Persist the exact revision the core reported connected. The snapshot created
 /// by the next refresh inherits this timestamp only if its outgoing bytes match.
-Future<void> recordLiveWorking(String profilePath, Profile profile) async {
+Future<void> recordLiveWorking(
+  String profilePath,
+  Profile profile, {
+  required String expectedDigest,
+  DateTime? connectedAt,
+}) async {
   final digest = await _liveDigest(profilePath);
-  if (digest == null) return;
+  if (digest == null || digest != expectedDigest) return;
   final target = File(liveWorkingPath(profilePath));
   final staged = File('${target.path}.staging.${_token()}');
   await staged.writeAsString(
     jsonEncode({
       'revisionKey': rollbackRevisionKey(profile),
       'fileDigest': digest,
-      'connectedAtMicros': DateTime.now().microsecondsSinceEpoch,
+      'connectedAtMicros':
+          (connectedAt ?? DateTime.now()).microsecondsSinceEpoch,
     }),
     flush: true,
   );
@@ -166,6 +175,9 @@ Future<void> recordLiveWorking(String profilePath, Profile profile) async {
   }
   await staged.rename(target.path);
 }
+
+Future<String?> captureLiveWorkingDigest(String profilePath) =>
+    _liveDigest(profilePath);
 
 Future<DateTime?> readLiveWorking(String profilePath, Profile profile) async {
   final marker = File(liveWorkingPath(profilePath));
@@ -253,12 +265,13 @@ String _legacyLiveConfigMarkerPath(String profilePath, String key) =>
 /// A core verdict for the exact file consumed by one configuration row.
 /// `key` distinguishes Network, legacy Simple, and discovered variants even
 /// when two modes happen to read the same main file.
-Future<void> recordLiveConfigWorking(
+Future<bool> recordLiveConfigWorking(
   String profilePath,
   String key,
-  String member,
-  {String? expectedSha256}
-) async {
+  String member, {
+  String? expectedSha256,
+  DateTime? connectedAt,
+}) async {
   if (!RegExp(r'^[a-z0-9:.-]+$').hasMatch(key)) {
     throw ArgumentError.value(key, 'key');
   }
@@ -270,14 +283,19 @@ Future<void> recordLiveConfigWorking(
   final file = File(path);
   if (await FileSystemEntity.type(path, followLinks: false) !=
       FileSystemEntityType.file) {
-    return;
+    return false;
   }
   final digest = sha256.convert(await file.readAsBytes()).toString();
-  if (expectedSha256 == null || digest != expectedSha256) return;
+  if (expectedSha256 == null || digest != expectedSha256) return false;
   final marker = File(liveConfigMarkerPath(profilePath, key));
   final staged = File('${marker.path}.staging.${_token()}');
   await staged.writeAsString(
-    jsonEncode({'member': member, 'sha256': digest}),
+    jsonEncode({
+      'member': member,
+      'sha256': digest,
+      'connectedAtMicros':
+          (connectedAt ?? DateTime.now()).microsecondsSinceEpoch,
+    }),
     flush: true,
   );
   await secureProfilePrivatePath(staged.path, directory: false);
@@ -285,20 +303,28 @@ Future<void> recordLiveConfigWorking(
     await marker.rename('${marker.path}.retained.${_token()}');
   }
   await staged.rename(marker.path);
+  return true;
 }
 
 Future<bool> readLiveConfigWorking(
   String profilePath,
   String key,
   String member,
+) async => await readLiveConfigWorkingRecord(profilePath, key, member) != null;
+
+/// Legacy markers have no recorded success time; never invent one for them.
+Future<({String sha256, DateTime? connectedAt})?> readLiveConfigWorkingRecord(
+  String profilePath,
+  String key,
+  String member,
 ) async {
-  if (!RegExp(r'^[a-z0-9:.-]+$').hasMatch(key)) return false;
+  if (!RegExp(r'^[a-z0-9:.-]+$').hasMatch(key)) return null;
   var marker = File(liveConfigMarkerPath(profilePath, key));
   if (!await marker.exists()) {
     // A record written before the file-name encoding existed is still a valid
     // record on platforms that accept `:`. Read it in place; never migrate it.
     final legacy = File(_legacyLiveConfigMarkerPath(profilePath, key));
-    if (!await legacy.exists()) return false;
+    if (!await legacy.exists()) return null;
     marker = legacy;
   }
   try {
@@ -309,13 +335,23 @@ Future<bool> readLiveConfigWorking(
         ? '$profilePath.xray.txt'
         : '$profilePath.$member';
     final file = File(path);
-    return data is Map &&
-        data['member'] == member &&
-        await FileSystemEntity.type(path, followLinks: false) ==
-            FileSystemEntityType.file &&
-        data['sha256'] == sha256.convert(await file.readAsBytes()).toString();
+    if (data is! Map ||
+        data['member'] != member ||
+        await FileSystemEntity.type(path, followLinks: false) !=
+            FileSystemEntityType.file) {
+      return null;
+    }
+    final digest = sha256.convert(await file.readAsBytes()).toString();
+    if (data['sha256'] != digest) return null;
+    final at = data['connectedAtMicros'];
+    return (
+      sha256: digest,
+      connectedAt: at is num
+          ? DateTime.fromMicrosecondsSinceEpoch(at.toInt())
+          : null,
+    );
   } catch (_) {
-    return false;
+    return null;
   }
 }
 

@@ -1,5 +1,9 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:fl_clash/core/profile_rollback_working.dart';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/trash.dart';
@@ -12,6 +16,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
+import 'package:fl_clash/plugins/portal_runtime.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
@@ -194,6 +199,26 @@ class TestSetupAction extends SetupAction {
   }
 }
 
+class _ReloadingSetupAction extends SetupAction {
+  _ReloadingSetupAction(this.accepted);
+  final bool accepted;
+  int starts = 0;
+
+  @override
+  Future<PortalRuntimeAnswer> startPortalChild(String document) async {
+    starts++;
+    expect(jsonDecode(document), isA<Map>());
+    return PortalRuntimeAnswer(
+      ok: accepted,
+      status: const PortalRuntimeStatus.unknown(),
+    );
+  }
+
+  @override
+  Future<bool> setRunning(bool running, {bool initialize = false}) async =>
+      true;
+}
+
 /// TUN is on by default, and authorizing it has no place in a test.
 // TUN is on by default, and authorizing it has no place in a test. The fresh
 // install defaults to the Simple portal (global), which skips the Core; these
@@ -272,6 +297,60 @@ void main() {
     container.read(initProvider.notifier).value = true;
   }
 
+  for (final accepted in [true, false]) {
+    test(
+      'Xray reload records working bytes only after child acceptance: $accepted',
+      () async {
+        final profile = Profile.normal(url: 'https://example.invalid/reload');
+        final path = (await profile.file).path;
+        await File(path).writeAsString('proxies: []');
+        const body =
+            'vless://3e1c25a7-1c2d-4cb4-bd12-e9e1305682ce@old.example:443?encryption=none#node';
+        await File('$path.xray.txt').writeAsString(body);
+        final reload = _ReloadingSetupAction(accepted);
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            setupActionProvider.overrideWith(() => reload),
+            isStartProvider.overrideWithValue(true),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            patchClashConfigProvider.overrideWithBuild(
+              (_, _) => const PatchClashConfig(mode: Mode.global),
+            ),
+            portalProfileSlotsProvider.overrideWith(
+              () => PortalProfileSlotsNotifier((
+                networkProfileId: null,
+                simpleProfileId: profile.id,
+                simpleProfileFormat: SimplePortalFormat.xray,
+                simpleProfileVariantId: null,
+              )),
+            ),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        expect(
+          await scoped
+              .read(setupActionProvider.notifier)
+              .reapplyPortalDocument(),
+          accepted,
+        );
+        expect(reload.starts, 1);
+        final working = await readLiveConfigWorkingRecord(
+          path,
+          'simple:xray:legacy',
+          'xray',
+        );
+        if (accepted) {
+          expect(working?.sha256, sha256.convert(utf8.encode(body)).toString());
+          expect(working?.connectedAt, isNotNull);
+        } else {
+          expect(working, isNull);
+          expect(await readLiveWorking(path, profile), isNull);
+        }
+      },
+    );
+  }
+
   group('setRunning gating', () {
     test('an initialize request bypasses the init gate', () async {
       await container
@@ -318,6 +397,13 @@ void main() {
       'records a successful engine start for the selected subscription revision',
       () async {
         final profile = Profile.normal(url: 'https://example.invalid/saved');
+        final file = await profile.file;
+        await file.writeAsString('proxies: []');
+        final before = DateTime.now();
+        expect(
+          await readLiveConfigWorking(file.path, 'network:mihomo', 'main'),
+          isFalse,
+        );
         final selected = container.listen(currentProfileIdProvider, (_, _) {});
         addTearDown(selected.close);
         container.read(profilesProvider.notifier).put(profile);
@@ -332,6 +418,20 @@ void main() {
             .read(setupActionProvider.notifier)
             .setRunning(true, initialize: true);
         expect(started, isTrue);
+        final working = await readLiveConfigWorkingRecord(
+          file.path,
+          'network:mihomo',
+          'main',
+        );
+        expect(working, isNotNull);
+        expect(
+          working!.sha256,
+          sha256.convert(utf8.encode('proxies: []')).toString(),
+        );
+        expect(working.connectedAt, isNotNull);
+        expect(working.connectedAt!.isBefore(before), isFalse);
+        expect(working.connectedAt!.isAfter(DateTime.now()), isFalse);
+        expect(await readLiveWorking(file.path, profile), working.connectedAt);
         expect(
           container.read(profilesProvider).map((p) => p.id).toList(),
           contains(profile.id),
@@ -349,6 +449,48 @@ void main() {
         );
       },
     );
+
+    for (final stale in [false, true]) {
+      test(
+        stale
+            ? 'a late core success cannot certify replaced config bytes'
+            : 'a failed core start never certifies the downloaded config',
+        () async {
+          final profile = Profile.normal(
+            url: 'https://example.invalid/unconfirmed',
+          );
+          final file = await profile.file;
+          await file.writeAsString('proxies: []');
+          final selected = container.listen(
+            currentProfileIdProvider,
+            (_, _) {},
+          );
+          addTearDown(selected.close);
+          container.read(profilesProvider.notifier).put(profile);
+          container.read(currentProfileIdProvider.notifier).value = profile.id;
+          action.blockCoreCalls = true;
+          if (!stale) action.unansweredCoreCalls.add(true);
+          final starting = action.setRunning(true, initialize: true);
+          for (var i = 0; i < 100 && action.pendingCoreCalls.isEmpty; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 1));
+          }
+          expect(action.pendingCoreCalls, isNotEmpty);
+          if (stale) {
+            await file.writeAsString('proxies: [changed-during-start]');
+          }
+          action.blockCoreCalls = false;
+          for (final gate in action.pendingCoreCalls) {
+            if (!gate.isCompleted) gate.complete();
+          }
+          expect(await starting, stale);
+          expect(
+            await readLiveConfigWorking(file.path, 'network:mihomo', 'main'),
+            isFalse,
+          );
+          expect(await readLiveWorking(file.path, profile), isNull);
+        },
+      );
+    }
 
     test(
       'safe mode does not claim that a saved format started a core',
