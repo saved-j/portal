@@ -1669,6 +1669,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage(
       "Pull down the shade",
     ),
+    "quickSettingsGuideScroll": MessageLookupByLibrary.simpleMessage(
+      "Scroll down",
+    ),
     "recentRequests": MessageLookupByLibrary.simpleMessage("Recent requests"),
     "recommendedIcons": MessageLookupByLibrary.simpleMessage("Suggested"),
     "recordType": MessageLookupByLibrary.simpleMessage("Record type"),
@@ -2252,7 +2255,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "The portal network splits traffic, sending different apps through different countries. That is dynamic split tunnelling.\n\nIf you do not need it, the app works in the “simple mode”, where almost all traffic goes through one country.\n\nSwitch the mode here.",
     ),
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
-      "Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.",
+      "Holding the lightning button opens the options that configure how delay to servers is measured.\n\nSome apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.",
     ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "These are the filters that split traffic for different apps. Each filter can be given its own server, or left on «auto». Swipe left and right to look at the list of filters.",
@@ -2261,7 +2264,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "The button on the left opens the filter list. Here a filter can be folded or unfolded, sent direct, or given another country — the app opens the list and comes back by itself.",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
-      "Turn off the filters you do not need.",
+      "Turn off filters you do not need. Try switching off the last filter in the list.",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "These tiles can be switched on with a tap and off with a hold — on a computer just as on a phone. Tap a tile to enable its filter. Hold it to disable it. On TV they switch with the select key, without a hold, if you want to install this app on your television too.\n\nFor example, you can keep the tunnel ONLY for Telegram, YouTube and Instagram.",
@@ -2270,7 +2273,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Double-tap a tile to change how the tiles look.",
     ),
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
-      "Every filter is set at once on a single screen. Close it to come back to the portal.",
+      "All filters can be configured on one screen. Open it and turn on the first filter with its power button.",
     ),
     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
       "Tap the portal to start connecting.\n\nIf the app asks for permission to find nearby devices, it is needed to pause the connection automatically when you join the selected Wi-Fi network.\n\nPortal also works on supported routers. Project links are in the About section.",
@@ -2281,11 +2284,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
       "Press the bolt: the app measures the delay to every server in this mode. The dashes turn into spinners and then into numbers.",
     ),
+    "tutorialBody7Hold": MessageLookupByLibrary.simpleMessage(
+      "Now hold the lightning button to open the options that configure how delay to servers is measured. Look through them, then close the window to continue.",
+    ),
     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
       "A server\'s number is its real delay through the tunnel. Hold a row to measure that one only.",
     ),
     "tutorialBody9": MessageLookupByLibrary.simpleMessage(
-      "The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.",
+      "The tile starts the portal from any screen: open the shade, tap the pencil, scroll down to the available tiles, then drag П up.",
     ),
     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
       "The filter is off. Tap the tile to switch it back on.",
@@ -2296,7 +2302,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialNext": MessageLookupByLibrary.simpleMessage("Next"),
     "tutorialOk": MessageLookupByLibrary.simpleMessage("OK"),
     "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
-      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+      "Turn on the first filter with its power button. After the first tap, OK appears so you can return to the portal with the filter left on.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
     ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Skip"),
     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutorial"),

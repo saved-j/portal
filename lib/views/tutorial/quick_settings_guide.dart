@@ -7,7 +7,7 @@ import 'package:fl_clash/ui/typography.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A compact line-art mini-infographic for the final Android tour step: pull down the
-/// Quick Settings shade, tap the pencil, add the Portal tile.
+/// Quick Settings shade, tap the pencil, scroll down, then add the Portal tile.
 ///
 /// It is a generic Android schematic, not a screenshot of any vendor's shade. The widget is
 /// self-contained: it never calls app or system settings, asks for no tap, and localizes every
@@ -17,11 +17,11 @@ import 'package:material_ui/material_ui.dart';
 class QuickSettingsGuide extends StatefulWidget {
   const QuickSettingsGuide({super.key});
 
-  /// Length of one full pass through the three steps.
-  static const Duration period = Duration(milliseconds: 7200);
+  /// Length of one full pass through the four steps.
+  static const Duration period = Duration(milliseconds: 9600);
 
   /// Number of steps drawn by the guide.
-  static const int stepCount = 3;
+  static const int stepCount = 4;
 
   static const Key animatedKey = ValueKey('quick-settings-guide-animated');
   static const Key staticKey = ValueKey('quick-settings-guide-static');
@@ -119,6 +119,7 @@ class _QuickSettingsGuideState extends State<QuickSettingsGuide>
     final transcript = [
       l10n.quickSettingsGuidePull,
       l10n.quickSettingsGuidePencil,
+      l10n.quickSettingsGuideScroll,
       l10n.quickSettingsGuideAdd,
       l10n.quickSettingsGuideDeviceNote,
     ].join('\n');
@@ -149,6 +150,7 @@ class _QuickSettingsGuideState extends State<QuickSettingsGuide>
     final labels = [
       l10n.quickSettingsGuidePull,
       l10n.quickSettingsGuidePencil,
+      l10n.quickSettingsGuideScroll,
       l10n.quickSettingsGuideAdd,
     ];
     return Container(
@@ -358,8 +360,8 @@ class _StepLabel extends StatelessWidget {
   }
 }
 
-/// Paints the generic phone, its shade gesture, and the three-symbol sequence
-/// (pull down, pencil, drag tile up). Every coordinate is in a 168 x 106 logical canvas that is
+/// Paints the generic phone and the four gestures
+/// (pull down, pencil, scroll down, drag tile up). Every coordinate is in a 168 x 106 logical canvas that is
 /// scaled to fit the available slot, so the drawing stays sharp at any card width.
 @visibleForTesting
 class QuickSettingsGuidePainter extends CustomPainter {
@@ -418,7 +420,7 @@ class QuickSettingsGuidePainter extends CustomPainter {
     canvas.scale(scale);
 
     final rawPhase = staticAllSteps
-        ? 2.0
+        ? 3.0
         : progress.clamp(0.0, 0.999999) * QuickSettingsGuide.stepCount;
     final active = math.min(
       QuickSettingsGuide.stepCount - 1,
@@ -471,6 +473,8 @@ class QuickSettingsGuidePainter extends CustomPainter {
       shadeFactor = 0.04 + 0.66 * pull;
     } else if (active == 1) {
       shadeFactor = 0.70;
+    } else if (active == 2) {
+      shadeFactor = 0.74;
     } else {
       final close = Curves.easeInCubic.transform(
         ((local - 0.88) / 0.12).clamp(0.0, 1.0),
@@ -614,9 +618,11 @@ class QuickSettingsGuidePainter extends CustomPainter {
       );
     }
 
+    final editing =
+        staticAllSteps || active >= 2 || (active == 1 && local >= 0.7);
     for (var row = 0; row < 3; row++) {
       for (var col = 0; col < 2; col++) {
-        if (row == 0 && col == 1) {
+        if (editing && row == 0 && col == 1) {
           continue;
         }
         final rect = Rect.fromLTWH(
@@ -632,6 +638,9 @@ class QuickSettingsGuidePainter extends CustomPainter {
       }
     }
 
+    // Available app tiles exist only in edit mode, after the pencil press.
+    if (!editing) return;
+
     final destination = Rect.fromCenter(
       center: portalCenter,
       width: tileWidth,
@@ -644,12 +653,41 @@ class QuickSettingsGuidePainter extends CustomPainter {
       Offset(shadeRect.right - 4.5, separatorY),
       _stroke(lineColor.withValues(alpha: 0.35), 0.8),
     );
-    for (final slot in [source, destination]) {
-      canvas.drawRSuperellipse(
-        RSuperellipse.fromRectAndRadius(slot, const Radius.circular(2.6)),
-        _stroke(lineColor.withValues(alpha: 0.4), 0.8),
-      );
+    canvas.drawRSuperellipse(
+      RSuperellipse.fromRectAndRadius(destination, const Radius.circular(2.6)),
+      _stroke(lineColor.withValues(alpha: 0.4), 0.8),
+    );
+    // The lower list scrolls into view before the Portal tile can be held.
+    final scroll = staticAllSteps || active == 3
+        ? 32.0
+        : active == 2
+        ? 32.0 * Curves.easeInOutCubic.transform((local / 0.7).clamp(0.0, 1.0))
+        : 0.0;
+    canvas.save();
+    canvas.clipRect(
+      Rect.fromLTRB(
+        gridLeft,
+        separatorY + 2,
+        shadeRect.right,
+        shadeRect.bottom,
+      ),
+    );
+    for (var row = 0; row < 3; row++) {
+      for (var col = 0; col < 2; col++) {
+        final rect = Rect.fromLTWH(
+          gridLeft + col * (tileWidth + gap),
+          gridTop + 40 + row * (tileHeight + gap) - scroll,
+          tileWidth,
+          tileHeight,
+        );
+        canvas.drawRSuperellipse(
+          RSuperellipse.fromRectAndRadius(rect, const Radius.circular(2.4)),
+          _fill(tileColor),
+        );
+      }
     }
+    canvas.restore();
+    if (!staticAllSteps && active < 2) return;
     final center = _dragCenter(portalCenter, active, local);
     final tile = Rect.fromCenter(
       center: center,
@@ -677,11 +715,17 @@ class QuickSettingsGuidePainter extends CustomPainter {
   Offset _dragCenter(Offset destination, int active, double local) {
     final t = staticAllSteps
         ? 1.0
-        : active == 2
+        : active == 3
         ? Curves.easeInOutCubic.transform(
             ((local - 0.20) / 0.48).clamp(0.0, 1.0),
           )
         : 0.0;
+    if (!staticAllSteps && active == 2) {
+      final scroll = Curves.easeInOutCubic.transform(
+        (local / 0.7).clamp(0.0, 1.0),
+      );
+      return destination + Offset(0, 72 - 32 * scroll);
+    }
     return destination + Offset(0, 40 * (1 - t));
   }
 
@@ -716,6 +760,14 @@ class QuickSettingsGuidePainter extends CustomPainter {
           (1 - ((local - 0.72) / 0.16).clamp(0.0, 1.0));
       rippleCenter = pencilCenter;
       rippleT = ((local - 0.34) / 0.36).clamp(-1.0, 1.0);
+    } else if (active == 2) {
+      final swipe = Curves.easeInOutCubic.transform(
+        (local / 0.7).clamp(0.0, 1.0),
+      );
+      finger = Offset(screenRect.center.dx, screenRect.top + 62 - 22 * swipe);
+      alpha =
+          (local / 0.1).clamp(0.0, 1.0) *
+          (1 - ((local - 0.7) / 0.2).clamp(0.0, 1.0));
     } else {
       finger =
           _dragCenter(portalCenter, active, local) + const Offset(2.8, 5.0);
@@ -773,13 +825,19 @@ class QuickSettingsGuidePainter extends CustomPainter {
     required double local,
   }) {
     const cx = 128.0;
-    const ys = [20.0, 53.0, 86.0];
-    const radius = 14.0;
+    const ys = [14.0, 40.0, 66.0, 92.0];
+    const radius = 10.0;
     final dashPaint = _stroke(lineColor.withValues(alpha: 0.3), 1.2);
     _drawDashedLine(
       canvas,
       Offset(cx, ys[0] + radius + 1),
       Offset(cx, ys[1] - radius - 1),
+      dashPaint,
+    );
+    _drawDashedLine(
+      canvas,
+      Offset(cx, ys[2] + radius + 1),
+      Offset(cx, ys[3] - radius - 1),
       dashPaint,
     );
     _drawDashedLine(
@@ -821,6 +879,16 @@ class QuickSettingsGuidePainter extends CustomPainter {
         _paintDownArrow(canvas, center, glyphColor);
       } else if (i == 1) {
         _paintPencil(canvas, center, 15.0, glyphColor, 1.7);
+      } else if (i == 2) {
+        _paintDownArrow(canvas, center, glyphColor);
+        for (var line = 0; line < 3; line++) {
+          final y = center.dy - 4 + line * 4;
+          canvas.drawLine(
+            Offset(cx - 7, y),
+            Offset(cx - 4, y),
+            _stroke(glyphColor, 1),
+          );
+        }
       } else {
         _paintAddTile(canvas, center, glyphColor);
       }

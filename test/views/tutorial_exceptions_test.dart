@@ -286,7 +286,7 @@ void main() {
   });
 
   testWidgets(
-    'Android Later/Add open the real Access screen and advance only after it closes',
+    'Android Later skips Access and Add opens its real lesson',
     (tester) async {
       system.setAndroidForTesting(true);
       for (final button in ['Later', 'Add']) {
@@ -324,6 +324,22 @@ void main() {
         await tester.tap(trigger);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
+
+        if (button == 'Later') {
+          expect(find.byType(AccessView), findsNothing);
+          expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+          expect(tutorialScreenOpened.value, 0);
+          expect(tutorialAccessLessonActive.value, isFalse);
+          expect(container.read(vpnSettingProvider).accessControlProps, initial);
+          expect(find.text('9 of 9'), findsOneWidget);
+          expect(done, 0);
+          await tester.tap(_ok);
+          await tester.pump();
+          expect(done, 1);
+          expect(container.read(appSettingProvider).tutorialSeen, isTrue);
+          await _teardownTour(tester, container);
+          continue;
+        }
 
         expect(find.byType(AccessView), findsOneWidget);
         expect(container.read(currentPageLabelProvider), PageLabel.access);
@@ -366,7 +382,7 @@ void main() {
   );
 
   testWidgets(
-    'desktop exceptions lesson enters Access and finishes only when the screen closes',
+    'desktop Later finishes immediately and Add waits for Access to close',
     (tester) async {
       system.setAndroidForTesting(false);
       final l = await AppLocalizations.load(const Locale('en'));
@@ -402,6 +418,18 @@ void main() {
         await tester.tap(trigger);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
+
+        if (button == 'Later') {
+          expect(find.byType(AccessView), findsNothing);
+          expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+          expect(tutorialScreenOpened.value, 0);
+          expect(tutorialAccessLessonActive.value, isFalse);
+          expect(container.read(vpnSettingProvider).accessControlProps, initial);
+          expect(done, 1);
+          expect(container.read(appSettingProvider).tutorialSeen, isTrue);
+          await _teardownTour(tester, container);
+          continue;
+        }
 
         expect(find.byType(AccessView), findsOneWidget);
         expect(done, 0, reason: 'desktop finishes only after Access closes');

@@ -721,107 +721,140 @@ void main() {
     },
   );
 
-  testWidgets(
-    'stage 5 frames an eligible real power button and taps through the hole go DIRECT and back',
-    (tester) async {
-      const inert = Group(
-        type: GroupType.Selector,
-        name: 'Inert',
-        hidden: false,
-        now: 'DIRECT',
-        all: [Proxy(name: 'DIRECT', type: 'Direct')],
-      );
-      const omega = Group(
-        type: GroupType.Selector,
-        name: 'Omega',
-        hidden: false,
-        now: 'Node',
-        all: [
-          Proxy(name: 'Pool', type: 'URLTest'),
-          Proxy(name: 'Node', type: 'ss'),
-          Proxy(name: 'DIRECT', type: 'Direct'),
-        ],
-      );
-      const zeta = Group(
-        type: GroupType.Selector,
-        name: 'Zeta',
-        hidden: false,
-        now: 'Zeta Node',
-        all: [
-          Proxy(name: 'Zeta Node', type: 'ss'),
-          Proxy(name: 'DIRECT', type: 'Direct'),
-        ],
-      );
-      final container = _spotlightContainer([inert, omega, zeta]);
+  for (final viewMode in [ViewMode.mobile, ViewMode.desktop]) {
+    for (final initiallyOff in [false, true]) {
+      testWidgets('stage 5 enables the first usable filter and leaves it ON ($viewMode, initiallyOff=$initiallyOff)', (tester) async {
+        system.setAndroidForTesting(viewMode == ViewMode.mobile);
+        const inert = Group(
+          type: GroupType.Selector, name: 'Inert', hidden: false,
+          now: 'DIRECT', all: [Proxy(name: 'DIRECT', type: 'Direct')],
+        );
+        final omega = Group(
+          type: GroupType.Selector, name: 'Omega', hidden: false,
+          now: initiallyOff ? 'DIRECT' : 'Node',
+          all: const [Proxy(name: 'Node', type: 'ss'), Proxy(name: 'DIRECT', type: 'Direct')],
+        );
+        final container = _spotlightContainer([
+          inert, omega, _group('Zeta', ['Zeta Node']),
+        ], viewMode: viewMode);
+        addTearDown(container.dispose);
+        await _pumpSpotlightApp(tester, container, size: const Size(390, 844));
+        await _startTour(tester, fromStep: 4);
+        expect(find.byKey(tutorialCloseKey), findsOneWidget);
+        expect(container.read(selectedProxyNameProvider('Omega')), 'DIRECT');
+        expect(container.read(selectedProxyNameProvider('Zeta')), 'Zeta Node');
+        await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
+        await tester.pumpAndSettle();
+        expect(find.byKey(tutorialCloseKey), findsNothing);
+        expect(find.widgetWithText(FilledButton, 'OK'), findsNothing);
+        final hole = _spotlightHole(tester);
+        final hit = _powerButtonAtHole(tester, hole);
+        expect(hit.groupName, 'Omega');
+        expect(_rectInsideHole(hit.rect, hole), isTrue);
+        await _expectPaintedArrow(tester, hole);
+
+        await tester.tapAt(hole.center);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(container.read(selectedProxyNameProvider('Omega')), 'Node');
+        expect(container.read(portalBypassProvider).containsKey('Omega'), isFalse);
+        expect(_spotlightPaint(), findsNothing);
+        expect(find.byKey(tutorialCloseKey), findsNothing);
+        final ok = find.widgetWithText(FilledButton, 'OK');
+        expect(ok, findsOneWidget, reason: 'the very first tap unlocks OK');
+        await tester.tap(ok);
+        await tester.pumpAndSettle();
+        expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+        expect(container.read(selectedProxyNameProvider('Omega')), 'Node');
+        expect(container.read(selectedProxyNameProvider('Zeta')), 'Zeta Node');
+        expect(container.read(appSettingProvider).tutorialStep, 5);
+        expect(find.byKey(tutorialCloseKey), findsOneWidget,
+            reason: 'the next stage starts with its own close button');
+        expect(tester.takeException(), isNull);
+        await _disposeSpotlight(tester, container);
+      });
+    }
+  }
+
+  testWidgets('stage 5 reveals the first filter when the list retained an old scroll position', (tester) async {
+    final groups = [for (var i = 0; i < 50; i++) _group('Filter $i', ['Node $i'])];
+    final container = _spotlightContainer(groups);
+    addTearDown(container.dispose);
+    await _pumpSpotlightApp(tester, container, size: const Size(390, 844));
+    final list = find.byKey(proxiesListStoreKey, skipOffstage: false);
+    final scrollable = tester.state<ScrollableState>(find.descendant(
+      of: list, matching: find.byType(Scrollable, skipOffstage: false),
+      skipOffstage: false,
+    ).first);
+    scrollable.position.jumpTo(600);
+    await tester.pump();
+    expect(scrollable.position.pixels, greaterThan(0));
+    await _startTour(tester, fromStep: 4);
+    await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
+    await tester.pumpAndSettle();
+    expect(scrollable.position.pixels, 0);
+    final hit = _powerButtonAtHole(tester, _spotlightHole(tester));
+    expect(hit.groupName, groups.first.name);
+    expect(container.read(selectedProxyNameProvider(hit.groupName)), 'DIRECT');
+    expect(tester.takeException(), isNull);
+    await _disposeSpotlight(tester, container);
+  });
+
+  for (final dismissWithBack in [false, true]) {
+    testWidgets('stage 7 holds the real bolt and advances after its period menu closes (back=$dismissWithBack)', (tester) async {
+      system.setAndroidForTesting(true);
+      final container = _spotlightContainer([
+        _group('Alpha', ['Node']),
+      ], viewMode: ViewMode.mobile);
       addTearDown(container.dispose);
-
-      await _pumpSpotlightApp(tester, container);
-      await _startTour(tester, fromStep: 4);
-      expect(find.byKey(tutorialCardKey), findsOneWidget);
-
-      await tester.tap(find.byKey(tutorialKeys[TutorialTarget.modeLabel]!));
+      await _pumpSpotlightApp(tester, container, size: const Size(390, 844));
+      await _startTour(tester, fromStep: 6);
+      expect(find.byKey(tutorialCloseKey), findsOneWidget);
+      expect(tester.getRect(find.byKey(tutorialCloseKey)).overlaps(
+        _rectOfKey(tester, tutorialKeys[TutorialTarget.autoPing]!),
+      ), isFalse, reason: 'close must not cover the real lightning button');
+      // Holding early opens a usable menu but cannot skip the tap lesson.
+      await tester.longPress(find.byKey(tutorialKeys[TutorialTarget.autoPing]!));
       await tester.pumpAndSettle();
-      await tester.pump(const Duration(milliseconds: 100));
-
-      expect(find.byType(ProxiesView), findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byKey(tutorialSpotlightKey), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('7 of 9'), findsOneWidget);
+      expect(find.byKey(tutorialCloseKey), findsNothing);
+      // The core's request notification starts the existing row practice.
+      TutorialBus.fire(TutorialEvent.pingAllStarted);
+      await tester.pump();
+      TutorialBus.fire(TutorialEvent.pingRowHeld);
+      await tester.pump();
+      TutorialBus.fire(TutorialEvent.pingRowHeld);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'OK'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('Now hold the lightning button'), findsOneWidget);
+      expect(find.byKey(tutorialCloseKey), findsNothing);
+      await tester.longPress(find.byKey(tutorialKeys[TutorialTarget.autoPing]!));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byType(Slider), findsOneWidget);
+      expect(find.byKey(tutorialCardKey), findsNothing);
+      expect(find.byKey(tutorialSpotlightKey), findsNothing);
+      expect(find.text('Adding exceptions'), findsNothing);
+      if (dismissWithBack) {
+        await tester.binding.handlePopRoute();
+      } else {
+        final l = await AppLocalizations.load(const Locale('en'));
+        await tester.tap(find.widgetWithText(TextButton, l.confirm));
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Adding exceptions'), findsOneWidget);
+      expect(container.read(appSettingProvider).tutorialStep, 7);
+      expect(find.byKey(tutorialCloseKey), findsOneWidget);
       expect(tester.takeException(), isNull);
-      expect(_spotlightPaint(), findsOneWidget);
-      final hole = _spotlightHole(tester);
-      final hit = _powerButtonAtHole(tester, hole);
-      expect(
-        hit.groupName,
-        isNot('Inert'),
-        reason: 'the ineligible DIRECT-only power control is not taught',
-      );
-      expect(_rectInsideHole(hit.rect, hole), isTrue);
-      expect(hole.center.dx, closeTo(hit.rect.center.dx, 0.5));
-      expect(hole.center.dy, closeTo(hit.rect.center.dy, 0.5));
-
-      final stepBefore = container.read(appSettingProvider).tutorialStep;
-      expect(
-        container.read(selectedProxyNameProvider(hit.groupName)),
-        'Node',
-      );
-      expect(container.read(portalBypassProvider), isEmpty);
-
-      // First tap through the cutout: the actual power button sends the filter
-      // to DIRECT; the screen and the lesson stay put.
-      await tester.tapAt(hole.center);
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(
-        container.read(selectedProxyNameProvider(hit.groupName)),
-        'DIRECT',
-      );
-      expect(
-        container.read(portalBypassProvider).containsKey(hit.groupName),
-        isTrue,
-      );
-      expect(container.read(appSettingProvider).tutorialStep, stepBefore);
-      expect(find.byType(ProxiesView), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'OK'), findsNothing,
-          reason: 'one interaction does not unlock the hint OK');
-
-      expect(_spotlightPaint(), findsNothing,
-          reason: 'the first actual power action removes dimming and arrow');
-      // The second tap uses the same real control, now without any spotlight.
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.tapAt(hit.rect.center);
-      await tester.pump(const Duration(milliseconds: 100));
-      final restored = container.read(
-        selectedProxyNameProvider(hit.groupName),
-      );
-      expect(restored, isNot('DIRECT'));
-      expect(['Pool', 'Node'], contains(restored));
-      expect(
-        container.read(portalBypassProvider).containsKey(hit.groupName),
-        isFalse,
-      );
-      expect(find.widgetWithText(FilledButton, 'OK'), findsNothing,
-          reason: 'two interactions still do not unlock the hint OK');
-
       await _disposeSpotlight(tester, container);
-    },
-  );
+    });
+  }
 
   testWidgets(
     'an arbitrary global page label change never advances or completes an opensScreen lesson',
@@ -932,11 +965,15 @@ void main() {
       final hit = _powerButtonAtHole(tester, hole);
       expect(hit.groupName, isNot('Inert'));
       expect(_rectInsideHole(hit.rect, hole), isTrue);
+      expect(tester.getRect(find.byKey(tutorialScreenHintKey)).overlaps(hit.rect), isFalse);
+      expect(find.descendant(
+        of: find.byKey(tutorialScreenHintKey), matching: find.byType(SingleChildScrollView),
+      ), findsOneWidget, reason: 'long instructions remain readable without covering the target');
       await tester.tapAt(hole.center);
       await tester.pump(const Duration(milliseconds: 100));
       expect(
         container.read(selectedProxyNameProvider(hit.groupName)),
-        'DIRECT',
+        'Node',
       );
       expect(tester.takeException(), isNull);
 
@@ -1009,10 +1046,8 @@ void main() {
             .first,
       );
       expect(scrollable.position.pixels, 0);
-      await tester.drag(
-        find.byKey(proxiesListStoreKey),
-        const Offset(0, -180),
-      );
+      // Start above the bottom lesson card, on the real list.
+      await tester.dragFrom(const Offset(450, 210), const Offset(0, -160));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(tester.takeException(), isNull);
@@ -1038,7 +1073,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(
         container.read(selectedProxyNameProvider(secondHit.groupName)),
-        'DIRECT',
+        secondHit.groupName == groups.first.name ? 'Zeta Node' : 'DIRECT',
       );
       expect(tester.takeException(), isNull);
 
@@ -1491,6 +1526,14 @@ void main() {
       final ok = find.widgetWithText(FilledButton, 'OK');
       expect(ok, findsOneWidget);
       await tester.tap(ok);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+
+      // The row practice now leads to the bolt hold before Access.
+      await tester.pump(const Duration(milliseconds: 300));
+      TutorialBus.fire(TutorialEvent.pingPeriodOpened);
+      await tester.pump();
+      TutorialBus.fire(TutorialEvent.pingPeriodClosed);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
 

@@ -279,24 +279,13 @@ void main() {
       _expectInsideSafeViewport(laterRect, 'Later');
       _expectInsideSafeViewport(addRect, 'Add');
 
-      final stepBefore = container.read(appSettingProvider).tutorialStep;
-      // Tap the real button; it enters the real Access screen first and must
-      // not advance to Android's final tile page yet.
+      // Later skips directly, even with the Access target outside the viewport.
       await tester.tap(later);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
-
-      expect(find.byType(AccessView), findsOneWidget);
-      expect(done, 0);
-      expect(find.text('Tile in the shade'), findsNothing);
-      expect(find.byKey(tutorialCardKey), findsNothing);
-      expect(container.read(appSettingProvider).tutorialStep, stepBefore);
-
-      final accessOk = find.widgetWithText(FilledButton, 'OK');
-      expect(accessOk, findsOneWidget);
-      await tester.tap(accessOk);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(AccessView), findsNothing);
+      expect(tutorialScreenOpened.value, 0);
+      expect(tutorialAccessLessonActive.value, isFalse);
 
       expect(done, 0);
       expect(find.text('Tile in the shade'), findsOneWidget);

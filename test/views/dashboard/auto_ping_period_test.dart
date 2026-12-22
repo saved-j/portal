@@ -7,6 +7,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
+import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -144,6 +145,21 @@ void main() {
     container.dispose();
     await tester.pump(const Duration(milliseconds: 1));
   }
+
+  testWidgets(
+    'holding the real bolt reports opening and closing its options to the tour',
+    (tester) async {
+      TutorialBus.last.value = null;
+      addTearDown(() => TutorialBus.last.value = null);
+      final opened = await openDialog(tester, mobile: true, tv: false);
+      expect(TutorialBus.last.value, TutorialEvent.pingPeriodOpened);
+      await tester.tap(find.text(opened.l10n.confirm));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(TutorialBus.last.value, TutorialEvent.pingPeriodClosed);
+      await close(tester, opened.container);
+    },
+  );
 
   testWidgets('Mihomo shows exactly three disabled methods fixed at True', (
     tester,

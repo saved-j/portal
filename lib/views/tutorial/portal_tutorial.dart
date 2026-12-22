@@ -2,11 +2,16 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/outbound.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/models/portal_selection.dart' show portalFallbackFor;
 import 'package:fl_clash/enum/enum.dart' show Mode, GroupName, PageLabel;
 import 'package:fl_clash/views/dashboard/hero.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
-    show portalAvailabilityProvider;
+    show
+        portalAvailabilityProvider,
+        portalBypassProvider,
+        portalPendingProvider;
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/navigation.dart';
 
@@ -66,6 +71,8 @@ final tutorialTileLesson = ValueNotifier<bool>(false);
 
 /// Key on the spotlight mask so tests can find the dim/cutout layer.
 const tutorialSpotlightKey = Key('tutorial-spotlight');
+const tutorialCloseKey = Key('tutorial-close');
+const tutorialScreenHintKey = Key('tutorial-screen-hint');
 
 /// The tile selected on the tap/hold page, and whether its filter was on when it was picked.
 ///
@@ -155,7 +162,7 @@ class TutorialStep {
 /// from the list, so the numbering stays honest.
 /// The version of the tour below. Bump it with the steps: `AppSettingProps.tutorialVersion`
 /// is compared against it when the app starts.
-const tutorialVersion = 64;
+const tutorialVersion = 65;
 
 /// The page that teaches exceptions on the real Access screen. It sits just
 /// before the Android-only Quick Settings page, so a desktop walks it last and
@@ -214,8 +221,7 @@ const tutorialSteps = <TutorialStep>[
     number: 6,
     done: TutorialEvent.started,
   ),
-  // The bolt moves straight to the server rows. Two held rows unlock the only OK;
-  // numbers can arrive before or after the owner finishes these gestures.
+  // Tap the bolt, practise two row holds, then hold the bolt to see its period menu.
   TutorialStep(
     target: TutorialTarget.autoPing,
     number: 7,
@@ -273,7 +279,7 @@ class TutorialInteractionGate {
   int _serverDelayHolds = 0;
   bool _allServerPingRequested = false;
 
-  bool get stage5Ok => _portalInteractions >= 3;
+  bool get stage5Ok => _portalInteractions >= 1;
   bool get stage5AutoAdvance => _portalInteractions >= 7;
   bool get stage7BoltOk => _allServerPingRequested;
   bool get stage7Ok => _serverDelayHolds >= 2;
@@ -351,6 +357,10 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
   /// The bolt page has moved its focus onto the server list and freed the scroll, so the owner
   /// can sweep the pings before the last page.
   bool _showingPings = false;
+  bool _holdingBolt = false;
+  bool _boltMenuOpen = false;
+  bool _stepStarted = false;
+  bool _stage5Prepared = false;
 
   /// The switch page has moved its focus onto the chip strip, asking the owner to sweep the
   /// chips left and right.
@@ -402,18 +412,26 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
   final Map<TutorialScreenTarget, GlobalKey> _screenTargetKeys = {};
   bool _screenSpotlightDismissed = false;
   final Map<int, Offset> _spotlightTapStarts = {};
-  bool _filterRevealDone = false;
-  bool _filterRevealCheckScheduled = false;
-  int _filterRevealChecks = 0;
-  static const _filterRevealMaxChecks = 60;
+  bool _screenRevealDone = false;
+  bool _screenRevealCheckScheduled = false;
+  int _screenRevealChecks = 0;
+  static const _screenRevealMaxChecks = 60;
 
   void _refreshSpotlight() {
     setState(() {});
-    if (_steps[_index].number == 2) _filterHint?.markNeedsBuild();
+    _filterHint?.markNeedsBuild();
   }
 
   // Observe taps without joining the gesture arena or consuming real controls.
   void _onScreenPointer(PointerEvent event) {
+    if (mounted &&
+        !_stepStarted &&
+        _steps.isNotEmpty &&
+        _screens == 0 &&
+        event is PointerDownEvent &&
+        (_targetRect(_steps[_index].target)?.contains(event.position) ?? false)) {
+      setState(() => _stepStarted = true);
+    }
     if (!mounted || _screenSpotlightDismissed || !_served || _screens <= 0 ||
         _steps.isEmpty || _screenSpotlightTargetFor(_steps[_index].number) == null) {
       _spotlightTapStarts.clear();
@@ -501,6 +519,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     TutorialBus.last.addListener(_onAction);
     tutorialTilePicked.addListener(_onTilePicked);
     _syncTileLesson();
+    _prepareStage5();
     // A page that opened a screen hides the tour while that screen is up, and brings it back on
     // the way out: a card over a list the owner must read is in the way of the thing it teaches.
     tutorialScreenOpened.addListener(_onScreenChanged);
@@ -532,6 +551,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
       final previousScreens = _screens;
       _screens = screens;
       if (_steps[_index].opensScreen && !_served) {
+        _stepStarted = true;
         _served = true;
         _screenBase = previousScreens;
         _screenTargetKeys.clear();
@@ -601,6 +621,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
               text: context.appLocalizations.tutorialBody2Off,
               ok: _filterToggles >= 1,
               onOk: _closeScreen,
+              avoid: _screenHintAvoidRect(),
             ),
           ],
         ),
@@ -625,10 +646,17 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
       final overlay = Overlay.of(context, rootOverlay: true);
       late final OverlayEntry entry;
       entry = OverlayEntry(
-        builder: (_) => _FilterHint(
-          text: context.appLocalizations.tutorialServerListHint,
-          ok: _interactionGate.stage5Ok,
-          onOk: _closeScreen,
+        builder: (_) => Stack(
+          fit: StackFit.expand,
+          children: [
+            _screenSpotlight(TutorialScreenTarget.portalPowerButton),
+            _FilterHint(
+              text: context.appLocalizations.tutorialServerListHint,
+              ok: _interactionGate.stage5Ok || _screenSpotlightDismissed,
+              onOk: _closeScreen,
+              avoid: _screenHintAvoidRect(),
+            ),
+          ],
         ),
       );
       _filterHint = entry;
@@ -716,38 +744,42 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     _ => null,
   };
 
-  /// The reorderable list builds rows lazily, so its estimated end can move
-  /// after a jump. Recheck after layout until the real end is reached, once
-  /// per lesson; subsequent user scrolling must remain under their control.
-  void _scheduleFilterReveal() {
-    if (_filterRevealCheckScheduled) return;
-    _filterRevealCheckScheduled = true;
+  /// Reveal the last visibility switch or the first power button once per
+  /// lesson. Lazy lists can move their estimated end after a jump, so recheck
+  /// after layout; subsequent scrolling stays under the owner's control.
+  void _scheduleScreenReveal(TutorialScreenTarget target) {
+    if (_screenRevealCheckScheduled) return;
+    _screenRevealCheckScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _filterRevealCheckScheduled = false;
+      _screenRevealCheckScheduled = false;
       if (!mounted ||
           !_served ||
-          _steps[_index].number != 2 ||
+          _screenSpotlightTargetFor(_steps[_index].number) != target ||
           _screenSpotlightDismissed ||
           _closingScreen) {
         return;
       }
-      _filterRevealChecks++;
+      _screenRevealChecks++;
       for (final key in tutorialSpotlightRegistry.keysOf(
-        TutorialScreenTarget.filterVisibilitySwitch,
+        target,
       )) {
         if (_tutorialRenderBox(key) == null) continue;
         final position = Scrollable.maybeOf(key.currentContext!)?.position;
         if (position == null || !position.hasContentDimensions) continue;
-        if (position.extentAfter > 0.5 &&
-            _filterRevealChecks < _filterRevealMaxChecks) {
-          position.jumpTo(position.maxScrollExtent);
+        final toEnd = target == TutorialScreenTarget.filterVisibilitySwitch;
+        final distance = toEnd ? position.extentAfter : position.extentBefore;
+        if (distance > 0.5 &&
+            _screenRevealChecks < _screenRevealMaxChecks) {
+          position.jumpTo(
+            toEnd ? position.maxScrollExtent : position.minScrollExtent,
+          );
           return;
         }
-        _filterRevealDone = true;
+        _screenRevealDone = true;
         break;
       }
-      if (_filterRevealChecks >= _filterRevealMaxChecks) {
-        _filterRevealDone = true;
+      if (_screenRevealChecks >= _screenRevealMaxChecks) {
+        _screenRevealDone = true;
       }
       _refreshSpotlight();
     });
@@ -755,9 +787,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
 
   Widget _screenSpotlight(TutorialScreenTarget target) {
     if (_screenSpotlightDismissed) return const SizedBox.shrink();
-    if (target == TutorialScreenTarget.filterVisibilitySwitch &&
-        !_filterRevealDone) {
-      _scheduleFilterReveal();
+    if (!_screenRevealDone) {
+      _scheduleScreenReveal(target);
       return const SizedBox.shrink();
     }
     final size = MediaQuery.sizeOf(context);
@@ -767,6 +798,17 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     return _buildScreenSpotlight(
       rect,
       resolveHole: () => _screenSpotlightRect(target, size, padding)?.inflate(6),
+    );
+  }
+
+  Rect? _screenHintAvoidRect() {
+    if (!_screenRevealDone || _screenSpotlightDismissed) return null;
+    final target = _screenSpotlightTargetFor(_steps[_index].number);
+    if (target == null) return null;
+    return _screenSpotlightRect(
+      target,
+      MediaQuery.sizeOf(context),
+      MediaQuery.paddingOf(context),
     );
   }
 
@@ -993,6 +1035,30 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     if (!mounted || _waiting || _steps.isEmpty) return;
     final step = _steps[_index];
     final action = TutorialBus.last.value;
+    if (action != null &&
+        (action == step.done ||
+            (step.number == 3 && action == TutorialEvent.chipHeld) ||
+            (step.number == 4 && action == TutorialEvent.chipActivated) ||
+            (step.number == 7 && action == TutorialEvent.pingAllStarted))) {
+      setState(() => _stepStarted = true);
+    }
+    if (step.number == 7) {
+      if (action == TutorialEvent.pingPeriodOpened) {
+        TutorialBus.last.value = null;
+        setState(() => _boltMenuOpen = true);
+        return;
+      }
+      if (action == TutorialEvent.pingPeriodClosed && _boltMenuOpen) {
+        TutorialBus.last.value = null;
+        if (_holdingBolt) {
+          _next();
+        } else {
+          // An early hold may open the real menu, but does not skip tap practice.
+          setState(() => _boltMenuOpen = false);
+        }
+        return;
+      }
+    }
     // The spotlight introduces a real control once, then gets out of the way
     // for the rest of this screen lesson, including scrolling and other actions.
     if (_served &&
@@ -1002,7 +1068,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
             action == TutorialEvent.filterExpanded ||
             action == TutorialEvent.groupPinged ||
             action == TutorialEvent.serverSelected)) {
-      setState(() => _screenSpotlightDismissed = true);
+      _screenSpotlightDismissed = true;
+      _refreshSpotlight();
     }
     // The switch page, after the switch: a swept chip strip is one more step toward the three
     // or four that move the page on.
@@ -1021,12 +1088,14 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     // teaches the server rows. There is no intermediate OK or result gate.
     if (step.number == 7 &&
         !_showingPings &&
+        !_holdingBolt &&
         TutorialBus.last.value == TutorialEvent.pingAllStarted) {
       TutorialBus.last.value = null;
       _interactionGate.allServerPingRequested();
       _showStage7Servers();
       return;
     }
+    if (step.number == 7 && _holdingBolt) return;
     // Count the actual row-hold gestures; they need not wait for slow or
     // failed network measurements before the owner can finish the lesson.
     if (step.number == 7 &&
@@ -1048,7 +1117,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
       return;
     }
     // Four real filter interactions — power toggle, expand/collapse, group ping, server pick —
-    // all count toward the same page. Three unlock OK; seven close the list automatically.
+    // all count toward the same page. One unlocks OK; seven close the list automatically.
     if (step.number == 5 &&
         _served &&
         (TutorialBus.last.value == TutorialEvent.filterToggled ||
@@ -1141,6 +1210,33 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     tutorialTileLesson.value = active;
   }
 
+  /// Start the power lesson with the first usable filter OFF. Use the real
+  /// bypass action so its button, saved selection and route all agree.
+  void _prepareStage5() {
+    if (_steps.isEmpty || _steps[_index].number != 5) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _steps[_index].number != 5 || _stage5Prepared) return;
+      for (final group in ref.read(proxiesListStateProvider).groups) {
+        final selected =
+            ref.read(portalPendingProvider)[group.name] ??
+            ref.read(selectedProxyNameProvider(group.name)) ??
+            group.now;
+        if (portalFallbackFor(group) == null &&
+            (selected == null || isBuiltinOutboundName(selected))) {
+          continue;
+        }
+        if (!isBuiltinOutboundName(selected ?? '') ||
+            ref.read(portalPendingProvider).containsKey(group.name)) {
+          ref
+              .read(portalBypassProvider.notifier)
+              .deactivate(ref, group.copyWith(now: selected));
+        }
+        break;
+      }
+      setState(() => _stage5Prepared = true);
+    });
+  }
+
   /// A tile was selected on the tap/hold page. The card names the gesture that changes that
   /// filter: the hold when it was already on, the tap when it was off. Nothing has been
   /// switched yet, so this is not a state change and never counts toward the page.
@@ -1149,6 +1245,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     if (!mounted || pick == null || _steps.isEmpty) return;
     if (_steps[_index].number != 3) return;
     setState(() {
+      _stepStarted = true;
       _tileEnabled = pick.on;
       _confirmed = true;
     });
@@ -1161,6 +1258,33 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     setState(() => _showingPings = true);
     tourScrollLocked.value = false;
     _revealNumbers(_steps[_index]);
+  }
+
+  void _showStage7Hold() {
+    setState(() {
+      _showingPings = false;
+      _holdingBolt = true;
+      _cardHidden = true;
+      _noMask = true;
+    });
+    final target = tutorialKeys[TutorialTarget.autoPing]?.currentContext;
+    final reveal = target == null
+        ? Future<void>.value()
+        : Scrollable.ensureVisible(
+            target,
+            alignment: 0.2,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+          );
+    unawaited(
+      reveal.whenComplete(() {
+        if (!mounted || !_holdingBolt || _boltMenuOpen) return;
+        setState(() {
+          _cardHidden = false;
+          _noMask = false;
+        });
+      }),
+    );
   }
 
   void _waitFor(TutorialStep step) {
@@ -1186,8 +1310,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     _screenBase = null;
     _closingScreen = false;
     _screenTargetKeys.clear();
-    _filterRevealDone = false;
-    _filterRevealChecks = 0;
+    _screenRevealDone = false;
+    _screenRevealChecks = 0;
     _accessRevealDone = false;
     _accessRevealScrolling = false;
     _accessRevealChecks = 0;
@@ -1198,6 +1322,12 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     _removeFilterHint();
     _chipScrolls = 0;
     _showingPings = false;
+    _holdingBolt = false;
+    _boltMenuOpen = false;
+    _stepStarted = false;
+    _stage5Prepared = false;
+    _cardHidden = false;
+    _noMask = false;
     _showingChips = false;
     tourScrollLocked.value = true;
     AppHaptics.tap();
@@ -1211,6 +1341,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     }
     setState(() => _index += 1);
     _syncTileLesson();
+    _prepareStage5();
     _waitFor(_steps[_index]);
   }
 
@@ -1335,16 +1466,15 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     // No runnable engine means no page to teach; render nothing rather than index past the list.
     if (_steps.isEmpty) return const SizedBox.shrink();
     final step = _steps[_index];
+    if ((step.number == 5 && !_stage5Prepared) || _boltMenuOpen) {
+      return const SizedBox.shrink();
+    }
     final size = MediaQuery.sizeOf(context);
     // A screen the tour opened hides the card: the owner reads the screen first.
     // Stages 4/5 (internal steps 2/5) add a visual spotlight on a real control
     // of that screen; the Access lesson (step 10) remains non-dimming.
     if (_screens > 0 || (_served && step.opensScreen)) {
-      final target = _screenSpotlightTargetFor(step.number);
-      // Stage 4 draws its spotlight in the filter hint's overlay entry.
-      if (_screens > 0 && target != null && step.number != 2) {
-        return _screenSpotlight(target);
-      }
+      // Screen spotlights live with their hints above the opened route.
       return const SizedBox.shrink();
     }
     // The Access introduction brings the real button on screen and waits for
@@ -1488,6 +1618,22 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     // into a banner spanning the screen, while the gap's own width still decides where it sits.
     const maxCardWidth = 480.0;
     final cardWidth = room.width.clamp(0.0, maxCardWidth);
+    // The bolt can occupy the usual top-right exit corner on narrow screens.
+    // Keep the close control out of the real target's hitbox.
+    const closeExtent = 68.0;
+    final closeRight = Rect.fromLTWH(
+      screen.width - padding.right - closeExtent,
+      padding.top,
+      closeExtent,
+      closeExtent,
+    );
+    final closeLeft = Rect.fromLTWH(
+      padding.left, padding.top, closeExtent, closeExtent,
+    );
+    final rightBlocked = rect?.overlaps(closeRight) ?? false;
+    final leftBlocked = rect?.overlaps(closeLeft) ?? false;
+    final closeAtLeft = rightBlocked && !leftBlocked;
+    final closeAtBottom = rightBlocked && leftBlocked;
     return Material(
       type: MaterialType.transparency,
       child: Stack(
@@ -1542,25 +1688,31 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
                       ? context.appLocalizations.tutorialBody1Chips
                       : step.number == 7 && _showingPings
                           ? context.appLocalizations.tutorialBody8
-                          : null,
+                          : step.number == 7 && _holdingBolt
+                              ? context.appLocalizations.tutorialBody7Hold
+                              : null,
               // The bolt changes the lesson without a button. Only two real
-              // row holds reveal the one OK that closes the server lesson.
+              // row holds reveal the OK that introduces holding the bolt.
               isLast: _index == _steps.length - 1 && step.number != 7,
               holdsMore:
                   (step.number == 1 && _showingChips) ||
                   (step.number == 7 && _showingPings && _interactionGate.stage7Ok),
               onNext: step.number == tutorialExceptionsStep
                   ? _openAccessLesson
-                  : _next,
+                  : step.number == 7 && _showingPings
+                      ? _showStage7Hold
+                      : _next,
+              onSkip: _next,
             ),
             ),
           ),
-          // The first page alone offers a quiet way out: a small close in the corner ends the
-          // tour, so a returning owner is not marched through it again.
-          if (_index == 0)
+          // Each stage offers an exit only before the owner begins its practice.
+          if (!_stepStarted && !_noMask && !_cardHidden)
             Positioned(
-              top: 0,
-              right: 0,
+              top: closeAtBottom ? null : 0,
+              bottom: closeAtBottom ? 0 : null,
+              right: closeAtLeft ? null : 0,
+              left: closeAtLeft ? 0 : null,
               child: SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.all(10),
@@ -1568,6 +1720,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
                     color: Colors.black.withValues(alpha: 0.45),
                     shape: const CircleBorder(),
                     child: IconButton(
+                      key: tutorialCloseKey,
+                      tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                       icon: const Icon(Icons.close, color: Colors.white, size: 18),
                       onPressed: _close,
                     ),
@@ -1595,6 +1749,7 @@ class _TutorialCard extends StatelessWidget {
     required this.index,
     required this.total,
     required this.onNext,
+    required this.onSkip,
     this.bodyOverride,
     this.maxHeight,
     this.isLast = false,
@@ -1609,6 +1764,7 @@ class _TutorialCard extends StatelessWidget {
   final int index;
   final int total;
   final VoidCallback onNext;
+  final VoidCallback onSkip;
 
   @override
   Widget build(BuildContext context) {
@@ -1680,8 +1836,7 @@ class _TutorialCard extends StatelessWidget {
               ),
             ),
           ),
-          // The gesture is the way forward on every page; no Skip. The last page, and the two
-          // gesture pages that let the owner stop early, carry a plain OK.
+          // Practice pages use OK; the optional Access lesson also offers Later.
           Wrap(
             alignment: WrapAlignment.end,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -1690,7 +1845,7 @@ class _TutorialCard extends StatelessWidget {
             children: [
               if (step.number == tutorialExceptionsStep) ...[
                 TextButton(
-                  onPressed: onNext,
+                  onPressed: onSkip,
                   child: Text(context.appLocalizations.later),
                 ),
                 FilledButton(
@@ -1764,11 +1919,17 @@ class _CardSlot extends StatelessWidget {
 /// once a filter is off. It lives in its own overlay entry so it can sit on top of the sheet the
 /// page opened, without a barrier that would keep the sheet's own controls from the owner.
 class _FilterHint extends StatelessWidget {
-  const _FilterHint({required this.text, required this.ok, required this.onOk});
+  const _FilterHint({
+    required this.text,
+    required this.ok,
+    required this.onOk,
+    this.avoid,
+  });
 
   final String text;
   final bool ok;
   final VoidCallback onOk;
+  final Rect? avoid;
 
   /// The hint's words, with a line prefixed by `§` drawn as a small footnote — the legend's
   /// main points read at a glance, the fine print under them stays out of the way.
@@ -1804,6 +1965,7 @@ class _FilterHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final topPadding = MediaQuery.paddingOf(context).top;
     return Material(
       type: MaterialType.transparency,
       child: Stack(
@@ -1811,38 +1973,75 @@ class _FilterHint extends StatelessWidget {
         children: [
           const IgnorePointer(child: SizedBox.expand()),
           SafeArea(
-            child: Align(
-              // The hint hangs in the lower quarter, not flush with the bottom: the list runs
-              // under it and the OK window must not cover the bottom rows the owner is reading.
-              alignment: const Alignment(0, 0.72),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Material(
-                  color: theme.colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(20),
-                  elevation: 8,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const inset = 16.0;
+                const toolbarInset = pageToolbarHeight + inset;
+                final target = avoid;
+                final above = target == null
+                    ? 0.0
+                    : target.top - topPadding - toolbarInset - inset;
+                final below = target == null
+                    ? constraints.maxHeight
+                    : constraints.maxHeight -
+                          (target.bottom - topPadding) -
+                          inset * 2;
+                final upper = target != null && above > below;
+                final available = upper ? above : below;
+                // Long translations and enlarged text scroll inside the hint,
+                // leaving both the real target and the toolbar reachable.
+                return Align(
+                  alignment: target == null
+                      ? const Alignment(0, 0.72)
+                      : upper
+                      ? Alignment.topCenter
+                      : Alignment.bottomCenter,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text.rich(
-                          _bodySpan(theme),
+                    padding: EdgeInsets.fromLTRB(
+                      inset,
+                      upper ? toolbarInset : 0,
+                      inset,
+                      inset,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: available.clamp(
+                          0.0,
+                          constraints.maxHeight * 0.42,
                         ),
-                        if (ok) ...[
-                          const SizedBox(height: 10),
-                          // Centred, not pushed to an edge: one small window that holds its
-                          // message and its OK, no wider than its own words.
-                          FilledButton(
-                            onPressed: onOk,
-                            child: Text(context.appLocalizations.tutorialOk),
+                      ),
+                      child: Material(
+                        key: tutorialScreenHintKey,
+                        color: theme.colorScheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(20),
+                        elevation: 8,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: SingleChildScrollView(
+                                  child: Text.rich(_bodySpan(theme)),
+                                ),
+                              ),
+                              if (ok) ...[
+                                const SizedBox(height: 10),
+                                FilledButton(
+                                  onPressed: onOk,
+                                  child: Text(
+                                    context.appLocalizations.tutorialOk,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ],
-                      ],
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
         ],

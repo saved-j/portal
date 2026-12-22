@@ -1787,6 +1787,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage(
       "Baja la cortina",
     ),
+    "quickSettingsGuideScroll": MessageLookupByLibrary.simpleMessage(
+      "Desplázate hacia abajo",
+    ),
     "recentRequests": MessageLookupByLibrary.simpleMessage(
       "Solicitudes recientes",
     ),
@@ -2408,7 +2411,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "La red de portales reparte el tráfico y hace que distintas aplicaciones salgan por distintos países. Eso se llama túnel dividido dinámico.\n\nSi no lo necesitas, la aplicación funciona en el «modo simple», cuando casi todo el tráfico sale por un solo país.\n\nCambia el modo aquí.",
     ),
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
-      "Algunas aplicaciones no funcionan a través de un túnel. Abre la lista de aplicaciones: puedes añadir excepciones, marcar servicios chinos o rusos con Selección inteligente o elegir aplicaciones manualmente. Abajo, Permitir envía SOLO las aplicaciones seleccionadas por la VPN.",
+      "Mantener pulsado el botón del rayo abre las opciones que configuran cómo se mide la latencia de los servidores.\n\nAlgunas aplicaciones no funcionan a través de un túnel. Abre la lista de aplicaciones: puedes añadir excepciones, marcar servicios chinos o rusos con Selección inteligente o elegir aplicaciones manualmente. Abajo, Permitir envía SOLO las aplicaciones seleccionadas por la VPN.",
     ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "Estos son los filtros que dividen el tráfico por aplicación — a cada filtro puedes darle su propio servidor. Desliza los mosaicos a izquierda y derecha.",
@@ -2417,7 +2420,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "El botón a la izquierda de la fila de mosaicos abre la lista de filtros. Aquí puedes apagar los filtros que no necesitas quitándolos de la lista.",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
-      "Apaga los filtros que no necesitas.",
+      "Desactiva los filtros que no necesites. Prueba a desactivar el último filtro de la lista.",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "Estas fichas se activan con un toque y se desactivan manteniendo el dedo, en el ordenador igual que en el teléfono. Toca una para activar el filtro; mantén pulsado para desactivarlo. En TV se cambian con la tecla de selección, sin mantener pulsado, si también quieres instalar la aplicación en tu tele.\n\nPor ejemplo, puedes dejar el túnel SOLO para Telegram, YouTube e Instagram.",
@@ -2426,7 +2429,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Un doble toque en un mosaico cambia el aspecto de los mosaicos.",
     ),
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
-      "Al tocar «Red de portales» se abre la pantalla donde todos los filtros se ajustan a la vez, en una sola página.",
+      "Todos los filtros se configuran en una pantalla. Ábrela y activa el primer filtro con su botón de encendido.",
     ),
     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
       "Toca el portal para empezar la conexión.\n\nSi la aplicación pide permiso para buscar dispositivos cercanos, sirve para pausar la conexión automáticamente al conectarte a la red Wi-Fi elegida.\n\nPortal también funciona en routers compatibles. Los enlaces del proyecto están en la sección «Acerca de».",
@@ -2437,11 +2440,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
       "Pulsa el rayo: la aplicación mide la latencia de todos los servidores de este modo. Los guiones se convierten en ruletas y luego en números.",
     ),
+    "tutorialBody7Hold": MessageLookupByLibrary.simpleMessage(
+      "Ahora mantén pulsado el botón del rayo para abrir las opciones que configuran cómo se mide la latencia de los servidores. Revísalas y cierra la ventana para continuar.",
+    ),
     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
       "La cifra de un servidor es su latencia real a través del túnel. Mantén pulsada una fila para medir solo esa.",
     ),
     "tutorialBody9": MessageLookupByLibrary.simpleMessage(
-      "El mosaico inicia el portal desde cualquier pantalla: abre la cortina, toca el lápiz, desplázate hasta tus aplicaciones y añade «Portal».",
+      "La ficha inicia el portal desde cualquier pantalla: abre la cortina, toca el lápiz, desplázate hacia abajo hasta las fichas disponibles y arrastra П hacia arriba.",
     ),
     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
       "El filtro está apagado. Toca el mosaico para encenderlo.",
@@ -2452,7 +2458,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialNext": MessageLookupByLibrary.simpleMessage("Siguiente"),
     "tutorialOk": MessageLookupByLibrary.simpleMessage("OK"),
     "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
-      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+      "Activa el primer filtro con su botón de encendido. Tras el primer toque aparece OK para volver al portal dejando el filtro activado.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
     ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Omitir"),
     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutorial"),

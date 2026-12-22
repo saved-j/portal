@@ -1416,6 +1416,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage("연필 누르기"),
     "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage("알림창 내리기"),
+    "quickSettingsGuideScroll": MessageLookupByLibrary.simpleMessage("아래로 스크롤"),
     "recentRequests": MessageLookupByLibrary.simpleMessage("최근 요청"),
     "recommendedIcons": MessageLookupByLibrary.simpleMessage("추천"),
     "recordType": MessageLookupByLibrary.simpleMessage("레코드 유형"),
@@ -1921,7 +1922,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "포털 네트워크는 트래픽을 나누어 앱마다 다른 국가를 거치게 합니다. 이를 동적 분할 터널링이라고 합니다.\n\n필요 없다면 \'간단 모드\'로 사용할 수 있으며, 거의 모든 트래픽이 한 국가를 거칩니다.\n\n여기에서 모드를 전환하세요.",
     ),
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
-      "일부 앱은 터널을 통해 작동하지 않습니다. 앱 목록을 열어 예외를 추가하거나 스마트 선택으로 중국 또는 러시아 서비스를 표시하거나 앱을 직접 선택할 수 있습니다. 하단의 허용을 선택하면 선택한 앱만 VPN을 사용합니다.",
+      "번개 버튼을 길게 누르면 서버 지연 측정 방식을 설정하는 옵션이 열립니다.\n\n일부 앱은 터널을 통해 작동하지 않습니다. 앱 목록을 열어 예외를 추가하거나 스마트 선택으로 중국 또는 러시아 서비스를 표시하거나 앱을 직접 선택할 수 있습니다. 하단의 허용을 선택하면 선택한 앱만 VPN을 사용합니다.",
     ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "앱별로 트래픽을 나누는 필터입니다. 필터마다 다른 서버를 지정할 수 있습니다. 타일을 좌우로 밀어 보세요.",
@@ -1929,7 +1930,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
       "타일 줄 왼쪽의 버튼으로 필터 목록이 열립니다. 필요 없는 필터는 여기에서 목록에서 빼서 끌 수 있습니다.",
     ),
-    "tutorialBody2Off": MessageLookupByLibrary.simpleMessage("필요 없는 필터를 끄세요."),
+    "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+      "불필요한 필터를 끄세요. 목록의 마지막 필터를 꺼 보세요.",
+    ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "이 타일은 탭으로 필터를 켜고 길게 눌러 끕니다. 컴퓨터에서도 스마트폰과 같은 방식입니다. 타일을 탭하여 켜고 길게 눌러 끄세요. TV에서는 길게 누르지 않고 선택 키로 전환할 수 있습니다. TV에도 앱을 설치할 때 유용합니다.\n\n예를 들어 Telegram, YouTube, Instagram에만 터널을 켤 수 있습니다.",
     ),
@@ -1937,7 +1940,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "타일을 두 번 탭하면 타일 모양이 바뀝니다.",
     ),
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
-      "\'포털 네트워크\'를 누르면 모든 필터를 한 화면에서 설정하는 페이지가 열립니다.",
+      "모든 필터를 한 화면에서 설정할 수 있습니다. 화면을 열고 전원 버튼으로 첫 번째 필터를 켜세요.",
     ),
     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
       "포털을 탭하면 연결이 시작됩니다.\n\n앱이 근처 기기 검색 권한을 요청하면, 선택한 Wi-Fi에 연결할 때 연결을 자동으로 일시 중지하는 데 필요합니다.\n\nPortal은 지원되는 라우터에서도 사용할 수 있습니다. 프로젝트 링크는 \'정보\'에서 확인할 수 있습니다.",
@@ -1948,11 +1951,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
       "번개를 누르면 이 모드의 모든 서버 지연을 측정합니다. 대시가 스피너로 바뀌고 곧 숫자가 됩니다.",
     ),
+    "tutorialBody7Hold": MessageLookupByLibrary.simpleMessage(
+      "이제 번개 버튼을 길게 누르세요. 서버 지연 측정 방식을 설정하는 옵션이 열립니다. 살펴본 뒤 창을 닫아 계속하세요.",
+    ),
     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
       "서버의 숫자는 터널을 통한 실제 지연입니다. 해당 행을 길게 눌러 그 서버만 측정하세요.",
     ),
     "tutorialBody9": MessageLookupByLibrary.simpleMessage(
-      "타일로 어느 화면에서든 포털을 시작할 수 있습니다. 알림창을 열고 연필을 누른 뒤 내 앱까지 스크롤하여 \'Portal\'을 추가하세요.",
+      "어느 화면에서든 타일로 포털을 시작할 수 있습니다. 알림창을 열고 연필을 누른 다음, 사용 가능한 타일까지 아래로 스크롤하고 П 타일을 위로 드래그하세요.",
     ),
     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
       "필터가 꺼졌습니다. 타일을 탭하여 켜세요.",
@@ -1963,7 +1969,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialNext": MessageLookupByLibrary.simpleMessage("다음"),
     "tutorialOk": MessageLookupByLibrary.simpleMessage("확인"),
     "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
-      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+      "전원 버튼으로 첫 번째 필터를 켜세요. 첫 번째 탭 후 OK 버튼이 나타나며, 필터를 켠 채 포털로 돌아갈 수 있습니다.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
     ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("건너뛰기"),
     "tutorialStart": MessageLookupByLibrary.simpleMessage("튜토리얼"),

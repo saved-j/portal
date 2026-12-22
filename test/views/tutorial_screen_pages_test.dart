@@ -289,12 +289,10 @@ void main() {
       expect(find.byType(_ProxiesPage), findsOneWidget);
       expect(find.byKey(tutorialCardKey), findsNothing);
 
-      for (var i = 0; i < 3; i++) {
-        await tester.tap(find.text('power'));
-        await tester.pump();
-      }
+      await tester.tap(find.text('power'));
       await tester.pump();
-      expect(_ok, findsOneWidget, reason: 'three toggles unlock OK');
+      await tester.pump();
+      expect(_ok, findsOneWidget, reason: 'the first tap unlocks OK');
 
       await tester.tap(_ok);
       await tester.pumpAndSettle();

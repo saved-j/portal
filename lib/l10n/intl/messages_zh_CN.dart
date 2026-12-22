@@ -1309,6 +1309,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage("点击铅笔"),
     "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage("下拉通知栏"),
+    "quickSettingsGuideScroll": MessageLookupByLibrary.simpleMessage("向下滚动"),
     "recentRequests": MessageLookupByLibrary.simpleMessage("最近请求"),
     "recommendedIcons": MessageLookupByLibrary.simpleMessage("推荐"),
     "recordType": MessageLookupByLibrary.simpleMessage("记录类型"),
@@ -1766,7 +1767,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "门户网络可以拆分流量，让不同应用走不同国家。这就是动态分流（split tunnelling）。\n\n如果不需要，可以使用「简单模式」：几乎所有流量都经由一个国家。\n\n在此切换模式。",
     ),
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
-      "部分应用无法通过隧道工作。打开应用列表：可以在其中添加例外，通过「智能选择」标记中国或俄罗斯服务，或手动选择应用。底部的 Allow 仅将选中的应用送入 VPN。",
+      "长按闪电按钮可打开用于配置服务器延迟测量方式的选项。\n\n部分应用无法通过隧道工作。打开应用列表：可以在其中添加例外，通过「智能选择」标记中国或俄罗斯服务，或手动选择应用。底部的 Allow 仅将选中的应用送入 VPN。",
     ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "这些磁贴是按应用分流流量的筛选器——可以为每个筛选器指定各自的服务器。请左右滑动磁贴。",
@@ -1774,13 +1775,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody2": MessageLookupByLibrary.simpleMessage(
       "磁贴行左侧的按钮打开筛选器列表。在这里可以关闭不需要的筛选器，把它们从列表中移除。",
     ),
-    "tutorialBody2Off": MessageLookupByLibrary.simpleMessage("关闭不需要的筛选器。"),
+    "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
+      "关闭不需要的过滤器。试着关闭列表中的最后一个过滤器。",
+    ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "这些磁贴可以通过点击开启筛选器、长按关闭筛选器，在电脑上和手机上操作相同。点击即可开启，长按则关闭。在 TV 上用选择键切换，无需长按——如果您也想在电视上安装本应用。\n\n例如，只让 Telegram、YouTube 和 Instagram 走隧道。",
     ),
     "tutorialBody4": MessageLookupByLibrary.simpleMessage("双击磁贴可以切换磁贴的外观。"),
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
-      "点击「门户网络」会打开一个页面，在那里可以一次性设置全部筛选器。",
+      "所有过滤器都可以在同一屏幕中设置。打开该屏幕，然后点击电源按钮开启第一个过滤器。",
     ),
     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
       "点按门户即可开始连接。\n\n如果应用请求搜索附近设备的权限，这项权限用于在连接到所选 Wi-Fi 网络时自动暂停连接。\n\nPortal 也可在受支持的路由器上使用。项目链接见「关于」。",
@@ -1791,11 +1794,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
       "按下闪电：应用会测量此模式下所有服务器的延迟。破折号会变成转圈，然后变成数字。",
     ),
+    "tutorialBody7Hold": MessageLookupByLibrary.simpleMessage(
+      "现在长按闪电按钮，打开用于配置服务器延迟测量方式的选项。查看后关闭窗口即可继续。",
+    ),
     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
       "服务器的数字是通过隧道的真实延迟。长按一行即可只测量该服务器。",
     ),
     "tutorialBody9": MessageLookupByLibrary.simpleMessage(
-      "磁贴可以从任何界面启动门户：打开通知栏，点铅笔，滚动到自己的应用，添加「Portal」。",
+      "磁贴可从任何屏幕启动门户：下拉通知栏，点击铅笔，向下滚动到可用磁贴，然后将“П”拖到上方。",
     ),
     "tutorialChipOff": MessageLookupByLibrary.simpleMessage("筛选器已关闭。点击磁贴即可开启。"),
     "tutorialChipOn": MessageLookupByLibrary.simpleMessage(
@@ -1804,7 +1810,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialNext": MessageLookupByLibrary.simpleMessage("下一步"),
     "tutorialOk": MessageLookupByLibrary.simpleMessage("确定"),
     "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
-      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+      "点击电源按钮开启第一个过滤器。首次点击后会出现“确定”按钮，您可以返回门户并保持过滤器开启。\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
     ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("跳过"),
     "tutorialStart": MessageLookupByLibrary.simpleMessage("教程"),

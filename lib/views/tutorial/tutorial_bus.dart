@@ -15,6 +15,8 @@ enum TutorialEvent {
   labelTapped,
   started,
   pingAllStarted,
+  pingPeriodOpened,
+  pingPeriodClosed,
   pingRowHeld,
   filterToggled,
   chipScrolled,

@@ -1441,6 +1441,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "quickSettingsGuidePencil": MessageLookupByLibrary.simpleMessage("鉛筆をタップ"),
     "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage("シェードを開く"),
+    "quickSettingsGuideScroll": MessageLookupByLibrary.simpleMessage("下にスクロール"),
     "recentRequests": MessageLookupByLibrary.simpleMessage("最近のリクエスト"),
     "recommendedIcons": MessageLookupByLibrary.simpleMessage("おすすめ"),
     "recordType": MessageLookupByLibrary.simpleMessage("レコードタイプ"),
@@ -1954,7 +1955,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "ポータルネットワークは通信を分割し、アプリごとに別の国を通します。これを動的スプリットトンネリングと呼びます。\n\n必要なければ「シンプルモード」で使えます。ほぼすべての通信が 1 つの国を通ります。\n\nここでモードを切り替えます。",
     ),
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
-      "トンネル経由では動作しないアプリがあります。アプリ一覧を開くと、例外の追加、スマート選択による中国やロシアのサービスの指定、アプリの手動選択ができます。下部の「許可」を選ぶと、選択したアプリだけが VPN を経由します。",
+      "稲妻ボタンを長押しすると、サーバーへの遅延の測定方法を設定するオプションが開きます。\n\nトンネル経由では動作しないアプリがあります。アプリ一覧を開くと、例外の追加、スマート選択による中国やロシアのサービスの指定、アプリの手動選択ができます。下部の「許可」を選ぶと、選択したアプリだけが VPN を経由します。",
     ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "これはアプリごとにトラフィックを分けるフィルターです。フィルターごとに別のサーバーを割り当てられます。タイルを左右にスワイプしてください。",
@@ -1963,7 +1964,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "タイル行の左にあるボタンでフィルター一覧が開きます。不要なフィルターはここで一覧から外してオフにできます。",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
-      "不要なフィルターをオフにしましょう。",
+      "不要なフィルターをオフにしましょう。一覧の最後のフィルターをオフにしてみてください。",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "このタイルはタップでフィルターをオンにし、長押しでオフにできます。パソコンでもスマートフォンと同じ操作です。タイルをタップしてオンにし、長押ししてオフにしてください。TVでは長押しせず、選択キーで切り替えられます。テレビにもこのアプリを入れる場合に便利です。\n\nたとえば Telegram・YouTube・Instagram だけをトンネルに通せます。",
@@ -1972,7 +1973,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "タイルをダブルタップすると見た目が切り替わります。",
     ),
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
-      "「ポータルネットワーク」を押すと、すべてのフィルターを 1 画面で設定できます。",
+      "すべてのフィルターを1つの画面で設定できます。その画面を開き、電源ボタンで最初のフィルターをオンにしてください。",
     ),
     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
       "ポータルをタップすると接続が始まります。\n\nアプリが付近のデバイスの検索許可を求めた場合、選択した Wi-Fi に接続したときに接続を自動で一時停止するために必要です。\n\nPortal は対応ルーターでも使えます。プロジェクトへのリンクは「アプリについて」にあります。",
@@ -1983,11 +1984,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
       "稲妻を押すと、このモードの全サーバーへの遅延を測ります。ダッシュがスピナーに変わり、やがて数字になります。",
     ),
+    "tutorialBody7Hold": MessageLookupByLibrary.simpleMessage(
+      "次に稲妻ボタンを長押ししてください。サーバーへの遅延の測定方法を設定するオプションが開きます。確認したらウィンドウを閉じて続けてください。",
+    ),
     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
       "サーバーの数字はトンネルを通した実際の遅延です。その行を長押しすると、そのサーバーだけを測ります。",
     ),
     "tutorialBody9": MessageLookupByLibrary.simpleMessage(
-      "タイルを使えばどの画面からでも起動できます。シェードを開き、鉛筆を押し、自分のアプリまでスクロールして「Portal」を追加します。",
+      "どの画面からでもタイルでポータルを起動できます。シェードを開き、鉛筆をタップし、利用可能なタイルまで下にスクロールしてから「П」を上へドラッグしてください。",
     ),
     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
       "フィルターはオフです。タイルをタップしてオンにしてください。",
@@ -1998,7 +2002,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialNext": MessageLookupByLibrary.simpleMessage("次へ"),
     "tutorialOk": MessageLookupByLibrary.simpleMessage("OK"),
     "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
-      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+      "電源ボタンで最初のフィルターをオンにしてください。最初のタップ後に「OK」が表示され、フィルターをオンにしたままポータルに戻れます。\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
     ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("スキップ"),
     "tutorialStart": MessageLookupByLibrary.simpleMessage("チュートリアル"),

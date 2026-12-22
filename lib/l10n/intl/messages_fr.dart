@@ -1787,6 +1787,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "quickSettingsGuidePull": MessageLookupByLibrary.simpleMessage(
       "Ouvrez le volet",
     ),
+    "quickSettingsGuideScroll": MessageLookupByLibrary.simpleMessage(
+      "Faites défiler vers le bas",
+    ),
     "recentRequests": MessageLookupByLibrary.simpleMessage("Requêtes récentes"),
     "recommendedIcons": MessageLookupByLibrary.simpleMessage("Suggestions"),
     "recordType": MessageLookupByLibrary.simpleMessage("Type d’enregistrement"),
@@ -2412,7 +2415,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Le réseau des portails répartit le trafic et fait sortir chaque application par un pays différent. C\'est le tunnel divisé dynamique.\n\nSi vous n\'en avez pas besoin, l\'application fonctionne en « mode simple », où presque tout le trafic passe par un seul pays.\n\nChangez de mode ici.",
     ),
     "tutorialBody10": MessageLookupByLibrary.simpleMessage(
-      "Certaines applications ne fonctionnent pas via un tunnel. Ouvrez la liste des applications pour ajouter des exceptions, cocher les services chinois ou russes avec Sélection intelligente, ou choisir les applications manuellement. En bas, Autoriser fait passer UNIQUEMENT les applications sélectionnées par le VPN.",
+      "Maintenir le bouton éclair ouvre les options qui règlent la mesure de la latence des serveurs.\n\nCertaines applications ne fonctionnent pas via un tunnel. Ouvrez la liste des applications pour ajouter des exceptions, cocher les services chinois ou russes avec Sélection intelligente, ou choisir les applications manuellement. En bas, Autoriser fait passer UNIQUEMENT les applications sélectionnées par le VPN.",
     ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "Ce sont les filtres qui répartissent le trafic par application — chaque filtre peut avoir son propre serveur. Faites glisser les tuiles à gauche et à droite.",
@@ -2421,7 +2424,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Le bouton à gauche de la rangée de tuiles ouvre la liste des filtres. Vous pouvez y désactiver les filtres inutiles en les retirant de la liste.",
     ),
     "tutorialBody2Off": MessageLookupByLibrary.simpleMessage(
-      "Désactivez les filtres dont vous n\'avez pas besoin.",
+      "Désactivez les filtres inutiles. Essayez de désactiver le dernier filtre de la liste.",
     ),
     "tutorialBody3": MessageLookupByLibrary.simpleMessage(
       "Ces tuiles s’activent d’un toucher et se désactivent en maintenant le doigt, sur ordinateur comme sur téléphone. Touchez une tuile pour activer le filtre ; maintenez-la pour le désactiver. Sur TV, elles se commandent avec la touche de sélection, sans appui long, si vous installez aussi l’application sur votre télé.\n\nPar exemple, on peut garder le tunnel UNIQUEMENT pour Telegram, YouTube et Instagram.",
@@ -2430,7 +2433,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Un double appui sur une tuile change l\'aspect des tuiles.",
     ),
     "tutorialBody5": MessageLookupByLibrary.simpleMessage(
-      "Un appui sur « Réseau des portails » ouvre l\'écran où tous les filtres se règlent d\'un coup, sur une seule page.",
+      "Tous les filtres se configurent sur un seul écran. Ouvrez-le et activez le premier filtre avec son bouton marche/arrêt.",
     ),
     "tutorialBody6": MessageLookupByLibrary.simpleMessage(
       "Touchez le portail pour lancer la connexion.\n\nSi l\'application demande l\'autorisation de rechercher des appareils à proximité, elle sert à mettre la connexion en pause automatiquement lorsque vous vous connectez au réseau Wi-Fi choisi.\n\nPortal fonctionne aussi sur les routeurs pris en charge. Les liens du projet se trouvent dans la section « À propos ».",
@@ -2441,11 +2444,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody7": MessageLookupByLibrary.simpleMessage(
       "Appuyez sur l\'éclair : l\'application mesure la latence de tous les serveurs de ce mode. Les tirets deviennent des roues puis des chiffres.",
     ),
+    "tutorialBody7Hold": MessageLookupByLibrary.simpleMessage(
+      "Maintenez maintenant le bouton éclair pour ouvrir les options qui règlent la mesure de la latence des serveurs. Consultez-les, puis fermez la fenêtre pour continuer.",
+    ),
     "tutorialBody8": MessageLookupByLibrary.simpleMessage(
       "Le chiffre d\'un serveur est sa latence réelle à travers le tunnel. Maintenez une ligne enfoncée pour mesurer celle-là seulement.",
     ),
     "tutorialBody9": MessageLookupByLibrary.simpleMessage(
-      "La tuile lance le portail depuis n\'importe quel écran : ouvrez le volet, touchez le crayon, faites défiler jusqu\'à vos applications et ajoutez « Portal ».",
+      "La tuile lance le portail depuis tout écran : ouvrez le volet, touchez le crayon, faites défiler vers le bas jusqu’aux tuiles disponibles, puis glissez П vers le haut.",
     ),
     "tutorialChipOff": MessageLookupByLibrary.simpleMessage(
       "Le filtre est désactivé. Touchez la tuile pour le réactiver.",
@@ -2456,7 +2462,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialNext": MessageLookupByLibrary.simpleMessage("Suivant"),
     "tutorialOk": MessageLookupByLibrary.simpleMessage("OK"),
     "tutorialServerListHint": MessageLookupByLibrary.simpleMessage(
-      "Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
+      "Activez le premier filtre avec son bouton marche/arrêt. Après le premier appui, OK apparaît pour revenir au portail en laissant le filtre activé.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.",
     ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Passer"),
     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutoriel"),

@@ -130,10 +130,16 @@ void main() {
     expect(ok, findsOneWidget);
     await tester.tap(ok);
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('Now hold the lightning button'), findsOneWidget);
+    TutorialBus.fire(TutorialEvent.pingPeriodOpened);
+    await tester.pump();
+    TutorialBus.fire(TutorialEvent.pingPeriodClosed);
+    await tester.pump();
     // The exceptions page follows the ping lesson; its action enters the real
     // Access screen first, and closing that screen finishes the tour.
     expect(find.widgetWithText(TextButton, 'Later'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Later'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pump();
     expect(find.byType(AccessView), findsOneWidget);
     expect(completed, 0);

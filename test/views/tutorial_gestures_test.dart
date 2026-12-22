@@ -7,6 +7,8 @@
 
 import 'dart:async';
 
+import 'package:fl_clash/common/system.dart' show system;
+
 import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -62,6 +64,7 @@ Future<void> _pumpTour(
   WidgetTester tester,
   ProviderContainer container, {
   required int fromStep,
+  VoidCallback? onDone,
 }) async {
   globalState.container = container;
   await tester.pumpWidget(
@@ -72,7 +75,7 @@ Future<void> _pumpTour(
         child: Stack(
           children: [
             const Scaffold(body: SizedBox.expand()),
-            PortalTutorial(fromStep: fromStep, onDone: () {}),
+            PortalTutorial(fromStep: fromStep, onDone: onDone ?? () {}),
           ],
         ),
       ),
@@ -106,6 +109,40 @@ void main() {
     tourSimulatesSimple.value = false;
     tutorialTileLesson.value = false;
     tutorialTilePicked.value = null;
+  });
+
+  for (var stage = 0; stage < 9; stage++) {
+    testWidgets('stage ${stage + 1} offers a working close on its first screen', (tester) async {
+      system.setAndroidForTesting(true);
+      addTearDown(() => system.setAndroidForTesting(null));
+      final container = _container();
+      addTearDown(container.dispose);
+      container.listen(appSettingProvider, (_, _) {});
+      var closed = 0;
+      await _pumpTour(tester, container, fromStep: stage, onDone: () => closed++);
+      await tester.pump();
+      expect(find.byKey(tutorialSpotlightKey), findsOneWidget);
+      expect(find.byKey(tutorialCloseKey).hitTestable(), findsOneWidget);
+      await tester.tap(find.byKey(tutorialCloseKey));
+      await tester.pump();
+      expect(closed, 1);
+      expect(container.read(appSettingProvider).tutorialSeen, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
+  testWidgets('close does not return on the second screen of stage 1', (tester) async {
+    final container = _container();
+    addTearDown(container.dispose);
+    await _pumpTour(tester, container, fromStep: 0);
+    expect(find.byKey(tutorialCloseKey), findsOneWidget);
+    TutorialBus.fire(TutorialEvent.modeChanged);
+    await tester.pump();
+    expect(find.byKey(tutorialCloseKey), findsNothing);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(tutorialSpotlightKey), findsOneWidget);
+    expect(find.byKey(tutorialCloseKey), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('tour frame timer stops outside resumed lifecycle and on dispose',
@@ -190,23 +227,25 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // Three distinct interactions, none of them the power toggle, unlock the hint's OK.
+    expect(_ok, findsNothing);
+    // The first real interaction unlocks OK; further practice remains possible.
     TutorialBus.fire(TutorialEvent.filterExpanded);
     await tester.pump();
+    expect(_ok, findsOneWidget, reason: 'the first interaction unlocks OK');
     TutorialBus.fire(TutorialEvent.groupPinged);
     await tester.pump();
-    expect(_ok, findsNothing, reason: 'two interactions are not enough');
+    expect(_ok, findsOneWidget, reason: 'OK stays available after the first interaction');
     TutorialBus.fire(TutorialEvent.serverSelected);
     await tester.pump();
     await tester.pump();
-    expect(_ok, findsOneWidget, reason: 'three interactions unlock the OK');
+    expect(_ok, findsOneWidget, reason: 'further practice keeps OK available');
 
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('stage 7 bolt opens rows immediately; only two holds unlock OK', (
+  testWidgets('stage 7 requires tap, row practice, then the bolt period menu', (
     tester,
   ) async {
     final container = _container();
@@ -230,6 +269,30 @@ void main() {
     TutorialBus.fire(TutorialEvent.pingRowHeld);
     await tester.pump();
     expect(_ok, findsOneWidget, reason: 'two holds unlock OK before results');
+    expect(find.byKey(tutorialCloseKey), findsNothing);
+    await tester.tap(_ok);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_ok, findsNothing);
+    expect(find.textContaining('Now hold the lightning button'), findsOneWidget);
+    expect(find.text('7 of 8'), findsOneWidget);
+    expect(find.byKey(tutorialCloseKey), findsNothing);
+    TutorialBus.fire(TutorialEvent.pingAllStarted);
+    await tester.pump();
+    expect(find.textContaining('Now hold the lightning button'), findsOneWidget);
+    // An unrelated close cannot finish the stage before its menu was opened.
+    TutorialBus.fire(TutorialEvent.pingPeriodClosed);
+    await tester.pump();
+    expect(find.text('7 of 8'), findsOneWidget);
+    TutorialBus.fire(TutorialEvent.pingPeriodOpened);
+    await tester.pump();
+    expect(find.byKey(tutorialSpotlightKey), findsNothing);
+    expect(find.byKey(tutorialCloseKey), findsNothing);
+    TutorialBus.fire(TutorialEvent.pingPeriodClosed);
+    await tester.pump();
+    expect(find.text('8 of 8'), findsOneWidget);
+    expect(find.byKey(tutorialCloseKey), findsOneWidget);
+
 
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();

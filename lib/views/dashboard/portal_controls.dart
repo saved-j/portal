@@ -2735,6 +2735,7 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
   final subscriptionInterval = simple
       ? null
       : ref.read(subscriptionPingIntervalProvider).value;
+  TutorialBus.fire(TutorialEvent.pingPeriodOpened);
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => _AutoPingPeriodDialog(
@@ -2758,6 +2759,7 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
       onClose: () => Navigator.of(dialogContext).pop(),
     ),
   );
+  TutorialBus.fire(TutorialEvent.pingPeriodClosed);
   if (!context.mounted) return;
   final currentPeriod = auto.current;
   final changed =

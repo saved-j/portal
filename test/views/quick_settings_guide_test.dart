@@ -1,8 +1,10 @@
 // The Quick-Settings mini-infographic is the last lesson of the Android tour: it has to show
-// the three steps, never keep a ticker alive for a screen nobody sees, and stay readable in a
+// the four steps, never keep a ticker alive for a screen nobody sees, and stay readable in a
 // narrow card at any text size.
 //
 //   flutter test --no-pub test/views/quick_settings_guide_test.dart
+
+import 'dart:ui' as ui;
 
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/views/tutorial/quick_settings_guide.dart';
@@ -15,30 +17,34 @@ const _expected = <String, List<String>>{
   'en': [
     'Pull down the shade',
     'Tap the pencil',
+    'Scroll down',
     'Drag the П tile up',
     'The exact steps vary by phone.',
   ],
   'ru': [
     'Откройте шторку',
     'Нажмите карандаш',
+    'Прокрутите вниз',
     'Перетащите П наверх',
     'Точные шаги зависят от модели телефона.',
   ],
-  'zh_CN': ['下拉通知栏', '点击铅笔', '将 П 磁贴拖到上方', '具体步骤因手机而异。'],
+  'zh_CN': ['下拉通知栏', '点击铅笔', '向下滚动', '将 П 磁贴拖到上方', '具体步骤因手机而异。'],
   'es': [
     'Baja la cortina',
     'Toca el lápiz',
+    'Desplázate hacia abajo',
     'Arrastra la ficha П arriba',
     'Los pasos varían según el teléfono.',
   ],
   'fr': [
     'Ouvrez le volet',
     'Touchez le crayon',
+    'Faites défiler vers le bas',
     'Glissez la tuile П vers le haut',
     'Les étapes varient selon le téléphone.',
   ],
-  'ja': ['シェードを開く', '鉛筆をタップ', 'П タイルを上へドラッグ', '手順は機種によって異なります。'],
-  'ko': ['알림창 내리기', '연필 누르기', 'П 타일을 위로 드래그', '정확한 단계는 휴대폰마다 다릅니다.'],
+  'ja': ['シェードを開く', '鉛筆をタップ', '下にスクロール', 'П タイルを上へドラッグ', '手順は機種によって異なります。'],
+  'ko': ['알림창 내리기', '연필 누르기', '아래로 스크롤', 'П 타일을 위로 드래그', '정확한 단계는 휴대폰마다 다릅니다.'],
 };
 
 Locale _localeOf(String tag) =>
@@ -113,7 +119,7 @@ bool _allLabelsPresent(WidgetTester tester, List<String> labels) {
 }
 
 void main() {
-  testWidgets('fake clock advances the illustration through all three steps', (
+  testWidgets('fake clock advances the illustration through all four steps', (
     tester,
   ) async {
     await _pumpGuide(tester);
@@ -132,27 +138,33 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       final early = _painter(tester);
       expect(early.progress, greaterThan(start.progress));
-      expect(early.progress, closeTo(600 / 7200, 0.01));
+      expect(early.progress, closeTo(600 / 9600, 0.01));
       expect(early.activeStep, 0);
 
       // 2.6 s in: the second step (pencil) is highlighted in both the drawing and the labels.
       await tester.pump(const Duration(milliseconds: 2000));
       final second = _painter(tester);
-      expect(second.progress, closeTo(2600 / 7200, 0.01));
+      expect(second.progress, closeTo(2600 / 9600, 0.01));
       expect(second.activeStep, 1);
       expect(_weight(tester, 0), FontWeight.w400);
       expect(_weight(tester, 1), FontWeight.w600);
       expect(_weight(tester, 2), FontWeight.w400);
 
-      // 5.0 s in: the third step (add the tile).
+      // 5.0 s in: scroll the available tiles into view.
       await tester.pump(const Duration(milliseconds: 2400));
       final third = _painter(tester);
-      expect(third.progress, closeTo(5000 / 7200, 0.01));
+      expect(third.progress, closeTo(5000 / 9600, 0.01));
       expect(third.activeStep, 2);
       expect(_weight(tester, 1), FontWeight.w400);
       expect(_weight(tester, 2), FontWeight.w600);
 
-      // 7.4 s in: the loop starts over on the first step.
+      // 7.4 s in: only now hold and drag the revealed tile.
+      await tester.pump(const Duration(milliseconds: 2400));
+      expect(_painter(tester).activeStep, 3);
+      expect(_weight(tester, 3), FontWeight.w600);
+      expect(_weight(tester, 2), FontWeight.w400);
+
+      // 9.8 s in: the loop starts over with no available Portal tile.
       await tester.pump(const Duration(milliseconds: 2400));
       final looped = _painter(tester);
       expect(looped.progress, lessThan(0.1));
@@ -162,6 +174,82 @@ void main() {
       await _stopGuide(tester);
     }
   });
+
+  test(
+    'Portal tile is painted only after the pencil and scroll, then moves up',
+    () async {
+      // Inspect the phone drawing itself, excluding the legend and finger.
+      Future<bool> tileAt(double progress, int y) async {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        final painter = QuickSettingsGuidePainter(
+          progress: progress,
+          staticAllSteps: false,
+          lineColor: Colors.black,
+          accentColor: const Color(0xFFFF0000),
+          onAccentColor: Colors.white,
+          screenColor: Colors.white,
+          tileColor: Colors.grey,
+        );
+        painter.paint(canvas, QuickSettingsGuidePainter.logicalSize);
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(168, 106);
+        final pixels = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        // Left interior of the tile, away from its letter and animated finger.
+        final offset = (y * 168 + 60) * 4;
+        final red =
+            pixels.getUint8(offset) == 255 &&
+            pixels.getUint8(offset + 1) == 0 &&
+            pixels.getUint8(offset + 2) == 0;
+        image.dispose();
+        picture.dispose();
+        return red;
+      }
+
+      expect(
+        await tileAt(0.20, 64),
+        isFalse,
+        reason: 'ordinary shade has no available Portal tile',
+      );
+      expect(
+        await tileAt(0.30, 64),
+        isFalse,
+        reason: 'pencil has not been tapped yet',
+      );
+      expect(
+        await tileAt(0.48, 64),
+        isFalse,
+        reason: 'edit mode still needs scrolling',
+      );
+      expect(
+        await tileAt(0.51, 64),
+        isFalse,
+        reason: 'tile is below the visible list at scroll start',
+      );
+      expect(
+        await tileAt(0.73, 64),
+        isTrue,
+        reason: 'scroll reveals the lower tile',
+      );
+      expect(
+        await tileAt(0.76, 64),
+        isTrue,
+        reason: 'hold begins at that same lower tile',
+      );
+      expect(
+        await tileAt(0.94, 24),
+        isTrue,
+        reason: 'drag ends in the active upper grid',
+      );
+      expect(
+        await tileAt(0.94, 64),
+        isFalse,
+        reason: 'tile has left the available list',
+      );
+    },
+  );
 
   testWidgets('reduced motion renders the static all-steps guide without ticks', (
     tester,
@@ -179,7 +267,7 @@ void main() {
       expect(painter.progress, 0);
 
       // Every step reads as active in static mode: no step is hidden behind the loop.
-      for (var step = 0; step < 3; step++) {
+      for (var step = 0; step < QuickSettingsGuide.stepCount; step++) {
         expect(_weight(tester, step), FontWeight.w600, reason: 'step $step');
       }
       expect(tester.binding.transientCallbackCount, 0);
@@ -291,7 +379,7 @@ void main() {
   });
 
   testWidgets(
-    'every shipped locale has its three labels and a stable transcript',
+    'every shipped locale has its four labels and a stable transcript',
     (tester) async {
       final semantics = tester.ensureSemantics();
       try {
@@ -318,13 +406,18 @@ void main() {
             reason: '${entry.key} pencil getter',
           );
           expect(
-            l10n.quickSettingsGuideAdd,
+            l10n.quickSettingsGuideScroll,
             labels[2],
+            reason: '${entry.key} scroll getter',
+          );
+          expect(
+            l10n.quickSettingsGuideAdd,
+            labels[3],
             reason: '${entry.key} add getter',
           );
           expect(
             l10n.quickSettingsGuideDeviceNote,
-            labels[3],
+            labels[4],
             reason: '${entry.key} device note getter',
           );
 
@@ -362,7 +455,7 @@ void main() {
     },
   );
 
-  testWidgets('compact card width fits about 160-200 dp at normal text size', (
+  testWidgets('four-step guide stays compact at normal text size', (
     tester,
   ) async {
     try {
@@ -374,7 +467,7 @@ void main() {
         expect(size.width, lessThanOrEqualTo(width));
         expect(
           size.height,
-          inInclusiveRange(150, 200),
+          inInclusiveRange(150, 240),
           reason: 'width $width renders at ${size.height}',
         );
         expect(_allLabelsPresent(tester, _expected['ru']!), isTrue);

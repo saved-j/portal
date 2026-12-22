@@ -8,7 +8,7 @@ Future<double> _tileY(double phase) async {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder)..scale(4);
   QuickSettingsGuidePainter(
-    progress: (2 + phase) / 3,
+    progress: (3 + phase) / QuickSettingsGuide.stepCount,
     staticAllSteps: false,
     lineColor: Colors.black,
     accentColor: const Color(0xffff00ff),

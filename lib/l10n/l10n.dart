@@ -9456,10 +9456,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Every filter is set at once on a single screen. Close it to come back to the portal.`
+  /// `All filters can be configured on one screen. Open it and turn on the first filter with its power button.`
   String get tutorialBody5 {
     return Intl.message(
-      'Every filter is set at once on a single screen. Close it to come back to the portal.',
+      'All filters can be configured on one screen. Open it and turn on the first filter with its power button.',
       name: 'tutorialBody5',
       desc: '',
       args: [],
@@ -9506,6 +9506,16 @@ class AppLocalizations {
     return Intl.message(
       'Press the bolt: the app measures the delay to every server in this mode. The dashes turn into spinners and then into numbers.',
       name: 'tutorialBody7',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Now hold the lightning button to open the options that configure how delay to servers is measured. Look through them, then close the window to continue.`
+  String get tutorialBody7Hold {
+    return Intl.message(
+      'Now hold the lightning button to open the options that configure how delay to servers is measured. Look through them, then close the window to continue.',
+      name: 'tutorialBody7Hold',
       desc: '',
       args: [],
     );
@@ -9961,20 +9971,20 @@ class AppLocalizations {
     );
   }
 
-  /// `Turn off the filters you do not need.`
+  /// `Turn off filters you do not need. Try switching off the last filter in the list.`
   String get tutorialBody2Off {
     return Intl.message(
-      'Turn off the filters you do not need.',
+      'Turn off filters you do not need. Try switching off the last filter in the list.',
       name: 'tutorialBody2Off',
       desc: '',
       args: [],
     );
   }
 
-  /// `Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.`
+  /// `Turn on the first filter with its power button. After the first tap, OK appears so you can return to the portal with the filter left on.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.`
   String get tutorialServerListHint {
     return Intl.message(
-      'Here are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.',
+      'Turn on the first filter with its power button. After the first tap, OK appears so you can return to the portal with the filter left on.\n\nHere are all the routing rules of your subscription at once. Enter the tiles and choose servers.\n🔌 — manages a filter: whether to tunnel through a country or not.\n§ OFF is done through Direct — straight through, past the tunnel.\n⚡️ — checks the latency; the lower, the better.\n§ Under blocking, bandwidth depends more on your provider. A server can be close while the channel to it is throttled.',
       name: 'tutorialServerListHint',
       desc: '',
       args: [],
@@ -10011,10 +10021,10 @@ class AppLocalizations {
     );
   }
 
-  /// `The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.`
+  /// `The tile starts the portal from any screen: open the shade, tap the pencil, scroll down to the available tiles, then drag П up.`
   String get tutorialBody9 {
     return Intl.message(
-      'The tile starts the portal from any screen: open the shade, press the pencil, scroll to your apps and add Portal.',
+      'The tile starts the portal from any screen: open the shade, tap the pencil, scroll down to the available tiles, then drag П up.',
       name: 'tutorialBody9',
       desc: '',
       args: [],
@@ -10051,10 +10061,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.`
+  /// `Holding the lightning button opens the options that configure how delay to servers is measured.\n\nSome apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.`
   String get tutorialBody10 {
     return Intl.message(
-      'Some apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.',
+      'Holding the lightning button opens the options that configure how delay to servers is measured.\n\nSome apps refuse to work through a tunnel. Open the apps list: there you can add exceptions, mark Chinese or Russian services through Smart selection, or choose apps manually. At the bottom, Allow sends ONLY the selected apps through the VPN.',
       name: 'tutorialBody10',
       desc: '',
       args: [],
@@ -10111,6 +10121,16 @@ class AppLocalizations {
     return Intl.message(
       'Tap the pencil',
       name: 'quickSettingsGuidePencil',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Scroll down`
+  String get quickSettingsGuideScroll {
+    return Intl.message(
+      'Scroll down',
+      name: 'quickSettingsGuideScroll',
       desc: '',
       args: [],
     );

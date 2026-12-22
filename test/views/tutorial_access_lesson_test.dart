@@ -533,7 +533,7 @@ void main() {
   );
 
   testWidgets(
-    'Later and Add on the exceptions card enter the real apps list without persisting presets',
+    'Later skips and Add enters the apps list without persisting presets',
     (tester) async {
       systemAction = _TestSystemAction();
       final l = await AppLocalizations.load(const Locale('en'));
@@ -556,6 +556,15 @@ void main() {
         await tester.tap(trigger);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
+        if (button == 'Later') {
+          expect(find.byType(AccessView), findsNothing);
+          expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+          expect(container.read(vpnSettingProvider).accessControlProps, initial);
+          expect(find.text('9 of 9'), findsOneWidget);
+          expect(tutorialAccessLessonActive.value, isFalse);
+          await _cleanupLesson(tester, container);
+          continue;
+        }
         expect(find.byType(AccessView), findsOneWidget);
         expect(container.read(currentPageLabelProvider), PageLabel.access);
         expect(find.text('Tile in the shade'), findsNothing);
