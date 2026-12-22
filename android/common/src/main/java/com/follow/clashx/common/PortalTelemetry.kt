@@ -2,6 +2,8 @@ package com.follow.clashx.common
 
 import android.os.Process
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -35,7 +37,9 @@ object PortalTelemetry {
     const val LEGACY_DIR = "xray-assets"
 
     private const val HEARTBEAT_MS = 5_000L
+    private const val EGRESS_EVERY_TICKS = 6
     private const val MAX_LINES = 600
+    private const val EGRESS_TIMEOUT_MS = 4_000
     private const val PORT_PROBE_MS = 200
 
     private val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US)
@@ -44,10 +48,16 @@ object PortalTelemetry {
 
     /// The last public address this app's own traffic left by, or `unknown`.
     ///
-    /// No probe: the egress address is never fetched over the network. The field keeps the
-    /// status line's shape for whoever reads the record, and stays `unknown`.
+    /// Filled only while the owner has the 'check my IP' setting on: the probe is a request
+    /// to api.ipify.org, a third party, so it is off unless the owner asks for it. Without
+    /// the setting the field keeps the status line's shape and stays `unknown`.
     @Volatile
     private var lastEgress = "unknown"
+
+    /// Whether the egress probe is allowed to run. Off by default; the settings toggle
+    /// (`portalCheckIp`) sets it.
+    @Volatile
+    var egressEnabled: Boolean = false
 
     /// When the owner tapped the switch, and where the portal was going.
     ///
@@ -104,9 +114,15 @@ object PortalTelemetry {
     }
 
     private fun loop() {
+        var tick = 0L
         while (true) {
             runCatching { writeStatus() }
                 .onFailure { GlobalState.log("PortalTelemetry heartbeat failed: $it") }
+            if (egressEnabled && tick % EGRESS_EVERY_TICKS == 0L) {
+                runCatching { probeEgress() }
+                    .onFailure { GlobalState.log("PortalTelemetry egress probe failed: $it") }
+            }
+            tick++
             runCatching { Thread.sleep(HEARTBEAT_MS) }
         }
     }
@@ -194,6 +210,30 @@ object PortalTelemetry {
 
     fun noteEgress(value: String) {
         lastEgress = value
+    }
+
+    /// The last public address this app's own traffic left by, or `unknown`.
+    ///
+    /// A probe from the app, so in the simple portal it leaves *outside* the tunnel by
+    /// design (the service keeps this uid out of it). Only called while [egressEnabled]:
+    /// it is a third-party request (api.ipify.org), never a control path.
+    private fun probeEgress() {
+        val connection = runCatching {
+            (URL("https://api.ipify.org").openConnection() as HttpURLConnection).apply {
+                connectTimeout = EGRESS_TIMEOUT_MS
+                readTimeout = EGRESS_TIMEOUT_MS
+                requestMethod = "GET"
+            }
+        }.getOrNull() ?: return
+        try {
+            if (connection.responseCode !in 200..299) return
+            val body = connection.inputStream.bufferedReader().use { it.readText() }.trim()
+            if (body.isNotEmpty() && body.length <= 64) lastEgress = body
+        } catch (_: Exception) {
+            // Kept as the last value that answered: an unanswered probe is not a fact.
+        } finally {
+            runCatching { connection.disconnect() }
+        }
     }
 
     /// A delay test that had to raise a tunnel, and how long that took.

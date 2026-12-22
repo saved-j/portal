@@ -650,6 +650,26 @@ class AppLocalizations {
     );
   }
 
+  /// `Check my IP address`
+  String get portalCheckIp {
+    return Intl.message(
+      'Check my IP address',
+      name: 'portalCheckIp',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Ask api.ipify.org for the public egress address and show it in the portal record. Off by default: it is a third-party request every 30 s.`
+  String get portalCheckIpDesc {
+    return Intl.message(
+      'Ask api.ipify.org for the public egress address and show it in the portal record. Off by default: it is a third-party request every 30 s.',
+      name: 'portalCheckIpDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Access control`
   String get accessControl {
     return Intl.message(

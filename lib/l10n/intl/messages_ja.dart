@@ -1246,6 +1246,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "portTip": m63,
     "portValue": m64,
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage("ポータルを通さず直接接続"),
+    "portalCheckIp": MessageLookupByLibrary.simpleMessage("自分の IP を確認"),
+    "portalCheckIpDesc": MessageLookupByLibrary.simpleMessage(
+      "api.ipify.org に公衆出口アドレスを問い合わせ、ポータル記録に表示します。既定では無効です（30 秒ごとの第三者リクエストになります）。",
+    ),
     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
       "このモードにはプロフィールが割り当てられていません。サブスクリプション一覧へ移動しますか？",
     ),

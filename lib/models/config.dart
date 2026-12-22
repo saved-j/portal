@@ -333,6 +333,12 @@ abstract class AppSettingProps with _$AppSettingProps {
     /// build, without the owner having to find a switch first.
     @Default(true) bool autoCheckUpdate,
 
+    /// Whether the portal asks a public address service (api.ipify.org) for its own
+    /// egress address. Off by default: the request is a third-party network call every
+    /// 30 s while the app runs and is not needed to carry traffic. The owner can turn
+    /// it on when he wants to see which address his traffic leaves by.
+    @Default(false) bool portalCheckIp,
+
     /// The release tag the user hid; automatic checks skip only that one.
     String? hiddenUpdate,
 

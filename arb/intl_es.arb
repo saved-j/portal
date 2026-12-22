@@ -83,6 +83,8 @@
   "logcat": "Logcat",
   "logcatDesc": "Si desactivas Logcat, se oculta la entrada de registros.",
   "autoCheckUpdate": "Buscar actualizaciones automáticamente",
+  "portalCheckIp": "Verificar mi IP",
+  "portalCheckIpDesc": "Consultar la dirección pública en api.ipify.org y mostrarla en el registro del portal. Desactivado por defecto: es una petición a terceros cada 30 s.",
   "accessControl": "Control de acceso",
   "accessControlDesc": "El control de acceso elige qué apps usan el proxy.",
   "edit": "Editar",

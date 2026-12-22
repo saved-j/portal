@@ -1538,6 +1538,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
       "Напрямую, мимо портала",
     ),
+    "portalCheckIp": MessageLookupByLibrary.simpleMessage("Проверять свой IP"),
+    "portalCheckIpDesc": MessageLookupByLibrary.simpleMessage(
+      "Запрашивать внешний IP на api.ipify.org и показывать его в записи портала. По умолчанию выключено: это сторонний запрос каждые 30 с.",
+    ),
     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
       "Для этого режима не назначен профиль. Перейти к списку подписок?",
     ),

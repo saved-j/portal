@@ -155,6 +155,14 @@ class PortalRuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
             "status" -> result.success(PortalRuntimeCoordinator.status())
 
+            // Whether the record may ask api.ipify.org for this app's egress address.
+            // Off unless the owner turns on the "check my IP" setting; the probe is a
+            // third-party request and is not needed to carry traffic.
+            "setEgressProbe" -> {
+                PortalTelemetry.egressEnabled = call.argument<Boolean>("enabled") ?: false
+                result.success(null)
+            }
+
             // The switch's own clock: the tap starts it here, and the record's hook writes
             // `phase=active` when the new owner acknowledges; the screen writes `phase=list`
             // when it has rows to draw. Both lines land in portal-transitions.log.

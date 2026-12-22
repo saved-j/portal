@@ -1225,6 +1225,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
       "포털을 거치지 않고 직접 연결",
     ),
+    "portalCheckIp": MessageLookupByLibrary.simpleMessage("내 IP 확인"),
+    "portalCheckIpDesc": MessageLookupByLibrary.simpleMessage(
+      "api.ipify.org에서 공인 출구 주소를 조회하여 포털 기록에 표시합니다. 기본값은 꺼짐이며 30초마다 외부 요청이 발생합니다.",
+    ),
     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
       "이 모드에는 프로필이 할당되지 않았습니다. 구독 목록으로 이동할까요?",
     ),

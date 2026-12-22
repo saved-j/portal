@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
@@ -6,6 +7,7 @@ import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
+import 'package:fl_clash/plugins/portal_runtime.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -524,6 +526,16 @@ class GeneralView extends ConsumerWidget {
         managedKey: 'app.autoCheckUpdate',
         select: (state) => state.autoCheckUpdate,
         update: (state, value) => state.copyWith(autoCheckUpdate: value),
+      ),
+      _appSettingToggle(
+        title: (l) => l.portalCheckIp,
+        select: (state) => state.portalCheckIp,
+        update: (state, value) {
+          // Keep the native record's egress probe in step with the switch: it is the
+          // only thing that decides whether api.ipify.org is asked at all.
+          unawaited(portalRuntime.setEgressProbe(enabled: value));
+          return state.copyWith(portalCheckIp: value);
+        },
       ),
     ];
   }

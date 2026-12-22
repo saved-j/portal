@@ -310,6 +310,21 @@ class PortalRuntime {
     }
   }
 
+  /// Tells the native record whether it may fetch the public egress address
+  /// (api.ipify.org). The owner's "check my IP" setting decides; off by default.
+  Future<void> setEgressProbe({required bool enabled}) async {
+    try {
+      await _channel.invokeMethod<void>('setEgressProbe', {'enabled': enabled});
+    } on MissingPluginException {
+      // Desktop build: no record.
+    } on PlatformException catch (error) {
+      commonPrint.log(
+        'portal egress probe toggle failed: ${error.message}',
+        logLevel: LogLevel.warning,
+      );
+    }
+  }
+
   Future<PortalRuntimeStatus> refresh() async {
     try {
       final result = await _channel.invokeMethod<Map<Object?, Object?>>('status');

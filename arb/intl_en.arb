@@ -77,6 +77,8 @@
   "logcat": "Logcat",
   "logcatDesc": "Turning off Logcat hides the logs entry.",
   "autoCheckUpdate": "Auto check for updates",
+  "portalCheckIp": "Check my IP address",
+  "portalCheckIpDesc": "Ask api.ipify.org for the public egress address and show it in the portal record. Off by default: it is a third-party request every 30 s.",
   "accessControl": "Access control",
   "accessControlDesc": "Access control decides which apps go through the portal.",
   "edit": "Edit",

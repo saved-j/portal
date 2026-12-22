@@ -101,6 +101,7 @@ _AppSettingProps _$AppSettingPropsFromJson(
       ) ??
       TabAnimation.fade,
   autoCheckUpdate: json['autoCheckUpdate'] as bool? ?? true,
+  portalCheckIp: json['portalCheckIp'] as bool? ?? false,
   hiddenUpdate: json['hiddenUpdate'] as String?,
   delayExplained: json['delayExplained'] as bool? ?? false,
   tutorialSeen: json['tutorialSeen'] as bool? ?? false,
@@ -209,6 +210,7 @@ Map<String, dynamic> _$AppSettingPropsToJson(
   'portalSelectionXray': instance.portalSelectionXray,
   'tabAnimation': _$TabAnimationEnumMap[instance.tabAnimation]!,
   'autoCheckUpdate': instance.autoCheckUpdate,
+  'portalCheckIp': instance.portalCheckIp,
   'hiddenUpdate': instance.hiddenUpdate,
   'delayExplained': instance.delayExplained,
   'tutorialSeen': instance.tutorialSeen,

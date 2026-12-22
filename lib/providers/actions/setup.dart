@@ -169,6 +169,12 @@ class SetupAction extends _$SetupAction {
       portalRuntime.attach();
       portalRuntime.childConfigBuilder = () async =>
           (await _portalChildDocument())?.config;
+      // The record's IP probe is off in native unless the owner's setting says on.
+      unawaited(
+        portalRuntime.setEgressProbe(
+          enabled: ref.read(appSettingProvider).portalCheckIp,
+        ),
+      );
     }
     if (system.isDesktop && !system.isAndroid) {
       ref.listen(simpleAccessRulesProvider, (previous, next) {

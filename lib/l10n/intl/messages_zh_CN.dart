@@ -1146,6 +1146,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "portTip": m63,
     "portValue": m64,
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage("直接连接，不经门户"),
+    "portalCheckIp": MessageLookupByLibrary.simpleMessage("检查我的 IP"),
+    "portalCheckIpDesc": MessageLookupByLibrary.simpleMessage(
+      "向 api.ipify.org 查询公网出口地址并显示在门户记录中。默认关闭：这每 30 秒会产生一次第三方请求。",
+    ),
     "portalModeProfileMissing": MessageLookupByLibrary.simpleMessage(
       "此模式未分配配置。要前往订阅列表吗？",
     ),

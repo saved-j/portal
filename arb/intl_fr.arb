@@ -83,6 +83,8 @@
   "logcat": "Logcat",
   "logcatDesc": "Désactiver Logcat masque l’entrée Journaux.",
   "autoCheckUpdate": "Rechercher les mises à jour automatiquement",
+  "portalCheckIp": "Vérifier mon IP",
+  "portalCheckIpDesc": "Interroger api.ipify.org pour obtenir l’adresse publique et l’afficher dans le journal du portail. Désactivé par défaut : requête tierce toutes les 30 s.",
   "accessControl": "Contrôle d’accès",
   "accessControlDesc": "Le contrôle d’accès choisit les apps qui utilisent le proxy.",
   "edit": "Modifier",
