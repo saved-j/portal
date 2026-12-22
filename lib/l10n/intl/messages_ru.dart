@@ -1519,7 +1519,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pingNormal": MessageLookupByLibrary.simpleMessage("Обычный"),
     "pingNormalDescription": MessageLookupByLibrary.simpleMessage(
-      "В этом режиме замеряется TCP-соединение через узел внутри туннеля, без TLS-рукопожатия с тестовым сайтом.",
+      "Замеряет HTTP-ответ через узел Xray, без TLS к тестовому сайту. Ядро сохраняет транспорт и мультиплексирование узла.",
     ),
     "pingTrue": MessageLookupByLibrary.simpleMessage("Истинный"),
     "pingTrueDescription": MessageLookupByLibrary.simpleMessage(

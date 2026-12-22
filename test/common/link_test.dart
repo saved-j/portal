@@ -35,7 +35,7 @@ void main() {
   test('an install-config link reports its url', () async {
     await listen();
 
-    await emit('flclash://install-config?url=https://example.com/a.yaml');
+    await emit('portal://install-config?url=https://example.com/a.yaml');
 
     expect(received, ['https://example.com/a.yaml']);
   });
@@ -50,14 +50,11 @@ void main() {
         'https://user:FAKE_PASS@example.com/FAKE_PATH_SECRET/sub'
         '?token=FAKE_BEARER_TOKEN';
 
-    await emit('flclash://install-config?url=${Uri.encodeComponent(url)}');
+    await emit('portal://install-config?url=${Uri.encodeComponent(url)}');
 
     expect(received, [url]);
     final log = printed.join('\n');
-    expect(
-      log,
-      contains('onAppLink: flclash://install-config for example.com'),
-    );
+    expect(log, contains('onAppLink: portal://install-config for example.com'));
     expect(log, isNot(contains('FAKE_PASS')));
     expect(log, isNot(contains('FAKE_PATH_SECRET')));
     expect(log, isNot(contains('FAKE_BEARER_TOKEN')));
@@ -66,7 +63,7 @@ void main() {
   test('an install-config link without a url is ignored', () async {
     await listen();
 
-    await emit('flclash://install-config');
+    await emit('portal://install-config');
 
     expect(received, isEmpty);
   });
@@ -74,8 +71,8 @@ void main() {
   test('an install-config link with a blank url is ignored', () async {
     await listen();
 
-    await emit('flclash://install-config?url=');
-    await emit('flclash://install-config?url=%20');
+    await emit('portal://install-config?url=');
+    await emit('portal://install-config?url=%20');
 
     expect(received, isEmpty);
   });
@@ -83,7 +80,7 @@ void main() {
   test('a link for another host is ignored', () async {
     await listen();
 
-    await emit('flclash://open-profile?url=https://example.com/a.yaml');
+    await emit('portal://open-profile?url=https://example.com/a.yaml');
 
     expect(received, isEmpty);
   });
@@ -96,7 +93,7 @@ void main() {
 
     expect(linkManager.subscription, isNot(same(first)));
 
-    await emit('flclash://install-config?url=https://example.com/a.yaml');
+    await emit('portal://install-config?url=https://example.com/a.yaml');
 
     expect(received, ['https://example.com/a.yaml']);
   });
@@ -106,7 +103,7 @@ void main() {
     () async {
       linkManager.seedInitialLink([
         '--verbose',
-        'flclash://install-config?url=https://example.com/a.yaml',
+        'portal://install-config?url=https://example.com/a.yaml',
       ]);
 
       expect(received, isEmpty);
@@ -134,7 +131,7 @@ void main() {
 
     linkManager.destroy();
     linkManager.destroy();
-    await emit('flclash://install-config?url=https://example.com/a.yaml');
+    await emit('portal://install-config?url=https://example.com/a.yaml');
 
     expect(linkManager.subscription, isNull);
     expect(received, isEmpty);
@@ -149,7 +146,7 @@ void main() {
     });
 
     test('unwraps the url of an install-config link for every scheme', () {
-      for (final scheme in ['clash', 'clashmeta', 'flclash']) {
+      for (final scheme in ['portal', 'flclashx']) {
         expect(
           profileUrlFromQrCodes([
             '$scheme://install-config?url=https%3A%2F%2Fexample.com%2Fa.yaml',
@@ -166,8 +163,8 @@ void main() {
           '',
           'plain text',
           'https://',
-          'clash://install-config?url=not-a-url',
-          'clash://open-profile?url=https://example.com/a.yaml',
+          'portal://install-config?url=not-a-url',
+          'portal://open-profile?url=https://example.com/a.yaml',
           'other://install-config?url=https://example.com/a.yaml',
         ]),
         isNull,
@@ -188,7 +185,7 @@ void main() {
       expect(
         profileUrlFromQrCodes([
           'plain text',
-          'flclash://install-config?url=https://example.com/first.yaml',
+          'portal://install-config?url=https://example.com/first.yaml',
           'https://example.com/second.yaml',
         ]),
         'https://example.com/first.yaml',

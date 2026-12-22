@@ -2,75 +2,70 @@ package probe_test
 
 import (
 	"context"
-	"fmt"
-	"io"
-	"net"
+	"errors"
 	"net/url"
 	"testing"
 	"time"
 
-	"github.com/xtls/xray-core/core"
-	"github.com/xtls/xray-core/features/outbound"
-	_ "github.com/xtls/xray-core/main/distro/all"
 	"portal/xray/probe"
 )
 
-// The SOCKS server delays its CONNECT acknowledgement. A local dispatcher pipe
-// would report immediately; a native TCP probe must wait for this response.
-func TestNormalWaitsForOutboundConnect(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+func TestNormalUsesCoreHTTPingWithoutTestSiteTLS(t *testing.T) {
+	for _, tc := range []struct{ target, want string }{
+		{"https://example.com/204?q=1", "http://example.com/204?q=1"},
+		{"https://[::1]:443/204", "http://[::1]:80/204"},
+		{"https://example.com:8080/204", "http://example.com:8080/204"},
+		{"http://example.com:8080/204", "http://example.com:8080/204"},
+	} {
+		t.Run(tc.target, func(t *testing.T) {
+			got, err := probe.Measure(context.Background(), "portal-ping://normal?url="+url.QueryEscape(tc.target), "node", time.Second,
+				func(ctx context.Context, target string) (time.Duration, error) {
+					if target != tc.want {
+						t.Fatalf("target = %s, want %s", target, tc.want)
+					}
+					if _, ok := ctx.Deadline(); !ok {
+						t.Fatal("missing deadline")
+					}
+					return 42 * time.Millisecond, nil
+				}, func(context.Context, string) (time.Duration, error) { t.Fatal("unexpected fallback"); return 0, nil })
+			if err != nil || got != 42*time.Millisecond {
+				t.Fatalf("%v %v", got, err)
+			}
+		})
 	}
-	defer listener.Close()
-	targets := make(chan string, 1)
-	go func() {
-		conn, err := listener.Accept()
-		if err != nil {
-			return
+}
+
+func TestAlternativeFailureReachesNativeWithOriginalURL(t *testing.T) {
+	const target = "https://example.com/204?q=1"
+	for _, method := range []string{"normal", "beautiful"} {
+		for _, endpoints := range []string{"", "{}", "invalid-json"} {
+			called := 0
+			got, err := probe.Measure(context.Background(), "portal-ping://"+method+"?url="+url.QueryEscape(target)+"&endpoints="+url.QueryEscape(endpoints), "node", time.Second,
+				func(context.Context, string) (time.Duration, error) {
+					called++
+					return 0, errors.New("plain HTTP refused")
+				},
+				func(ctx context.Context, actual string) (time.Duration, error) {
+					if actual != target || ctx.Err() != nil {
+						t.Fatalf("fallback lost URL or budget: %s %v", actual, ctx.Err())
+					}
+					return 63 * time.Millisecond, nil
+				})
+			if err != nil || got != 63*time.Millisecond || called != 1 {
+				t.Fatalf("%s: %v %v, HTTPing calls %d", method, got, err, called)
+			}
 		}
-		defer conn.Close()
-		conn.SetDeadline(time.Now().Add(time.Second))
-		head := make([]byte, 2)
-		io.ReadFull(conn, head)
-		methods := make([]byte, int(head[1]))
-		io.ReadFull(conn, methods)
-		conn.Write([]byte{5, 0})
-		req := make([]byte, 5)
-		io.ReadFull(conn, req)
-		host := make([]byte, int(req[4]))
-		io.ReadFull(conn, host)
-		port := make([]byte, 2)
-		io.ReadFull(conn, port)
-		targets <- fmt.Sprintf("%s:%d", host, int(port[0])*256+int(port[1]))
-		time.Sleep(80 * time.Millisecond)
-		conn.Write([]byte{5, 0, 0, 1, 127, 0, 0, 1, 0, 80})
-		payload := make([]byte, 1)
-		if n, _ := conn.Read(payload); n > 0 {
-			targets <- "unexpected payload"
-		}
-	}()
-	port := listener.Addr().(*net.TCPAddr).Port
-	config := fmt.Sprintf(`{"outbounds":[{"tag":"node","protocol":"socks","settings":{"servers":[{"address":"127.0.0.1","port":%d}]}}]}`, port)
-	instance, err := core.StartInstance("json", []byte(config))
-	if err != nil {
-		t.Fatal(err)
 	}
-	defer instance.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	request := "portal-ping://normal?url=" + url.QueryEscape("http://example.com:8080/")
-	elapsed, err := probe.Measure(ctx, instance.GetFeature(outbound.ManagerType()).(outbound.Manager), request, "node", time.Second, func(context.Context, string) (time.Duration, error) {
-		t.Error("unexpected native fallback")
-		return 0, nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if elapsed < 80*time.Millisecond {
-		t.Fatalf("measured local channel: %s", elapsed)
-	}
-	if target := <-targets; target != "example.com:8080" {
-		t.Fatal(target)
+}
+
+func TestBeautifulMissingEndpointFallsBackToCoreHTTPing(t *testing.T) {
+	got, err := probe.Measure(context.Background(), "portal-ping://beautiful?url=http%3A%2F%2Fexample.com", "node", time.Second,
+		func(context.Context, string) (time.Duration, error) { return 17 * time.Millisecond, nil },
+		func(context.Context, string) (time.Duration, error) {
+			t.Fatal("unexpected native fallback")
+			return 0, nil
+		})
+	if err != nil || got != 17*time.Millisecond {
+		t.Fatalf("%v %v", got, err)
 	}
 }

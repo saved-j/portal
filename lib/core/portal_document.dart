@@ -76,7 +76,6 @@ String portalChildDocument(
       for (final node in (document['outbounds'] as List? ?? const []))
         if (node is Map) Map<String, Object?>.from(node),
   ];
-  final probeTags = <String, String>{};
   final names = <String, int>{};
   for (final server in servers) {
     names.update(server.name, (n) => n + 1, ifAbsent: () => 1);
@@ -91,18 +90,8 @@ String portalChildDocument(
     for (var i = 0; i < members.length; i++) {
       final tag =
           '$portalNodeTagPrefix${server.name}${balancer != null ? '#$i' : ''}';
-      final originalTag = members[i]['tag'];
-      if (server == chosen &&
-          selectedBalancer != null &&
-          originalTag is String) {
-        probeTags[originalTag] = tag;
-      }
-      // Probe copies do not borrow a mux connection or its local ready signal.
-      outbounds.add({
-        ...members[i],
-        'tag': tag,
-        'mux': {'enabled': false},
-      });
+      // HTTPing uses the real outbound, including its transport and mux.
+      outbounds.add({...members[i], 'tag': tag});
     }
     if (selectedBalancer == null && server.name == selected && node != null) {
       outbounds.add({...node, 'tag': portalSelectedTag});
@@ -130,12 +119,7 @@ String portalChildDocument(
     'subjectSelector': selectors,
     'pingConfig': {
       if (previousPing is Map) ...Map<String, Object?>.from(previousPing),
-      'destination': xrayPingUrl(
-        pingAlgorithm,
-        probeUrl,
-        outbounds,
-        probeTags: probeTags,
-      ),
+      'destination': xrayPingUrl(pingAlgorithm, probeUrl, outbounds),
       'interval': '${probeInterval.inSeconds}s',
       'timeout': previousPing is Map ? previousPing['timeout'] ?? '5s' : '5s',
       'sampling': 1,

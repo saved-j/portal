@@ -1209,7 +1209,21 @@
   "pingNormal": "Normal",
   "pingTrue": "Vrai",
   "pingBeautifulDescription": "Mesure la réponse hors du tunnel : TCP direct et ICMP, avec leur moyenne si les deux répondent.",
-  "pingNormalDescription": "Mesure une connexion TCP via le nœud, sans négociation TLS avec le site de test.",
+  "pingNormalDescription": "Mesure une réponse HTTP via la sortie Xray, sans TLS vers le site de test. Le cœur conserve le transport et le multiplexage du nœud.",
   "pingTrueDescription": "Vrai est la mesure native du cœur : une requête complète à travers le tunnel, comme fonctionnera internet une fois connecté.",
-  "pingAlternativeWarning": "Cette méthode n’est pas native du cœur. Un chiffre bas ne garantit pas un internet rapide : le ping mesure le retour d’un paquet de test ; la bande passante indique le volume transmis par le canal et se vérifie en pratique. Un serveur plus éloigné peut souvent offrir un canal plus large."
+  "pingAlternativeWarning": "Cette méthode n’est pas native du cœur. Un chiffre bas ne garantit pas un internet rapide : le ping mesure le retour d’un paquet de test ; la bande passante indique le volume transmis par le canal et se vérifie en pratique. Un serveur plus éloigné peut souvent offrir un canal plus large.",
+  "localNetworkAccessTitle": "Accès au réseau local",
+  "localNetworkAccessMessage": "Portal a besoin d’accéder au réseau local pour joindre votre routeur, votre imprimante et votre NAS.",
+  "localNetworkSettingsMessage": "Autorisez l’accès de Portal au réseau local dans les réglages.",
+  "later": "Plus tard",
+  "openSettings": "Ouvrir les réglages",
+  "tutorialTitle10": "Ajouter des exceptions",
+  "accessControlNetworkOnly": "Le contrôle d’accès par application s’applique au portail Réseau. Le portail Simple utilise le proxy système, qui ne permet pas de séparer le trafic par application.",
+  "accessControlProxyOnly": "Sans TUN, les listes d’applications ne s’appliquent qu’aux connexions utilisant le proxy système.",
+  "accessPresetOfferMessage": "Ajouter les applications russes aux exceptions ? Les banques, services publics et boutiques refusent souvent les connexions via un VPN ; ces applications passeraient donc en direct.",
+  "tutorialBody10": "Certaines applications ne fonctionnent pas via un tunnel. Ouvrez la liste des applications pour ajouter des exceptions, cocher les services chinois ou russes avec Sélection intelligente, ou choisir les applications manuellement. En bas, Autoriser fait passer UNIQUEMENT les applications sélectionnées par le VPN.",
+  "presetRegionRussia": "Russie",
+  "presetRegionChina": "Chine",
+  "presetRegionEu": "UE",
+  "presetRegionUs": "États-Unis"
 }

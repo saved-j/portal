@@ -294,11 +294,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "accessControlDisabledDesc": MessageLookupByLibrary.simpleMessage(
       "앱 접근 제어가 꺼져 있습니다",
     ),
+    "accessControlNetworkOnly": MessageLookupByLibrary.simpleMessage(
+      "앱별 접근 제어는 네트워크 포털에 적용됩니다. 단순 포털은 시스템 프록시를 사용하므로 앱별로 트래픽을 나눌 수 없습니다.",
+    ),
     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
       "선택한 앱은 VPN에서 제외됩니다",
     ),
+    "accessControlProxyOnly": MessageLookupByLibrary.simpleMessage(
+      "TUN을 사용하지 않으면 앱 목록은 시스템 프록시를 사용하는 연결에만 적용됩니다.",
+    ),
     "accessControlSelectedCount": m0,
     "accessControlSettings": MessageLookupByLibrary.simpleMessage("접근 제어 설정"),
+    "accessPresetOfferMessage": MessageLookupByLibrary.simpleMessage(
+      "러시아 앱을 예외에 추가할까요? 은행, 공공 서비스 및 쇼핑 앱은 VPN 연결을 거부하는 경우가 많으므로 직접 연결하게 됩니다.",
+    ),
     "account": MessageLookupByLibrary.simpleMessage("계정"),
     "action": MessageLookupByLibrary.simpleMessage("동작"),
     "actionDelayTest": MessageLookupByLibrary.simpleMessage("모든 지연 테스트"),
@@ -1002,6 +1011,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "language": MessageLookupByLibrary.simpleMessage("언어"),
     "large": MessageLookupByLibrary.simpleMessage("크게"),
     "lastUpdated": MessageLookupByLibrary.simpleMessage("마지막 업데이트"),
+    "later": MessageLookupByLibrary.simpleMessage("나중에"),
     "launchInterrupted": MessageLookupByLibrary.simpleMessage("시작이 완료되지 않음"),
     "launchInterruptedTip": MessageLookupByLibrary.simpleMessage(
       "지난번 시작하는 중에 앱이 예기치 않게 종료되었습니다. 이번 실행에서는 자동 설정을 건너뛰었으니 직접 시작하여 다시 시도하세요.",
@@ -1025,8 +1035,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "loading": MessageLookupByLibrary.simpleMessage("로드 중…"),
     "local": MessageLookupByLibrary.simpleMessage("로컬"),
     "localImage": MessageLookupByLibrary.simpleMessage("로컬 이미지"),
+    "localNetworkAccessMessage": MessageLookupByLibrary.simpleMessage(
+      "공유기, 프린터 및 NAS에 연결하려면 Portal에 로컬 네트워크 접근 권한이 필요합니다.",
+    ),
+    "localNetworkAccessTitle": MessageLookupByLibrary.simpleMessage(
+      "로컬 네트워크 접근",
+    ),
     "localNetworkDeniedTip": MessageLookupByLibrary.simpleMessage(
       "로컬 네트워크 권한이 거부되었습니다. gvisor 스택을 사용하므로 LAN에 연결할 수 없습니다.",
+    ),
+    "localNetworkSettingsMessage": MessageLookupByLibrary.simpleMessage(
+      "설정에서 Portal의 로컬 네트워크 접근을 허용하세요.",
     ),
     "localProxies": MessageLookupByLibrary.simpleMessage("로컬 프록시"),
     "locationPermission": MessageLookupByLibrary.simpleMessage("위치 권한"),
@@ -1180,6 +1199,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "onlyStatisticsProxy": MessageLookupByLibrary.simpleMessage("프록시 트래픽만 집계"),
     "openLogsFolder": MessageLookupByLibrary.simpleMessage("로그 폴더 열기"),
     "openPortal": MessageLookupByLibrary.simpleMessage("포털 열기"),
+    "openSettings": MessageLookupByLibrary.simpleMessage("설정 열기"),
     "openVpnSettings": MessageLookupByLibrary.simpleMessage("VPN 설정 열기"),
     "optional": MessageLookupByLibrary.simpleMessage("선택 사항"),
     "options": MessageLookupByLibrary.simpleMessage("옵션"),
@@ -1212,7 +1232,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pingNormal": MessageLookupByLibrary.simpleMessage("일반"),
     "pingNormalDescription": MessageLookupByLibrary.simpleMessage(
-      "노드를 통해 터널 안에서 TCP 연결을 측정합니다. 테스트 사이트와 TLS 핸드셰이크는 하지 않습니다.",
+      "Xray 아웃바운드를 통해 HTTP 응답을 측정하며 테스트 사이트에 TLS를 사용하지 않습니다. 코어는 노드의 전송 방식과 다중화를 유지합니다.",
     ),
     "pingTrue": MessageLookupByLibrary.simpleMessage("실제"),
     "pingTrueDescription": MessageLookupByLibrary.simpleMessage(
@@ -1278,6 +1298,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "preSharedKey": MessageLookupByLibrary.simpleMessage("사전 공유 키"),
     "preferred": MessageLookupByLibrary.simpleMessage("우선"),
     "prerequisites": MessageLookupByLibrary.simpleMessage("사전 요건"),
+    "presetRegionChina": MessageLookupByLibrary.simpleMessage("중국"),
+    "presetRegionEu": MessageLookupByLibrary.simpleMessage("EU"),
+    "presetRegionRussia": MessageLookupByLibrary.simpleMessage("러시아"),
+    "presetRegionUs": MessageLookupByLibrary.simpleMessage("미국"),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage("키 조합을 누르세요"),
     "preview": MessageLookupByLibrary.simpleMessage("미리보기"),
     "previousMatch": MessageLookupByLibrary.simpleMessage("이전 결과"),
@@ -1896,6 +1920,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "포털 네트워크는 트래픽을 나누어 앱마다 다른 국가를 거치게 합니다. 이를 동적 분할 터널링이라고 합니다.\n\n필요 없다면 \'간단 모드\'로 사용할 수 있으며, 거의 모든 트래픽이 한 국가를 거칩니다.\n\n여기에서 모드를 전환하세요.",
     ),
+    "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+      "일부 앱은 터널을 통해 작동하지 않습니다. 앱 목록을 열어 예외를 추가하거나 스마트 선택으로 중국 또는 러시아 서비스를 표시하거나 앱을 직접 선택할 수 있습니다. 하단의 허용을 선택하면 선택한 앱만 VPN을 사용합니다.",
+    ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "앱별로 트래픽을 나누는 필터입니다. 필터마다 다른 서버를 지정할 수 있습니다. 타일을 좌우로 밀어 보세요.",
     ),
@@ -1942,6 +1969,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialStart": MessageLookupByLibrary.simpleMessage("튜토리얼"),
     "tutorialStepOf": m107,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("포털 네트워크"),
+    "tutorialTitle10": MessageLookupByLibrary.simpleMessage("예외 추가"),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("필터 목록"),
     "tutorialTitle3": MessageLookupByLibrary.simpleMessage("탭하여 필터 켜기"),
     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("타일 보기"),

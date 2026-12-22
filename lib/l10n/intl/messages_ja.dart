@@ -291,11 +291,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "accessControlDisabledDesc": MessageLookupByLibrary.simpleMessage(
       "アプリアクセス制御は無効です",
     ),
+    "accessControlNetworkOnly": MessageLookupByLibrary.simpleMessage(
+      "アプリごとのアクセス制御はネットワークポータルに適用されます。シンプルポータルはシステムプロキシを使用するため、アプリごとに通信を分けることはできません。",
+    ),
     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
       "選択したアプリはVPNから除外されます",
     ),
+    "accessControlProxyOnly": MessageLookupByLibrary.simpleMessage(
+      "TUN を使用しない場合、アプリ一覧の設定はシステムプロキシを使用する接続にのみ適用されます。",
+    ),
     "accessControlSelectedCount": m0,
     "accessControlSettings": MessageLookupByLibrary.simpleMessage("アクセス制御の設定"),
+    "accessPresetOfferMessage": MessageLookupByLibrary.simpleMessage(
+      "ロシアのアプリを例外に追加しますか？銀行、行政サービス、通販サイトは VPN 経由の接続を拒否することがあるため、これらのアプリは直接接続します。",
+    ),
     "account": MessageLookupByLibrary.simpleMessage("アカウント"),
     "action": MessageLookupByLibrary.simpleMessage("アクション"),
     "actionDelayTest": MessageLookupByLibrary.simpleMessage("すべての遅延をテスト"),
@@ -1021,6 +1030,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "language": MessageLookupByLibrary.simpleMessage("言語"),
     "large": MessageLookupByLibrary.simpleMessage("大"),
     "lastUpdated": MessageLookupByLibrary.simpleMessage("最終更新"),
+    "later": MessageLookupByLibrary.simpleMessage("後で"),
     "launchInterrupted": MessageLookupByLibrary.simpleMessage("起動が完了しませんでした"),
     "launchInterruptedTip": MessageLookupByLibrary.simpleMessage(
       "前回、アプリは起動中に予期せず終了しました。今回の自動セットアップはスキップしました。手動で起動して再試行できます。",
@@ -1044,8 +1054,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "loading": MessageLookupByLibrary.simpleMessage("読み込み中…"),
     "local": MessageLookupByLibrary.simpleMessage("ローカル"),
     "localImage": MessageLookupByLibrary.simpleMessage("ローカル画像"),
+    "localNetworkAccessMessage": MessageLookupByLibrary.simpleMessage(
+      "ルーター、プリンター、NAS に接続するには、Portal にローカルネットワークへのアクセスを許可する必要があります。",
+    ),
+    "localNetworkAccessTitle": MessageLookupByLibrary.simpleMessage(
+      "ローカルネットワークへのアクセス",
+    ),
     "localNetworkDeniedTip": MessageLookupByLibrary.simpleMessage(
       "ローカルネットワークの権限が拒否されたため gvisor スタックを使用します。LAN にはアクセスできません。",
+    ),
+    "localNetworkSettingsMessage": MessageLookupByLibrary.simpleMessage(
+      "設定で Portal のローカルネットワークへのアクセスを許可してください。",
     ),
     "localProxies": MessageLookupByLibrary.simpleMessage("ローカルプロキシ"),
     "locationPermission": MessageLookupByLibrary.simpleMessage("位置情報の権限"),
@@ -1203,6 +1222,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "openLogsFolder": MessageLookupByLibrary.simpleMessage("ログフォルダーを開く"),
     "openPortal": MessageLookupByLibrary.simpleMessage("ポータルを開く"),
+    "openSettings": MessageLookupByLibrary.simpleMessage("設定を開く"),
     "openVpnSettings": MessageLookupByLibrary.simpleMessage("VPN 設定を開く"),
     "optional": MessageLookupByLibrary.simpleMessage("任意"),
     "options": MessageLookupByLibrary.simpleMessage("オプション"),
@@ -1235,7 +1255,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pingNormal": MessageLookupByLibrary.simpleMessage("通常"),
     "pingNormalDescription": MessageLookupByLibrary.simpleMessage(
-      "ノード経由のトンネル内TCP接続を測定します。テストサイトとのTLSハンドシェイクは行いません。",
+      "Xray のアウトバウンド経由で HTTP 応答を測定します。テストサイトへの TLS は使いません。ノードのトランスポートと多重化はコアが維持します。",
     ),
     "pingTrue": MessageLookupByLibrary.simpleMessage("真の値"),
     "pingTrueDescription": MessageLookupByLibrary.simpleMessage(
@@ -1299,6 +1319,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "preSharedKey": MessageLookupByLibrary.simpleMessage("事前共有鍵"),
     "preferred": MessageLookupByLibrary.simpleMessage("優先"),
     "prerequisites": MessageLookupByLibrary.simpleMessage("前提条件"),
+    "presetRegionChina": MessageLookupByLibrary.simpleMessage("中国"),
+    "presetRegionEu": MessageLookupByLibrary.simpleMessage("EU"),
+    "presetRegionRussia": MessageLookupByLibrary.simpleMessage("ロシア"),
+    "presetRegionUs": MessageLookupByLibrary.simpleMessage("米国"),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage("キーの組み合わせを押してください"),
     "preview": MessageLookupByLibrary.simpleMessage("プレビュー"),
     "previousMatch": MessageLookupByLibrary.simpleMessage("前の一致"),
@@ -1929,6 +1953,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "ポータルネットワークは通信を分割し、アプリごとに別の国を通します。これを動的スプリットトンネリングと呼びます。\n\n必要なければ「シンプルモード」で使えます。ほぼすべての通信が 1 つの国を通ります。\n\nここでモードを切り替えます。",
     ),
+    "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+      "トンネル経由では動作しないアプリがあります。アプリ一覧を開くと、例外の追加、スマート選択による中国やロシアのサービスの指定、アプリの手動選択ができます。下部の「許可」を選ぶと、選択したアプリだけが VPN を経由します。",
+    ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "これはアプリごとにトラフィックを分けるフィルターです。フィルターごとに別のサーバーを割り当てられます。タイルを左右にスワイプしてください。",
     ),
@@ -1977,6 +2004,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialStart": MessageLookupByLibrary.simpleMessage("チュートリアル"),
     "tutorialStepOf": m107,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("ポータルネットワーク"),
+    "tutorialTitle10": MessageLookupByLibrary.simpleMessage("例外の追加"),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("フィルター一覧"),
     "tutorialTitle3": MessageLookupByLibrary.simpleMessage("タップしてフィルターをオンにする"),
     "tutorialTitle4": MessageLookupByLibrary.simpleMessage("タイルの表示"),

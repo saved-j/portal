@@ -18,6 +18,14 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import '../helpers/glyph_finders.dart';
 import '../helpers/test_app.dart';
 
+class _AccessSystemAction extends SystemAction {
+  @override
+  Future<List<Package>> getPackages() async => const [];
+
+  @override
+  Future<bool> isInstalledAppsPermissionGranted() async => true;
+}
+
 void main() {
   testWidgets('back layers are consumed from inner to outer', (tester) async {
     var innerActive = true;
@@ -298,7 +306,9 @@ void main() {
   });
 
   testWidgets('inactive page scope exits access search layer', (tester) async {
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: [systemActionProvider.overrideWith(_AccessSystemAction.new)],
+    );
     addTearDown(container.dispose);
     globalState.container = container;
     final isActive = ValueNotifier(true);

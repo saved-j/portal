@@ -31,7 +31,7 @@ func TestBeautifulFallbackAndBoth(t *testing.T) {
 				}
 				return 20 * time.Millisecond, nil
 			}
-			got, err := Measure(context.Background(), "beautiful", "example.com:443", "", dial, nil, echo)
+			got, err := Beautiful(context.Background(), "example.com:443", dial, echo)
 			if tcpCalls != 1 || echoCalls != 1 {
 				t.Fatalf("both probes must run: %d %d", tcpCalls, echoCalls)
 			}
@@ -45,35 +45,6 @@ func TestBeautifulFallbackAndBoth(t *testing.T) {
 				t.Fatalf("lost ICMP-only reading: %v", got)
 			}
 		})
-	}
-}
-
-func TestNormalDoesNotWriteTLSOrHTTP(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	a, b := net.Pipe()
-	defer b.Close()
-	dial := func(_ context.Context, network, address string) (net.Conn, error) {
-		if network != "tcp" || address != "example.com:8080" {
-			t.Errorf("wrong target: %s %s", network, address)
-		}
-		return a, nil
-	}
-	if _, err := Measure(ctx, "normal", "", "http://example.com:8080/path", nil, dial, nil); err != nil {
-		t.Fatal(err)
-	}
-	data := make([]byte, 1)
-	n, _ := b.Read(data)
-	if n != 0 {
-		t.Fatal("normal probe sent payload")
-	}
-}
-
-func TestNativeIsNotAnAlternative(t *testing.T) {
-	for _, method := range []string{"native", "truePing"} {
-		if _, err := Measure(context.Background(), method, "", "https://example.com", nil, nil, nil); err == nil {
-			t.Fatal("native must be delegated to the core")
-		}
 	}
 }
 

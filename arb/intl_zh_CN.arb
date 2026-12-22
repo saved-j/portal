@@ -1223,7 +1223,7 @@
   "pingNormal": "普通",
   "pingTrue": "真实",
   "pingBeautifulDescription": "测量隧道外的直连 TCP 和 ICMP 响应；两者均有响应时显示平均值。",
-  "pingNormalDescription": "测量通过节点的隧道内 TCP 连接，不与测试网站进行 TLS 握手。",
+  "pingNormalDescription": "通过 Xray 出站测量 HTTP 响应，不对测试网站使用 TLS。核心保留节点的传输方式和多路复用。",
   "pingTrueDescription": "真实是内核原生测量：完整请求通过隧道，反映连接开启时互联网的工作方式。",
   "pingAlternativeWarning": "此方式并非内核原生测量。漂亮的数字不代表网速快：ping 只表示测试数据包返回的速度，带宽表示通道能传输多少数据，只能在实际使用中测得。更远的服务器往往可能有更宽的通道。"
 }

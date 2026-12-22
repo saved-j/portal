@@ -21,6 +21,7 @@ def replace(path, old, new):
 def instrument_measure(path):
     replace(path, '"context"', '''"context"
     "sync/atomic"
+    "github.com/xtls/xray-core/app/observatory/burst"
     portalprobe "portal/xray/probe"''')
     replace(path, 'measureMutex    sync.Mutex', '''measureEpoch atomic.Uint64
     measureCancel context.CancelFunc
@@ -37,8 +38,9 @@ def instrument_measure(path):
     replace(path, 'func probeTag(inst *core.Instance,', 'func probeTag(parent context.Context, inst *core.Instance,')
     replace(path, 'timeout := time.Duration(timeoutMs) * time.Millisecond', '''timeout := time.Duration(timeoutMs) * time.Millisecond
     if strings.HasPrefix(url, "portal-ping:") {
-        manager := inst.GetFeature(outbound.ManagerType()).(outbound.Manager)
-        elapsed, err := portalprobe.Measure(parent, manager, url, tag, timeout, func(ctx context.Context, target string) (time.Duration, error) {
+        elapsed, err := portalprobe.Measure(parent, url, tag, timeout, func(ctx context.Context, target string) (time.Duration, error) {
+            return burst.PortalHTTPing(ctx, inst, target, timeout, tag)
+        }, func(ctx context.Context, target string) (time.Duration, error) {
             row := probeTag(ctx, inst, tag, target, timeoutMs)
             if row.Delay <= 0 { return 0, errors.New(row.Error) }
             return time.Duration(row.Delay) * time.Millisecond, nil
@@ -68,8 +70,6 @@ def stage(source, output, target):
     burst = work / 'app/observatory/burst/ping.go'
     replace(burst, '"context"', '''"context"
         "strings"
-        "github.com/xtls/xray-core/core"
-        "github.com/xtls/xray-core/features/outbound"
         portalprobe "portal/xray/probe"''')
     replace(burst, 'type pingClient struct {', '''type pingClient struct {
         ctx context.Context
@@ -79,13 +79,38 @@ def stage(source, output, target):
     replace(burst, 'destination: destination,', 'ctx: ctx, dispatcher: dispatcher, handler: handler, timeout: timeout,\n destination: destination,')
     replace(burst, 'func (s *pingClient) MeasureDelay(httpMethod string) (time.Duration, error) {', '''func (s *pingClient) MeasureDelay(httpMethod string) (time.Duration, error) {
         if strings.HasPrefix(s.destination, "portal-ping:") {
-            manager := core.MustFromContext(s.ctx).GetFeature(outbound.ManagerType()).(outbound.Manager)
-            return portalprobe.Measure(s.ctx, manager, s.destination, s.handler, s.timeout, func(ctx context.Context, target string) (time.Duration, error) {
+            return portalprobe.Measure(s.ctx, s.destination, s.handler, s.timeout, func(ctx context.Context, target string) (time.Duration, error) {
+                return newPingClient(ctx, s.dispatcher, target, s.timeout, s.handler).MeasureDelay(http.MethodHead)
+            }, func(ctx context.Context, target string) (time.Duration, error) {
                 return newPingClient(ctx, s.dispatcher, target, s.timeout, s.handler).MeasureDelay(httpMethod)
             })
         }''')
+    replace(burst, 'req, err := http.NewRequest(httpMethod, s.destination, nil)', '\n'.join([
+        'ctx := s.ctx', 'if ctx == nil { ctx = context.Background() }',
+        'req, err := http.NewRequestWithContext(ctx, httpMethod, s.destination, nil)',
+    ]))
     (work / 'app/observatory/burst/portal_algorithm.go').write_text('''package burst
-import "net/url"
+import (
+    "context"
+    "net/http"
+    "net/url"
+    "time"
+    "github.com/xtls/xray-core/common/net"
+    "github.com/xtls/xray-core/common/session"
+    "github.com/xtls/xray-core/core"
+)
+// CLI/JNI callers have no internal instance context. core.Dial supplies it via
+// the supported API; HTTP timing, headers and redirects stay the burst client's.
+func PortalHTTPing(ctx context.Context, inst *core.Instance, target string, timeout time.Duration, tag string) (time.Duration, error) {
+    client := newPingClient(ctx, nil, target, timeout, tag)
+    client.httpClient.Transport.(*http.Transport).DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+        dest, err := net.ParseDestination(network + ":" + address)
+        if err != nil { return nil, err }
+        ctx = session.SetForcedOutboundTagToContext(ctx, tag)
+        return core.Dial(ctx, inst, dest)
+    }
+    return client.MeasureDelay(http.MethodHead)
+}
 func (o *Observer) PortalPingAlgorithm() string {
     if o.config.PingConfig == nil { return "" }
     u, err := url.Parse(o.config.PingConfig.Destination)

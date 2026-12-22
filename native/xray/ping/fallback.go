@@ -40,7 +40,12 @@ func FirstAnswer(ctx context.Context, algorithm string, timeout time.Duration,
 		if ctx.Err() != nil {
 			return 0, ctx.Err()
 		}
-		if err == nil && elapsed.Milliseconds() > 0 {
+		if err == nil && elapsed > 0 {
+			// The wire/UI unit is milliseconds; a real sub-ms response is still
+			// an answer, not a failure that should spend another probe's budget.
+			if elapsed < time.Millisecond {
+				elapsed = time.Millisecond
+			}
 			return elapsed, nil
 		}
 	}

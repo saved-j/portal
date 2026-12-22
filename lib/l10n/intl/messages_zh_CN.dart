@@ -1137,7 +1137,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pingNormal": MessageLookupByLibrary.simpleMessage("普通"),
     "pingNormalDescription": MessageLookupByLibrary.simpleMessage(
-      "测量通过节点的隧道内 TCP 连接，不与测试网站进行 TLS 握手。",
+      "通过 Xray 出站测量 HTTP 响应，不对测试网站使用 TLS。核心保留节点的传输方式和多路复用。",
     ),
     "pingTrue": MessageLookupByLibrary.simpleMessage("真实"),
     "pingTrueDescription": MessageLookupByLibrary.simpleMessage(

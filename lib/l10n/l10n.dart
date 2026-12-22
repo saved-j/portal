@@ -10161,10 +10161,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Measures a TCP connection through the node, without a TLS handshake with the test site.`
+  /// `Measures an HTTP response through the Xray outbound, without TLS to the test site. The core keeps the node’s transport and multiplexing.`
   String get pingNormalDescription {
     return Intl.message(
-      'Measures a TCP connection through the node, without a TLS handshake with the test site.',
+      'Measures an HTTP response through the Xray outbound, without TLS to the test site. The core keeps the node’s transport and multiplexing.',
       name: 'pingNormalDescription',
       desc: '',
       args: [],

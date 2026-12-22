@@ -4,9 +4,7 @@ package ping
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net"
-	"net/url"
 	"os"
 	"os/exec"
 	"regexp"
@@ -19,49 +17,30 @@ import (
 type Dial func(context.Context, string, string) (net.Conn, error)
 type Echo func(context.Context, string) (time.Duration, error)
 
-// Measure implements only the two alternative probes. No TLS or HTTP payload is sent.
-func Measure(ctx context.Context, algorithm, endpoint, target string, direct, tunnel Dial, echo Echo) (time.Duration, error) {
-	switch algorithm {
-	case "beautiful":
-		host, _, err := net.SplitHostPort(endpoint)
-		if err != nil {
-			return 0, err
-		}
-		type result struct {
-			elapsed time.Duration
-			err     error
-		}
-		answers := make(chan result, 2)
-		go func() { d, e := connect(ctx, direct, endpoint); answers <- result{d, e} }()
-		go func() { d, e := echo(ctx, host); answers <- result{d, e} }()
-		a, b := <-answers, <-answers
-		if a.err == nil && a.elapsed > 0 && b.err == nil && b.elapsed > 0 {
-			return (a.elapsed + b.elapsed) / 2, nil
-		}
-		if a.err == nil && a.elapsed > 0 {
-			return a.elapsed, nil
-		}
-		if b.err == nil && b.elapsed > 0 {
-			return b.elapsed, nil
-		}
-		return 0, errors.Join(a.err, b.err)
-	case "normal":
-		u, err := url.Parse(target)
-		if err != nil || u.Hostname() == "" {
-			return 0, fmt.Errorf("invalid test URL")
-		}
-		port := u.Port()
-		if port == "" {
-			if u.Scheme == "https" {
-				port = "443"
-			} else {
-				port = "80"
-			}
-		}
-		return connect(ctx, tunnel, net.JoinHostPort(u.Hostname(), port))
-	default:
-		return 0, fmt.Errorf("unknown ping algorithm %q", algorithm)
+// Beautiful times the direct endpoint using Xray's system dialer plus OS ICMP.
+func Beautiful(ctx context.Context, endpoint string, direct Dial, echo Echo) (time.Duration, error) {
+	host, _, err := net.SplitHostPort(endpoint)
+	if err != nil {
+		return 0, err
 	}
+	type result struct {
+		elapsed time.Duration
+		err     error
+	}
+	answers := make(chan result, 2)
+	go func() { d, e := connect(ctx, direct, endpoint); answers <- result{d, e} }()
+	go func() { d, e := echo(ctx, host); answers <- result{d, e} }()
+	a, b := <-answers, <-answers
+	if a.err == nil && a.elapsed > 0 && b.err == nil && b.elapsed > 0 {
+		return (a.elapsed + b.elapsed) / 2, nil
+	}
+	if a.err == nil && a.elapsed > 0 {
+		return a.elapsed, nil
+	}
+	if b.err == nil && b.elapsed > 0 {
+		return b.elapsed, nil
+	}
+	return 0, errors.Join(a.err, b.err)
 }
 
 func connect(ctx context.Context, dial Dial, address string) (time.Duration, error) {

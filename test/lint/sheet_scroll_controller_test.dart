@@ -21,8 +21,8 @@ const _allowed = {
 /// are postponed until after the functional release. Exact frozen violations
 /// only; any NEW plain ScrollController not listed here still fails the guard.
 const _deferred = <String>{
-  'lib/views/dashboard/hero.dart:462 — a plain ScrollController never hands a drag to the bottom sheet around it; use sheetScrollController(context).',
-  'lib/views/dashboard/portal_controls.dart:2940 — a plain ScrollController never hands a drag to the bottom sheet around it; use sheetScrollController(context).',
+  'lib/views/dashboard/hero.dart:482 — a plain ScrollController never hands a drag to the bottom sheet around it; use sheetScrollController(context).',
+  'lib/views/dashboard/portal_controls.dart:3133 — a plain ScrollController never hands a drag to the bottom sheet around it; use sheetScrollController(context).',
 };
 
 int _lineOf(String source, int offset) =>
@@ -59,8 +59,9 @@ void main() {
       }
     }
 
-    final remaining =
-        offenders.where((offender) => !_deferred.contains(offender)).toList();
+    final remaining = offenders
+        .where((offender) => !_deferred.contains(offender))
+        .toList();
     expect(remaining, isEmpty, reason: remaining.join('\n'));
   });
 }

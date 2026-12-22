@@ -1209,7 +1209,21 @@
   "pingNormal": "通常",
   "pingTrue": "真の値",
   "pingBeautifulDescription": "トンネル外で直接TCP接続とICMP応答を測定します。両方が応答した場合は平均を表示します。",
-  "pingNormalDescription": "ノード経由のトンネル内TCP接続を測定します。テストサイトとのTLSハンドシェイクは行いません。",
+  "pingNormalDescription": "Xray のアウトバウンド経由で HTTP 応答を測定します。テストサイトへの TLS は使いません。ノードのトランスポートと多重化はコアが維持します。",
   "pingTrueDescription": "「真の値」はコア本来の測定です。トンネルを通したリクエスト全体を測り、接続中のインターネット利用に相当します。",
-  "pingAlternativeWarning": "この方式はコア本来の測定ではありません。小さい数値でも高速な通信は保証されません。pingは確認パケットが戻る速さを示し、帯域幅は回線が運べるデータ量で、実際の通信でしか確認できません。遠いサーバーのほうが帯域幅が広いこともあります。"
+  "pingAlternativeWarning": "この方式はコア本来の測定ではありません。小さい数値でも高速な通信は保証されません。pingは確認パケットが戻る速さを示し、帯域幅は回線が運べるデータ量で、実際の通信でしか確認できません。遠いサーバーのほうが帯域幅が広いこともあります。",
+  "localNetworkAccessTitle": "ローカルネットワークへのアクセス",
+  "localNetworkAccessMessage": "ルーター、プリンター、NAS に接続するには、Portal にローカルネットワークへのアクセスを許可する必要があります。",
+  "localNetworkSettingsMessage": "設定で Portal のローカルネットワークへのアクセスを許可してください。",
+  "later": "後で",
+  "openSettings": "設定を開く",
+  "tutorialTitle10": "例外の追加",
+  "accessControlNetworkOnly": "アプリごとのアクセス制御はネットワークポータルに適用されます。シンプルポータルはシステムプロキシを使用するため、アプリごとに通信を分けることはできません。",
+  "accessControlProxyOnly": "TUN を使用しない場合、アプリ一覧の設定はシステムプロキシを使用する接続にのみ適用されます。",
+  "accessPresetOfferMessage": "ロシアのアプリを例外に追加しますか？銀行、行政サービス、通販サイトは VPN 経由の接続を拒否することがあるため、これらのアプリは直接接続します。",
+  "tutorialBody10": "トンネル経由では動作しないアプリがあります。アプリ一覧を開くと、例外の追加、スマート選択による中国やロシアのサービスの指定、アプリの手動選択ができます。下部の「許可」を選ぶと、選択したアプリだけが VPN を経由します。",
+  "presetRegionRussia": "ロシア",
+  "presetRegionChina": "中国",
+  "presetRegionEu": "EU",
+  "presetRegionUs": "米国"
 }

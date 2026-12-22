@@ -1875,20 +1875,16 @@ class _PortalServerListState extends ConsumerState<PortalServerList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // OFF FOR THIS RELEASE: the automatic measurement is disabled, the code is kept.
-        //
-        // It measured on a timer whether or not anybody was reading the numbers, and on a phone
-        // that is the battery. What stays is the deliberate one: holding a row times that row.
-        //
-        // _TcpDelaySweep(
-        //   servers: xrayServers,
-        //   engineProxies: simple ? const <Proxy>[] : members,
-        //   simple: simple,
-        //   wasRunning:
-        //       portalRuntime.status.value.active &&
-        //       portalRuntime.status.value.owner ==
-        //           (simple ? PortalOwner.xray : PortalOwner.mihomo),
-        // ),
+        if (childFormat && ref.watch(autoPingProvider).enabled)
+          _TcpDelaySweep(
+            key: ValueKey((
+              ref.watch(currentProfileIdProvider),
+              ref.watch(
+                appSettingProvider.select((s) => s.portalPingXrayAlgorithm),
+              ),
+            )),
+            servers: xrayServers,
+          ),
         // The filter strip belongs to the engine's rules. In the simple portal the list is
         // the second core's own servers, so there are no filters to show. The strip (and its
         // editor button) stays for a single tile too: one tile still needs its editor reachable.
@@ -2130,31 +2126,31 @@ void _reportPortalFailure(String reason) {
   );
 }
 
-/// Starts one delay sweep for the servers the list is showing — whichever core they belong to.
-///
-/// From a lifecycle method, not the build pass: a widget can be rebuilt many times a frame for
-/// reasons that have nothing to do with the servers, and starting the measurement there
-/// restarted it on every rebuild while the map was still empty. The sweep owns its
-/// cancellation — a newer list, or a mode switch, drops the answers of the older one.
+/// Starts the launch measurement after the subscription arrives. The core owns
+/// periodic checks; this callback also lets the list lifecycle be tested offline.
+final xrayStartupSweepProvider =
+    Provider<Future<void> Function(List<XrayServerConfig>)>(
+      (ref) =>
+          (servers) => testDelayWithChild(
+            ref.read,
+            servers,
+            wasRunning:
+                portalRuntime.status.value.active &&
+                portalRuntime.status.value.owner == PortalOwner.xray,
+          ),
+    );
+
+final xrayObservatoryReaderProvider =
+    Provider<Future<({bool ok, String message, String rows})> Function()>(
+      (ref) => system.isDesktop
+          ? DesktopXrayChild.observatory
+          : PortalRuntime.instance.observatory,
+    );
+
 class _TcpDelaySweep extends ConsumerStatefulWidget {
-  const _TcpDelaySweep({
-    required this.servers,
-    required this.engineProxies,
-    required this.simple,
-    required this.wasRunning,
-  });
+  const _TcpDelaySweep({super.key, required this.servers});
 
-  /// The second core's servers, empty in the network mode.
   final List<XrayServerConfig> servers;
-
-  /// The engine's nodes, empty in the simple portal.
-  final List<Proxy> engineProxies;
-
-  /// Which core this list belongs to.
-  final bool simple;
-
-  /// Whether the portal was already carrying traffic when the list asked for numbers.
-  final bool wasRunning;
 
   @override
   ConsumerState<_TcpDelaySweep> createState() => _TcpDelaySweepState();
@@ -2165,6 +2161,7 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   String _lastObservatoryNote = '';
   DateTime? _lastObservatoryRead;
   bool _readingObservatory = false;
+  bool _starting = false;
   final _observatoryRecords = <String, String>{};
 
   /// Tags the core reported that this list cannot name, reported once each.
@@ -2173,34 +2170,51 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   @override
   void initState() {
     super.initState();
-    _start();
+    portalModeSwitching.addListener(_queueStart);
+    _queueStart();
   }
 
   @override
   void didUpdateWidget(covariant _TcpDelaySweep oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _start();
+    _queueStart();
   }
 
-  /// Reads the child core's numbers, and falls back to a sweep only when no core is running.
-  ///
-  /// A portal that is up has already timed every node; a portal that is down has nothing to
-  /// time with, and then the sweep — its own short-lived core — is the only source left.
+  void _queueStart() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _start();
+    });
+  }
+
+  @override
+  void dispose() {
+    portalModeSwitching.removeListener(_queueStart);
+    super.dispose();
+  }
+
+  /// Import existing samples, then fill unmeasured rows with one launch sweep.
   Future<void> _readOrSweep() async {
+    final profile = ref.read(currentProfileIdProvider);
+    final algorithm = ref.read(appSettingProvider).portalPingXrayAlgorithm;
     await _readObservatory();
-    if (!mounted || ref.read(patchClashConfigProvider).mode != Mode.global) {
+    if (!mounted ||
+        portalModeSwitching.value ||
+        !ref.read(autoPingProvider).enabled ||
+        ref.read(patchClashConfigProvider).mode != Mode.global ||
+        ref.read(currentProfileIdProvider) != profile ||
+        ref.read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
       return;
     }
-    final answered = ref
-        .read(tcpDelayProvider)
-        .keys
-        .any((name) => widget.servers.any((server) => server.name == name));
-    if (answered) return;
-    await testDelayWithChild(
-      ref.read,
-      widget.servers,
-      wasRunning: widget.wasRunning,
-    );
+    // A partial observer answer must not suppress the rest of the startup sweep.
+    // testDelayWithChild skips individual rows already recorded as fresh.
+    ref
+        .read(tcpDelayProvider.notifier)
+        .ledger
+        .markStarted(
+          Mode.global,
+          widget.servers.map((server) => server.name).join('\u0000'),
+        );
+    await ref.read(xrayStartupSweepProvider)(widget.servers);
   }
 
   /// Writes what the child core has already timed into the Xray map.
@@ -2209,8 +2223,7 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   /// yet" for a node it has not reached, and blanking a number it did produce would be a lie
   /// about the node, not about the clock.
   Future<void> _readObservatory() async {
-    if (!widget.simple ||
-        portalModeSwitching.value ||
+    if (portalModeSwitching.value ||
         ref.read(patchClashConfigProvider).mode != Mode.global) {
       return;
     }
@@ -2219,13 +2232,10 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
     final algorithm = ref.read(appSettingProvider).portalPingXrayAlgorithm;
     if (_readingObservatory) return;
     _readingObservatory = true;
-    final answer =
-        await (system.isDesktop
-                ? DesktopXrayChild.observatory()
-                : PortalRuntime.instance.observatory())
-            .whenComplete(() => _readingObservatory = false);
+    final answer = await ref
+        .read(xrayObservatoryReaderProvider)()
+        .whenComplete(() => _readingObservatory = false);
     if (!mounted ||
-        !widget.simple ||
         portalModeSwitching.value ||
         ref.read(patchClashConfigProvider).mode != Mode.global ||
         ref.read(currentProfileIdProvider) != profile ||
@@ -2309,36 +2319,25 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   }
 
   void _start() {
-    final names = [
-      if (widget.simple)
-        for (final server in widget.servers) server.name
-      else
-        for (final proxy in widget.engineProxies) proxy.name,
-    ];
-    if (names.isEmpty) return;
-    // Whether this list needs a sweep is the ledger's question, not this widget's: a rebuild
-    // recreates the widget, and a recreated widget that always asked began a second sweep
-    // that cancelled the one in flight.
-    final ledger = widget.simple
-        ? ref.read(tcpDelayProvider.notifier).ledger
-        : ref.read(engineDelayProvider.notifier).ledger;
-    final mode = widget.simple ? Mode.global : Mode.rule;
-    final key = names.join('\u0000');
-    if (!ledger.shouldStart(mode, key)) return;
-    ledger.markStarted(mode, key);
-    if (widget.simple) {
-      // The child core times its own nodes while the portal is up, so there is nothing to sweep
-      // for: read first, and only lift a measurement core when there is no portal to read from.
-      unawaited(_readOrSweep());
-    } else {
-      unawaited(testDelayWithEngine(ref.read, widget.engineProxies));
+    if (_starting ||
+        portalModeSwitching.value ||
+        !ref.read(autoPingProvider).enabled ||
+        ref.read(patchClashConfigProvider).mode != Mode.global) {
+      return;
     }
+    final names = [for (final server in widget.servers) server.name];
+    if (names.isEmpty) return;
+    final ledger = ref.read(tcpDelayProvider.notifier).ledger;
+    final key = names.join('\u0000');
+    if (!ledger.shouldStart(Mode.global, key)) return;
+    _starting = true;
+    unawaited(_readOrSweep().whenComplete(() => _starting = false));
   }
 
   @override
   Widget build(BuildContext context) {
     ref.listen(runTimeProvider, (_, next) {
-      if (next == null || !widget.simple) return;
+      if (next == null) return;
       final now = DateTime.now();
       if (_lastObservatoryRead != null &&
           now.difference(_lastObservatoryRead!) < const Duration(seconds: 5)) {
@@ -2503,7 +2502,7 @@ Future<void> testDelayWithChild(
   final algorithm = read(appSettingProvider).portalPingXrayAlgorithm;
   final requestMode = read(patchClashConfigProvider).mode;
   final requestProfile = read(currentProfileIdProvider);
-  final measure = measureConfig(servers, pingAlgorithm: algorithm);
+  final measure = measureConfig(servers);
   if (measure.entries.isEmpty) {
     commonPrint.log(
       'portal test: the simple portal has servers but no measurable addresses',

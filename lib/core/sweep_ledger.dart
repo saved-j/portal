@@ -18,7 +18,7 @@ const Duration delayFreshness = Duration(minutes: 2);
 /// The sweep's own record: a monotonic id, the mode it serves, and when each row was measured.
 class SweepLedger {
   SweepLedger({DateTime Function()? now, this.freshness = delayFreshness})
-      : _now = now ?? DateTime.now;
+    : _now = now ?? DateTime.now;
 
   final DateTime Function() _now;
 
@@ -115,6 +115,7 @@ class SweepLedger {
   /// Forgets everything: another profile is another subscription, and its names only look
   /// alike. The sweep in flight is superseded as well.
   void reset() {
+    _lastStartedAt = null;
     _measuredAt.clear();
     cancel();
   }

@@ -333,12 +333,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "accessControlDisabledDesc": MessageLookupByLibrary.simpleMessage(
       "El control de acceso de apps está desactivado",
     ),
+    "accessControlNetworkOnly": MessageLookupByLibrary.simpleMessage(
+      "El control de acceso por aplicación se aplica al portal Red. El portal Simple usa el proxy del sistema, que no puede separar el tráfico por aplicación.",
+    ),
     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
       "Las apps seleccionadas quedan excluidas de la VPN",
+    ),
+    "accessControlProxyOnly": MessageLookupByLibrary.simpleMessage(
+      "Sin TUN, las listas de aplicaciones solo se aplican a las conexiones que usan el proxy del sistema.",
     ),
     "accessControlSelectedCount": m0,
     "accessControlSettings": MessageLookupByLibrary.simpleMessage(
       "Ajustes de control de acceso",
+    ),
+    "accessPresetOfferMessage": MessageLookupByLibrary.simpleMessage(
+      "¿Añadir las aplicaciones rusas a las excepciones? Los bancos, los servicios públicos y las tiendas suelen rechazar las conexiones por VPN, por lo que accederían directamente.",
     ),
     "account": MessageLookupByLibrary.simpleMessage("Cuenta"),
     "action": MessageLookupByLibrary.simpleMessage("Acción"),
@@ -1267,6 +1276,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "language": MessageLookupByLibrary.simpleMessage("Idioma"),
     "large": MessageLookupByLibrary.simpleMessage("Grande"),
     "lastUpdated": MessageLookupByLibrary.simpleMessage("Última actualización"),
+    "later": MessageLookupByLibrary.simpleMessage("Más tarde"),
     "launchInterrupted": MessageLookupByLibrary.simpleMessage(
       "El inicio no se completó",
     ),
@@ -1296,8 +1306,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "loading": MessageLookupByLibrary.simpleMessage("Cargando…"),
     "local": MessageLookupByLibrary.simpleMessage("Local"),
     "localImage": MessageLookupByLibrary.simpleMessage("Imagen local"),
+    "localNetworkAccessMessage": MessageLookupByLibrary.simpleMessage(
+      "Portal necesita acceso a la red local para conectarse al router, la impresora y el NAS.",
+    ),
+    "localNetworkAccessTitle": MessageLookupByLibrary.simpleMessage(
+      "Acceso a la red local",
+    ),
     "localNetworkDeniedTip": MessageLookupByLibrary.simpleMessage(
       "Permiso de red local denegado: con la pila gvisor, la LAN no es accesible.",
+    ),
+    "localNetworkSettingsMessage": MessageLookupByLibrary.simpleMessage(
+      "Permite que Portal acceda a la red local en Ajustes.",
     ),
     "localProxies": MessageLookupByLibrary.simpleMessage("Proxies locales"),
     "locationPermission": MessageLookupByLibrary.simpleMessage(
@@ -1501,6 +1520,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Abrir carpeta de registros",
     ),
     "openPortal": MessageLookupByLibrary.simpleMessage("Abrir portal"),
+    "openSettings": MessageLookupByLibrary.simpleMessage("Abrir ajustes"),
     "openVpnSettings": MessageLookupByLibrary.simpleMessage(
       "Abrir ajustes de VPN",
     ),
@@ -1541,7 +1561,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pingNormal": MessageLookupByLibrary.simpleMessage("Normal"),
     "pingNormalDescription": MessageLookupByLibrary.simpleMessage(
-      "Mide una conexión TCP a través del nodo, sin negociación TLS con el sitio de prueba.",
+      "Mide una respuesta HTTP a través de la salida de Xray, sin TLS al sitio de prueba. El núcleo conserva el transporte y la multiplexación del nodo.",
     ),
     "pingTrue": MessageLookupByLibrary.simpleMessage("Real"),
     "pingTrueDescription": MessageLookupByLibrary.simpleMessage(
@@ -1619,6 +1639,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "preSharedKey": MessageLookupByLibrary.simpleMessage("Clave precompartida"),
     "preferred": MessageLookupByLibrary.simpleMessage("Preferido"),
     "prerequisites": MessageLookupByLibrary.simpleMessage("Requisitos previos"),
+    "presetRegionChina": MessageLookupByLibrary.simpleMessage("China"),
+    "presetRegionEu": MessageLookupByLibrary.simpleMessage("UE"),
+    "presetRegionRussia": MessageLookupByLibrary.simpleMessage("Rusia"),
+    "presetRegionUs": MessageLookupByLibrary.simpleMessage("EE. UU."),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage(
       "Pulsa una combinación de teclas",
     ),
@@ -2383,6 +2407,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialBody1": MessageLookupByLibrary.simpleMessage(
       "La red de portales reparte el tráfico y hace que distintas aplicaciones salgan por distintos países. Eso se llama túnel dividido dinámico.\n\nSi no lo necesitas, la aplicación funciona en el «modo simple», cuando casi todo el tráfico sale por un solo país.\n\nCambia el modo aquí.",
     ),
+    "tutorialBody10": MessageLookupByLibrary.simpleMessage(
+      "Algunas aplicaciones no funcionan a través de un túnel. Abre la lista de aplicaciones: puedes añadir excepciones, marcar servicios chinos o rusos con Selección inteligente o elegir aplicaciones manualmente. Abajo, Permitir envía SOLO las aplicaciones seleccionadas por la VPN.",
+    ),
     "tutorialBody1Chips": MessageLookupByLibrary.simpleMessage(
       "Estos son los filtros que dividen el tráfico por aplicación — a cada filtro puedes darle su propio servidor. Desliza los mosaicos a izquierda y derecha.",
     ),
@@ -2431,6 +2458,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutorial"),
     "tutorialStepOf": m107,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Red de portales"),
+    "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
+      "Añadir excepciones",
+    ),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage(
       "La lista de filtros",
     ),

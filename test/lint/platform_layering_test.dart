@@ -160,6 +160,7 @@ const _frozenViews = <String>[
   'lib/views/theme_preview.dart',
   'lib/views/tools.dart',
   'lib/views/tutorial/portal_tutorial.dart',
+  'lib/views/tutorial/quick_settings_guide.dart',
   'lib/views/tutorial/tutorial_bus.dart',
   'lib/views/views.dart',
 ];
@@ -228,8 +229,10 @@ void main() {
     // `DashboardWidget` enum) is frozen, not removed. Pin the exact set rather
     // than asserting emptiness: any view file that newly enters the closure —
     // or any frozen one that leaves it — fails this non-regression check.
-    final extra = views.toSet().difference(_frozenViews.toSet()).toList()..sort();
-    final missing = _frozenViews.toSet().difference(views.toSet()).toList()..sort();
+    final extra = views.toSet().difference(_frozenViews.toSet()).toList()
+      ..sort();
+    final missing = _frozenViews.toSet().difference(views.toSet()).toList()
+      ..sort();
     expect(
       views,
       _frozenViews,

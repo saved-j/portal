@@ -201,6 +201,24 @@ flutter {
     source = "../.."
 }
 
+// The Dart request envelope needs the product Xray handler. An older JNI library
+// loads successfully but rejects every alternative ping before its fallback runs.
+val verifyXrayPingCore by tasks.registering {
+    val cores = fileTree("src/main/jniLibs") { include("**/libxray.so") }
+    inputs.files(cores)
+    doLast {
+        check(!cores.isEmpty) {
+            "Missing libxray.so; build the product core with native/xray/build.py --target android"
+        }
+        cores.forEach { core ->
+            check(core.readBytes().toString(Charsets.ISO_8859_1).contains("portal-xray-ping-v2")) {
+                "${core.path} lacks Portal HTTPing/fallback support; rebuild with native/xray/build.py --target android"
+            }
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(verifyXrayPingCore) }
+
 dependencies {
     implementation(project(":service"))
     implementation(project(":common"))

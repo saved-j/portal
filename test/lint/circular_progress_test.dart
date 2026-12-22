@@ -9,8 +9,8 @@ final _circularProgress = RegExp(r'\bCircularProgressIndicator\b');
 /// violations stay; the guard below still rejects any NEW offender (path, line
 /// and message must all match) so the rule keeps protecting new code.
 const _deferred = <String>{
-  'lib/views/dashboard/portal_controls.dart:1528 — use CommonCircleLoading, sized as the glyph it stands in for.',
-  'lib/views/dashboard/portal_controls.dart:3777 — use CommonCircleLoading, sized as the glyph it stands in for.',
+  'lib/views/dashboard/portal_controls.dart:1579 — use CommonCircleLoading, sized as the glyph it stands in for.',
+  'lib/views/dashboard/portal_controls.dart:3972 — use CommonCircleLoading, sized as the glyph it stands in for.',
 };
 
 void main() {
@@ -34,8 +34,9 @@ void main() {
       }
     }
 
-    final remaining =
-        offenders.where((offender) => !_deferred.contains(offender)).toList();
+    final remaining = offenders
+        .where((offender) => !_deferred.contains(offender))
+        .toList();
     expect(remaining, isEmpty, reason: remaining.join('\n'));
   });
 }

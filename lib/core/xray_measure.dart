@@ -14,7 +14,6 @@ library;
 import 'dart:convert';
 
 import 'xray_subscription.dart';
-import '../enum/enum.dart';
 
 /// A measurement document for [servers] plus the tag of every node in it.
 ///
@@ -25,9 +24,8 @@ import '../enum/enum.dart';
 /// A balancer's configured members can be measured individually. Their fastest delay is a
 /// member statistic, not the delay of the route selected by its strategy.
 ({String config, List<({String name, String tag})> entries}) measureConfig(
-  List<XrayServerConfig> servers, {
-  PingAlgorithm pingAlgorithm = PingAlgorithm.native,
-}) {
+  List<XrayServerConfig> servers,
+) {
   final entries = <({String name, String tag})>[];
   final outbounds = <Map<String, Object?>>[];
   final counts = <String, int>{};
@@ -45,12 +43,7 @@ import '../enum/enum.dart';
       if (members.isNotEmpty) {
         for (var member = 0; member < members.length; member++) {
           final tag = 'node-$index-$member';
-          outbounds.add({
-            ...members[member],
-            'tag': tag,
-            if (pingAlgorithm != PingAlgorithm.native)
-              'mux': {'enabled': false},
-          });
+          outbounds.add({...members[member], 'tag': tag});
           entries.add((name: server.name, tag: tag));
         }
         continue;
@@ -62,11 +55,7 @@ import '../enum/enum.dart';
     final node = _nodeOutbound(server.config);
     if (node == null) continue;
     final tag = 'node-$index';
-    outbounds.add({
-      ...node,
-      'tag': tag,
-      if (pingAlgorithm != PingAlgorithm.native) 'mux': {'enabled': false},
-    });
+    outbounds.add({...node, 'tag': tag});
     entries.add((name: server.name, tag: tag));
   }
   outbounds.add({'tag': 'blocked', 'protocol': 'blackhole'});

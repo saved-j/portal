@@ -7,6 +7,11 @@ import 'package:test/test.dart';
 import '../setup.dart' as setup;
 import 'helpers/scratch_temp.dart';
 
+Uint8List _withPingSupport(ByteData bytes) => Uint8List.fromList([
+  ...bytes.buffer.asUint8List(),
+  ...'portal-xray-ping-v2'.codeUnits,
+]);
+
 /// Mach-O / ELF / PE fixtures, synthesised in memory: the guard reads the
 /// executable header itself, so tests can exercise every architecture without
 /// shipping binaries in the repository.
@@ -18,7 +23,7 @@ Uint8List machoThin(String arch) {
   bytes.setUint32(8, 0, Endian.little);
   bytes.setUint32(12, 2, Endian.little); // MH_EXECUTE
   bytes.setUint32(16, 0, Endian.little);
-  return bytes.buffer.asUint8List();
+  return _withPingSupport(bytes);
 }
 
 Uint8List machoUniversal(List<String> archs) {
@@ -34,7 +39,7 @@ Uint8List machoUniversal(List<String> archs) {
     bytes.setUint32(20 + i * 20, 8, Endian.big);
     bytes.setUint32(24 + i * 20, 2, Endian.big);
   }
-  return bytes.buffer.asUint8List();
+  return _withPingSupport(bytes);
 }
 
 Uint8List elf(String arch) {
@@ -47,7 +52,7 @@ Uint8List elf(String arch) {
   bytes.setUint8(4, 2); // ELFCLASS64
   bytes.setUint8(5, 1); // ELFDATA2LSB
   bytes.setUint16(18, machine, Endian.little);
-  return bytes.buffer.asUint8List();
+  return _withPingSupport(bytes);
 }
 
 Uint8List pe(String arch) {
@@ -58,7 +63,7 @@ Uint8List pe(String arch) {
   bytes.setUint32(0x3c, 0x80, Endian.little);
   bytes.setUint32(0x80, 0x00004550, Endian.little); // PE\0\0
   bytes.setUint16(0x84, machine, Endian.little);
-  return bytes.buffer.asUint8List();
+  return _withPingSupport(bytes);
 }
 
 File writeFixture(Directory dir, String name, List<int> bytes) {
@@ -77,6 +82,32 @@ void main() {
     });
 
     tearDown(() => trashDir(root));
+
+    test('an old core with the right architecture cannot ship', () {
+      final source = writeFixture(
+        root,
+        'xray',
+        machoThin('arm64').take(32).toList(),
+      );
+      expect(
+        () => setup.stageXrayCore(
+          platform: 'macos',
+          arch: 'arm64',
+          directory: bundle.path,
+          name: 'xray',
+          rootDir: root.path,
+          environment: {'PORTAL_XRAY_BIN': source.path},
+        ),
+        throwsA(
+          isA<setup.XrayPackagingException>().having(
+            (error) => error.toString(),
+            'reason',
+            contains('HTTPing/fallback'),
+          ),
+        ),
+      );
+      expect(File(p.join(bundle.path, 'xray')).existsSync(), isFalse);
+    });
 
     test(
       'reads the architecture of Mach-O, universal, ELF and PE binaries',
@@ -99,8 +130,11 @@ void main() {
       final source = writeFixture(root, 'linux-xray', elf('x64'));
       expect(
         () => setup.stageXrayCore(
-          platform: 'macos', arch: 'amd64', directory: bundle.path,
-          name: 'xray', rootDir: root.path,
+          platform: 'macos',
+          arch: 'amd64',
+          directory: bundle.path,
+          name: 'xray',
+          rootDir: root.path,
           environment: {'PORTAL_XRAY_BIN': source.path},
         ),
         throwsA(isA<setup.XrayPackagingException>()),
@@ -127,7 +161,7 @@ void main() {
 
       final staged = File(p.join(bundle.path, 'xray'));
       expect(staged.existsSync(), isTrue);
-      expect(staged.lengthSync(), 32);
+      expect(staged.readAsBytesSync(), machoThin('arm64'));
     });
 
     test('macOS Intel stages the Intel core, not the ARM default', () {

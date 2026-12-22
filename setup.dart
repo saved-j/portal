@@ -985,6 +985,12 @@ void stageXrayCore({
       '$target; stage a core built for $target or set PORTAL_XRAY_TARGET',
     );
   }
+  if (!latin1.decode(bytes).contains('portal-xray-ping-v2')) {
+    throw XrayPackagingException(
+      'xray: "$source" lacks Portal HTTPing/fallback support; '
+      'rebuild with native/xray/build.py --target desktop',
+    );
+  }
   final destination = p.join(directory, name);
   File(destination).parent.createSync(recursive: true);
   File(source).copySync(destination);

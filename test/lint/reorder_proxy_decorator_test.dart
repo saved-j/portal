@@ -17,7 +17,7 @@ const _allowed = {
 /// are postponed until after the functional release. Exact frozen violation
 /// only; any NEW lifted row without commonProxyDecorator still fails the guard.
 const _deferred = <String>{
-  'lib/views/dashboard/portal_controls.dart:4086 — a lifted row without commonProxyDecorator keeps its place in the run, square edges and separator included.',
+  'lib/views/dashboard/portal_controls.dart:4281 — a lifted row without commonProxyDecorator keeps its place in the run, square edges and separator included.',
 };
 
 int _lineOf(String source, int offset) =>
@@ -68,8 +68,9 @@ void main() {
         }
       }
 
-      final remaining =
-          offenders.where((offender) => !_deferred.contains(offender)).toList();
+      final remaining = offenders
+          .where((offender) => !_deferred.contains(offender))
+          .toList();
       expect(remaining, isEmpty, reason: remaining.join('\n'));
     },
   );

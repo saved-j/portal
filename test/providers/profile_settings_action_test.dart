@@ -18,6 +18,16 @@ import '../helpers/test_profiles.dart';
 
 class _MockCore extends Mock implements CoreHandlerInterface {}
 
+// These tests exercise settings ownership, not asynchronous file recovery.
+class _SettingsCore extends CoreController {
+  _SettingsCore(this.core) : super.scoped(core);
+  final _MockCore core;
+
+  @override
+  Future<({ProfileBase base, String path})> getProfileBase(int id) async =>
+      (base: await core.getProfileBase('$id.yaml'), path: '$id.yaml');
+}
+
 Profile _profile(
   int id, {
   ProfileType type = ProfileType.url,
@@ -48,7 +58,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         profilesProvider.overrideWith(() => TestProfiles([])),
-        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        coreHandlerProvider.overrideWithValue(_SettingsCore(core)),
       ],
     );
     globalState.container = container;

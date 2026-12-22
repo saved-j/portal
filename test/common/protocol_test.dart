@@ -36,9 +36,7 @@ void main() {
         'Name=FlClash\n'
         'NoDisplay=true\n'
         'Exec="/home/me/Apps/FlClash.AppImage" %u\n'
-        'MimeType=x-scheme-handler/clash;x-scheme-handler/clashmeta;'
-        'x-scheme-handler/flclash;x-scheme-handler/flclashx;'
-        'x-scheme-handler/clashx;\n',
+        'MimeType=x-scheme-handler/portal;x-scheme-handler/flclashx;\n',
       );
     });
 
@@ -46,11 +44,8 @@ void main() {
       expect(plan.xdgMimeArguments, [
         'default',
         'flclash-url-handler.desktop',
-        'x-scheme-handler/clash',
-        'x-scheme-handler/clashmeta',
-        'x-scheme-handler/flclash',
+        'x-scheme-handler/portal',
         'x-scheme-handler/flclashx',
-        'x-scheme-handler/clashx',
       ]);
     });
 

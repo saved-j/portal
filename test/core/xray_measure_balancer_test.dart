@@ -126,9 +126,10 @@ void main() {
         outbounds.where((o) => o['tag'] == 'auto').single,
         (balancerServer.config['outbounds'] as List).first,
       );
-      expect(outbounds.where((o) => o['tag'] == 'node:Auto#0').single['mux'], {
-        'enabled': false,
-      });
+      expect(
+        outbounds.where((o) => o['tag'] == 'node:Auto#0').single['mux'],
+        isNull,
+      );
       // Off stops the app's observer; the balancer retains its native mechanism.
       expect(
         portalChildDocument(
@@ -141,36 +142,37 @@ void main() {
     }
   });
 
-  test(
-    'native manual documents preserve mux; only alternatives use probe copies',
-    () {
-      const server = XrayServerConfig(
-        name: 'Mux',
-        description: '',
-        protocol: 'socks',
-        flag: '',
-        config: {
-          'outbounds': [
-            {
-              'tag': 'proxy',
-              'protocol': 'socks',
-              'mux': {'enabled': true},
-              'settings': {},
-            },
-          ],
-        },
+  test('manual and scheduled HTTPing preserve the outbound mux', () {
+    const server = XrayServerConfig(
+      name: 'Mux',
+      description: '',
+      protocol: 'socks',
+      flag: '',
+      config: {
+        'outbounds': [
+          {
+            'tag': 'proxy',
+            'protocol': 'socks',
+            'mux': {'enabled': true},
+            'settings': {},
+          },
+        ],
+      },
+    );
+    for (final method in PingAlgorithm.values) {
+      final config = jsonDecode(measureConfig([server]).config);
+      expect(config['outbounds'][0]['mux']['enabled'], isTrue);
+      final child = jsonDecode(
+        portalChildDocument(
+          [server],
+          selected: 'Mux',
+          pingAlgorithm: method,
+          probeInterval: const Duration(seconds: 120),
+        ),
       );
-      for (final method in PingAlgorithm.values) {
-        final config = jsonDecode(
-          measureConfig([server], pingAlgorithm: method).config,
-        );
-        expect(
-          config['outbounds'][0]['mux']['enabled'],
-          method == PingAlgorithm.native,
-        );
-      }
-    },
-  );
+      expect(child['outbounds'][0]['mux']['enabled'], isTrue);
+    }
+  });
 
   group('a balancer is measured by its members', () {
     test('an unmeasurable balancer does not drop later ordinary rows', () {

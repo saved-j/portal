@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -19,7 +20,7 @@ import (
 
 const portalTestConfig = `{"outbounds":[{"tag":"node","protocol":"freedom"}]}`
 
-func TestPortalNativeAndAlternativeFallback(t *testing.T) {
+func TestPortalNativeAndAlternativeHTTPing(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodHead {
 			t.Errorf("native method: %s", r.Method)
@@ -32,9 +33,7 @@ func TestPortalNativeAndAlternativeFallback(t *testing.T) {
 		t.Run(method, func(t *testing.T) {
 			target := server.URL
 			if method != "native" {
-				// Missing direct endpoint and CONNECT alias force the real HTTP
-				// fallback through the original outbound, not a fake TLS timing.
-				target = fmt.Sprintf("portal-ping://%s?url=%s&tags=%s", method, url.QueryEscape(target), url.QueryEscape(`{"node":"missing"}`))
+				target = fmt.Sprintf("portal-ping://%s?url=%s", method, url.QueryEscape(target))
 			}
 			rows, err := MeasureTags(portalTestConfig, []string{"node"}, target, 500, 1)
 			if err != nil || len(rows) != 1 {
@@ -47,7 +46,7 @@ func TestPortalNativeAndAlternativeFallback(t *testing.T) {
 	}
 }
 
-func TestPortalBurstUsesNativeHTTPAfterAlternatives(t *testing.T) {
+func TestPortalBurstMeasuresImmediately(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodHead {
 			t.Errorf("native method: %s", r.Method)
@@ -60,7 +59,7 @@ func TestPortalBurstUsesNativeHTTPAfterAlternatives(t *testing.T) {
 		t.Run(method, func(t *testing.T) {
 			target := server.URL
 			if method != "native" {
-				target = fmt.Sprintf("portal-ping://%s?url=%s&tags=%s", method, url.QueryEscape(target), url.QueryEscape(`{"node":"missing"}`))
+				target = fmt.Sprintf("portal-ping://%s?url=%s", method, url.QueryEscape(target))
 			}
 			quoted, _ := json.Marshal(target)
 			config := fmt.Sprintf(`{"outbounds":[{"tag":"node","protocol":"freedom"}],"burstObservatory":{"subjectSelector":["node"],"pingConfig":{"destination":%s,"interval":"1h","sampling":1,"timeout":"500ms","httpMethod":"HEAD"}}}`, quoted)
@@ -88,7 +87,7 @@ func TestPortalBurstUsesNativeHTTPAfterAlternatives(t *testing.T) {
 	}
 }
 
-func TestPortalStopCutsNativeFallback(t *testing.T) {
+func TestPortalStopCutsHTTPing(t *testing.T) {
 	started := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		close(started)
@@ -98,7 +97,7 @@ func TestPortalStopCutsNativeFallback(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		MeasureTags(portalTestConfig, []string{"node"}, "portal-ping://normal?url="+url.QueryEscape(server.URL)+"&tags="+url.QueryEscape(`{"node":"missing"}`), 8000, 1)
+		MeasureTags(portalTestConfig, []string{"node"}, "portal-ping://normal?url="+url.QueryEscape(server.URL), 8000, 1)
 	}()
 	select {
 	case <-started:
@@ -110,5 +109,119 @@ func TestPortalStopCutsNativeFallback(t *testing.T) {
 	case <-done:
 	case <-time.After(time.Second):
 		t.Fatal("cancel waited for the network timeout")
+	}
+}
+
+func TestPortalMeasuresResponseThroughVLESSWithMux(t *testing.T) {
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodHead || r.URL.RequestURI() != "/204?q=1" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL)
+		}
+		time.Sleep(40 * time.Millisecond)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer origin.Close()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+	const id = "11111111-1111-4111-8111-111111111111"
+	serverConfig := fmt.Sprintf(`{"inbounds":[{"listen":"127.0.0.1","port":%d,"protocol":"vless","settings":{"decryption":"none","clients":[{"id":%q}]}}],"outbounds":[{"protocol":"freedom","settings":{"finalRules":[{"action":"allow","ip":["127.0.0.1/32"]}]}}]}`, port, id)
+	server, err := core.StartInstance("json", []byte(serverConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	for _, mux := range []bool{false, true} {
+		config := fmt.Sprintf(`{"outbounds":[{"tag":"node","protocol":"vless","settings":{"vnext":[{"address":"127.0.0.1","port":%d,"users":[{"id":%q,"encryption":"none"}]}]},"mux":{"enabled":%t,"concurrency":4}}]}`, port, id, mux)
+		for _, method := range []string{"native", "normal", "beautiful"} {
+			t.Run(fmt.Sprintf("%s/mux=%t", method, mux), func(t *testing.T) {
+				target := origin.URL + "/204?q=1"
+				if method != "native" {
+					// No direct endpoint: Beautiful must use the real outbound via Normal.
+					target = "portal-ping://" + method + "?url=" + url.QueryEscape(target)
+				}
+				rows, err := MeasureTags(config, []string{"node"}, target, 1000, 1)
+				if err != nil || len(rows) != 1 || rows[0].Delay < 40 || rows[0].Error != "" {
+					t.Fatalf("response was not measured: %+v %v", rows, err)
+				}
+			})
+		}
+	}
+}
+
+func TestPortalAlternativesReachOriginalNativeProbe(t *testing.T) {
+	for _, method := range []string{"normal", "beautiful"} {
+		t.Run(method, func(t *testing.T) {
+			normal, native := 0, 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.UserAgent() != "portal-delay" {
+					normal++
+					conn, _, err := w.(http.Hijacker).Hijack()
+					if err != nil {
+						t.Error(err)
+						return
+					}
+					conn.Close()
+					return
+				}
+				native++
+				time.Sleep(30 * time.Millisecond)
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			defer server.Close()
+			rows, err := MeasureTags(portalTestConfig, []string{"node"}, "portal-ping://"+method+"?url="+url.QueryEscape(server.URL), 1000, 1)
+			if err != nil || len(rows) != 1 || rows[0].Delay < 30 || normal != 1 || native != 1 {
+				t.Fatalf("%+v %v; attempts %d/%d", rows, err, normal, native)
+			}
+		})
+	}
+}
+
+func TestPortalBurstFallsBackToItsNativeMethod(t *testing.T) {
+	for _, method := range []string{"normal", "beautiful"} {
+		t.Run(method, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodHead {
+					conn, _, err := w.(http.Hijacker).Hijack()
+					if err != nil {
+						t.Error(err)
+						return
+					}
+					conn.Close()
+					return
+				}
+				if r.Method != http.MethodGet {
+					t.Errorf("unexpected native method %s", r.Method)
+				}
+				time.Sleep(30 * time.Millisecond)
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			defer server.Close()
+			target, _ := json.Marshal("portal-ping://" + method + "?url=" + url.QueryEscape(server.URL))
+			config := fmt.Sprintf(`{"outbounds":[{"tag":"node","protocol":"freedom"}],"burstObservatory":{"subjectSelector":["node"],"pingConfig":{"destination":%s,"interval":"1h","sampling":1,"timeout":"500ms","httpMethod":"GET"}}}`, target)
+			inst, err := core.StartInstance("json", []byte(config))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer inst.Close()
+			observer := inst.GetFeature(extension.ObservatoryType()).(extension.Observatory)
+			deadline := time.Now().Add(2 * time.Second)
+			for time.Now().Before(deadline) {
+				result, err := observer.GetObservation(context.Background())
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, row := range result.(*observatory.ObservationResult).Status {
+					if row.OutboundTag == "node" && row.Alive && row.Delay >= 30 {
+						return
+					}
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			t.Fatal("native burst fallback did not answer")
+		})
 	}
 }

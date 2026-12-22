@@ -86,3 +86,12 @@ func TestNativeNeverEntersAlternativeProbe(t *testing.T) {
 		t.Fatalf("%v %v", got, err)
 	}
 }
+
+func TestPositiveSubMillisecondAnswerIsNotLost(t *testing.T) {
+	got, err := FirstAnswer(context.Background(), "normal", time.Second,
+		func(context.Context, string) (time.Duration, error) { return 100 * time.Microsecond, nil },
+		func(context.Context) (time.Duration, error) { t.Fatal("unnecessary fallback"); return 0, nil })
+	if err != nil || got != time.Millisecond {
+		t.Fatalf("%v %v", got, err)
+	}
+}

@@ -116,9 +116,8 @@ Future<PortalDelay> probeThroughPortal(
 String xrayPingUrl(
   PingAlgorithm algorithm,
   String testUrl,
-  List<dynamic> outbounds, {
-  Map<String, String> probeTags = const {},
-}) {
+  List<dynamic> outbounds,
+) {
   if (algorithm == PingAlgorithm.native) return testUrl;
   final endpoints = <String, String>{};
   for (final outbound in outbounds) {
@@ -147,7 +146,6 @@ String xrayPingUrl(
     host: algorithm.name,
     queryParameters: {
       'url': testUrl,
-      if (probeTags.isNotEmpty) 'tags': jsonEncode(probeTags),
       if (algorithm == PingAlgorithm.beautiful)
         'endpoints': jsonEncode(endpoints),
     },

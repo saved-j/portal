@@ -1455,7 +1455,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "pingNormal": MessageLookupByLibrary.simpleMessage("Normal"),
     "pingNormalDescription": MessageLookupByLibrary.simpleMessage(
-      "Measures a TCP connection through the node, without a TLS handshake with the test site.",
+      "Measures an HTTP response through the Xray outbound, without TLS to the test site. The core keeps the node’s transport and multiplexing.",
     ),
     "pingTrue": MessageLookupByLibrary.simpleMessage("True"),
     "pingTrueDescription": MessageLookupByLibrary.simpleMessage(

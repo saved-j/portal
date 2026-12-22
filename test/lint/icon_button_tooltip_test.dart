@@ -10,7 +10,7 @@ const _wrappedInTooltip = 'lib/views/dashboard/widgets/core_status_button.dart';
 /// are postponed until after the functional release. Exact frozen violation
 /// only; any NEW unlabelled icon not listed here still fails the guard.
 const _deferred = <String>{
-  'lib/views/tutorial/portal_tutorial.dart:1017 — an icon has no accessible name, so TalkBack and VoiceOver announce nothing and the desktop build shows no hover hint.',
+  'lib/views/tutorial/portal_tutorial.dart:1500 — an icon has no accessible name, so TalkBack and VoiceOver announce nothing and the desktop build shows no hover hint.',
 };
 
 final _iconButton = RegExp(
@@ -67,8 +67,9 @@ void main() {
       }
     }
 
-    final remaining =
-        unlabelled.where((offender) => !_deferred.contains(offender)).toList();
+    final remaining = unlabelled
+        .where((offender) => !_deferred.contains(offender))
+        .toList();
     expect(remaining, isEmpty, reason: remaining.join('\n'));
   });
 
