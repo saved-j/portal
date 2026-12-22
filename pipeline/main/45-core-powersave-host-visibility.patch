@@ -1,0 +1,39 @@
+diff --git a/build_config.yaml b/build_config.yaml
+index 64bb20c6..78a83cdb 100644
+--- a/build_config.yaml
++++ b/build_config.yaml
+@@ -1,5 +1,5 @@
+ tags: with_gvisor
+-android_tags: with_gvisor,cmfa
++android_tags: with_gvisor,cmfa,with_powersave
+ go_ldflags: "-w -s"
+ core_version: v1.19.34
+ core_dir: core
+diff --git a/core/host_active.go b/core/host_active.go
+index f13921d7..52e232b3 100644
+--- a/core/host_active.go
++++ b/core/host_active.go
+@@ -3,6 +3,7 @@ package core
+ import (
+ 	"sync/atomic"
+ 
++	"github.com/metacubex/mihomo/component/powersave"
+ 	"github.com/metacubex/mihomo/tunnel/statistic"
+ )
+ 
+@@ -21,6 +22,15 @@ func handleSetHostActive(active bool) bool {
+ 	if hostActive.Swap(active) == active {
+ 		return true
+ 	}
++	// The core's own powersave decides what the periodic work may do while the device is
++	// in use: with the host out of sight the statistic ticker sleeps once traffic is zero
++	// and idle sessions are closed; back in sight everything runs as configured. Built
++	// with with_powersave (build_config.yaml), Set is a no-op without the tag.
++	if active {
++		powersave.Set(powersave.Active)
++	} else {
++		powersave.Set(powersave.Background)
++	}
+ 	if !active {
+ 		stopDelayWatch()
+ 		return true
