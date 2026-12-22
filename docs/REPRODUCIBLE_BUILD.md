@@ -1,6 +1,6 @@
 # Reproducible release build
 
-`pipeline/release/build_release.py` builds the published 0.7.84 artifact matrix from a
+`pipeline/release/build_release.py` builds the Portal 0.7.88 artifact matrix from a
 clean Git checkout. It is a thin orchestrator around the recipes that were already
 exercised in this repository; it does not replace `setup.dart` and does not modify the
 product tree.
@@ -43,7 +43,7 @@ by the operator.
 | `--repo` | Git checkout to archive (default: this repository) |
 | `--work` | Unique run directory (default: `<repo>/.release-work`, git-ignored) |
 | `--output` | New artifact directory; an existing path is refused |
-| `--xray-source` | Local Xray-core checkout at commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9` |
+| `--xray-source` | Clean local Xray-core checkout at `cb0b20ee851d7fd68a903756b0c6ae3cd6486349` (v26.12.22, pinned in `native/xray/go.mod`) |
 | `--go` | Go `1.27.4` executable |
 | `--dart`, `--flutter` | Dart/Flutter from the same SDK |
 | `--ndk` | NDK `28.2.13676358` (Android) |
@@ -62,18 +62,20 @@ by the operator.
 
 ### Preparing the Xray checkout on a new host
 
-The driver never downloads it. Any local checkout of `https://github.com/XTLS/Xray-core`
-containing the pinned commit is sufficient:
+The driver never downloads it. Prepare a clean local checkout of
+`https://github.com/XTLS/Xray-core` at the pinned commit:
 
 ```bash
 git clone https://github.com/XTLS/Xray-core.git /path/to/xray-core
-git -C /path/to/xray-core checkout 676eaf66f8f05d4d558ee7a74b4736623d3feeb9
-git -C /path/to/xray-core rev-parse HEAD   # must print 676eaf66...
+git -C /path/to/xray-core checkout cb0b20ee851d7fd68a903756b0c6ae3cd6486349
+git -C /path/to/xray-core rev-parse HEAD   # must print cb0b20ee851d...
 ```
 
-The native drivers verify the commit, the wrapper source hashes and the Go version
-before compiling. Cached Go modules must already be present; the driver does not fetch
-them.
+All release Xray builds use `native/xray/build.py` from the archived Portal source.
+The desktop receipt mode verifies the upstream commit, clean checkout and exact Go
+version before compiling. Its receipt records the Portal recipe digest, including
+HTTPing/fallback, compatibility code and the archived base CLI patch. Cached Go
+modules must already be present; the release driver does not fetch them.
 
 ## Commands
 
@@ -106,7 +108,7 @@ python3 pipeline/release/build_release.py android \
   --gradle-home /path/to/gradle-home
 ```
 
-The driver sets `PORTAL_PATCH=286` and `PORTAL_VERSION_NAME=0.7.84`, builds all three
+The driver sets `PORTAL_PATCH=299` and `PORTAL_VERSION_NAME=0.7.88`, builds all three
 `libxray.so` ABIs from the pinned Xray checkout, stages them in
 `android/app/src/main/jniLibs/<abi>/`, and runs the two documented passes:
 
@@ -132,6 +134,24 @@ For a distributable image replace `--allow-unsigned` with
 `FLUTTER_XCODE_ARCHS=x86_64` for Intel and `arm64` for ARM. When the target differs
 from the host, it builds the matching `darwin/<arch>` core before the hook runs, because
 the Dart hook deliberately skips a non-host macOS slice.
+Each Xray build uses `--target desktop --receipt` with `GOOS=darwin` and the
+corresponding `GOARCH`. The resulting binary is passed to `setup.dart` through
+`PORTAL_XRAY_BIN`; its architecture and Portal HTTPing/fallback guard still apply.
+
+To build just the desktop Xray inputs (no app packaging), use a new output directory
+for each target. For example, cross-build the Windows input on macOS:
+
+```bash
+GOOS=windows GOARCH=amd64 GOPROXY=off GOMAXPROCS=4 \
+  python3 native/xray/build.py --target desktop --receipt \
+  --source /path/to/xray-core --output /path/to/new-xray-windows-amd64 \
+  --go /path/to/go1.27.4/bin/go
+```
+
+Use `GOOS=darwin GOARCH=arm64` or `GOOS=darwin GOARCH=amd64` for the Mac inputs.
+The output contains `xray.exe` (Windows) or `xray` (macOS), plus `receipt.json`.
+Copy the Windows binary and receipt together to the Windows builder. Use the same
+Portal recipe there; a stale recipe digest is rejected.
 
 Windows (on Windows):
 
@@ -140,7 +160,6 @@ python pipeline\release\build_release.py windows `
   --repo C:\src\portal `
   --work C:\p --run-id w1 `
   --output C:\out\windows `
-  --xray-source C:\src\xray-core `
   --desktop-xray-bin C:\src\xray-cross\xray.exe `
   --desktop-xray-receipt C:\src\xray-cross\receipt.json `
   --go C:\dev\go\bin\go.exe `
@@ -158,15 +177,15 @@ Prompt, or call `VsDevCmd.bat -arch=amd64 -host_arch=amd64` first. Set
 used, avoiding unintended cross-target installation from a toolchain file.
 
 The Windows host is allowed to use Go 1.27.0 for the app core and helper. The
-desktop Xray CLI is built with the exact 1.27.4 recipe elsewhere (for example on
-the Mac) and supplied as `--desktop-xray-bin` plus `--desktop-xray-receipt`.
-The driver validates that receipt against `pipeline/0.7.84/native/xray-cli/MANIFEST.json`:
-actual SHA-256/bytes, pinned upstream commit, patch digest, and `windows/amd64`
-target. The receipt is the same shape the native driver writes
-(`upstream_commit`, `patch_sha256`, `goos`, `goarch`, `bytes`, `sha256`;
-`output_sha256`/`output_bytes` and a nested `target` are also accepted). If the pair
-is omitted, the driver falls back to the local pinned CLI driver, which requires Go
-1.27.4 and the published Windows byte-exact hash.
+desktop Xray CLI is built with Go 1.27.4 elsewhere (for example on the Mac) and
+supplied as `--desktop-xray-bin` plus `--desktop-xray-receipt`; this path does not
+need `--xray-source`. The driver validates the receipt against the archived
+`native/xray/build.py` recipe: actual SHA-256/bytes, pinned upstream commit and
+module version, base patch and full Portal recipe digests, Go version, and
+`windows/amd64` target. It also checks the binary's PE architecture and
+`portal-xray-ping-v2` capability. Historical 0.7.84 receipts are rejected.
+If the pair is omitted, supply `--xray-source` and Go 1.27.4: the Windows driver
+builds the same Portal recipe locally and validates its generated receipt.
 `dart.bat` is invoked through `cmd /c`, never directly (Windows `WinError 193`).
 
 `pipeline/0.7.84/overlays/windows-stage.patch` is applied only to the isolated

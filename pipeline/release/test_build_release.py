@@ -81,6 +81,24 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def make_desktop_xray(directory, *, marker=True, machine=0x8664):
+    binary = directory / 'xray.exe'
+    data = bytearray(0x100)
+    data[:2] = b'MZ'
+    struct.pack_into('<I', data, 0x3c, 0x40)
+    struct.pack_into('<I', data, 0x40, 0x00004550)
+    struct.pack_into('<H', data, 0x44, machine)
+    if marker:
+        data += b'portal-xray-ping-v2'
+    binary.write_bytes(data)
+    recipe = build_release.desktop_xray_recipe()
+    receipt = dict(recipe, toolchain=recipe['go'], goos='windows', goarch='amd64',
+                   bytes=len(data), sha256=sha(binary))
+    rpath = directory / 'receipt.json'
+    rpath.write_text(json.dumps(receipt))
+    return binary, rpath, receipt
+
+
 def make_apk(path, abi, xray_bytes, version_name='0.7.84', version_code=2026118286,
              universal=False, package='io.portal.xfc'):
     abis = ['arm64-v8a', 'armeabi-v7a', 'x86_64'] if universal else [abi]
@@ -405,21 +423,43 @@ class BinaryAndSigningChecks(unittest.TestCase):
                          '1b83e5307565bca063d5f472bc0345f168606d8f49bad4513e1273c44af134cb')
 
     def test_external_desktop_xray_receipt_is_validated(self):
-        binary = self.root / 'xray.exe'
-        binary.write_bytes(b'MZ' + b'\0' * 64)
-        manifest = json.loads((build_release.NATIVE_XRAY_CLI / 'MANIFEST.json').read_text())
-        receipt = {
-            'upstream_commit': manifest['commit'],
-            'patch_sha256': manifest['patch_sha256'],
-            'goos': 'windows', 'goarch': 'amd64',
-            'bytes': binary.stat().st_size,
-            'sha256': hashlib.sha256(binary.read_bytes()).hexdigest(),
-        }
-        rpath = self.root / 'receipt.json'
-        rpath.write_text(json.dumps(receipt))
+        binary, rpath, receipt = make_desktop_xray(self.root)
         info = build_release.validate_desktop_xray_receipt(binary, rpath)
         self.assertEqual(info['sha256'], receipt['sha256'])
-        receipt['upstream_commit'] = '0' * 40
+        self.assertEqual(info['recipe_sha256'], receipt['recipe_sha256'])
+        for field, value, error in [
+            ('sha256', '0' * 64, 'sha256/bytes'),
+            ('bytes', 1, 'sha256/bytes'),
+            ('upstream_commit', '0' * 40, 'commit'),
+            ('patch_sha256', '0' * 64, 'patch'),
+            ('recipe_sha256', '0' * 64, 'recipe_sha256'),
+            ('builder', 'pipeline/0.7.84/native/xray-cli/build.py', 'builder'),
+            ('upstream_version', 'old', 'upstream_version'),
+            ('toolchain', 'go1.27.0', 'toolchain'),
+            ('toolchain', None, 'toolchain'),
+            ('goos', 'darwin', 'target'),
+            ('goarch', 'arm64', 'target'),
+        ]:
+            with self.subTest(field=field, value=value):
+                rpath.write_text(json.dumps(dict(receipt, **{field: value})))
+                with self.assertRaisesRegex(build_release.DriverError, error):
+                    build_release.validate_desktop_xray_receipt(binary, rpath)
+
+    def test_external_desktop_xray_binary_must_match_capability_and_target(self):
+        for kwargs, error in [({'marker': False}, 'HTTPing/fallback'),
+                              ({'machine': 0xaa64}, 'PE executable')]:
+            with self.subTest(kwargs=kwargs):
+                binary, rpath, _ = make_desktop_xray(self.root, **kwargs)
+                with self.assertRaisesRegex(build_release.DriverError, error):
+                    build_release.validate_desktop_xray_receipt(binary, rpath)
+
+    def test_historical_desktop_receipt_is_rejected(self):
+        binary, rpath, receipt = make_desktop_xray(self.root)
+        manifest = json.loads((build_release.ROOT /
+            'pipeline/0.7.84/native/xray-cli/MANIFEST.json').read_text())
+        receipt = {key: receipt[key] for key in ('goos', 'goarch', 'bytes', 'sha256')}
+        receipt.update(upstream_commit=manifest['commit'],
+                       patch_sha256=manifest['patch_sha256'], toolchain=manifest['go'])
         rpath.write_text(json.dumps(receipt))
         with self.assertRaisesRegex(build_release.DriverError, 'commit'):
             build_release.validate_desktop_xray_receipt(binary, rpath)
@@ -469,6 +509,36 @@ class BinaryAndSigningChecks(unittest.TestCase):
 
 
 class RecipeChecks(unittest.TestCase):
+    def test_desktop_patch_applies_inside_parent_repo_without_touching_parent(self):
+        native = build_release.runpy.run_path(str(build_release.NATIVE_XRAY_CLI / 'build.py'))
+        with tempfile.TemporaryDirectory(prefix='portal-desktop-patch-') as temp:
+            fixture = TempRepo(Path(temp))
+            original = (fixture.repo / 'core/config.go').read_text()
+            updated = original.replace('base', 'patched')
+            patch = fixture.overlay('core/config.go', original, updated)
+            work = fixture.repo / 'build/source'
+            (work / 'core').mkdir(parents=True)
+            (work / 'core/config.go').write_text(original)
+            native['apply_desktop_patch'](work, patch)
+            self.assertEqual((work / 'core/config.go').read_text(), updated)
+            self.assertEqual((fixture.repo / 'core/config.go').read_text(), original)
+
+    def test_desktop_receipt_requires_pinned_clean_source_and_go(self):
+        from unittest import mock
+        native = build_release.runpy.run_path(str(build_release.NATIVE_XRAY_CLI / 'build.py'))
+        recipe = native['desktop_recipe']()
+        target = dict(GOOS='windows', GOARCH='amd64', GOVERSION=recipe['go'])
+        for outputs, error in [
+            (['0' * 40], 'source commit'),
+            ([recipe['upstream_commit'], ' M main/main.go'], 'clean Xray'),
+            ([recipe['upstream_commit'], '', json.dumps(dict(target, GOVERSION='go1.27.0'))],
+             'requires go1.27.4'),
+        ]:
+            with self.subTest(error=error), \
+                    mock.patch.object(subprocess, 'check_output', side_effect=outputs):
+                with self.assertRaisesRegex(RuntimeError, error):
+                    native['desktop_build_info'](Path('/xray'), 'go', {})
+
     def test_workspace_normalization_does_not_resolve_virtual_drives(self):
         from unittest import mock
         with mock.patch.object(build_release.Path, 'resolve',
@@ -533,6 +603,83 @@ class RecipeChecks(unittest.TestCase):
         self.assertIn('android.setup.multi-abi', labels)
         self.assertIn('android.setup.arm64-per-arch', labels)
         self.assertIn('android.verify', labels)
+
+    def test_desktop_release_uses_archived_builder_and_target_environment(self):
+        from unittest import mock
+
+        class NativeBuildReached(Exception):
+            pass
+
+        for platform, arch, host, source_dir, goos in [
+            ('macos', 'arm64', 'Darwin', 'source-arm64', 'darwin'),
+            ('macos', 'amd64', 'Darwin', 'source-amd64', 'darwin'),
+            ('windows', 'amd64', 'Windows', 'source-windows', 'windows'),
+        ]:
+            with self.subTest(platform=platform, arch=arch):
+                args = build_release.build_parser().parse_args([
+                    platform, '--xray-source', '/inputs/xray', '--archs', arch,
+                    '--allow-unsigned', '--skip-pub-get',
+                ])
+                run = Path('/isolated/run')
+                env = {'BUILD_ENV': 'preserved'}
+                executor = mock.Mock()
+                executor.run.side_effect = NativeBuildReached
+                with mock.patch.object(build_release.host_platform, 'system', return_value=host), \
+                        mock.patch.object(build_release, 'prepare_source'), \
+                        mock.patch.object(build_release, 'check_toolchain'), \
+                        mock.patch.object(build_release, '_log_env'), \
+                        mock.patch.object(build_release, 'base_env', return_value=env):
+                    with self.assertRaises(NativeBuildReached):
+                        getattr(build_release, 'build_' + platform)(args, run, executor)
+                cmd = executor.run.call_args.args[0]
+                self.assertEqual(Path(cmd[1]), run / source_dir / 'native/xray/build.py')
+                self.assertEqual(cmd[cmd.index('--target') + 1], 'desktop')
+                self.assertIn('--receipt', cmd)
+                self.assertNotIn('--goos', cmd)
+                self.assertNotIn('--goarch', cmd)
+                build_env = executor.run.call_args.kwargs['env']
+                self.assertEqual(build_env['GOOS'], goos)
+                self.assertEqual(build_env['GOARCH'], arch)
+                self.assertEqual(build_env['BUILD_ENV'], 'preserved')
+                self.assertNotIn('GOOS', env)
+                self.assertNotIn('GOARCH', env)
+
+    def test_windows_external_xray_is_passed_to_setup_without_rebuilding(self):
+        from unittest import mock
+
+        class SetupReached(Exception):
+            pass
+
+        with tempfile.TemporaryDirectory(prefix='portal-external-xray-') as temp:
+            binary, rpath, receipt = make_desktop_xray(Path(temp))
+            args = build_release.build_parser().parse_args([
+                'windows', '--desktop-xray-bin', str(binary),
+                '--desktop-xray-receipt', str(rpath), '--skip-pub-get',
+            ])
+            run = Path(temp) / 'run'
+            executor = mock.Mock()
+            executor.run.side_effect = SetupReached
+            validate = build_release.validate_desktop_xray_receipt
+            with mock.patch.object(build_release.host_platform, 'system', return_value='Windows'), \
+                    mock.patch.object(build_release, 'prepare_source'), \
+                    mock.patch.object(build_release, 'check_toolchain'), \
+                    mock.patch.object(build_release, '_log_env'), \
+                    mock.patch.object(build_release, 'desktop_xray_recipe',
+                                      return_value=build_release.desktop_xray_recipe()), \
+                    mock.patch.object(build_release, 'validate_desktop_xray_receipt',
+                                      wraps=validate) as guard:
+                with self.assertRaises(SetupReached):
+                    build_release.build_windows(args, run, executor)
+            guard.assert_called_once_with(binary, rpath, run / 'source-windows/native/xray')
+            executor.run.assert_called_once()
+            self.assertEqual(executor.run.call_args.kwargs['label'], 'windows.setup')
+            self.assertEqual(executor.run.call_args.kwargs['env']['PORTAL_XRAY_BIN'], str(binary))
+
+    def test_desktop_plan_names_product_builder(self):
+        steps = build_release.plan_steps('all', '/repo', '/work', '/xray', '/ndk', '/dart')
+        for step in steps:
+            if step['label'].startswith(('macos.xray.', 'windows.xray.')):
+                self.assertIn('native/xray/build.py --target desktop', step['detail'])
 
     def test_cli_verify_accepts_output(self):
         args = build_release.build_parser().parse_args(['verify', '--output', '/tmp/out'])

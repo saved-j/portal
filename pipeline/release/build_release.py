@@ -15,9 +15,8 @@ The driver is deliberately boring and explicit:
 * the build tree is a ``git archive HEAD`` copy, so the working checkout is never
   edited and a Windows overlay can only touch its isolated copy;
 * outputs go to a new directory; an existing directory is refused;
-* defaults are offline: ``GOPROXY=off`` for Go cores, ``CARGO_NET_OFFLINE=true``
-  for Rust, and an empty local module proxy for the desktop Xray CLI (the driver
-  in ``pipeline/0.7.84/native/xray-cli`` explains why ``off`` is special there);
+* defaults are offline: ``GOPROXY=off`` for Go cores and Xray,
+  ``CARGO_NET_OFFLINE=true`` for Rust;
 * every package is inspected after it is built (ZIP entries, APK ABI set,
   Android versionCode/versionName, Xray hash, Windows core/helper hashes) and the
   receipt records the hashes that were actually measured.
@@ -42,6 +41,7 @@ import json
 import os
 import platform as host_platform
 import re
+import runpy
 import shutil
 import struct
 import subprocess
@@ -61,7 +61,7 @@ ANDROID_TRIPLE = {
     'armeabi-v7a': ('arm', 'armv7a-linux-androideabi'),
     'x86_64': ('amd64', 'x86_64-linux-android'),
 }
-NATIVE_XRAY_CLI = ROOT / 'pipeline/0.7.84/native/xray-cli'
+NATIVE_XRAY_CLI = ROOT / 'native/xray'
 NATIVE_XRAY_ANDROID = ROOT / 'native/xray'
 WINDOWS_OVERLAY = ROOT / 'pipeline/0.7.84/overlays/windows-stage.patch'
 OVERLAY_REGISTRY = ROOT / 'pipeline/0.7.84/overlays/REGISTRY.json'
@@ -471,13 +471,17 @@ def verify_apk_signature(path, apksigner, env=None):
     return parse_apksigner_certs(proc.stdout + proc.stderr)
 
 
-def validate_desktop_xray_receipt(binary, receipt_path):
+def desktop_xray_recipe(native_dir=NATIVE_XRAY_CLI):
+    return runpy.run_path(str(Path(native_dir) / 'build.py'))['desktop_recipe']()
+
+
+def validate_desktop_xray_receipt(binary, receipt_path, native_dir=NATIVE_XRAY_CLI):
     """Accept a cross-built Windows CLI only with a receipt for the pinned recipe."""
     binary = Path(binary)
     receipt_path = Path(receipt_path)
     if not binary.is_file() or not receipt_path.is_file():
         raise DriverError('both --desktop-xray-bin and --desktop-xray-receipt are required')
-    manifest = json.loads((NATIVE_XRAY_CLI / 'MANIFEST.json').read_text())
+    recipe = desktop_xray_recipe(native_dir)
     receipt = json.loads(receipt_path.read_text())
     digest = sha256_file(binary)
     recorded_sha = (receipt.get('sha256') or receipt.get('output_sha256')
@@ -490,22 +494,31 @@ def validate_desktop_xray_receipt(binary, receipt_path):
             f'sha256/bytes mismatch')
     commit = (receipt.get('upstream_commit') or receipt.get('commit')
               or receipt.get('xray_commit'))
-    if commit != manifest['commit']:
-        raise DriverError(f'external Xray commit {commit} != pinned {manifest["commit"]}')
+    if commit != recipe['upstream_commit']:
+        raise DriverError(f'external Xray commit {commit} != pinned {recipe["upstream_commit"]}')
     patch = (receipt.get('patch_sha256')
              or receipt.get('portal_measure_patch_sha256'))
-    if patch != manifest['patch_sha256']:
-        raise DriverError('external Xray receipt patch digest does not match MANIFEST')
+    if patch != recipe['patch_sha256']:
+        raise DriverError('external Xray receipt patch digest does not match product recipe')
+    for key in ('builder', 'upstream_version', 'recipe_sha256'):
+        if receipt.get(key) != recipe[key]:
+            raise DriverError(f'external Xray receipt {key} does not match product recipe')
     toolchain = receipt.get('toolchain')
-    if toolchain and manifest['go'] not in str(toolchain):
-        raise DriverError(f'external Xray toolchain {toolchain} != {manifest["go"]}')
+    if recipe['go'] not in str(toolchain).split():
+        raise DriverError(f'external Xray toolchain {toolchain} != {recipe["go"]}')
     target = receipt.get('target') if isinstance(receipt.get('target'), dict) else receipt
     goos = target.get('goos') or target.get('os')
     goarch = target.get('goarch') or target.get('arch')
     if (goos, goarch) != ('windows', 'amd64'):
         raise DriverError(f'external Xray target {goos}/{goarch} != windows/amd64')
+    data = binary.read_bytes()
+    if data[:2] != b'MZ' or macho_or_pe_archs(data) != {'x64'}:
+        raise DriverError('external Xray binary is not a windows/amd64 PE executable')
+    if b'portal-xray-ping-v2' not in data:
+        raise DriverError('external Xray binary lacks Portal HTTPing/fallback support')
     return {'path': str(binary), 'sha256': digest, 'bytes': binary.stat().st_size,
-            'upstream_commit': commit, 'patch_sha256': manifest['patch_sha256'],
+            'upstream_commit': commit, 'patch_sha256': recipe['patch_sha256'],
+            'recipe_sha256': recipe['recipe_sha256'], 'toolchain': toolchain,
             'goos': goos, 'goarch': goarch,
             'receipt': str(receipt_path),
             'receipt_sha256': sha256_file(receipt_path)}
@@ -845,11 +858,11 @@ def libxray_invocation(abi, native_dir, ndk, source, output, go, python=None):
             '--source', str(source), '--go', str(go)]
 
 
-def desktop_xray_invocation(goos, goarch, source, output, go, python=None):
-    driver = NATIVE_XRAY_CLI / 'build.py'
-    return [python or sys.executable, str(driver), '--source', str(source),
-            '--output', str(output), '--goos', goos, '--goarch', goarch,
-            '--go', str(go)]
+def desktop_xray_invocation(native_dir, source, output, go, python=None):
+    driver = Path(native_dir) / 'build.py'
+    return [python or sys.executable, str(driver), '--target', 'desktop',
+            '--source', str(source), '--output', str(output), '--go', str(go),
+            '--receipt']
 
 
 def android_setup_invocations(src, dart):
@@ -875,13 +888,13 @@ def plan_steps(platform, repo, work, xray_source, ndk, dart, archs=('arm64', 'am
                   {'label': 'android.aliases', 'detail': 'Portal*.apk published names'}]
     if platform in ('macos', 'all'):
         for arch in archs:
-            steps += [{'label': f'macos.xray.{arch}', 'detail': 'pipeline/0.7.84/native/xray-cli/build.py'},
+            steps += [{'label': f'macos.xray.{arch}', 'detail': 'native/xray/build.py --target desktop (GOOS=darwin GOARCH=' + arch + ')'},
                       {'label': f'macos.core.{arch}', 'detail': 'cross-arch core when the hook skips'},
                       {'label': f'macos.setup.{arch}', 'detail': 'setup.dart macos --env stable --arch ' + arch},
                       {'label': f'macos.verify.{arch}', 'detail': 'Info.plist, Mach-O arch, xray presence'}]
     if platform in ('windows', 'all'):
         steps += [{'label': 'windows.source.overlay', 'detail': 'pipeline/0.7.84/overlays/windows-stage.patch only in isolated copy'},
-                  {'label': 'windows.xray.amd64', 'detail': 'pipeline/0.7.84/native/xray-cli/build.py'},
+                  {'label': 'windows.xray.amd64', 'detail': 'native/xray/build.py --target desktop (GOOS=windows GOARCH=amd64), or validated bin+receipt'},
                   {'label': 'windows.setup', 'detail': 'setup.dart windows --env stable --targets zip,exe'},
                   {'label': 'windows.verify', 'detail': 'core hash, manifest, helper, zip entries'},
                   {'label': 'windows.aliases', 'detail': 'Portal_Win_x64.zip, Portal_Win_x64.exe'}]
@@ -1144,7 +1157,7 @@ def _receipt(args, platform_name, source_info, toolchain, artifacts, extra=None)
         'toolchain': toolchain,
         'inputs': {
             'xray_source': str(Path(args.xray_source).resolve()) if args.xray_source else None,
-            'xray_manifest': str(NATIVE_XRAY_CLI / 'MANIFEST.json'),
+            'desktop_xray_module': str(NATIVE_XRAY_CLI / 'go.mod'),
             'android_xray_module': str(NATIVE_XRAY_ANDROID / 'go.mod'),
             'signing': {
                 'android_keystore_sha256': (sha256_file(args.keystore)
@@ -1282,9 +1295,10 @@ def build_macos(args, run, executor):
         _log_env(executor, args, f'macos.{arch}', env)
         pub_get_offline(args, src, env, executor)
         xray_out = run / 'native' / f'xray-darwin-{arch}'
-        executor.run(desktop_xray_invocation('darwin', arch, Path(args.xray_source).resolve(),
-                                             xray_out, args.go),
-                     cwd=src, env=env, label=f'macos.xray.{arch}')
+        executor.run(desktop_xray_invocation(
+            src / NATIVE_XRAY_CLI.relative_to(ROOT), Path(args.xray_source).resolve(),
+            xray_out, args.go), cwd=src, env=dict(env, GOOS='darwin', GOARCH=arch),
+            label=f'macos.xray.{arch}')
         xray = xray_out / 'xray'
         if not xray.is_file():
             raise DriverError(f'Xray CLI was not produced: {xray}')
@@ -1329,19 +1343,22 @@ def build_windows(args, run, executor):
         if not (args.desktop_xray_bin and args.desktop_xray_receipt):
             raise DriverError('--desktop-xray-bin and --desktop-xray-receipt must be used together')
         external = validate_desktop_xray_receipt(args.desktop_xray_bin,
-                                                 args.desktop_xray_receipt)
+                                                 args.desktop_xray_receipt,
+                                                 src / NATIVE_XRAY_CLI.relative_to(ROOT))
         xray = Path(external['path'])
         xray_sha = external['sha256']
     else:
         xray_out = run / 'native' / 'xray-windows-amd64'
-        executor.run(desktop_xray_invocation('windows', 'amd64',
-                                             Path(args.xray_source).resolve(),
-                                             xray_out, args.go),
-                     cwd=src, env=env, label='windows.xray.amd64')
+        executor.run(desktop_xray_invocation(
+            src / NATIVE_XRAY_CLI.relative_to(ROOT), Path(args.xray_source).resolve(),
+            xray_out, args.go), cwd=src, env=dict(env, GOOS='windows', GOARCH='amd64'),
+            label='windows.xray.amd64')
         xray = xray_out / 'xray.exe'
         if not xray.is_file():
             raise DriverError(f'Xray CLI was not produced: {xray}')
-        xray_sha = sha256_file(xray)
+        xray_sha = validate_desktop_xray_receipt(
+            xray, xray_out / 'receipt.json',
+            src / NATIVE_XRAY_CLI.relative_to(ROOT))['sha256']
     env['PORTAL_XRAY_BIN'] = str(xray)
     executor.run(dart_argv(args, str(src / 'setup.dart'), 'windows', '--env', 'stable',
                            '--targets', 'zip,exe', '--arch', 'amd64'),
@@ -1395,7 +1412,7 @@ def add_common(p):
     p.add_argument('--desktop-xray-bin', type=Path,
                    help='Windows only: cross-built pinned xray.exe')
     p.add_argument('--desktop-xray-receipt', type=Path,
-                   help='Windows only: receipt describing --desktop-xray-bin')
+                   help='Windows only: receipt.json from native/xray/build.py --target desktop --receipt')
     p.add_argument('--allow-debug-sign', action='store_true',
                    help='Android only: build .dev debug-signed APKs, no published aliases')
     p.add_argument('--apple-developer-id')

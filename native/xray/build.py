@@ -1,20 +1,69 @@
 #!/usr/bin/env python3
 """Stage/build Portal Xray from a local upstream checkout; archives stay read-only."""
 import argparse
+import hashlib
+import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 ARCHIVE = ROOT / 'pipeline/0.7.84/native'
+UPSTREAM_COMMIT = 'cb0b20ee851d7fd68a903756b0c6ae3cd6486349'
 ANDROID_ABI = {
     'arm64-v8a': ('arm64', 'aarch64-linux-android'),
     'armeabi-v7a': ('arm', 'armv7a-linux-androideabi'),
     'x86_64': ('amd64', 'x86_64-linux-android'),
 }
+
+
+def desktop_recipe():
+    """Identify all Portal inputs, including the archived CLI base patch.
+
+    Normalize text line endings so a Windows checkout and a Git archive agree.
+    The historical MANIFEST describes a different upstream and is not this recipe.
+    """
+    mod = (HERE / 'go.mod').read_text()
+    version = re.search(r'github.com/xtls/xray-core\s+(\S+)', mod).group(1)
+    if not version.endswith('-' + UPSTREAM_COMMIT[:12]):
+        raise RuntimeError('Desktop receipt commit must match native/xray/go.mod')
+    patch = ARCHIVE / 'xray-cli/portal-measure.patch'
+    inputs = [HERE / 'build.py', HERE / 'go.mod', HERE / 'go.sum', patch,
+              *HERE.rglob('*.go')]
+    hashes = {p.relative_to(ROOT).as_posix(): hashlib.sha256(
+        p.read_bytes().replace(b'\r\n', b'\n')).hexdigest() for p in inputs}
+    return {
+        'builder': 'native/xray/build.py',
+        'upstream_commit': UPSTREAM_COMMIT,
+        'upstream_version': version,
+        'go': 'go' + re.search(r'^go (\S+)', mod, re.M).group(1),
+        'patch_sha256': hashes[patch.relative_to(ROOT).as_posix()],
+        'recipe_sha256': hashlib.sha256(
+            json.dumps(hashes, sort_keys=True).encode()).hexdigest(),
+    }
+
+
+def desktop_build_info(source, go, env):
+    recipe = desktop_recipe()
+    commit = subprocess.check_output(
+        ['git', '-C', str(source), 'rev-parse', 'HEAD'], text=True).strip()
+    if commit != recipe['upstream_commit']:
+        raise RuntimeError(f'Xray source commit {commit} != pinned {recipe["upstream_commit"]}')
+    dirty = subprocess.check_output(
+        ['git', '-C', str(source), 'status', '--porcelain', '--untracked-files=all',
+         '--ignored'], text=True).strip()
+    if dirty:
+        raise RuntimeError('Desktop release receipt requires a clean Xray checkout')
+    target = json.loads(subprocess.check_output(
+        [go, 'env', '-json', 'GOOS', 'GOARCH', 'GOVERSION'], cwd=HERE, env=env, text=True))
+    if target['GOVERSION'] != recipe['go']:
+        raise RuntimeError(f'Desktop release requires {recipe["go"]}; found {target["GOVERSION"]}')
+    return dict(recipe, toolchain=target['GOVERSION'],
+                goos=target['GOOS'], goarch=target['GOARCH'])
 
 
 def android_env(abi, ndk, host_tag):
@@ -40,6 +89,14 @@ def replace(path, old, new):
     if old not in text:
         raise RuntimeError(f'Unsupported Xray source: {path.name}: {old[:70]}')
     path.write_text(text.replace(old, new, 1))
+
+
+def apply_desktop_patch(work, patch):
+    # A staged tree has no .git. Do not let git discover the enclosing Portal
+    # checkout and silently skip patch paths outside its current subdirectory.
+    subprocess.run(['git', '-c', 'core.autocrlf=false', 'apply', str(patch)],
+                   cwd=work, check=True,
+                   env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(work.parent)))
 
 
 def instrument_measure(path):
@@ -142,7 +199,7 @@ func (o *Observer) PortalPingAlgorithm() string {
     replace(work / 'app/observatory/burst/burstobserver.go', 'LastTryTime:     0,', 'LastTryTime:     value.rtts[value.idx].time.UnixNano(),')
     # Upstream now passes the scheduler context to MeasureDelay itself.
     if target == 'desktop':
-        subprocess.run(['git', 'apply', str(ARCHIVE / 'xray-cli/portal-measure.patch')], cwd=work, check=True)
+        apply_desktop_patch(work, ARCHIVE / 'xray-cli/portal-measure.patch')
         instrument_measure(work / 'main/pmeasure.go')
         (work / 'main/portal_measure_test.go').write_text((HERE / 'integration/measure_test.go').read_text().replace('//go:build portal_xray_embed', ''))
         command = (HERE / 'desktop/observatory.go').read_text().replace('//go:build portal_xray_embed', '')
@@ -175,6 +232,8 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--target', choices=['desktop', 'android'], required=True)
     parser.add_argument('--stage-only', action='store_true')
+    parser.add_argument('--receipt', action='store_true',
+                        help='Write desktop receipt.json; requires pinned clean Git source and Go')
     parser.add_argument('--go', default='go')
     parser.add_argument('--abi', choices=ANDROID_ABI,
                         help='Android ABI; use with --ndk instead of CC/CXX/GOARCH')
@@ -185,8 +244,14 @@ def main():
         parser.error('--abi and --ndk must be supplied together')
     if args.target != 'android' and (args.abi or args.ndk or args.host_tag):
         parser.error('--abi, --ndk and --host-tag require --target android')
+    if args.receipt and (args.target != 'desktop' or args.stage_only):
+        parser.error('--receipt requires a desktop build (not --stage-only)')
     env = (android_env(args.abi, args.ndk, args.host_tag)
            if args.target == 'android' else dict(os.environ))
+    if args.receipt:
+        env.update(CGO_ENABLED='0', GOAMD64='v1', GOWORK='off', GOFLAGS='',
+                   GOTOOLCHAIN='local')
+    receipt = desktop_build_info(args.source.resolve(), args.go, env) if args.receipt else None
     work = stage(args.source.resolve(), args.output.resolve(), args.target)
     if args.stage_only:
         print(work)
@@ -196,8 +261,21 @@ def main():
         command = [args.go, 'build', '-mod=mod', '-buildmode=c-shared', '-trimpath', '-ldflags=-checklinkname=0 -s -w', '-o', str(args.output.resolve() / 'libxray.so'), './cmd/libxray']
     else:
         env['CGO_ENABLED'] = '0'
-        command = [args.go, 'build', '-mod=mod', '-o', str(args.output.resolve() / ('xray.exe' if env.get('GOOS') == 'windows' else 'xray')), './main']
+        goos = receipt['goos'] if receipt else env.get('GOOS', platform.system().lower())
+        binary = args.output.resolve() / ('xray.exe' if goos == 'windows' else 'xray')
+        # The staged source has no VCS metadata; do not stamp an enclosing
+        # Portal worktree's commit into Xray. The receipt pins Xray's origin.
+        command = [args.go, 'build', '-mod=mod', '-trimpath', '-buildvcs=false',
+                   '-o', str(binary), './main']
     subprocess.run(command, cwd=work, env=env, check=True)
+    if receipt is not None:
+        data = binary.read_bytes()
+        if b'portal-xray-ping-v2' not in data:
+            raise RuntimeError('Built Xray lacks Portal HTTPing/fallback support')
+        receipt.update(schema=1, command=command, output=str(binary),
+                       bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+        (args.output.resolve() / 'receipt.json').write_text(
+            json.dumps(receipt, indent=2, sort_keys=True) + '\n')
 
 
 if __name__ == '__main__':
