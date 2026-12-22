@@ -23,7 +23,7 @@ void main() {
   });
 
   test('base64 share links are decoded before deciding', () {
-    final inner = 'vless://uuid@host:443?type=ws#node\n';
+    const inner = 'vless://uuid@host:443?type=ws#node\n';
     final encoded = base64Encode(utf8.encode(inner));
     expect(detectFormat(encoded), SubscriptionFormat.xray);
   });

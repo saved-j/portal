@@ -17,9 +17,8 @@ const Duration delayFreshness = Duration(minutes: 2);
 
 /// The sweep's own record: a monotonic id, the mode it serves, and when each row was measured.
 class SweepLedger {
-  SweepLedger({DateTime Function()? now, Duration freshness = delayFreshness})
-      : _now = now ?? DateTime.now,
-        freshness = freshness;
+  SweepLedger({DateTime Function()? now, this.freshness = delayFreshness})
+      : _now = now ?? DateTime.now;
 
   final DateTime Function() _now;
 

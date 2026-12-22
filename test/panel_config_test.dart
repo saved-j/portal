@@ -19,7 +19,7 @@ void main() {
   });
 
   test('a config wrapped in a one-element array is still a config', () {
-    final wrapped = '[$panelConfig]';
+    const wrapped = '[$panelConfig]';
     expect(detectFormat(wrapped), SubscriptionFormat.xray);
     final document = decodeClientConfig(wrapped);
     expect(document, isA<Map>(), reason: 'the wrapper is unwrapped for the child');

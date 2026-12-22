@@ -26,7 +26,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:fl_clash/common/outbound.dart';
 import 'package:fl_clash/ui/haptics.dart';
-import 'package:flutter/services.dart';
 
 const heroMaxWidth = 520.0;
 
@@ -145,7 +144,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
   Widget build(BuildContext context) {
     // The profile list can arrive after the first frame (import after install): listen for it
     // so the tour still starts when the first profile lands.
-    ref.listen(profilesProvider, (_, __) {
+    ref.listen(profilesProvider, (_, _) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _maybeShowTutorial();
       });
@@ -154,7 +153,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
     // ready yet and the tour would be turned away. When it becomes available, try again.
     ref.listen(
       portalAvailabilityProvider.select((state) => state.engine.available),
-      (_, __) {
+      (_, _) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _maybeShowTutorial();
         });

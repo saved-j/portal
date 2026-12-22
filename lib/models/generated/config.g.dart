@@ -65,11 +65,18 @@ _AppSettingProps _$AppSettingPropsFromJson(
   portalGroupRulesProfile: json['portalGroupRulesProfile'] as String? ?? '',
   portalGroupXrayProfile: json['portalGroupXrayProfile'] as String? ?? '',
   portalDisplay: (json['portalDisplay'] as num?)?.toInt() ?? 1,
-  portalPingRulesEnabled: json['portalPingRulesEnabled'] as bool? ?? false,
+  portalPingXrayAlgorithm:
+      $enumDecodeNullable(
+        _$PingAlgorithmEnumMap,
+        json['portalPingXrayAlgorithm'],
+        unknownValue: PingAlgorithm.native,
+      ) ??
+      PingAlgorithm.native,
+  portalPingRulesEnabled: json['portalPingRulesEnabled'] as bool? ?? true,
   portalPingRulesInterval:
       (json['portalPingRulesInterval'] as num?)?.toInt() ?? 120,
   portalPingRulesAsInSubscription:
-      json['portalPingRulesAsInSubscription'] as bool? ?? false,
+      json['portalPingRulesAsInSubscription'] as bool? ?? true,
   portalPingXrayEnabled: json['portalPingXrayEnabled'] as bool? ?? true,
   portalPingXrayInterval:
       (json['portalPingXrayInterval'] as num?)?.toInt() ?? 120,
@@ -199,6 +206,8 @@ Map<String, dynamic> _$AppSettingPropsToJson(
   'portalGroupRulesProfile': instance.portalGroupRulesProfile,
   'portalGroupXrayProfile': instance.portalGroupXrayProfile,
   'portalDisplay': instance.portalDisplay,
+  'portalPingXrayAlgorithm':
+      _$PingAlgorithmEnumMap[instance.portalPingXrayAlgorithm]!,
   'portalPingRulesEnabled': instance.portalPingRulesEnabled,
   'portalPingRulesInterval': instance.portalPingRulesInterval,
   'portalPingRulesAsInSubscription': instance.portalPingRulesAsInSubscription,
@@ -244,6 +253,12 @@ Map<String, dynamic> _$AppSettingPropsToJson(
 const _$RequestFeedEnumMap = {
   RequestFeed.recent: 'recent',
   RequestFeed.live: 'live',
+};
+
+const _$PingAlgorithmEnumMap = {
+  PingAlgorithm.beautiful: 'beautiful',
+  PingAlgorithm.normal: 'normal',
+  PingAlgorithm.native: 'native',
 };
 
 const _$TabAnimationEnumMap = {

@@ -683,6 +683,7 @@ class SetupAction extends _$SetupAction {
         selected: server.name,
         probeInterval: interval,
         probeUrl: settings.testUrl,
+        pingAlgorithm: settings.portalPingXrayAlgorithm,
       ),
     );
   }

@@ -33,18 +33,22 @@ void main() {
       .read(appSettingProvider.notifier)
       .update((s) => s.copyWith(portalPingRulesInterval: interval.inSeconds));
 
-  test('out of the box auto-ping is off and its period is two minutes', () {
-    for (final mobile in [true, false]) {
-      final container = live(mobile: mobile);
-      addTearDown(container.dispose);
-      expect(container.read(autoPingProvider).enabled, isFalse);
-      expect(
-        container.read(autoPingProvider).interval,
-        const Duration(seconds: 120),
-      );
-      expect(container.read(appSettingProvider).portalPingRulesInterval, 120);
-    }
-  });
+  test(
+    'Mihomo defaults to subscription timing with a 120s override stored',
+    () {
+      for (final mobile in [true, false]) {
+        final container = live(mobile: mobile);
+        addTearDown(container.dispose);
+        expect(container.read(autoPingProvider).enabled, isTrue);
+        expect(container.read(autoPingProvider).asInSubscription, isTrue);
+        expect(
+          container.read(autoPingProvider).interval,
+          const Duration(seconds: 120),
+        );
+        expect(container.read(appSettingProvider).portalPingRulesInterval, 120);
+      }
+    },
+  );
 
   test(
     'a phone does not read back a fifteen-second period chosen on a desk',

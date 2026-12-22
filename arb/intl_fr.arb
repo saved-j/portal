@@ -1204,5 +1204,12 @@
   "quickSettingsGuidePull": "Ouvrez le volet",
   "quickSettingsGuidePencil": "Touchez le crayon",
   "quickSettingsGuideAdd": "Glissez la tuile П vers le haut",
-  "quickSettingsGuideDeviceNote": "Les étapes varient selon le téléphone."
+  "quickSettingsGuideDeviceNote": "Les étapes varient selon le téléphone.",
+  "pingBeautiful": "Beau",
+  "pingNormal": "Normal",
+  "pingTrue": "Vrai",
+  "pingBeautifulDescription": "Mesure la réponse hors du tunnel : TCP direct et ICMP, avec leur moyenne si les deux répondent.",
+  "pingNormalDescription": "Mesure une connexion TCP via le nœud, sans négociation TLS avec le site de test.",
+  "pingTrueDescription": "Vrai est la mesure native du cœur : une requête complète à travers le tunnel, comme fonctionnera internet une fois connecté.",
+  "pingAlternativeWarning": "Cette méthode n’est pas native du cœur. Un chiffre bas ne garantit pas un internet rapide : le ping mesure le retour d’un paquet de test ; la bande passante indique le volume transmis par le canal et se vérifie en pratique. Un serveur plus éloigné peut souvent offrir un canal plus large."
 }

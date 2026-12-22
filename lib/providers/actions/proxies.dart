@@ -242,7 +242,7 @@ class ProxiesAction extends _$ProxiesAction {
             );
             return (
               groups: const <Group>[],
-              raw: ProxiesData(all: const [], proxies: const {}),
+              raw: const ProxiesData(all: [], proxies: {}),
             );
           }
         },

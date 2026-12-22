@@ -575,7 +575,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
           !_served ||
           _steps[_index].number != 2 ||
           _closingScreen ||
-          _filterHint != null) return;
+          _filterHint != null) {
+        return;
+      }
       final overlay = Overlay.of(context, rootOverlay: true);
       late final OverlayEntry entry;
       entry = OverlayEntry(
@@ -599,7 +601,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
           !_served ||
           _steps[_index].number != 5 ||
           _closingScreen ||
-          _filterHint != null) return;
+          _filterHint != null) {
+        return;
+      }
       final overlay = Overlay.of(context, rootOverlay: true);
       late final OverlayEntry entry;
       entry = OverlayEntry(

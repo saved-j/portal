@@ -1203,6 +1203,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "peers": MessageLookupByLibrary.simpleMessage("피어"),
     "pickFromAlbum": MessageLookupByLibrary.simpleMessage("앨범에서 선택"),
     "pinWindow": MessageLookupByLibrary.simpleMessage("창 고정"),
+    "pingAlternativeWarning": MessageLookupByLibrary.simpleMessage(
+      "이 방식은 코어의 기본 측정이 아닙니다. 작은 수치가 빠른 인터넷을 보장하지는 않습니다. 핑은 확인 패킷이 돌아오는 속도이며, 대역폭은 채널이 전달하는 데이터의 양으로 실제 사용으로만 확인할 수 있습니다. 더 먼 서버의 대역폭이 더 넓을 때도 많습니다.",
+    ),
+    "pingBeautiful": MessageLookupByLibrary.simpleMessage("보기 좋게"),
+    "pingBeautifulDescription": MessageLookupByLibrary.simpleMessage(
+      "터널 밖에서 직접 TCP 연결과 ICMP 응답을 측정합니다. 둘 다 응답하면 평균을 표시합니다.",
+    ),
+    "pingNormal": MessageLookupByLibrary.simpleMessage("일반"),
+    "pingNormalDescription": MessageLookupByLibrary.simpleMessage(
+      "노드를 통해 터널 안에서 TCP 연결을 측정합니다. 테스트 사이트와 TLS 핸드셰이크는 하지 않습니다.",
+    ),
+    "pingTrue": MessageLookupByLibrary.simpleMessage("실제"),
+    "pingTrueDescription": MessageLookupByLibrary.simpleMessage(
+      "실제는 코어의 기본 측정입니다. 터널을 통한 전체 요청을 측정하며, 연결 중 인터넷이 작동하는 방식과 같습니다.",
+    ),
     "pleaseBindWebDAV": MessageLookupByLibrary.simpleMessage("WebDAV를 연결하세요"),
     "pleaseEnterScriptName": MessageLookupByLibrary.simpleMessage(
       "스크립트 이름을 입력하세요",

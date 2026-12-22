@@ -1532,6 +1532,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "peers": MessageLookupByLibrary.simpleMessage("Pares"),
     "pickFromAlbum": MessageLookupByLibrary.simpleMessage("Elegir del álbum"),
     "pinWindow": MessageLookupByLibrary.simpleMessage("Fijar ventana"),
+    "pingAlternativeWarning": MessageLookupByLibrary.simpleMessage(
+      "Este método no es nativo del núcleo. Las cifras bajas no garantizan internet rápido: el ping mide cuánto tarda en volver un paquete de prueba; el ancho de banda indica cuántos datos transmite el canal y solo se comprueba en la práctica. Un servidor más lejano puede tener un canal más amplio.",
+    ),
+    "pingBeautiful": MessageLookupByLibrary.simpleMessage("Bonito"),
+    "pingBeautifulDescription": MessageLookupByLibrary.simpleMessage(
+      "Mide la respuesta fuera del túnel: TCP directo e ICMP, con el promedio si ambos responden.",
+    ),
+    "pingNormal": MessageLookupByLibrary.simpleMessage("Normal"),
+    "pingNormalDescription": MessageLookupByLibrary.simpleMessage(
+      "Mide una conexión TCP a través del nodo, sin negociación TLS con el sitio de prueba.",
+    ),
+    "pingTrue": MessageLookupByLibrary.simpleMessage("Real"),
+    "pingTrueDescription": MessageLookupByLibrary.simpleMessage(
+      "Real es la medición nativa del núcleo: una solicitud completa a través del túnel, tal como funcionará internet con la conexión activa.",
+    ),
     "pleaseBindWebDAV": MessageLookupByLibrary.simpleMessage("Vincula WebDAV"),
     "pleaseEnterScriptName": MessageLookupByLibrary.simpleMessage(
       "Introduce un nombre para el script",

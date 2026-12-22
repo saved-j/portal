@@ -1204,5 +1204,12 @@
   "quickSettingsGuidePull": "シェードを開く",
   "quickSettingsGuidePencil": "鉛筆をタップ",
   "quickSettingsGuideAdd": "П タイルを上へドラッグ",
-  "quickSettingsGuideDeviceNote": "手順は機種によって異なります。"
+  "quickSettingsGuideDeviceNote": "手順は機種によって異なります。",
+  "pingBeautiful": "見栄え",
+  "pingNormal": "通常",
+  "pingTrue": "真の値",
+  "pingBeautifulDescription": "トンネル外で直接TCP接続とICMP応答を測定します。両方が応答した場合は平均を表示します。",
+  "pingNormalDescription": "ノード経由のトンネル内TCP接続を測定します。テストサイトとのTLSハンドシェイクは行いません。",
+  "pingTrueDescription": "「真の値」はコア本来の測定です。トンネルを通したリクエスト全体を測り、接続中のインターネット利用に相当します。",
+  "pingAlternativeWarning": "この方式はコア本来の測定ではありません。小さい数値でも高速な通信は保証されません。pingは確認パケットが戻る速さを示し、帯域幅は回線が運べるデータ量で、実際の通信でしか確認できません。遠いサーバーのほうが帯域幅が広いこともあります。"
 }

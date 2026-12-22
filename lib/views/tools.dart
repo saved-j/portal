@@ -360,7 +360,7 @@ class _TutorialItem extends ConsumerWidget {
                   // the selected sidebar destination always describe the same
                   // screen.
                   final dashboardContext =
-                      GlobalObjectKey(PageLabel.dashboard).currentContext;
+                      const GlobalObjectKey(PageLabel.dashboard).currentContext;
                   if (dashboardContext != null && dashboardContext.mounted) {
                     unawaited(showPortalTutorial(dashboardContext));
                   }

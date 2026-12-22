@@ -1,3 +1,4 @@
+import 'package:fl_clash/ui/segmented_control.dart';
 import 'package:fl_clash/common/system.dart' show system;
 import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
 import 'package:fl_clash/enum/enum.dart';
@@ -42,12 +43,14 @@ void main() {
     WidgetTester tester, {
     required bool mobile,
     bool readyCore = false,
+    bool simple = false,
+    bool tv = true,
     int? storedInterval,
     Locale locale = const Locale('en'),
   }) async {
     // The period menu is reachable on a TV without a long press; a TV is an Android build, so
     // it is also the phone's list being drawn.
-    system.setTVForTesting(true);
+    system.setTVForTesting(tv);
     addTearDown(() => system.setTVForTesting(false));
     tester.view.physicalSize = const Size(600, 900);
     tester.view.devicePixelRatio = 1;
@@ -77,11 +80,18 @@ void main() {
     if (storedInterval != null) {
       container
           .read(appSettingProvider.notifier)
-          .update((s) => s.copyWith(portalPingRulesInterval: storedInterval));
+          .update(
+            (s) => s.copyWith(
+              portalPingRulesInterval: storedInterval,
+              portalPingRulesAsInSubscription: false,
+            ),
+          );
     }
     container
         .read(patchClashConfigProvider.notifier)
-        .update((state) => state.copyWith(mode: Mode.rule));
+        .update(
+          (state) => state.copyWith(mode: simple ? Mode.global : Mode.rule),
+        );
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -92,13 +102,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('tv-auto-ping-period')));
+    if (tv) {
+      await tester.tap(find.byKey(const ValueKey('tv-auto-ping-period')));
+    } else {
+      await tester.longPress(find.byKey(const ValueKey('portal-test-all')));
+    }
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
-    return (
-      container: container,
-      l10n: await AppLocalizations.load(locale),
-    );
+    return (container: container, l10n: await AppLocalizations.load(locale));
   }
 
   Future<List<int>> storedStops(
@@ -134,6 +145,88 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   }
 
+  testWidgets('Mihomo shows exactly three disabled methods fixed at True', (
+    tester,
+  ) async {
+    final opened = await openDialog(
+      tester,
+      mobile: true,
+      tv: false,
+      locale: const Locale('ru'),
+    );
+    final selector = tester.widget<SegmentedControl<PingAlgorithm>>(
+      find.byKey(const ValueKey('ping-algorithm')),
+    );
+    expect(selector.segments.map((s) => s.$2), [
+      'Красивый',
+      'Обычный',
+      'Истинный',
+    ]);
+    expect(selector.value, PingAlgorithm.native);
+    expect(selector.onChanged, isNull);
+    await tester.tap(find.text('Красивый'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<SegmentedControl<PingAlgorithm>>(
+            find.byKey(const ValueKey('ping-algorithm')),
+          )
+          .value,
+      PingAlgorithm.native,
+    );
+    expect(find.text(opened.l10n.pingTrueDescription), findsOneWidget);
+    expect(find.text(opened.l10n.pingAlternativeWarning), findsNothing);
+    expect(find.byType(Switch), findsNothing);
+    await close(tester, opened.container);
+  });
+
+  testWidgets(
+    'Xray long press selects alternatives with warning and defaults to native at 120s',
+    (tester) async {
+      final opened = await openDialog(
+        tester,
+        mobile: true,
+        simple: true,
+        tv: false,
+      );
+      final selector = find.byKey(const ValueKey('ping-algorithm'));
+      expect(
+        tester.widget<SegmentedControl<PingAlgorithm>>(selector).value,
+        PingAlgorithm.native,
+      );
+      expect(opened.container.read(autoPingProvider).enabled, isTrue);
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+      for (final algorithm in [PingAlgorithm.beautiful, PingAlgorithm.normal]) {
+        tester.widget<SegmentedControl<PingAlgorithm>>(selector).onChanged!(
+          algorithm,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          opened.container.read(appSettingProvider).portalPingXrayAlgorithm,
+          algorithm,
+        );
+        expect(find.text(opened.l10n.pingAlternativeWarning), findsOneWidget);
+        expect(find.text(opened.l10n.pingTrueDescription), findsNothing);
+      }
+      tester.widget<SegmentedControl<PingAlgorithm>>(selector).onChanged!(
+        PingAlgorithm.native,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(opened.l10n.pingAlternativeWarning), findsNothing);
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(0);
+      await tester.pumpAndSettle();
+      expect(opened.container.read(autoPingProvider).enabled, isFalse);
+      expect(find.text(opened.l10n.autoPingOff), findsOneWidget);
+      await tester.ensureVisible(find.text(opened.l10n.autoPingDefault));
+      await tester.tap(find.text(opened.l10n.autoPingDefault));
+      await tester.pumpAndSettle();
+      expect(opened.container.read(autoPingProvider).enabled, isTrue);
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+      expect(find.byType(Switch), findsNothing);
+      await close(tester, opened.container);
+    },
+  );
+
   testWidgets(
     'confirming a new network period reapplies the warm native core once',
     (tester) async {
@@ -156,61 +249,65 @@ void main() {
     },
   );
 
-  testWidgets('a phone defaults to a minute and offers thirty seconds first', (
-    tester,
-  ) async {
-    final opened = await openDialog(tester, mobile: true);
-    final slider = tester.widget<Slider>(find.byType(Slider));
-    // Off plus seven periods, preserving the older four-minute stop.
-    expect(slider.divisions, 7);
-    // Off is the first stop while the switch is off, and the period under it is two minutes.
-    expect(slider.value, 0.0);
-    expect(
-      opened.container.read(appSettingProvider).portalPingRulesInterval,
-      120,
-    );
-    expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
-    expect(opened.container.read(autoPingProvider).enabled, isFalse);
-    expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
-    // Turning it on shows the period stop, at two minutes.
-    final dialog = tester.widget<Slider>(find.byType(Slider));
-    dialog.onChanged!(3.0);
-    await tester.pumpAndSettle();
-    expect(tester.widget<Slider>(find.byType(Slider)).value, 3.0);
-    await close(tester, opened.container);
-  });
+  testWidgets(
+    'Mihomo keeps subscription timing and offers thirty seconds first',
+    (tester) async {
+      final opened = await openDialog(tester, mobile: true);
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      // Off plus seven periods, preserving the older four-minute stop.
+      expect(slider.divisions, 7);
+      // The native subscription default is five minutes; the unused override stays 120 s.
+      expect(slider.value, 7.0);
+      expect(
+        opened.container.read(appSettingProvider).portalPingRulesInterval,
+        120,
+      );
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+      expect(opened.container.read(autoPingProvider).enabled, isTrue);
+      expect(opened.container.read(autoPingProvider).asInSubscription, isTrue);
+      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
+      // Moving the slider chooses an explicit override.
+      final dialog = tester.widget<Slider>(find.byType(Slider));
+      dialog.onChanged!(3.0);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 3.0);
+      await close(tester, opened.container);
+    },
+  );
 
-  testWidgets('a phone asks before thirty seconds; "not now" keeps the current period', (
-    tester,
-  ) async {
-    final opened = await openDialog(tester, mobile: true);
-    final slider = tester.widget<Slider>(find.byType(Slider));
-    slider.onChanged!(1.0);
-    await tester.pumpAndSettle();
+  testWidgets(
+    'a phone asks before thirty seconds; "not now" keeps the current period',
+    (tester) async {
+      final opened = await openDialog(tester, mobile: true);
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      slider.onChanged!(1.0);
+      await tester.pumpAndSettle();
 
-    expect(find.text(opened.l10n.autoPingThirtyConfirm), findsOneWidget);
-    expect(find.text(opened.l10n.autoPingThirtyAccept), findsOneWidget);
-    expect(find.text(opened.l10n.autoPingThirtyCancel), findsOneWidget);
-    // The question is asked before anything is written, run, or restarted.
-    expect(
-      opened.container.read(appSettingProvider).portalPingRulesInterval,
-      120,
-    );
-    expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsOneWidget);
+      expect(find.text(opened.l10n.autoPingThirtyAccept), findsOneWidget);
+      expect(find.text(opened.l10n.autoPingThirtyCancel), findsOneWidget);
+      // The question is asked before anything is written, run, or restarted.
+      expect(
+        opened.container.read(appSettingProvider).portalPingRulesInterval,
+        120,
+      );
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
 
-    await tester.tap(find.text(opened.l10n.autoPingThirtyCancel));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text(opened.l10n.autoPingThirtyCancel));
+      await tester.pumpAndSettle();
 
-    expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
-    expect(
-      opened.container.read(appSettingProvider).portalPingRulesInterval,
-      120,
-    );
-    expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
-    expect(tester.widget<Slider>(find.byType(Slider)).value, 0.0);
-    expect(opened.container.read(autoPingProvider).enabled, isFalse);
-    await close(tester, opened.container);
-  });
+      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
+      expect(
+        opened.container.read(appSettingProvider).portalPingRulesInterval,
+        120,
+      );
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 7.0);
+      expect(opened.container.read(autoPingProvider).enabled, isTrue);
+      expect(opened.container.read(autoPingProvider).asInSubscription, isTrue);
+      await close(tester, opened.container);
+    },
+  );
 
   testWidgets('a phone takes thirty seconds after "I understand"', (
     tester,
@@ -248,8 +345,8 @@ void main() {
     );
     expect(opened.container.read(autoPingProvider).interval.inSeconds, 30);
     final slider = tester.widget<Slider>(find.byType(Slider));
-    // A stored 30 s period is honored, but off by default, so the thumb rests on Off.
-    expect(slider.value, 0.0);
+    // An explicit 30 s override is honored.
+    expect(slider.value, 1.0);
     expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
 
     slider.onChanged!(2.0);
@@ -387,10 +484,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tv-auto-ping-period')));
     await tester.pumpAndSettle();
     expect(find.textContaining('15 '), findsNothing);
-    final l10n = await AppLocalizations.load(const Locale('en'));
-    // The stored period follows the phone's floor: 15 s becomes 30 s, off by default.
+    // The stored override follows the phone's floor; subscription timing stays native.
     expect(container.read(autoPingProvider).interval.inSeconds, 30);
-    expect(container.read(autoPingProvider).enabled, isFalse);
+    expect(container.read(autoPingProvider).enabled, isTrue);
     await close(tester, container);
   });
 }

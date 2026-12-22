@@ -110,15 +110,18 @@ Map<String, dynamic>? _vlessFromUri(Uri uri, String raw) {
   }
   if (query['sni'] != null) node['servername'] = query['sni'];
   if (query['fp'] != null) node['client-fingerprint'] = query['fp'];
-  if (query['flow'] != null && query['flow']!.isNotEmpty)
+  if (query['flow'] != null && query['flow']!.isNotEmpty) {
     node['flow'] = query['flow'];
-  if (query['path'] != null && query['path']!.isNotEmpty)
+  }
+  if (query['path'] != null && query['path']!.isNotEmpty) {
     node['ws-path'] = query['path'];
+  }
   if (query['host'] != null && query['host']!.isNotEmpty) {
     node['ws-headers'] = {'Host': query['host']};
   }
-  if (query['serviceName'] != null)
+  if (query['serviceName'] != null) {
     node['grpc-service-name'] = query['serviceName'];
+  }
   return node;
 }
 
@@ -165,8 +168,9 @@ Map<String, dynamic>? _vmessFromLink(String raw) {
       'udp': true,
     };
     if (tls == 'tls') node['tls'] = true;
-    if ('${json['sni'] ?? ''}'.isNotEmpty)
+    if ('${json['sni'] ?? ''}'.isNotEmpty) {
       node['servername'] = '${json['sni']}';
+    }
     if ('${json['path'] ?? ''}'.isNotEmpty) node['ws-path'] = '${json['path']}';
     if ('${json['host'] ?? ''}'.isNotEmpty) {
       node['ws-headers'] = {'Host': '${json['host']}'};
@@ -233,8 +237,9 @@ List<Map<String, dynamic>> xrayConfigServers(Map<String, dynamic> config) {
     // A selector is a chooser, not a server: it is shown as a group, never as an endpoint.
     if (protocol == 'selector' ||
         protocol == 'urltest' ||
-        protocol == 'fallback')
+        protocol == 'fallback') {
       continue;
+    }
     if (protocol == 'freedom' || protocol == 'blackhole') continue;
     nodes[tag] = proxyShapeFor(item);
   }

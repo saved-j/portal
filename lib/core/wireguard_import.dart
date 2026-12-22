@@ -21,8 +21,9 @@ Map<String, Object?> parseWireGuardConf(
       continue;
     }
     final split = line.indexOf('=');
-    if (current == null || split < 1)
+    if (current == null || split < 1) {
       throw const FormatException('Invalid WireGuard line');
+    }
     final key = line.substring(0, split).trim().toLowerCase();
     final value = line.substring(split + 1).trim();
     if (key.isEmpty || value.isEmpty || current.containsKey(key)) {
@@ -82,12 +83,14 @@ Map<String, Object?> parseWireGuardConf(
     'persistentkeepalive',
   };
   for (final key in iface.keys) {
-    if (!interfaceFields.contains(key))
+    if (!interfaceFields.contains(key)) {
       throw FormatException('Unsupported Interface field: $key');
+    }
   }
   for (final key in peer.keys) {
-    if (!peerFields.contains(key))
+    if (!peerFields.contains(key)) {
       throw FormatException('Unsupported Peer field: $key');
+    }
   }
   String required(Map<String, String> fields, String key) =>
       fields[key] ?? (throw FormatException('Missing WireGuard field: $key'));
@@ -121,8 +124,9 @@ Map<String, Object?> parseWireGuardConf(
     throw const FormatException('Invalid WireGuard endpoint');
   }
   final addresses = list(required(iface, 'address'));
-  if (addresses.isEmpty)
+  if (addresses.isEmpty) {
     throw const FormatException('Missing WireGuard address');
+  }
   final proxy = <String, Object?>{
     'name': name,
     'type': 'wireguard',
@@ -138,16 +142,19 @@ Map<String, Object?> parseWireGuardConf(
     'allowed-ips': list(required(peer, 'allowedips')),
     'udp': true,
   };
-  if ((proxy['allowed-ips'] as List).isEmpty)
+  if ((proxy['allowed-ips'] as List).isEmpty) {
     throw const FormatException('Missing AllowedIPs');
+  }
   for (final address in addresses) {
     if (address.contains(':')) {
-      if (proxy.containsKey('ipv6'))
+      if (proxy.containsKey('ipv6')) {
         throw const FormatException('Multiple IPv6 addresses are unsupported');
+      }
       proxy['ipv6'] = address;
     } else {
-      if (proxy.containsKey('ip'))
+      if (proxy.containsKey('ip')) {
         throw const FormatException('Multiple IPv4 addresses are unsupported');
+      }
       proxy['ip'] = address;
     }
   }
@@ -156,8 +163,9 @@ Map<String, Object?> parseWireGuardConf(
   if (iface['listenport'] case final listenPort?) {
     number(listenPort, 'ListenPort', min: 1, max: 65535);
   }
-  if (peer['presharedkey'] case final psk?)
+  if (peer['presharedkey'] case final psk?) {
     proxy['pre-shared-key'] = key32(psk);
+  }
   if (peer['persistentkeepalive'] case final keepalive?) {
     proxy['persistent-keepalive'] = number(
       keepalive,
@@ -198,8 +206,9 @@ Map<String, Object?> parseWireGuardConf(
   };
   final awg = <String, Object?>{};
   for (final entry in integers.entries) {
-    if (iface[entry.key] case final value?)
+    if (iface[entry.key] case final value?) {
       awg[entry.value] = number(value, entry.key);
+    }
   }
   for (final entry in strings.entries) {
     if (iface[entry.key] case final value?) awg[entry.value] = value;

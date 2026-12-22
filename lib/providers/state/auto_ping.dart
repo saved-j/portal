@@ -163,7 +163,5 @@ final autoPingProvider =
 /// dialog and the timer have to agree on the answer.
 final autoPingMobileProvider = Provider<bool>((ref) => system.isMobile);
 
-/// Default period, and the shortest one a phone runs without asking. The same order as mihomo's
-/// own url-test clock, but chosen for what the owner reads, not for what a balancer needs: a
-/// minute is short enough that a dead node is noticed while he is still looking at it.
-const defaultAutoPingInterval = Duration(seconds: 60);
+/// The default Xray interval; Mihomo keeps its subscription interval.
+const defaultAutoPingInterval = Duration(seconds: 120);

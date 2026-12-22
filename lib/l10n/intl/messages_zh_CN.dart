@@ -1128,6 +1128,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "peers": MessageLookupByLibrary.simpleMessage("初始节点"),
     "pickFromAlbum": MessageLookupByLibrary.simpleMessage("从相册选择"),
     "pinWindow": MessageLookupByLibrary.simpleMessage("窗口置顶"),
+    "pingAlternativeWarning": MessageLookupByLibrary.simpleMessage(
+      "此方式并非内核原生测量。漂亮的数字不代表网速快：ping 只表示测试数据包返回的速度，带宽表示通道能传输多少数据，只能在实际使用中测得。更远的服务器往往可能有更宽的通道。",
+    ),
+    "pingBeautiful": MessageLookupByLibrary.simpleMessage("美观"),
+    "pingBeautifulDescription": MessageLookupByLibrary.simpleMessage(
+      "测量隧道外的直连 TCP 和 ICMP 响应；两者均有响应时显示平均值。",
+    ),
+    "pingNormal": MessageLookupByLibrary.simpleMessage("普通"),
+    "pingNormalDescription": MessageLookupByLibrary.simpleMessage(
+      "测量通过节点的隧道内 TCP 连接，不与测试网站进行 TLS 握手。",
+    ),
+    "pingTrue": MessageLookupByLibrary.simpleMessage("真实"),
+    "pingTrueDescription": MessageLookupByLibrary.simpleMessage(
+      "真实是内核原生测量：完整请求通过隧道，反映连接开启时互联网的工作方式。",
+    ),
     "pleaseBindWebDAV": MessageLookupByLibrary.simpleMessage("请绑定WebDAV"),
     "pleaseEnterScriptName": MessageLookupByLibrary.simpleMessage("请输入脚本名称"),
     "pleaseUploadValidQrcode": MessageLookupByLibrary.simpleMessage(

@@ -10135,6 +10135,61 @@ class AppLocalizations {
       args: [],
     );
   }
+
+  /// `Beautiful`
+  String get pingBeautiful {
+    return Intl.message('Beautiful', name: 'pingBeautiful', desc: '', args: []);
+  }
+
+  /// `Normal`
+  String get pingNormal {
+    return Intl.message('Normal', name: 'pingNormal', desc: '', args: []);
+  }
+
+  /// `True`
+  String get pingTrue {
+    return Intl.message('True', name: 'pingTrue', desc: '', args: []);
+  }
+
+  /// `Measures the response outside the tunnel: direct TCP and ICMP, averaged when both answer.`
+  String get pingBeautifulDescription {
+    return Intl.message(
+      'Measures the response outside the tunnel: direct TCP and ICMP, averaged when both answer.',
+      name: 'pingBeautifulDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Measures a TCP connection through the node, without a TLS handshake with the test site.`
+  String get pingNormalDescription {
+    return Intl.message(
+      'Measures a TCP connection through the node, without a TLS handshake with the test site.',
+      name: 'pingNormalDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `True is the core’s native measurement: a complete request through the tunnel, as the internet will work while connected.`
+  String get pingTrueDescription {
+    return Intl.message(
+      'True is the core’s native measurement: a complete request through the tunnel, as the internet will work while connected.',
+      name: 'pingTrueDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This method is not native to the core. Low numbers do not guarantee fast internet: ping measures how quickly a test packet returns; bandwidth is how much traffic the channel carries and can only be judged in practice. A more distant server can often have a wider channel.`
+  String get pingAlternativeWarning {
+    return Intl.message(
+      'This method is not native to the core. Low numbers do not guarantee fast internet: ping measures how quickly a test packet returns; bandwidth is how much traffic the channel carries and can only be judged in practice. A more distant server can often have a wider channel.',
+      name: 'pingAlternativeWarning',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

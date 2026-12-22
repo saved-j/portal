@@ -1226,6 +1226,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "peers": MessageLookupByLibrary.simpleMessage("ピア"),
     "pickFromAlbum": MessageLookupByLibrary.simpleMessage("アルバムから選択"),
     "pinWindow": MessageLookupByLibrary.simpleMessage("最前面に固定"),
+    "pingAlternativeWarning": MessageLookupByLibrary.simpleMessage(
+      "この方式はコア本来の測定ではありません。小さい数値でも高速な通信は保証されません。pingは確認パケットが戻る速さを示し、帯域幅は回線が運べるデータ量で、実際の通信でしか確認できません。遠いサーバーのほうが帯域幅が広いこともあります。",
+    ),
+    "pingBeautiful": MessageLookupByLibrary.simpleMessage("見栄え"),
+    "pingBeautifulDescription": MessageLookupByLibrary.simpleMessage(
+      "トンネル外で直接TCP接続とICMP応答を測定します。両方が応答した場合は平均を表示します。",
+    ),
+    "pingNormal": MessageLookupByLibrary.simpleMessage("通常"),
+    "pingNormalDescription": MessageLookupByLibrary.simpleMessage(
+      "ノード経由のトンネル内TCP接続を測定します。テストサイトとのTLSハンドシェイクは行いません。",
+    ),
+    "pingTrue": MessageLookupByLibrary.simpleMessage("真の値"),
+    "pingTrueDescription": MessageLookupByLibrary.simpleMessage(
+      "「真の値」はコア本来の測定です。トンネルを通したリクエスト全体を測り、接続中のインターネット利用に相当します。",
+    ),
     "pleaseBindWebDAV": MessageLookupByLibrary.simpleMessage("WebDAVを連携してください"),
     "pleaseEnterScriptName": MessageLookupByLibrary.simpleMessage(
       "スクリプト名を入力してください",

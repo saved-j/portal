@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/core/portal_document.dart';
 import 'package:fl_clash/core/xray_measure.dart';
 import 'package:fl_clash/core/xray_subscription.dart';
@@ -29,7 +30,11 @@ const balancerServer = XrayServerConfig(
           'selector': ['auto'],
           'strategy': {
             'type': 'leastLoad',
-            'settings': {'maxRTT': '1s', 'expected': 2, 'baselines': ['1s']},
+            'settings': {
+              'maxRTT': '1s',
+              'expected': 2,
+              'baselines': ['1s'],
+            },
           },
           'fallbackTag': 'direct',
         },
@@ -63,25 +68,149 @@ const plainServer = XrayServerConfig(
 );
 
 void main() {
+  test('native child preserves burst observer and creates no probe copies', () {
+    final document = jsonDecode(
+      portalChildDocument(
+        [plainServer],
+        selected: plainServer.name,
+        probeInterval: const Duration(seconds: 120),
+      ),
+    );
+    expect(document['burstObservatory'], {
+      'subjectSelector': ['node:'],
+      'pingConfig': {
+        'destination': 'https://www.gstatic.com/generate_204',
+        'interval': '120s',
+        'timeout': '5s',
+        'sampling': 3,
+        'httpMethod': 'HEAD',
+      },
+    });
+    expect((document['outbounds'] as List).map((o) => o['tag']), [
+      'node:Finland',
+      'portal-selected',
+      'portal-direct',
+      'portal-blocked',
+    ]);
+    expect(
+      (document['outbounds'] as List).any((o) => o.containsKey('mux')),
+      isFalse,
+    );
+    expect(
+      jsonDecode(
+        portalChildDocument([balancerServer], selected: 'Auto'),
+      )['outbounds'],
+      balancerServer.config['outbounds'],
+    );
+  });
+
+  test('alternatives retain the observer and original fallback URL', () {
+    for (final algorithm in [PingAlgorithm.beautiful, PingAlgorithm.normal]) {
+      final document = jsonDecode(
+        portalChildDocument(
+          [balancerServer, plainServer],
+          selected: 'Auto',
+          probeInterval: const Duration(seconds: 120),
+          probeUrl: 'http://test.example:8080/204',
+          pingAlgorithm: algorithm,
+        ),
+      );
+      final ping = document['burstObservatory']['pingConfig'];
+      final request = Uri.parse(ping['destination'] as String);
+      expect(request.host, algorithm.name);
+      expect(request.queryParameters['url'], 'http://test.example:8080/204');
+      expect(document['routing'], balancerServer.config['routing']);
+      expect(ping['interval'], '120s');
+      final outbounds = document['outbounds'] as List;
+      expect(
+        outbounds.where((o) => o['tag'] == 'auto').single,
+        (balancerServer.config['outbounds'] as List).first,
+      );
+      expect(outbounds.where((o) => o['tag'] == 'node:Auto#0').single['mux'], {
+        'enabled': false,
+      });
+      // Off stops the app's observer; the balancer retains its native mechanism.
+      expect(
+        portalChildDocument(
+          [balancerServer],
+          selected: 'Auto',
+          pingAlgorithm: algorithm,
+        ),
+        portalChildDocument([balancerServer], selected: 'Auto'),
+      );
+    }
+  });
+
+  test(
+    'native manual documents preserve mux; only alternatives use probe copies',
+    () {
+      const server = XrayServerConfig(
+        name: 'Mux',
+        description: '',
+        protocol: 'socks',
+        flag: '',
+        config: {
+          'outbounds': [
+            {
+              'tag': 'proxy',
+              'protocol': 'socks',
+              'mux': {'enabled': true},
+              'settings': {},
+            },
+          ],
+        },
+      );
+      for (final method in PingAlgorithm.values) {
+        final config = jsonDecode(
+          measureConfig([server], pingAlgorithm: method).config,
+        );
+        expect(
+          config['outbounds'][0]['mux']['enabled'],
+          method == PingAlgorithm.native,
+        );
+      }
+    },
+  );
+
   group('a balancer is measured by its members', () {
     test('an unmeasurable balancer does not drop later ordinary rows', () {
-      final empty = XrayServerConfig(
-        name: 'Empty', description: '', protocol: 'vless', flag: '',
+      const empty = XrayServerConfig(
+        name: 'Empty',
+        description: '',
+        protocol: 'vless',
+        flag: '',
         config: {
-          'outbounds': [{'tag': 'direct', 'protocol': 'freedom'}],
-          'routing': {'balancers': [{'tag': 'Auto', 'selector': ['missing']}],
-            'rules': [{'balancerTag': 'Auto'}]},
+          'outbounds': [
+            {'tag': 'direct', 'protocol': 'freedom'},
+          ],
+          'routing': {
+            'balancers': [
+              {
+                'tag': 'Auto',
+                'selector': ['missing'],
+              },
+            ],
+            'rules': [
+              {'balancerTag': 'Auto'},
+            ],
+          },
         },
       );
       final built = measureConfig([empty, plainServer]);
       expect(built.entries.map((e) => e.name), ['Finland']);
-      expect(jsonDecode(built.config)['outbounds'], isNot(contains(predicate<Map>((o) => o['protocol'] == 'loopback'))));
+      expect(
+        jsonDecode(built.config)['outbounds'],
+        isNot(contains(predicate<Map>((o) => o['protocol'] == 'loopback'))),
+      );
     });
 
     test('duplicate ordinary names are not folded into one delay', () {
       final built = measureConfig([plainServer, plainServer]);
       expect(built.entries, isEmpty);
-      expect(portalNameForTag([plainServer, plainServer], 'node:Finland'), isNull);
+      expect(
+        portalNameForTag([plainServer, plainServer], 'node:Finland'),
+        isNull,
+      );
     });
     test('every selectable member gets its own tag, no loopback is built', () {
       final built = measureConfig([balancerServer]);
@@ -89,17 +218,28 @@ void main() {
       final outbounds = (config['outbounds'] as List).cast<Map>();
       final protocols = outbounds.map((o) => o['protocol']).toList();
 
-      expect(protocols, isNot(contains('loopback')),
-          reason: 'a cold balancer picks its first member; the sweep must not ask it');
+      expect(
+        protocols,
+        isNot(contains('loopback')),
+        reason:
+            'a cold balancer picks its first member; the sweep must not ask it',
+      );
       expect(built.entries.map((e) => e.name).toSet(), {'Auto'});
 
       final tags = outbounds.map((o) => '${o['tag']}').toSet();
       for (final entry in built.entries) {
-        expect(tags, contains(entry.tag),
-            reason: 'the entry must name an outbound the document actually carries');
+        expect(
+          tags,
+          contains(entry.tag),
+          reason:
+              'the entry must name an outbound the document actually carries',
+        );
       }
-      expect(built.entries.length, 3,
-          reason: 'auto, auto-2 and auto-3 are the balancer selector\'s members');
+      expect(
+        built.entries.length,
+        3,
+        reason: 'auto, auto-2 and auto-3 are the balancer selector\'s members',
+      );
     });
 
     test('a mixed list fits in one document, with unique tags', () {
@@ -112,8 +252,11 @@ void main() {
 
       expect(built.entries.map((e) => e.name).toSet(), {'Auto', 'Finland'});
       expect(tags.toSet().length, tags.length, reason: 'tags must not collide');
-      expect(config['inbounds'], anyOf(isNull, isEmpty),
-          reason: 'the measurement document must not open a listener');
+      expect(
+        config['inbounds'],
+        anyOf(isNull, isEmpty),
+        reason: 'the measurement document must not open a listener',
+      );
       for (final entry in built.entries) {
         expect(tags, contains(entry.tag));
       }
@@ -135,8 +278,11 @@ void main() {
 
       final best = bestMeasured(entries, rows);
 
-      expect(best['Auto'], 214,
-          reason: 'a dead first member must not turn the group row into an error');
+      expect(
+        best['Auto'],
+        214,
+        reason: 'a dead first member must not turn the group row into an error',
+      );
       expect(best['Finland'], isNull);
       expect(
         bestMeasured(entries, [
@@ -145,7 +291,8 @@ void main() {
           const MeasuredNode(tag: 'm3', delay: null),
         ])['Auto'],
         isNull,
-        reason: 'a group with no responding configured member has no measured member RTT',
+        reason:
+            'a group with no responding configured member has no measured member RTT',
       );
     });
 
@@ -159,38 +306,56 @@ void main() {
       final blank = <String, int?>{};
       mergeBest(blank, {'Auto': null});
       mergeBest(blank, {'Auto': 90});
-      expect(blank['Auto'], 90, reason: 'an answer still arrives after a blank batch');
-    });
-  });
-
-  group('the child document keeps the panel balancer but not its broken probe', () {
-    test('the observatory is pointed at the app\'s own test url', () {
-      final built = portalChildDocument(
-        [balancerServer],
-        selected: 'Auto',
-        probeUrl: 'https://example.test/generate_204',
-      );
-      final config = jsonDecode(built) as Map;
-      expect(config['routing']['balancers'], isNotEmpty,
-          reason: 'the route itself stays the panel\'s');
-      expect(config['routing']['balancers'][0]['fallbackTag'], 'direct');
       expect(
-        config['burstObservatory']['pingConfig']['destination'],
-        'https://example.test/generate_204',
-        reason: 'the panel probes http on port 80; the app knows a url that answers',
+        blank['Auto'],
+        90,
+        reason: 'an answer still arrives after a blank batch',
       );
-      expect(config['burstObservatory']['pingConfig']['timeout'], '3s',
-          reason: 'the timeout is not the fix; the destination is');
-    });
-
-    test('restart retains the current custom probe URL', () {
-      final restarted = portalRestartChildDocument(
-        [balancerServer],
-        selected: 'Auto',
-        probeUrl: 'https://probe.example/204',
-      );
-      expect(jsonDecode(restarted)['burstObservatory']['pingConfig']['destination'],
-          'https://probe.example/204');
     });
   });
+
+  group(
+    'the child document keeps the panel balancer but not its broken probe',
+    () {
+      test('the observatory is pointed at the app\'s own test url', () {
+        final built = portalChildDocument(
+          [balancerServer],
+          selected: 'Auto',
+          probeUrl: 'https://example.test/generate_204',
+        );
+        final config = jsonDecode(built) as Map;
+        expect(
+          config['routing']['balancers'],
+          isNotEmpty,
+          reason: 'the route itself stays the panel\'s',
+        );
+        expect(config['routing']['balancers'][0]['fallbackTag'], 'direct');
+        expect(
+          config['burstObservatory']['pingConfig']['destination'],
+          'https://example.test/generate_204',
+          reason:
+              'the panel probes http on port 80; the app knows a url that answers',
+        );
+        expect(
+          config['burstObservatory']['pingConfig']['timeout'],
+          '3s',
+          reason: 'the timeout is not the fix; the destination is',
+        );
+      });
+
+      test('restart retains the current custom probe URL', () {
+        final restarted = portalRestartChildDocument(
+          [balancerServer],
+          selected: 'Auto',
+          probeUrl: 'https://probe.example/204',
+        );
+        expect(
+          jsonDecode(
+            restarted,
+          )['burstObservatory']['pingConfig']['destination'],
+          'https://probe.example/204',
+        );
+      });
+    },
+  );
 }

@@ -117,6 +117,9 @@ enum DelayTestPhase { queued, running }
 
 enum Mode { rule, global, direct }
 
+/// What a Portal latency sample measures.
+enum PingAlgorithm { beautiful, normal, native }
+
 /// The engine format chosen for the Simple Portal subscription slot.
 enum SimplePortalFormat { xray, wireguard, amneziawg }
 

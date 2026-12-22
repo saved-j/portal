@@ -58,7 +58,7 @@ class _HomeShell extends ConsumerWidget {
 
   /// Portal Connect ships without the bottom dock; `--dart-define=PORTAL_SHOW_DOCK=true`
   /// brings it back for debugging the old navigation.
-  static final bool _showDock = bool.fromEnvironment('PORTAL_SHOW_DOCK');
+  static const bool _showDock = bool.fromEnvironment('PORTAL_SHOW_DOCK');
 
   final Widget child;
 

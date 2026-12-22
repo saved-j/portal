@@ -293,12 +293,16 @@ abstract class AppSettingProps with _$AppSettingProps {
     /// The engine (mihomo) times its nodes natively and cannot be turned off; the rules
     /// switch only chooses whether the owner's interval overrides the subscription's own.
     /// The simple portal's child (Xray) has its observable period set by this app, so its
-    /// switch defaults to on. Both periods default to two minutes. The owner sees one
+    /// schedule defaults to on at 120 seconds. Mihomo keeps subscription timing unless
+    /// the owner chooses an override (stored default: 120 seconds). The owner sees one
     /// control per list, and each list remembers its own number — a period chosen for the
     /// engine must not become the child's, and vice versa.
-    @Default(false) bool portalPingRulesEnabled,
+    @JsonKey(unknownEnumValue: PingAlgorithm.native)
+    @Default(PingAlgorithm.native)
+    PingAlgorithm portalPingXrayAlgorithm,
+    @Default(true) bool portalPingRulesEnabled,
     @Default(120) int portalPingRulesInterval,
-    @Default(false) bool portalPingRulesAsInSubscription,
+    @Default(true) bool portalPingRulesAsInSubscription,
     @Default(true) bool portalPingXrayEnabled,
     @Default(120) int portalPingXrayInterval,
 
@@ -331,6 +335,7 @@ abstract class AppSettingProps with _$AppSettingProps {
     @JsonKey(includeFromJson: false, includeToJson: false)
     @Default(true)
     bool floatingNavigationBar,
+
     /// On by default: an app that can update itself should say so when there is a new
     /// build, without the owner having to find a switch first.
     @Default(true) bool autoCheckUpdate,
@@ -355,9 +360,11 @@ abstract class AppSettingProps with _$AppSettingProps {
     /// appear: what a delay is and what it is not.
     @Default(false) bool delayExplained,
     @Default(false) bool tutorialSeen,
+
     /// Bumped when the tour's own text or targets change: someone who walked an older tour
     /// should see the new one once, not only a fresh install.
     @Default(1) int tutorialVersion,
+
     /// The step the tour stopped on, so a tour interrupted by a restart resumes where it was.
     @Default(0) int tutorialStep,
     @Default(true)

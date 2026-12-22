@@ -5,7 +5,6 @@ import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
@@ -355,11 +354,11 @@ void main() {
     test('falls back to the first real member without a url-test', () {
       expect(
         portalFallbackFor(
-          Group(
+          const Group(
             name: 'Auto',
             type: GroupType.Selector,
             hidden: false,
-            all: const [
+            all: [
               Proxy(name: 'DIRECT', type: 'Direct'),
               Proxy(name: 'Server A', type: 'ss'),
             ],
@@ -372,11 +371,11 @@ void main() {
     test('returns null for an all-builtin or empty member list', () {
       expect(
         portalFallbackFor(
-          Group(
+          const Group(
             name: 'Auto',
             type: GroupType.Selector,
             hidden: false,
-            all: const [Proxy(name: 'DIRECT', type: 'Direct')],
+            all: [Proxy(name: 'DIRECT', type: 'Direct')],
           ),
         ),
         isNull,
@@ -410,7 +409,7 @@ void main() {
   });
 
   test('portalRuleFallbacks serializes and deserializes through JSON', () {
-    final settings = AppSettingProps(
+    const settings = AppSettingProps(
       portalRuleFallbacks: {
         '7': {'Auto': 'Auto 1', 'Manual': 'Auto 2'},
       },
@@ -675,12 +674,12 @@ void enableRuleTests() {
     tester,
   ) async {
     final profile = Profile.normal(url: 'https://example.invalid/null-restore');
-    final group = Group(
+    const group = Group(
       name: 'Auto',
       type: GroupType.Selector,
       hidden: false,
       now: null,
-      all: const [
+      all: [
         Proxy(name: 'Auto 1', type: 'URLTest'),
         Proxy(name: 'Server A', type: 'ss'),
         Proxy(name: 'DIRECT', type: 'Direct'),
@@ -710,12 +709,12 @@ void enableRuleTests() {
       'non-member', (tester) async {
     final profile = Profile.normal(url: 'https://example.invalid/stale-restore');
     // 'Gone' is the remembered server but is no longer a member of the filter.
-    final group = Group(
+    const group = Group(
       name: 'Auto',
       type: GroupType.Selector,
       hidden: false,
       now: 'Gone',
-      all: const [
+      all: [
         Proxy(name: 'Auto 1', type: 'URLTest'),
         Proxy(name: 'Server A', type: 'ss'),
         Proxy(name: 'DIRECT', type: 'Direct'),
@@ -743,12 +742,12 @@ void enableRuleTests() {
 
   testWidgets('a valid remembered server restores unchanged', (tester) async {
     final profile = Profile.normal(url: 'https://example.invalid/valid-restore');
-    final group = Group(
+    const group = Group(
       name: 'Auto',
       type: GroupType.Selector,
       hidden: false,
       now: 'Server A',
-      all: const [
+      all: [
         Proxy(name: 'Auto 1', type: 'URLTest'),
         Proxy(name: 'Server A', type: 'ss'),
         Proxy(name: 'DIRECT', type: 'Direct'),

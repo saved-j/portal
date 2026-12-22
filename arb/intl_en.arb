@@ -1218,5 +1218,12 @@
   "quickSettingsGuidePull": "Pull down the shade",
   "quickSettingsGuidePencil": "Tap the pencil",
   "quickSettingsGuideAdd": "Drag the П tile up",
-  "quickSettingsGuideDeviceNote": "The exact steps vary by phone."
+  "quickSettingsGuideDeviceNote": "The exact steps vary by phone.",
+  "pingBeautiful": "Beautiful",
+  "pingNormal": "Normal",
+  "pingTrue": "True",
+  "pingBeautifulDescription": "Measures the response outside the tunnel: direct TCP and ICMP, averaged when both answer.",
+  "pingNormalDescription": "Measures a TCP connection through the node, without a TLS handshake with the test site.",
+  "pingTrueDescription": "True is the core’s native measurement: a complete request through the tunnel, as the internet will work while connected.",
+  "pingAlternativeWarning": "This method is not native to the core. Low numbers do not guarantee fast internet: ping measures how quickly a test packet returns; bandwidth is how much traffic the channel carries and can only be judged in practice. A more distant server can often have a wider channel."
 }

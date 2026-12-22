@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'dart:convert';
 import 'dart:io';
 
@@ -32,7 +33,7 @@ void main() {
       final members = bestMeasured(probe.entries, parseMeasured(answer.rows));
       expect(members[auto.name], greaterThan(0),
           reason: 'at least one configured member should answer');
-      print('BALANCER_FASTEST_MEMBER delay_ms=${members[auto.name]}');
+      debugPrint('BALANCER_FASTEST_MEMBER delay_ms=${members[auto.name]}');
       final document = portalChildDocument(servers, selected: auto.name);
       expect(jsonDecode(document)['routing']['balancers'], isNotEmpty);
       expect(await DesktopXrayChild.start(document), isTrue);
@@ -45,7 +46,7 @@ void main() {
       expect(response.stdout, '204');
       await DesktopXrayChild.readTraffic();
       expect(DesktopXrayChild.totalTraffic().down, greaterThan(0));
-      print('BALANCER_ROUTE http=${response.stdout} down=${DesktopXrayChild.totalTraffic().down}');
+      debugPrint('BALANCER_ROUTE http=${response.stdout} down=${DesktopXrayChild.totalTraffic().down}');
     } finally {
       await DesktopXrayChild.stop();
       await trashDir(home);

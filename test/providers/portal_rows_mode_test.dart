@@ -26,7 +26,7 @@ void main() {
     ),
   ];
 
-  final engineRows = const [
+  const engineRows = [
     PortalRow(name: 'VPN - Main', type: 'Selector'),
     PortalRow(name: '🇫🇮 Финляндия 01', type: 'vless'),
   ];
@@ -183,7 +183,7 @@ void main() {
     });
 
     test('an empty group is not an answer', () {
-      final empty = Group(type: GroupType.Selector, name: 'PORTAL', all: const []);
+      const empty = Group(type: GroupType.Selector, name: 'PORTAL', all: []);
       expect(
         portalShownRows(
           mode: RowsOwner.engine,

@@ -22,6 +22,7 @@ import 'package:fl_clash/core/delay_trail.dart';
 import 'package:fl_clash/core/sweep_ledger.dart';
 import 'package:fl_clash/core/update_backoff.dart';
 import 'package:fl_clash/core/xray_measure.dart';
+import 'package:fl_clash/core/xray_ping.dart';
 import 'package:fl_clash/core/auto_ping_period.dart';
 import 'package:fl_clash/core/xray_subscription.dart';
 import 'package:fl_clash/core/portal_document.dart';
@@ -35,6 +36,8 @@ import 'package:fl_clash/plugins/portal_switch_timing.dart';
 import 'package:fl_clash/plugins/xray.dart';
 import 'package:yaml/yaml.dart';
 import 'dart:async';
+
+import '../../core/desktop/measure_process.dart';
 import 'dart:convert';
 
 /// How the server list is ordered; the switch sits next to the mode control.
@@ -416,6 +419,14 @@ class TcpDelayNotifier extends Notifier<Map<String, List<int?>>> {
     // so the rows, their dates and the sweep in flight all go with it instead of lighting up
     // names that only look alike.
     ref.watch(currentProfileIdProvider);
+    ref.listen(appSettingProvider.select((s) => s.portalPingXrayAlgorithm), (
+      _,
+      _,
+    ) {
+      resetForProfile();
+      unawaited(portalRuntime.stopMeasure());
+      cancelMeasureProcesses();
+    });
     ref.onDispose(() => _generation++);
     return const {};
   }
@@ -1041,7 +1052,7 @@ PortalShown _portalShown(
   final mark = '${mode.name}|${shown.source}|${items.length}';
   if (mark != _portalListMark) {
     _portalListMark = mark;
-    final names = items.take(10).map((item) => '${item.name}').join(' | ');
+    final names = items.take(10).map((item) => item.name).join(' | ');
     commonPrint.log(
       'portal list: mode=${simple ? 'global' : 'rule'} owner=${status.owner?.name} '
       'source=${shown.source} rows=${items.length} names=$names',
@@ -1501,6 +1512,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
                     // the core measures by itself. Nothing here raises or lowers a tunnel.
 
                     return GestureDetector(
+                      key: const ValueKey('portal-test-all'),
                       // A long press sets the period in both modes: the number of requests a
                       // minute is a decision about the phone's battery, so it is the owner's to make.
                       // In the network mode it is the engine's url-test override; in the simple
@@ -1642,7 +1654,7 @@ class PortalFilterStrip extends ConsumerWidget {
         ? engine
         : (ref.watch(profilePortalGroupsProvider).value ?? const <Group>[]);
     if (groups.isEmpty) return const SizedBox.shrink();
-    return _FilterStripEnter(child: const _GroupStrip());
+    return const _FilterStripEnter(child: _GroupStrip());
   }
 }
 
@@ -1884,7 +1896,7 @@ class _PortalServerListState extends ConsumerState<PortalServerList> {
             !simple &&
             xrayServers.isEmpty &&
             groups.isNotEmpty)
-          _FilterStripEnter(child: const _GroupStrip()),
+          const _FilterStripEnter(child: _GroupStrip()),
         for (final (index, proxy) in members.indexed)
           _ServerEnter(
             // The key names the mode as well as the row: without it the widget state survives a
@@ -2041,6 +2053,7 @@ Future<PortalRuntimeAnswer> _restartChildOn(
           servers,
           selected: server.name,
           probeUrl: ref.read(appSettingProvider).testUrl,
+          pingAlgorithm: ref.read(appSettingProvider).portalPingXrayAlgorithm,
           probeInterval: ref.read(autoPingProvider).enabled
               ? ref.read(autoPingProvider).interval
               : null,
@@ -2150,6 +2163,9 @@ class _TcpDelaySweep extends ConsumerStatefulWidget {
 class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   /// What the last read said, so the log carries changes instead of a pulse.
   String _lastObservatoryNote = '';
+  DateTime? _lastObservatoryRead;
+  bool _readingObservatory = false;
+  final _observatoryRecords = <String, String>{};
 
   /// Tags the core reported that this list cannot name, reported once each.
   final Set<String> _unknownTags = <String>{};
@@ -2172,6 +2188,9 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   /// time with, and then the sweep — its own short-lived core — is the only source left.
   Future<void> _readOrSweep() async {
     await _readObservatory();
+    if (!mounted || ref.read(patchClashConfigProvider).mode != Mode.global) {
+      return;
+    }
     final answered = ref
         .read(tcpDelayProvider)
         .keys
@@ -2190,14 +2209,37 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   /// yet" for a node it has not reached, and blanking a number it did produce would be a lie
   /// about the node, not about the clock.
   Future<void> _readObservatory() async {
-    if (!widget.simple) return;
+    if (!widget.simple ||
+        portalModeSwitching.value ||
+        ref.read(patchClashConfigProvider).mode != Mode.global) {
+      return;
+    }
     if (!ref.read(autoPingProvider).enabled) return;
-    final answer = await PortalRuntime.instance.observatory();
+    final profile = ref.read(currentProfileIdProvider);
+    final algorithm = ref.read(appSettingProvider).portalPingXrayAlgorithm;
+    if (_readingObservatory) return;
+    _readingObservatory = true;
+    final answer =
+        await (system.isDesktop
+                ? DesktopXrayChild.observatory()
+                : PortalRuntime.instance.observatory())
+            .whenComplete(() => _readingObservatory = false);
+    if (!mounted ||
+        !widget.simple ||
+        portalModeSwitching.value ||
+        ref.read(patchClashConfigProvider).mode != Mode.global ||
+        ref.read(currentProfileIdProvider) != profile ||
+        ref.read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
+      return;
+    }
     if (!answer.ok || answer.rows.isEmpty) return;
     List<Map<Object?, Object?>> rows;
     try {
       final decoded = jsonDecode(answer.rows);
       if (decoded is! Map) return;
+      if (!matchesXrayPingAlgorithm(decoded['algorithm'], algorithm)) {
+        return;
+      }
       final list = decoded['rows'];
       if (list is! List) return;
       rows = [
@@ -2210,14 +2252,27 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
     final notifier = ref.read(tcpDelayProvider.notifier);
     var written = 0;
     var alive = 0;
+    final readings = <String, int?>{};
+    final freshNames = <String>{};
     for (final row in rows) {
       final tag = '${row['tag'] ?? ''}';
+      final record = '${row['record-id'] ?? ''}';
+      if (algorithm != PingAlgorithm.native &&
+          (record.isEmpty || record == '0')) {
+        continue;
+      }
+      final key = '$profile/${algorithm.name}/$tag';
+      final fresh =
+          algorithm == PingAlgorithm.native ||
+          _observatoryRecords[key] != record;
       final delay = row['delay'];
       final isAlive = row['alive'] == true;
       if (isAlive) alive++;
       // A node the core has not reached yet has no delay; writing a dash for it would report
       // the clock as if it were the node's.
-      if (delay is! num || delay < 0) continue;
+      if (delay is! num || (algorithm == PingAlgorithm.native && delay < 0)) {
+        continue;
+      }
       final name = portalNameForTag(widget.servers, tag);
       if (name == null) {
         // A tag the app cannot name is a row that will never show a number: report it once,
@@ -2231,7 +2286,17 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
         }
         continue;
       }
-      notifier.record(name, delay.round());
+      _observatoryRecords[key] = record;
+      if (fresh) freshNames.add(name);
+      final ms = isAlive && delay >= 0 ? delay.round() : null;
+      final previous = readings[name];
+      if (!readings.containsKey(name) ||
+          (ms != null && (previous == null || ms < previous))) {
+        readings[name] = ms;
+      }
+    }
+    for (final name in freshNames) {
+      notifier.record(name, readings[name]);
       written++;
     }
     // One line per change, not one per read: the read runs every five seconds and would
@@ -2271,7 +2336,19 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   }
 
   @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
+  Widget build(BuildContext context) {
+    ref.listen(runTimeProvider, (_, next) {
+      if (next == null || !widget.simple) return;
+      final now = DateTime.now();
+      if (_lastObservatoryRead != null &&
+          now.difference(_lastObservatoryRead!) < const Duration(seconds: 5)) {
+        return;
+      }
+      _lastObservatoryRead = now;
+      unawaited(_readObservatory());
+    });
+    return const SizedBox.shrink();
+  }
 }
 
 /// Waits until the engine reports a running proxy, so the first test is not queued into a
@@ -2376,8 +2453,9 @@ Future<void> testDelayWithEngine(
     // An RPC reply and the asynchronous history watcher may describe the same
     // physical record. The scope/record-ID sink deduplicates that echo.
     if (read(currentProfileIdProvider) != profileId ||
-        read(patchClashConfigProvider).mode != Mode.rule)
+        read(patchClashConfigProvider).mode != Mode.rule) {
       return;
+    }
     if (read(portalDelayReportsProvider.notifier).report(measured)) {
       read(proxiesActionProvider.notifier).setDelay(measured);
     }
@@ -2402,6 +2480,7 @@ Future<void> testDelayWithChild(
   bool force = false,
   void Function()? onRequest,
 }) {
+  if (read(patchClashConfigProvider).mode != Mode.global) return Future.value();
   if (servers.isEmpty) {
     commonPrint.log(
       'portal test: the simple portal has no servers to measure '
@@ -2421,7 +2500,10 @@ Future<void> testDelayWithChild(
       'balancer(s) measured in the same document as the rest of the list',
     );
   }
-  final measure = measureConfig(servers);
+  final algorithm = read(appSettingProvider).portalPingXrayAlgorithm;
+  final requestMode = read(patchClashConfigProvider).mode;
+  final requestProfile = read(currentProfileIdProvider);
+  final measure = measureConfig(servers, pingAlgorithm: algorithm);
   if (measure.entries.isEmpty) {
     commonPrint.log(
       'portal test: the simple portal has servers but no measurable addresses',
@@ -2430,6 +2512,7 @@ Future<void> testDelayWithChild(
     return Future.value();
   }
   final delay = read(tcpDelayProvider.notifier);
+  final requestGeneration = delay.sweepId;
   // Rows measured less than a minute ago are not asked again: a mode switch is a reason to
   // fill the gaps, not to spend the phone's traffic on numbers that are still true.
   // A press of the test button measures everything in front of the owner: the two-minute
@@ -2452,7 +2535,18 @@ Future<void> testDelayWithChild(
     delayBusyProvider.notifier,
   ).addAll([for (final entry in pending) entry.name]);
   return _exclusiveSweep(() async {
-    final url = read(appSettingProvider).testUrl;
+    if (delay.sweepId != requestGeneration ||
+        read(patchClashConfigProvider).mode != requestMode ||
+        read(currentProfileIdProvider) != requestProfile ||
+        read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
+      read(delayBusyProvider.notifier).removeAll(pending.map((e) => e.name));
+      return;
+    }
+    final url = xrayPingUrl(
+      algorithm,
+      read(appSettingProvider).testUrl,
+      (jsonDecode(measure.config) as Map)['outbounds'] as List,
+    );
     final watch = Stopwatch()..start();
     final sweep = delay.beginSweep(Mode.global);
     var measured = 0;
@@ -2478,7 +2572,10 @@ Future<void> testDelayWithChild(
     try {
       for (var index = 0; index < pending.length; index += chunkWidth) {
         // A newer sweep — a mode switch, a tap on the other list — owns the map from here.
-        if (!delay.isCurrentSweep(sweep, Mode.global)) {
+        if (!delay.isCurrentSweep(sweep, Mode.global) ||
+            read(patchClashConfigProvider).mode != requestMode ||
+            read(currentProfileIdProvider) != requestProfile ||
+            read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
           failure = 'cancelled';
           break;
         }
@@ -2497,6 +2594,10 @@ Future<void> testDelayWithChild(
               tags: [for (final entry in batch) entry.tag],
               url: url,
               timeoutMs: _sweepTimeoutMs,
+              processDeadline: xrayProbeBudget(
+                algorithm,
+                timeoutMs: _sweepTimeoutMs,
+              ),
             );
             nextDesktopIndex += chunkWidth;
           }
@@ -2506,7 +2607,12 @@ Future<void> testDelayWithChild(
         // implementation, one set of numbers.
         // The native call is bounded here as well: a measurement that never answers must not leave
         // the rows spinning for ever — the owner has to see either a number or a reason.
-        const answerBudget = Duration(seconds: 45);
+        final answerBudget = xrayProbeBudget(
+          algorithm,
+          timeoutMs: _sweepTimeoutMs,
+          rounds: (chunk.length + _sweepWorkers - 1) ~/ _sweepWorkers,
+          minimum: const Duration(seconds: 45),
+        );
         final answer = system.isAndroid
             ? await portalRuntime
                   .startMeasure(
@@ -2520,18 +2626,22 @@ Future<void> testDelayWithChild(
                     answerBudget,
                     onTimeout: () {
                       commonPrint.log(
-                        'portal test: the core did not answer in 45s',
+                        'portal test: the core did not answer in ${answerBudget.inSeconds}s',
                         logLevel: LogLevel.warning,
                       );
                       return (
                         ok: false,
-                        message: 'ядро не ответило за 45 с',
+                        message:
+                            'ядро не ответило за ${answerBudget.inSeconds} с',
                         rows: '',
                       );
                     },
                   )
             : await desktopAnswers.remove(index)!;
-        if (!delay.isCurrentSweep(sweep, Mode.global)) {
+        if (!delay.isCurrentSweep(sweep, Mode.global) ||
+            read(patchClashConfigProvider).mode != requestMode ||
+            read(currentProfileIdProvider) != requestProfile ||
+            read(appSettingProvider).portalPingXrayAlgorithm != algorithm) {
           failure = 'cancelled';
           break;
         }
@@ -2609,8 +2719,12 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
   final l10n = context.appLocalizations;
   final auto = ref.read(autoPingProvider.notifier);
   final beforePeriod = auto.current;
+  final settings = ref.read(appSettingProvider);
   final simple =
       ref.read(patchClashConfigProvider.select((s) => s.mode)) == Mode.global;
+  final beforeAlgorithm = simple
+      ? settings.portalPingXrayAlgorithm
+      : PingAlgorithm.native;
   // Which stops exist is the platform's answer, not this dialog's: a phone's list starts at its
   // floor, and it is the same list the state has already resolved the stored period against.
   final mobile = ref.read(autoPingMobileProvider);
@@ -2630,6 +2744,16 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
       stops: stops,
       subscriptionInterval: subscriptionInterval,
       initial: auto.current,
+      algorithm: beforeAlgorithm,
+      onAlgorithmChanged: (algorithm) {
+        if (!simple) return;
+        ref.read(tcpDelayProvider.notifier).cancelSweep();
+        cancelMeasureProcesses();
+        unawaited(portalRuntime.stopMeasure());
+        ref
+            .read(appSettingProvider.notifier)
+            .update((s) => s.copyWith(portalPingXrayAlgorithm: algorithm));
+      },
       onChanged: auto.apply,
       hints: (hold: l10n.autoPingHoldHint, battery: l10n.autoPingPeriodNote),
       onClose: () => Navigator.of(dialogContext).pop(),
@@ -2638,6 +2762,10 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
   if (!context.mounted) return;
   final currentPeriod = auto.current;
   final changed =
+      beforeAlgorithm !=
+          (simple
+              ? ref.read(appSettingProvider).portalPingXrayAlgorithm
+              : PingAlgorithm.native) ||
       beforePeriod.enabled != currentPeriod.enabled ||
       beforePeriod.interval != currentPeriod.interval ||
       beforePeriod.asInSubscription != currentPeriod.asInSubscription;
@@ -2665,7 +2793,8 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
   }
   // Xray uses a child document on an active portal, not Mihomo's native timer.
   final status = ref.read(portalStatusProvider);
-  if (status.active && status.owner == PortalOwner.xray) {
+  if ((status.active && status.owner == PortalOwner.xray) ||
+      (system.isDesktop && DesktopXrayChild.running)) {
     unawaited(ref.read(setupActionProvider.notifier).reapplyPortalDocument());
   }
 }
@@ -2682,6 +2811,8 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
 class _AutoPingPeriodDialog extends StatefulWidget {
   const _AutoPingPeriodDialog({
     required this.simple,
+    required this.algorithm,
+    required this.onAlgorithmChanged,
     required this.mobile,
     required this.stops,
     required this.subscriptionInterval,
@@ -2692,6 +2823,8 @@ class _AutoPingPeriodDialog extends StatefulWidget {
   });
 
   final bool simple;
+  final PingAlgorithm algorithm;
+  final ValueChanged<PingAlgorithm> onAlgorithmChanged;
 
   /// Whether this is the phone's dialog, and so whether its shortest stop asks first.
   final bool mobile;
@@ -2717,6 +2850,7 @@ class _AutoPingPeriodDialog extends StatefulWidget {
 }
 
 class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
+  late PingAlgorithm _algorithm = widget.algorithm;
   late bool _enabled = widget.initial.enabled;
   late bool _default = widget.initial.asInSubscription && !widget.simple;
   late Duration _interval = widget.initial.interval;
@@ -2829,74 +2963,103 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
         ? 1.0 + _nearestStopIndex(_effectiveSubscriptionPeriod)
         : _value;
     return AlertDialog(
-      title: Text(l10n.autoPingPeriod),
       contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       content: SizedBox(
         width: 320,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (!widget.simple)
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SegmentedControl<PingAlgorithm>(
+                key: const ValueKey('ping-algorithm'),
+                labelFontSize: 12,
+                segments: [
+                  (PingAlgorithm.beautiful, l10n.pingBeautiful),
+                  (PingAlgorithm.normal, l10n.pingNormal),
+                  (PingAlgorithm.native, l10n.pingTrue),
+                ],
+                value: _algorithm,
+                onChanged: !widget.simple
+                    ? null
+                    : (value) {
+                        setState(() => _algorithm = value);
+                        widget.onAlgorithmChanged(value);
+                      },
+              ),
+              const SizedBox(height: 12),
+              Text(switch (_algorithm) {
+                PingAlgorithm.beautiful => l10n.pingBeautifulDescription,
+                PingAlgorithm.normal => l10n.pingNormalDescription,
+                PingAlgorithm.native => l10n.pingTrueDescription,
+              }, style: meta),
+              if (_algorithm != PingAlgorithm.native) ...[
+                const SizedBox(height: 8),
+                Text(l10n.pingAlternativeWarning, style: meta),
+              ],
+              const SizedBox(height: 20),
+              Text(l10n.autoPingPeriod, style: theme.textTheme.titleMedium),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
                   onPressed: () {
-                    setState(() => _default = true);
-                    widget.onChanged(enabled: true, asInSubscription: true);
+                    if (widget.simple) {
+                      _commitStop(
+                        widget.stops.indexOf(const Duration(seconds: 120)),
+                      );
+                    } else {
+                      setState(() {
+                        _default = true;
+                        _enabled = true;
+                      });
+                      widget.onChanged(enabled: true, asInSubscription: true);
+                    }
                   },
-                  child: Text(
-                    // The button names what is in force, not a mode: after it is pressed it
-                    // shows the subscription's own period. A subscription without a number
-                    // still has one in effect — mihomo's own default is five minutes — and the
-                    // owner needs to see the number, not a phrase.
-                    _default
-                        ? _periodLabel(l10n, _effectiveSubscriptionPeriod)
-                        : l10n.autoPingDefault,
-                  ),
+                  child: Text(l10n.autoPingDefault),
                 ),
               ),
-            Slider(
-              value: value.clamp(0, _max).toDouble(),
-              max: _max,
-              divisions: _max.toInt(),
-              // Always movable: touching it is how the owner takes the number back. While
-              // "По умолчанию" stands the thumb sits on the subscription's own period, so the
-              // control is never dead — and moving it is the whole act of overriding.
-              onChanged: (next) {
-                if (_confirming) return;
-                if (next <= 0) {
-                  setState(() {
-                    _default = false;
-                    _enabled = false;
-                  });
-                  widget.onChanged(enabled: false, asInSubscription: false);
-                  return;
-                }
-                final index = (next - 1).round().clamp(
-                  0,
-                  widget.stops.length - 1,
-                );
-                _chooseStop(index);
-              },
-            ),
-            Center(
-              child: Text(
-                _default
-                    ? (widget.subscriptionInterval == null
-                          ? l10n.autoPingAsInSubscription
-                          : _periodLabel(l10n, widget.subscriptionInterval!))
-                    : (_enabled
-                          ? _periodLabel(l10n, _interval)
-                          : l10n.autoPingOff),
-                style: theme.textTheme.titleMedium,
+              Slider(
+                value: value.clamp(0, _max).toDouble(),
+                max: _max,
+                divisions: _max.toInt(),
+                // Always movable: touching it is how the owner takes the number back. While
+                // "По умолчанию" stands the thumb sits on the subscription's own period, so the
+                // control is never dead — and moving it is the whole act of overriding.
+                onChanged: (next) {
+                  if (_confirming) return;
+                  if (next <= 0) {
+                    setState(() {
+                      _default = false;
+                      _enabled = false;
+                    });
+                    widget.onChanged(enabled: false, asInSubscription: false);
+                    return;
+                  }
+                  final index = (next - 1).round().clamp(
+                    0,
+                    widget.stops.length - 1,
+                  );
+                  _chooseStop(index);
+                },
               ),
-            ),
-            const SizedBox(height: 12),
-            Text(widget.hints.hold, style: meta),
-            const SizedBox(height: 6),
-            Text(widget.hints.battery, style: meta),
-          ],
+              Center(
+                child: Text(
+                  _default
+                      ? (widget.subscriptionInterval == null
+                            ? l10n.autoPingAsInSubscription
+                            : _periodLabel(l10n, widget.subscriptionInterval!))
+                      : (_enabled
+                            ? _periodLabel(l10n, _interval)
+                            : l10n.autoPingOff),
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(widget.hints.hold, style: meta),
+              const SizedBox(height: 6),
+              Text(widget.hints.battery, style: meta),
+            ],
+          ),
         ),
       ),
       actions: [
@@ -3588,12 +3751,14 @@ class _ServerRowState extends ConsumerState<_ServerRow>
       if (measurable) {
         final server = widget.xrayServer;
         if (server != null) {
-          unawaited(testDelayWithChild(
-            ref.read,
-            [server],
-            wasRunning: ref.read(runTimeProvider) != null,
-            force: true,
-          ));
+          unawaited(
+            testDelayWithChild(
+              ref.read,
+              [server],
+              wasRunning: ref.read(runTimeProvider) != null,
+              force: true,
+            ),
+          );
         }
         return;
       }
@@ -3801,7 +3966,7 @@ class _ServerRowState extends ConsumerState<_ServerRow>
 
                       if (busy) {
                         if (values.length >= 2) push(values[1], 0.25);
-                        if (values.length >= 1) push(values[0], 0.5);
+                        if (values.isNotEmpty) push(values[0], 0.5);
                         pieces.add(
                           SizedBox.square(
                             dimension: 12,
@@ -4120,9 +4285,8 @@ class _FilterEditorSheet extends ConsumerWidget {
                   // The first row must clear the scaffold's floating header, so the top tile's
                   // switch stays reachable when the list is scrolled all the way up.
                   padding: EdgeInsets.only(top: context.contentTopPadding),
-                  onReorder: (from, to) {
+                  onReorderItem: (from, to) {
                     final next = [...order];
-                    if (to > from) to -= 1;
                     next.insert(to, next.removeAt(from));
                     ref.read(portalFiltersProvider.notifier).reorder(next);
                   },
@@ -4264,11 +4428,7 @@ class _TutorialFilterVisibilitySwitchState
 
   @override
   Widget build(BuildContext context) {
-    return Switch(
-      key: _key,
-      value: widget.value,
-      onChanged: widget.onChanged,
-    );
+    return Switch(key: _key, value: widget.value, onChanged: widget.onChanged);
   }
 }
 
@@ -4333,12 +4493,20 @@ Future<void> _switchPortal(WidgetRef ref, {required bool toSimple}) async {
   final intentBeforeSwitch = setup.runIntent;
   var stoppedBeforeSwitch = false;
   try {
-    // The previous owner lets go inside the native `open` below, in one transaction: the
-    // coordinator's `releaseLocked` stops the old core (the tun first, then the listener), the
-    // service establishes the tunnel, and only then does the next owner acknowledge it. A
-    // separate graceful stop here is what turned a quick switch into a race — `stopListener`
-    // drained the engine while the service was already being asked for the next core — so on
-    // Android the close is left to `open` alone, the urgent stop Mark asked for.
+    if (!toSimple) {
+      ref.read(tcpDelayProvider.notifier).cancelSweep();
+      cancelMeasureProcesses();
+      if (system.isAndroid) {
+        await portalRuntime.stopMeasure();
+        final stopped = await portalRuntime.close(reason: 'mode-switch');
+        if (!stopped.ok) throw _PortalSwitchFailure(stopped.reason);
+        stoppedBeforeSwitch = true;
+      } else {
+        await DesktopXrayChild.stop(immediate: true);
+      }
+    }
+    // Xray has already stopped before applying Mihomo. Desktop additionally
+    // releases the system proxy/TUN through the existing setup transaction.
     if (system.isDesktop) {
       // 1. The portal goes down first: the tun must not outlive the core that reads it.
       if (wasRunning && !await setup.setRunning(false)) {

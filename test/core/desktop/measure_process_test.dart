@@ -23,4 +23,39 @@ void main() {
     final childPid = int.parse(result.stdout.trim());
     expect(Process.killPid(childPid, ProcessSignal.sigkill), isFalse);
   }, skip: Platform.isWindows);
+  test(
+    'mode switch kills an in-flight measurement without its deadline',
+    () async {
+      final watch = Stopwatch()..start();
+      final pending = runMeasureProcess('/bin/sh', [
+        '-c',
+        r'echo $$; exec sleep 10',
+      ], deadline: const Duration(seconds: 20));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      cancelMeasureProcesses();
+      final result = await pending;
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(result.exitCode, isNot(0));
+      expect(
+        Process.killPid(int.parse(result.stdout.trim()), ProcessSignal.sigkill),
+        isFalse,
+      );
+    },
+    skip: Platform.isWindows,
+  );
+  test(
+    'a cancellation during preparation prevents the old process starting',
+    () async {
+      final generation = measureProcessGeneration;
+      cancelMeasureProcesses();
+      final result = await runMeasureProcess(
+        '/this/executable/must/not/start',
+        [],
+        deadline: const Duration(seconds: 1),
+        generation: generation,
+      );
+      expect(result.exitCode, -1);
+      expect(result.stdout, isEmpty);
+    },
+  );
 }

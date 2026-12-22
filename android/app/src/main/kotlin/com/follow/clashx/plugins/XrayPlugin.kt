@@ -63,6 +63,10 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
     private lateinit var channel: MethodChannel
     private lateinit var appContext: Context
     private val executor = Executors.newSingleThreadExecutor()
+    // A sweep must not occupy the stop/start queue: cancellation has to enter
+    // Go while the measuring call is still waiting for network replies.
+    private val measureExecutor = Executors.newSingleThreadExecutor()
+    private val measureGeneration = AtomicLong(0)
 
     /// Whether the core holds the tunnel right now.
     ///
@@ -148,7 +152,14 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
         // The dashboard speaks to the portal channel, the core lives here: the bridge is the
         // one line between them, and it is only set while this plugin holds the library.
         PortalMeasureBridge.start = { config, tags, url, timeoutMs, limit ->
-            val task = executor.submit(Callable { measure(config, tags, url, timeoutMs, limit) })
+            val generation = measureGeneration.get()
+            val task = measureExecutor.submit(Callable {
+                if (generation != measureGeneration.get()) {
+                    mapOf<String, Any>("ok" to false, "message" to "measurement cancelled")
+                } else {
+                    measure(config, tags, url, timeoutMs, limit)
+                }
+            })
             try {
                 task.get(MEASURE_WAIT_MS, TimeUnit.MILLISECONDS)
             } catch (error: Exception) {
@@ -157,6 +168,7 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
             }
         }
         PortalMeasureBridge.stop = {
+            measureGeneration.incrementAndGet()
             val task = executor.submit(Callable { stopMeasure() })
             runCatching { task.get(STOP_WAIT_MS, TimeUnit.MILLISECONDS) }.getOrDefault(false)
         }
@@ -193,6 +205,7 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
         PortalMeasureBridge.stop = null
         PortalMeasureBridge.observatory = null
         nextOperation()
+        measureGeneration.incrementAndGet()
         takeCore()
         requestNativeStop()
     }
@@ -293,10 +306,11 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
     /// plugin used to answer `ok` for a stop that was merely enqueued.
     override fun stop(): PortalChildStop {
         val token = nextOperation()
+        measureGeneration.incrementAndGet()
         val wasRunning = takeCore()
         val task = executor.submit(Callable {
             if (!wasRunning || !libraryLoaded) return@Callable Result.success(Unit)
-            runCatching { XrayStop() }
+            runCatching { XrayMeasureStop(); XrayStop() }
         })
         val outcome = try {
             task.get(STOP_WAIT_MS, TimeUnit.MILLISECONDS)

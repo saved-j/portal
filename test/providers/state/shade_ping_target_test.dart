@@ -69,11 +69,11 @@ void main() {
 
     test('walks a selector to its URLTest pick', () {
       final groups = [
-        Group(
+        const Group(
           type: GroupType.Selector,
           name: 'Filter',
           now: 'Auto',
-          all: const [Proxy(name: 'Auto', type: 'url-test')],
+          all: [Proxy(name: 'Auto', type: 'url-test')],
         ),
         Group(
           type: GroupType.URLTest,

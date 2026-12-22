@@ -90,8 +90,8 @@ void main() {
         () => select(
           const UpdateTarget(UpdateInstallKind.android, ['arm64-v8a']),
           names: const [
-            'FlClashX-android-' 'arm64-v8a.apk',
-            'FlClashX-android-' 'universal.apk',
+            'FlClashX-android-arm64-v8a.apk',
+            'FlClashX-android-universal.apk',
           ],
         ),
         _fails(UpdateErrorKind.noAsset),

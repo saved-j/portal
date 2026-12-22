@@ -33,7 +33,7 @@ void main() {
   });
 
   test('a base64-wrapped list is unwrapped before parsing', () {
-    final inner = 'trojan://pass@c.example.net:443?sni=c.example.net#T1\n';
+    const inner = 'trojan://pass@c.example.net:443?sni=c.example.net#T1\n';
     final wrapped = base64Encode(utf8.encode(inner));
     final nodes = parseShareLinks(wrapped);
     expect(nodes, hasLength(1));

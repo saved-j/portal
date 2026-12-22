@@ -36,10 +36,10 @@ void main() {
     });
 
     test('setupConfig payload carries the interval nested under base', () {
-      final params = SetupParams(
-        selectedMap: const {},
+      const params = SetupParams(
+        selectedMap: {},
         testUrl: 'test',
-        base: const SetupBase(
+        base: SetupBase(
           path: '/profiles/1.yaml',
           overlay: 'mode: rule',
           autoPingInterval: 30,

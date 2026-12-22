@@ -56,7 +56,7 @@ void main() {
 
   group('AppSetting layout storage', () {
     test('the chosen layout is written to and read from JSON', () {
-      expect(AppSettingProps(portalDisplay: 4).toJson()['portalDisplay'], 4);
+      expect(const AppSettingProps(portalDisplay: 4).toJson()['portalDisplay'], 4);
       expect(
         AppSettingProps.fromJson(const {'portalDisplay': 4}).portalDisplay,
         4,

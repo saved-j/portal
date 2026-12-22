@@ -1204,5 +1204,12 @@
   "quickSettingsGuidePull": "Baja la cortina",
   "quickSettingsGuidePencil": "Toca el lápiz",
   "quickSettingsGuideAdd": "Arrastra la ficha П arriba",
-  "quickSettingsGuideDeviceNote": "Los pasos varían según el teléfono."
+  "quickSettingsGuideDeviceNote": "Los pasos varían según el teléfono.",
+  "pingBeautiful": "Bonito",
+  "pingNormal": "Normal",
+  "pingTrue": "Real",
+  "pingBeautifulDescription": "Mide la respuesta fuera del túnel: TCP directo e ICMP, con el promedio si ambos responden.",
+  "pingNormalDescription": "Mide una conexión TCP a través del nodo, sin negociación TLS con el sitio de prueba.",
+  "pingTrueDescription": "Real es la medición nativa del núcleo: una solicitud completa a través del túnel, tal como funcionará internet con la conexión activa.",
+  "pingAlternativeWarning": "Este método no es nativo del núcleo. Las cifras bajas no garantizan internet rápido: el ping mide cuánto tarda en volver un paquete de prueba; el ancho de banda indica cuántos datos transmite el canal y solo se comprueba en la práctica. Un servidor más lejano puede tener un canal más amplio."
 }

@@ -15,8 +15,7 @@ import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_new_shapes/material_new_shapes.dart';
-// MaterialShapes is exported by both packages; take it from material_new_shapes.
-import 'package:material_ui/material_ui.dart' hide MaterialShapes, RoundedPolygon;
+import 'package:material_ui/material_ui.dart';
 
 import 'card.dart';
 import 'proxy_groups.dart';

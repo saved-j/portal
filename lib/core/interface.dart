@@ -441,7 +441,7 @@ abstract class CoreHandlerInterface with CoreInterface {
       method: CoreMethod.buildProfile,
       arguments: {
         ...base.toJson(),
-        if (autoPingInterval != null) 'auto-ping-interval': autoPingInterval,
+        'auto-ping-interval': ?autoPingInterval,
       },
     );
     if (result == null || result.isEmpty) {

@@ -1446,6 +1446,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "peers": MessageLookupByLibrary.simpleMessage("Peers"),
     "pickFromAlbum": MessageLookupByLibrary.simpleMessage("Choose from album"),
     "pinWindow": MessageLookupByLibrary.simpleMessage("Pin window"),
+    "pingAlternativeWarning": MessageLookupByLibrary.simpleMessage(
+      "This method is not native to the core. Low numbers do not guarantee fast internet: ping measures how quickly a test packet returns; bandwidth is how much traffic the channel carries and can only be judged in practice. A more distant server can often have a wider channel.",
+    ),
+    "pingBeautiful": MessageLookupByLibrary.simpleMessage("Beautiful"),
+    "pingBeautifulDescription": MessageLookupByLibrary.simpleMessage(
+      "Measures the response outside the tunnel: direct TCP and ICMP, averaged when both answer.",
+    ),
+    "pingNormal": MessageLookupByLibrary.simpleMessage("Normal"),
+    "pingNormalDescription": MessageLookupByLibrary.simpleMessage(
+      "Measures a TCP connection through the node, without a TLS handshake with the test site.",
+    ),
+    "pingTrue": MessageLookupByLibrary.simpleMessage("True"),
+    "pingTrueDescription": MessageLookupByLibrary.simpleMessage(
+      "True is the core’s native measurement: a complete request through the tunnel, as the internet will work while connected.",
+    ),
     "pleaseBindWebDAV": MessageLookupByLibrary.simpleMessage(
       "Please bind WebDAV",
     ),

@@ -4,7 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../setup.dart' as setup;
-import '../lib/common/desktop_channel.dart' as channel;
+import 'package:fl_clash/common/desktop_channel.dart' as channel;
 import 'helpers/scratch_temp.dart';
 
 void main() {
@@ -576,7 +576,7 @@ hooks:
       );
       expect(
         script,
-        contains("Source: \"{{UPGRADE_SNAPSHOT_SCRIPT}}\"; Flags: dontcopy"),
+        contains('Source: "{{UPGRADE_SNAPSHOT_SCRIPT}}"; Flags: dontcopy'),
       );
       expect(script, contains('if ResultCode <> 0 then'));
       expect(script, contains('The installed Helper did not stop; no files have been replaced.'));

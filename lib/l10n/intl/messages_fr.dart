@@ -1532,6 +1532,21 @@ class MessageLookup extends MessageLookupByLibrary {
       "Choisir dans l’album",
     ),
     "pinWindow": MessageLookupByLibrary.simpleMessage("Épingler la fenêtre"),
+    "pingAlternativeWarning": MessageLookupByLibrary.simpleMessage(
+      "Cette méthode n’est pas native du cœur. Un chiffre bas ne garantit pas un internet rapide : le ping mesure le retour d’un paquet de test ; la bande passante indique le volume transmis par le canal et se vérifie en pratique. Un serveur plus éloigné peut souvent offrir un canal plus large.",
+    ),
+    "pingBeautiful": MessageLookupByLibrary.simpleMessage("Beau"),
+    "pingBeautifulDescription": MessageLookupByLibrary.simpleMessage(
+      "Mesure la réponse hors du tunnel : TCP direct et ICMP, avec leur moyenne si les deux répondent.",
+    ),
+    "pingNormal": MessageLookupByLibrary.simpleMessage("Normal"),
+    "pingNormalDescription": MessageLookupByLibrary.simpleMessage(
+      "Mesure une connexion TCP via le nœud, sans négociation TLS avec le site de test.",
+    ),
+    "pingTrue": MessageLookupByLibrary.simpleMessage("Vrai"),
+    "pingTrueDescription": MessageLookupByLibrary.simpleMessage(
+      "Vrai est la mesure native du cœur : une requête complète à travers le tunnel, comme fonctionnera internet une fois connecté.",
+    ),
     "pleaseBindWebDAV": MessageLookupByLibrary.simpleMessage(
       "Veuillez lier un WebDAV",
     ),

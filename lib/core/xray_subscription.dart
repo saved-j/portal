@@ -244,8 +244,9 @@ List<XrayServerConfig> _vlessLinkConfigs(String body) {
         uri.userInfo.isEmpty ||
         uri.host.isEmpty ||
         uri.port < 2 ||
-        uri.port > 65535)
+        uri.port > 65535) {
       continue;
+    }
     final q = uri.queryParameters;
     final network = q['type'] ?? 'tcp';
     if (!const {
@@ -255,8 +256,9 @@ List<XrayServerConfig> _vlessLinkConfigs(String body) {
       'xhttp',
       'httpupgrade',
       'splithttp',
-    }.contains(network))
+    }.contains(network)) {
       continue;
+    }
     final security = q['security'] ?? 'none';
     if (!const {'none', 'tls', 'reality'}.contains(security)) continue;
     Map<String, dynamic>? jsonObject(String? value) {

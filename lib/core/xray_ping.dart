@@ -1,19 +1,10 @@
-/// The delay number the simple portal's rows carry, and where it comes from.
-///
-/// The second core's nodes are invisible to the engine: mihomo holds none of them, so every
-/// lookup in its delay table answers "timeout". What the child *can* do is carry a request — so
-/// the number is a real request the child proxies, timed to its first response byte. That is
-/// the tunnel's own end-to-end latency, measured by the only party that can measure it.
-///
-/// The previous version timed a TCP handshake to the node's own address from this process, and
-/// it lied in a way no address filter could catch: with the child holding a tun, this app's own
-/// sockets are routed into it, the core accepts the connection locally and answers in 3–4 ms —
-/// to Estonia, against a real address. A number that never left the phone is worse than a dash,
-/// so the handshake is gone. What is left cannot be answered by the phone: a request to a host
-/// this app does not run has to leave through the node to come back at all.
+/// Alternative Xray probes and the existing running-tunnel probe.
 library;
 
 import 'dart:async';
+import 'dart:convert';
+
+import '../enum/enum.dart';
 import 'dart:io';
 
 /// Why a row has a number, or does not.
@@ -36,11 +27,7 @@ enum PortalDelayNote {
 
 /// One measurement through the running portal, and what it timed.
 class PortalDelay {
-  const PortalDelay({
-    required this.url,
-    required this.note,
-    this.ms,
-  });
+  const PortalDelay({required this.url, required this.note, this.ms});
 
   final String url;
   final PortalDelayNote note;
@@ -59,12 +46,12 @@ class PortalDelay {
 
   /// `generate_204 214 ms`, or the reason there is no number.
   String describe() => switch (note) {
-        PortalDelayNote.measured => '$target $ms ms',
-        PortalDelayNote.noTunnel => 'no tunnel is carrying traffic, no number',
-        PortalDelayNote.noUrl => 'no test url to request',
-        PortalDelayNote.timeout => '$target timed out, no number',
-        PortalDelayNote.failed => '$target failed, no number',
-      };
+    PortalDelayNote.measured => '$target $ms ms',
+    PortalDelayNote.noTunnel => 'no tunnel is carrying traffic, no number',
+    PortalDelayNote.noUrl => 'no test url to request',
+    PortalDelayNote.timeout => '$target timed out, no number',
+    PortalDelayNote.failed => '$target failed, no number',
+  };
 }
 
 /// Times a request the running child carries, from the first byte of the connection attempt.
@@ -86,7 +73,8 @@ Future<PortalDelay> probeThroughPortal(
   }
   final port = uri.hasPort ? uri.port : (uri.scheme == 'https' ? 443 : 80);
   final path = uri.path.isEmpty ? '/' : uri.path;
-  final request = 'GET $path HTTP/1.1\r\n'
+  final request =
+      'GET $path HTTP/1.1\r\n'
       'Host: ${uri.host}\r\n'
       'User-Agent: portal-delay\r\n'
       'Accept: */*\r\n'
@@ -121,4 +109,71 @@ Future<PortalDelay> probeThroughPortal(
     watch.stop();
     socket?.destroy();
   }
+}
+
+/// A versioned alternative probe request carried by the existing measurement/observatory
+/// URL field. Old cores reject its scheme instead of silently returning HTTP RTT.
+String xrayPingUrl(
+  PingAlgorithm algorithm,
+  String testUrl,
+  List<dynamic> outbounds, {
+  Map<String, String> probeTags = const {},
+}) {
+  if (algorithm == PingAlgorithm.native) return testUrl;
+  final endpoints = <String, String>{};
+  for (final outbound in outbounds) {
+    if (outbound is! Map) continue;
+    final settings = outbound['settings'];
+    if (settings is! Map) continue;
+    final servers = settings['vnext'] ?? settings['servers'];
+    final endpoint = servers is List && servers.isNotEmpty
+        ? servers.first
+        : settings;
+    if (endpoint is! Map) continue;
+    final host = endpoint['address'];
+    final port = int.tryParse('${endpoint['port'] ?? ''}');
+    if (host is! String ||
+        host.isEmpty ||
+        port == null ||
+        port < 1 ||
+        port > 65535) {
+      continue;
+    }
+    endpoints['${outbound['tag']}'] =
+        '${host.contains(':') ? '[$host]' : host}:$port';
+  }
+  return Uri(
+    scheme: 'portal-ping',
+    host: algorithm.name,
+    queryParameters: {
+      'url': testUrl,
+      if (probeTags.isNotEmpty) 'tags': jsonEncode(probeTags),
+      if (algorithm == PingAlgorithm.beautiful)
+        'endpoints': jsonEncode(endpoints),
+    },
+  ).toString();
+}
+
+/// Old core answers without an algorithm are native. Never adopt a stale alternative
+/// sample after the owner changes the method.
+bool matchesXrayPingAlgorithm(Object? reported, PingAlgorithm expected) =>
+    expected == PingAlgorithm.native
+    ? reported == null || reported == '' || reported == 'native'
+    : reported == expected.name;
+
+/// Every fallback gets its own timeout. The outer process/channel deadline must
+/// leave room for all attempts, including multiple rounds of a bounded worker pool.
+Duration xrayProbeBudget(
+  PingAlgorithm algorithm, {
+  required int timeoutMs,
+  int rounds = 1,
+  Duration minimum = const Duration(seconds: 12),
+}) {
+  final attempts = switch (algorithm) {
+    PingAlgorithm.beautiful => 3,
+    PingAlgorithm.normal => 2,
+    PingAlgorithm.native => 1,
+  };
+  final budget = Duration(milliseconds: timeoutMs * attempts * rounds + 4000);
+  return budget > minimum ? budget : minimum;
 }

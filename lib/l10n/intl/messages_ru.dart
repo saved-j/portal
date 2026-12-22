@@ -1510,6 +1510,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "pinWindow": MessageLookupByLibrary.simpleMessage(
       "Закрепить поверх всех окон",
     ),
+    "pingAlternativeWarning": MessageLookupByLibrary.simpleMessage(
+      "Способ не родной для ядра. Красивые цифры не значат, что интернет будет быстрым: пинг показывает, как быстро возвращается контрольный пакет, а пропускная способность канала — сколько пакетов он пропускает — измеряется только на практике. Часто до более далёкого сервера канал бывает шире.",
+    ),
+    "pingBeautiful": MessageLookupByLibrary.simpleMessage("Красивый"),
+    "pingBeautifulDescription": MessageLookupByLibrary.simpleMessage(
+      "В этом режиме замеряется задержка вне туннеля: прямое TCP-соединение и ICMP-эхо. Если ответили оба — показывается среднее (TCP + ICMP) / 2.",
+    ),
+    "pingNormal": MessageLookupByLibrary.simpleMessage("Обычный"),
+    "pingNormalDescription": MessageLookupByLibrary.simpleMessage(
+      "В этом режиме замеряется TCP-соединение через узел внутри туннеля, без TLS-рукопожатия с тестовым сайтом.",
+    ),
+    "pingTrue": MessageLookupByLibrary.simpleMessage("Истинный"),
+    "pingTrueDescription": MessageLookupByLibrary.simpleMessage(
+      "Истинный — родной замер самого ядра: запрос целиком через туннель, так интернет и будет работать при включённом подключении.",
+    ),
     "pleaseBindWebDAV": MessageLookupByLibrary.simpleMessage(
       "Привяжите WebDAV",
     ),

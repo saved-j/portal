@@ -83,7 +83,7 @@ void main() {
     ]);
     globalState.container = container;
     // The desktop app keeps settings alive after the tutorial overlay is removed.
-    final settingsSubscription = container.listen(appSettingProvider, (_, __) {});
+    final settingsSubscription = container.listen(appSettingProvider, (_, _) {});
     container.read(appSettingProvider.notifier).update((state) => state.copyWith(
       tutorialSeen: false,
       tutorialStep: 6,

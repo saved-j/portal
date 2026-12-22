@@ -14,6 +14,7 @@ library;
 import 'dart:convert';
 
 import 'xray_subscription.dart';
+import '../enum/enum.dart';
 
 /// A measurement document for [servers] plus the tag of every node in it.
 ///
@@ -24,8 +25,9 @@ import 'xray_subscription.dart';
 /// A balancer's configured members can be measured individually. Their fastest delay is a
 /// member statistic, not the delay of the route selected by its strategy.
 ({String config, List<({String name, String tag})> entries}) measureConfig(
-  List<XrayServerConfig> servers,
-) {
+  List<XrayServerConfig> servers, {
+  PingAlgorithm pingAlgorithm = PingAlgorithm.native,
+}) {
   final entries = <({String name, String tag})>[];
   final outbounds = <Map<String, Object?>>[];
   final counts = <String, int>{};
@@ -43,7 +45,12 @@ import 'xray_subscription.dart';
       if (members.isNotEmpty) {
         for (var member = 0; member < members.length; member++) {
           final tag = 'node-$index-$member';
-          outbounds.add({...members[member], 'tag': tag});
+          outbounds.add({
+            ...members[member],
+            'tag': tag,
+            if (pingAlgorithm != PingAlgorithm.native)
+              'mux': {'enabled': false},
+          });
           entries.add((name: server.name, tag: tag));
         }
         continue;
@@ -55,7 +62,11 @@ import 'xray_subscription.dart';
     final node = _nodeOutbound(server.config);
     if (node == null) continue;
     final tag = 'node-$index';
-    outbounds.add({...node, 'tag': tag});
+    outbounds.add({
+      ...node,
+      'tag': tag,
+      if (pingAlgorithm != PingAlgorithm.native) 'mux': {'enabled': false},
+    });
     entries.add((name: server.name, tag: tag));
   }
   outbounds.add({'tag': 'blocked', 'protocol': 'blackhole'});
@@ -74,7 +85,10 @@ import 'xray_subscription.dart';
 /// rest of the group. A strategy may further filter these candidates dynamically, so these
 /// measurements describe configured members, not the selected route. Freedom and blackhole
 /// are not nodes: timing them would report the local machine's own speed under a server's name.
-List<Map<String, Object?>> balancerMembers(Map<String, dynamic> config, String balancerTag) {
+List<Map<String, Object?>> balancerMembers(
+  Map<String, dynamic> config,
+  String balancerTag,
+) {
   final routing = config['routing'];
   final outbounds = config['outbounds'];
   if (routing is! Map || outbounds is! List) return const [];

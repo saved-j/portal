@@ -15,6 +15,9 @@ library;
 import 'dart:convert';
 
 import 'xray_subscription.dart';
+import 'xray_measure.dart' show balancerMembers;
+import 'xray_ping.dart';
+import '../enum/enum.dart';
 
 /// The tag prefix every node's outbound carries. The observatory selects by it.
 const portalNodeTagPrefix = 'node:';
@@ -34,101 +37,111 @@ const portalSelectedTag = 'portal-selected';
 String portalChildDocument(
   List<XrayServerConfig> servers, {
   required String selected,
+
   /// How often the core re-times every node. Null means no schedule at all: the document then
   /// carries no observatory, because a placeholder period would be a schedule nobody asked for.
-  /// Auto-ping is retired, so this is always null in practice — the default is null rather than
-  /// a concrete period, so a future call that forgets the parameter cannot silently re-enable
-  /// the core's own background timing.
   Duration? probeInterval,
   String probeUrl = 'https://www.gstatic.com/generate_204',
+  PingAlgorithm pingAlgorithm = PingAlgorithm.native,
 }) {
+  if (pingAlgorithm == PingAlgorithm.native || probeInterval == null) {
+    return _nativePortalChildDocument(
+      servers,
+      selected: selected,
+      probeInterval: probeInterval,
+      probeUrl: probeUrl,
+    );
+  }
   final chosen = xrayServerFor(servers, selected);
-  if (chosen != null && xrayBalancerTag(chosen.config) != null) {
-    // Auto is a routing policy, not an alias for its first proxy. Keep the panel's
-    // selectors, strategy, fallback and observatory together.
-    final document = Map<String, Object?>.from(chosen.config);
-    // The panel times its own balancer with its own probe. A panel that probes plain http on
-    // port 80 gets no answer on a network that filters it, and then leastLoad never receives a
-    // single RTT sample: the group keeps its first member and the dashboard calls the group
-    // dead while the tunnel carries traffic. The mechanism stays the panel's; the destination
-    // becomes the url this app already measures its rows with.
-    final burst = document['burstObservatory'];
-    if (burst is Map) {
-      final ping = burst['pingConfig'];
-      if (ping is Map) {
-        document['burstObservatory'] = <String, Object?>{
-          ...Map<String, Object?>.from(burst),
-          'pingConfig': <String, Object?>{
-            ...Map<String, Object?>.from(ping),
-            'destination': probeUrl,
-            if (probeInterval != null) 'interval': '${probeInterval.inSeconds}s',
+  final selectedBalancer = chosen == null
+      ? null
+      : xrayBalancerTag(chosen.config);
+  final document = selectedBalancer != null
+      ? Map<String, Object?>.from(chosen!.config)
+      : <String, Object?>{
+          'log': {'loglevel': 'warning'},
+          'routing': {
+            'domainStrategy': 'AsIs',
+            'rules': [
+              {
+                'type': 'field',
+                'network': 'tcp,udp',
+                'outboundTag': portalSelectedTag,
+              },
+            ],
           },
         };
-      }
-    }
-    return const JsonEncoder.withIndent(' ').convert(document);
+  final outbounds = <Map<String, Object?>>[
+    if (selectedBalancer != null)
+      for (final node in (document['outbounds'] as List? ?? const []))
+        if (node is Map) Map<String, Object?>.from(node),
+  ];
+  final probeTags = <String, String>{};
+  final names = <String, int>{};
+  for (final server in servers) {
+    names.update(server.name, (n) => n + 1, ifAbsent: () => 1);
   }
-  final outbounds = <Map<String, Object?>>[];
-  final seen = <String, int>{};
-  for (var index = 0; index < servers.length; index++) {
-    final server = servers[index];
+  for (final server in servers) {
+    if (names[server.name] != 1) continue;
+    final balancer = xrayBalancerTag(server.config);
     final node = _nodeOutbound(server.config);
-    if (node == null) continue;
-    // The tag carries the name, not the position. Two lists of the same subscription can
-    // differ in order — one has the auto-select group, the other does not — and a tag that
-    // means "the third node" then names the wrong row. The name is the only thing both
-    // sides agree on, so it is what the tag says.
-    final repeat = seen.update(server.name, (count) => count + 1, ifAbsent: () => 0);
-    final tag = repeat == 0
-        ? '$portalNodeTagPrefix${server.name}'
-        : '$portalNodeTagPrefix${server.name}#$repeat';
-    outbounds.add({...node, 'tag': tag});
-    if (server.name == selected) {
-      // The selected node keeps a second handle with a stable tag, so the routing rule below
-      // does not have to name an index that changes when the subscription is re-read.
+    final members = balancer != null
+        ? balancerMembers(server.config, balancer)
+        : [?node];
+    for (var i = 0; i < members.length; i++) {
+      final tag =
+          '$portalNodeTagPrefix${server.name}${balancer != null ? '#$i' : ''}';
+      final originalTag = members[i]['tag'];
+      if (server == chosen &&
+          selectedBalancer != null &&
+          originalTag is String) {
+        probeTags[originalTag] = tag;
+      }
+      // Probe copies do not borrow a mux connection or its local ready signal.
+      outbounds.add({
+        ...members[i],
+        'tag': tag,
+        'mux': {'enabled': false},
+      });
+    }
+    if (selectedBalancer == null && server.name == selected && node != null) {
       outbounds.add({...node, 'tag': portalSelectedTag});
     }
   }
-  // A selected name that is not in the list (a stale pick) falls back to the first node: the
-  // portal must come up on something rather than refuse.
-  if (!outbounds.any((item) => item['tag'] == portalSelectedTag) && outbounds.isNotEmpty) {
-    final first = outbounds.first;
-    outbounds.add({...first, 'tag': portalSelectedTag});
+  if (selectedBalancer == null) {
+    if (!outbounds.any((item) => item['tag'] == portalSelectedTag) &&
+        outbounds.isNotEmpty) {
+      outbounds.add({...outbounds.first, 'tag': portalSelectedTag});
+    }
+    outbounds.add({'tag': 'portal-direct', 'protocol': 'freedom'});
+    outbounds.add({'tag': 'portal-blocked', 'protocol': 'blackhole'});
   }
-  outbounds.add({'tag': 'portal-direct', 'protocol': 'freedom'});
-  outbounds.add({'tag': 'portal-blocked', 'protocol': 'blackhole'});
-
-  final document = <String, Object?>{
-    'log': {'loglevel': 'warning'},
-    'outbounds': outbounds,
-    // The tunnel's traffic goes to the node the owner picked; the observatory does the rest.
-    'routing': {
-      'domainStrategy': 'AsIs',
-      'rules': [
-        {
-          'type': 'field',
-          'network': 'tcp,udp',
-          'outboundTag': portalSelectedTag,
-        },
-      ],
+  document['outbounds'] = outbounds;
+  final previous = document['burstObservatory'] ?? document['observatory'];
+  final selectors = <Object?>[
+    portalNodeTagPrefix,
+    if (previous is Map && previous['subjectSelector'] is List)
+      ...(previous['subjectSelector'] as List),
+  ];
+  final previousPing = previous is Map ? previous['pingConfig'] : null;
+  document.remove('observatory');
+  document.remove('burstObservatory');
+  document['burstObservatory'] = {
+    'subjectSelector': selectors,
+    'pingConfig': {
+      if (previousPing is Map) ...Map<String, Object?>.from(previousPing),
+      'destination': xrayPingUrl(
+        pingAlgorithm,
+        probeUrl,
+        outbounds,
+        probeTags: probeTags,
+      ),
+      'interval': '${probeInterval.inSeconds}s',
+      'timeout': previousPing is Map ? previousPing['timeout'] ?? '5s' : '5s',
+      'sampling': 1,
+      'httpMethod': 'HEAD',
     },
   };
-  if (probeInterval != null) {
-    // The core times every node itself, on this period, and keeps the results. Nothing of the
-    // app runs for this: no sweep, no second core, no map to fill.
-    document['burstObservatory'] = {
-      'subjectSelector': [portalNodeTagPrefix],
-      // Interval and timeout are Go duration strings, not numbers: Xray parses them with
-      // time.ParseDuration and rejects anything else.
-      'pingConfig': {
-        'destination': probeUrl,
-        'interval': '${probeInterval.inSeconds}s',
-        'timeout': '5s',
-        'sampling': 3,
-        'httpMethod': 'HEAD',
-      },
-    };
-  }
   return const JsonEncoder.withIndent(' ').convert(document);
 }
 
@@ -138,11 +151,13 @@ String portalRestartChildDocument(
   List<XrayServerConfig> servers, {
   required String selected,
   required String probeUrl,
+  PingAlgorithm pingAlgorithm = PingAlgorithm.native,
   Duration? probeInterval,
 }) => portalChildDocument(
   servers,
   selected: selected,
   probeUrl: probeUrl,
+  pingAlgorithm: pingAlgorithm,
   probeInterval: probeInterval,
 );
 
@@ -157,7 +172,9 @@ String? portalNameForTag(List<XrayServerConfig> servers, String tag) {
   // subscription must not put its figure on a row of the newer one.
   // The visible delay map is keyed by name; attributing either of two equal names would
   // put one node's RTT on both rows. Wait for an identity-aware row model instead.
-  return servers.where((server) => server.name == name).length == 1 ? name : null;
+  return servers.where((server) => server.name == name).length == 1
+      ? name
+      : null;
 }
 
 /// The name a tag carries, with no list to check it against.
@@ -196,9 +213,116 @@ Map<String, Object?>? _nodeOutbound(Object? config) {
   for (final item in outbounds) {
     if (item is! Map) continue;
     final protocol = '${item['protocol'] ?? ''}'.toLowerCase();
-    if (protocol.isEmpty || protocol == 'blackhole' || protocol == 'freedom') continue;
+    if (protocol.isEmpty || protocol == 'blackhole' || protocol == 'freedom') {
+      continue;
+    }
     if (item.containsKey('balancers') || item.containsKey('selector')) continue;
     return Map<String, Object?>.from(item);
   }
   return null;
+}
+
+String _nativePortalChildDocument(
+  List<XrayServerConfig> servers, {
+  required String selected,
+
+  /// How often the core re-times every node. Null means no schedule at all: the document then
+  /// carries no observatory, because a placeholder period would be a schedule nobody asked for.
+  Duration? probeInterval,
+  String probeUrl = 'https://www.gstatic.com/generate_204',
+}) {
+  final chosen = xrayServerFor(servers, selected);
+  if (chosen != null && xrayBalancerTag(chosen.config) != null) {
+    // Auto is a routing policy, not an alias for its first proxy. Keep the panel's
+    // selectors, strategy, fallback and observatory together.
+    final document = Map<String, Object?>.from(chosen.config);
+    // The panel times its own balancer with its own probe. A panel that probes plain http on
+    // port 80 gets no answer on a network that filters it, and then leastLoad never receives a
+    // single RTT sample: the group keeps its first member and the dashboard calls the group
+    // dead while the tunnel carries traffic. The mechanism stays the panel's; the destination
+    // becomes the url this app already measures its rows with.
+    final burst = document['burstObservatory'];
+    if (burst is Map) {
+      final ping = burst['pingConfig'];
+      if (ping is Map) {
+        document['burstObservatory'] = <String, Object?>{
+          ...Map<String, Object?>.from(burst),
+          'pingConfig': <String, Object?>{
+            ...Map<String, Object?>.from(ping),
+            'destination': probeUrl,
+            if (probeInterval != null)
+              'interval': '${probeInterval.inSeconds}s',
+          },
+        };
+      }
+    }
+    return const JsonEncoder.withIndent(' ').convert(document);
+  }
+  final outbounds = <Map<String, Object?>>[];
+  final seen = <String, int>{};
+  for (var index = 0; index < servers.length; index++) {
+    final server = servers[index];
+    final node = _nodeOutbound(server.config);
+    if (node == null) continue;
+    // The tag carries the name, not the position. Two lists of the same subscription can
+    // differ in order — one has the auto-select group, the other does not — and a tag that
+    // means "the third node" then names the wrong row. The name is the only thing both
+    // sides agree on, so it is what the tag says.
+    final repeat = seen.update(
+      server.name,
+      (count) => count + 1,
+      ifAbsent: () => 0,
+    );
+    final tag = repeat == 0
+        ? '$portalNodeTagPrefix${server.name}'
+        : '$portalNodeTagPrefix${server.name}#$repeat';
+    outbounds.add({...node, 'tag': tag});
+    if (server.name == selected) {
+      // The selected node keeps a second handle with a stable tag, so the routing rule below
+      // does not have to name an index that changes when the subscription is re-read.
+      outbounds.add({...node, 'tag': portalSelectedTag});
+    }
+  }
+  // A selected name that is not in the list (a stale pick) falls back to the first node: the
+  // portal must come up on something rather than refuse.
+  if (!outbounds.any((item) => item['tag'] == portalSelectedTag) &&
+      outbounds.isNotEmpty) {
+    final first = outbounds.first;
+    outbounds.add({...first, 'tag': portalSelectedTag});
+  }
+  outbounds.add({'tag': 'portal-direct', 'protocol': 'freedom'});
+  outbounds.add({'tag': 'portal-blocked', 'protocol': 'blackhole'});
+
+  final document = <String, Object?>{
+    'log': {'loglevel': 'warning'},
+    'outbounds': outbounds,
+    // The tunnel's traffic goes to the node the owner picked; the observatory does the rest.
+    'routing': {
+      'domainStrategy': 'AsIs',
+      'rules': [
+        {
+          'type': 'field',
+          'network': 'tcp,udp',
+          'outboundTag': portalSelectedTag,
+        },
+      ],
+    },
+  };
+  if (probeInterval != null) {
+    // The core times every node itself, on this period, and keeps the results. Nothing of the
+    // app runs for this: no sweep, no second core, no map to fill.
+    document['burstObservatory'] = {
+      'subjectSelector': [portalNodeTagPrefix],
+      // Interval and timeout are Go duration strings, not numbers: Xray parses them with
+      // time.ParseDuration and rejects anything else.
+      'pingConfig': {
+        'destination': probeUrl,
+        'interval': '${probeInterval.inSeconds}s',
+        'timeout': '5s',
+        'sampling': 3,
+        'httpMethod': 'HEAD',
+      },
+    };
+  }
+  return const JsonEncoder.withIndent(' ').convert(document);
 }

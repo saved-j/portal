@@ -18,7 +18,7 @@ class SegmentedControl<T> extends StatelessWidget {
 
   final List<(T, String)> segments;
   final T value;
-  final ValueChanged<T> onChanged;
+  final ValueChanged<T>? onChanged;
   final double? labelFontSize;
 
   @override
@@ -58,7 +58,9 @@ class SegmentedControl<T> extends StatelessWidget {
                   heightFactor: 1,
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
-                      color: colorScheme.primary,
+                      color: onChanged == null
+                          ? colorScheme.onSurface.withValues(alpha: 0.12)
+                          : colorScheme.primary,
                       shape: AppShape.full,
                     ),
                   ),
@@ -71,6 +73,7 @@ class SegmentedControl<T> extends StatelessWidget {
                 Expanded(
                   child: Semantics(
                     selected: option == value,
+                    enabled: onChanged != null,
                     button: true,
                     child: FocusRing(
                       shape: AppShape.full,
@@ -88,9 +91,11 @@ class SegmentedControl<T> extends StatelessWidget {
                               ? NoSplash.splashFactory
                               : null,
                           // A null onTap would unfocus the selected segment.
-                          onTap: option == value
+                          onTap: onChanged == null
+                              ? null
+                              : option == value
                               ? () {}
-                              : () => onChanged(option),
+                              : () => onChanged!(option),
                           child: Center(
                             heightFactor: 1,
                             child: AnimatedDefaultTextStyle(
@@ -105,12 +110,18 @@ class SegmentedControl<T> extends StatelessWidget {
                                 fontFamily: base.fontFamily,
                                 fontFamilyFallback: base.fontFamilyFallback,
                                 decoration: base.decoration,
-                                fontSize: labelFontSize ?? AppTextStyle.subheadline.size,
+                                fontSize:
+                                    labelFontSize ??
+                                    AppTextStyle.subheadline.size,
                                 fontWeight: option == value
                                     ? FontWeight.w600
                                     : FontWeight.w400,
                                 letterSpacing: 0,
-                                color: option == value
+                                color: onChanged == null
+                                    ? colorScheme.onSurface.withValues(
+                                        alpha: 0.38,
+                                      )
+                                    : option == value
                                     ? colorScheme.onPrimary
                                     : colorScheme.onSurfaceVariant,
                               ),

@@ -56,6 +56,7 @@ class DesktopXrayChild {
     int timeoutMs = 8000,
     Duration processDeadline = const Duration(seconds: 12),
   }) async {
+    final generation = measureProcessGeneration;
     final binary = await _binaryPath();
     if (binary == null) {
       return (ok: false, message: 'the xray binary is missing', rows: '');
@@ -69,6 +70,7 @@ class DesktopXrayChild {
           workingDirectory: binary.parent.path,
           environment: _assetEnvironment(binary),
           deadline: processDeadline,
+          generation: generation,
         );
         final out = result.stdout.trim();
         if (result.timedOut) {
@@ -171,7 +173,7 @@ class DesktopXrayChild {
     return true;
   }
 
-  static Future<void> stop() async {
+  static Future<void> stop({bool immediate = false}) async {
     final process = _process;
     _process = null;
     _port = null;
@@ -179,11 +181,46 @@ class DesktopXrayChild {
     _document = '';
     _readyPort.value = null;
     if (process == null) return;
-    process.kill();
+    process.kill(immediate ? ProcessSignal.sigkill : ProcessSignal.sigterm);
     try {
       await process.exitCode.timeout(const Duration(seconds: 2));
     } on TimeoutException {
       process.kill(ProcessSignal.sigkill);
+    }
+  }
+
+  static Future<({bool ok, String message, String rows})> observatory() async {
+    final generation = measureProcessGeneration;
+    final port = _apiPort;
+    final document = _document;
+    final binary = await _binaryPath();
+    if (port == null || binary == null || document.isEmpty) {
+      return (ok: false, message: '', rows: '');
+    }
+    try {
+      final config = jsonDecode(document) as Map;
+      final destination =
+          config['burstObservatory']?['pingConfig']?['destination'];
+      if (destination is! String) return (ok: false, message: '', rows: '');
+      final uri = Uri.parse(destination);
+      final algorithm = uri.scheme == 'portal-ping' ? uri.host : 'native';
+      final result = await runMeasureProcess(
+        binary.path,
+        ['portal-observatory', '127.0.0.1:$port', algorithm],
+        workingDirectory: binary.parent.path,
+        deadline: const Duration(seconds: 3),
+        generation: generation,
+      );
+      final start = result.stdout.indexOf('{');
+      if (port != _apiPort ||
+          document != _document ||
+          result.exitCode != 0 ||
+          start < 0) {
+        return (ok: false, message: '', rows: '');
+      }
+      return (ok: true, message: '', rows: result.stdout.substring(start));
+    } catch (_) {
+      return (ok: false, message: '', rows: '');
     }
   }
 
@@ -339,7 +376,10 @@ class DesktopXrayChild {
       'api': <String, Object?>{
         'tag': 'api',
         'listen': '127.0.0.1:$apiPort',
-        'services': <Object?>['StatsService'],
+        'services': <Object?>[
+          'StatsService',
+          if (decoded.containsKey('burstObservatory')) 'ObservatoryService',
+        ],
       },
       'policy': <String, Object?>{
         'system': <String, Object?>{

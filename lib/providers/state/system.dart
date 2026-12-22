@@ -277,7 +277,7 @@ SharedState sharedState(Ref ref) {
     activeGroup: activeGroup,
     mark: filterMark,
   );
-  final latency = connectedDelay > 0 ? '⚡ ${connectedDelay} ms' : '';
+  final latency = connectedDelay > 0 ? '⚡ $connectedDelay ms' : '';
   final pingText = mode == Mode.global
       ? currentAppLocalizations.nextServer
       : currentAppLocalizations.testShort;
