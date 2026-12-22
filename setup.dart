@@ -469,6 +469,16 @@ class _Build {
   }
 
   String _readCoreVersion() {
+    // The honour of the version belongs to the source: prizrak-core's own
+    // constant/version.go is bumped by an upstream update, so the build asks it
+    // first and falls back to build_config.yaml only if the file cannot be read.
+    try {
+      final source = File(
+        p.join(rootDir, 'core', 'third_party', 'prizrak-core', 'constant', 'version.go'),
+      ).readAsStringSync();
+      final match = RegExp(r'Version\s*=\s*"([^"]+)"').firstMatch(source);
+      if (match != null) return match.group(1)!;
+    } catch (_) {}
     final config = loadYaml(
       File(p.join(rootDir, 'build_config.yaml')).readAsStringSync(),
     );

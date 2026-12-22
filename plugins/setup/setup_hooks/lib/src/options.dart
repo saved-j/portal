@@ -46,10 +46,23 @@ class BuildConfig {
     }
     final yaml = loadYaml(file.readAsStringSync()) as YamlMap?;
     if (yaml == null) return _defaults;
+    var coreVersion = yaml['core_version'] as String? ?? _defaults.coreVersion;
+    try {
+      final source = File(p.join(
+        rootDir,
+        'core',
+        'third_party',
+        'prizrak-core',
+        'constant',
+        'version.go',
+      )).readAsStringSync();
+      final match = RegExp(r'Version\s*=\s*"([^"]+)"').firstMatch(source);
+      if (match != null) coreVersion = match.group(1)!;
+    } catch (_) {}
     return BuildConfig(
       tags: yaml['tags'] as String? ?? _defaults.tags,
       goLdflags: yaml['go_ldflags'] as String? ?? _defaults.goLdflags,
-      coreVersion: yaml['core_version'] as String? ?? _defaults.coreVersion,
+      coreVersion: coreVersion,
       coreDir: yaml['core_dir'] as String? ?? _defaults.coreDir,
       coreName: yaml['core_name'] as String? ?? _defaults.coreName,
       outputDir: yaml['output_dir'] as String? ?? _defaults.outputDir,
