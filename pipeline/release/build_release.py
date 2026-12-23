@@ -129,6 +129,8 @@ def published_aliases():
         'Portal_Mac_X86.dmg': 'Portal-macos-amd64.dmg',
         'Portal_Win_x64.zip': 'Portal-windows-amd64.zip',
         'Portal_Win_x64.exe': 'Portal-windows-amd64-setup.exe',
+        # Updaters up to 0.7.92 look only for Portal.exe (plus Portal.exe.sha256).
+        'Portal.exe': 'Portal-windows-amd64-setup.exe',
     }
 
 
@@ -897,7 +899,7 @@ def plan_steps(platform, repo, work, xray_source, ndk, dart, archs=('arm64', 'am
                   {'label': 'windows.xray.amd64', 'detail': 'native/xray/build.py --target desktop (GOOS=windows GOARCH=amd64), or validated bin+receipt'},
                   {'label': 'windows.setup', 'detail': 'setup.dart windows --env stable --targets zip,exe'},
                   {'label': 'windows.verify', 'detail': 'core hash, manifest, helper, zip entries'},
-                  {'label': 'windows.aliases', 'detail': 'Portal_Win_x64.zip, Portal_Win_x64.exe'}]
+                  {'label': 'windows.aliases', 'detail': 'Portal.exe, Portal_Win_x64.exe, Portal_Win_x64.zip'}]
     assert steps
     return steps
 

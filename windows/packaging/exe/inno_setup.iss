@@ -63,20 +63,109 @@ begin
   Result := ResultCode;
 end;
 
+function PsQuote(const Value: String): String;
+begin
+  Result := Value;
+  StringChangeEx(Result, '''', '''''', True);
+end;
+
+// Stops only processes whose executable is inside Dir: a foreign FlClashX,
+// Koala Clash or another copy that shares a global image name keeps running.
+function StopOwnedProcess(const ImageName, Dir: String): Boolean;
+var
+  Name: String;
+  Script: String;
+begin
+  Name := ChangeFileExt(ExtractFileName(ImageName), '');
+  Script := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' +
+    '$dir = ''' + PsQuote(AddBackslash(Dir)) + '''; ' +
+    'Get-Process -Name ''' + PsQuote(Name) + ''' -ErrorAction SilentlyContinue | ' +
+    'Where-Object { $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) } | ' +
+    'Stop-Process -Force -ErrorAction SilentlyContinue"';
+  Result := (RunHidden('powershell.exe', Script) = 0);
+end;
+
 procedure KillProcess(const Name: String);
 begin
-  RunHidden('taskkill.exe', '/f /t /im ' + Name);
+  StopOwnedProcess(Name, ExpandConstant('{app}'));
 end;
 
 // The stable app and a pre-release run Cores of the same name, so only the
 // one started from this install goes.
 procedure KillCore;
-var
-  Dir: String;
 begin
-  Dir := AddBackslash(ExpandConstant('{app}'));
-  StringChangeEx(Dir, '''', '''''', True);
-  RunHidden('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-Process -Name FlClashCore -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith(''' + Dir + ''', [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"');
+  StopOwnedProcess('FlClashCore.exe', ExpandConstant('{app}'));
+end;
+
+function ServiceImagePath(const Name: String): String;
+var
+  Value: String;
+begin
+  Value := '';
+  if RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + Name, 'ImagePath', Value) then
+    Result := Value
+  else
+    Result := '';
+end;
+
+// A service belongs to this installation only when its ImagePath is inside
+// Dir; a foreign service that shares the name is left alone.
+function ServiceOwnedBy(const Name, Dir: String): Boolean;
+var
+  ImagePath: String;
+begin
+  ImagePath := ServiceImagePath(Name);
+  Result := (ImagePath <> '') and
+            (Pos(Lowercase(AddBackslash(Dir)), Lowercase(ImagePath)) > 0);
+end;
+
+function ServiceStopped(const Name: String): Boolean;
+begin
+  Result := (RunHidden('powershell.exe', '-NoProfile -NonInteractive -Command "' +
+    '$s = Get-Service -Name ''' + Name + ''' -ErrorAction SilentlyContinue; ' +
+    'if ($null -eq $s -or $s.Status -eq ''Stopped'') { exit 0 } else { exit 1 }"') = 0);
+end;
+
+function ServiceKeyExists(const Name: String): Boolean;
+begin
+  Result := RegKeyExists(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + Name);
+end;
+
+// Stopping is idempotent by state, not by one exit code: an absent or already
+// Stopped service succeeds without net stop, STOP_PENDING is waited for a
+// bounded time, and the net.exe code is returned for the diagnostic.
+function StopOwnedService(const Name: String; Attempts: Integer; var NetCode: Integer): Boolean;
+var
+  I: Integer;
+begin
+  NetCode := 0;
+  Result := ServiceStopped(Name);
+  if Result then
+    Exit;
+  NetCode := RunHidden('net.exe', 'stop "' + Name + '"');
+  Log('net stop ' + Name + ' exited ' + IntToStr(NetCode));
+  for I := 1 to Attempts do
+  begin
+    Result := ServiceStopped(Name);
+    if Result then
+      Exit;
+    Sleep(500);
+  end;
+  Result := ServiceStopped(Name);
+end;
+
+function WaitServiceRemoved(const Name: String; Attempts: Integer): Boolean;
+var
+  I: Integer;
+begin
+  Result := not ServiceKeyExists(Name);
+  for I := 1 to Attempts do
+  begin
+    if Result then
+      Exit;
+    Sleep(500);
+    Result := not ServiceKeyExists(Name);
+  end;
 end;
 
 // The Helper of the previous release was registered under its former FlClashX
@@ -85,32 +174,38 @@ end;
 // longer registered and nothing launches it.
 procedure RetirePreviousHelper;
 var
-  ImagePath: String;
   Dir: String;
+  NetCode, DeleteCode: Integer;
 begin
   if CompareText(PreviousHelperService, HelperService) = 0 then
     Exit;
-  if not RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + PreviousHelperService, 'ImagePath', ImagePath) then
+  if not ServiceOwnedBy(PreviousHelperService, ExpandConstant('{app}')) then
     Exit;
   Dir := AddBackslash(ExpandConstant('{app}'));
-  if Pos(Lowercase(Dir), Lowercase(ImagePath)) = 0 then
-    Exit;
   RunHidden('sc.exe', 'config "' + PreviousHelperService + '" start= disabled');
-  RunHidden('net.exe', 'stop "' + PreviousHelperService + '"');
-  RunHidden('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' +
-    'Get-Process -Name ''' + PreviousHelperService + ''' -ErrorAction SilentlyContinue | ' +
-    'Where-Object { $_.Path -and $_.Path.StartsWith(''' + Dir + ''', [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"');
-  RunHidden('sc.exe', 'delete "' + PreviousHelperService + '"');
+  if not StopOwnedService(PreviousHelperService, 30, NetCode) then
+    Log('previous Helper ' + PreviousHelperService + ' not stopped; net stop exit ' + IntToStr(NetCode));
+  StopOwnedProcess(PreviousHelperService + '.exe', Dir);
+  DeleteCode := RunHidden('sc.exe', 'delete "' + PreviousHelperService + '"');
+  if not WaitServiceRemoved(PreviousHelperService, 30) then
+    Log('cannot retire previous Helper service ' + PreviousHelperService + '; sc delete exit ' + IntToStr(DeleteCode));
 end;
 
 // The client goes first so it cannot bring the Helper back, and the Helper is
 // disabled before it stops because the SCM restarts a killed Helper in 5 s.
+// Both service and processes are touched only when they come from {app}.
 procedure ShutDownApp;
+var
+  NetCode: Integer;
 begin
   KillProcess('{{EXECUTABLE_NAME}}');
-  HelperHeld := RunHidden('sc.exe', 'config "' + HelperService + '" start= disabled') = 0;
-  RunHidden('net.exe', 'stop "' + HelperService + '"');
-  KillProcess(HelperService + '.exe');
+  if ServiceOwnedBy(HelperService, ExpandConstant('{app}')) then
+  begin
+    HelperHeld := RunHidden('sc.exe', 'config "' + HelperService + '" start= disabled') = 0;
+    if not StopOwnedService(HelperService, 30, NetCode) then
+      Log('Portal Helper ' + HelperService + ' not stopped; net stop exit ' + IntToStr(NetCode));
+    KillProcess(HelperService + '.exe');
+  end;
   KillCore;
   Sleep(1000);
 end;
@@ -298,7 +393,7 @@ var
   RawUninstaller: String;
   EndQuote: Integer;
   ExeEnd: Integer;
-  ImagePath: String;
+  NetCode, DeleteCode: Integer;
 begin
   if not HasLegacyInstall or (CompareText(LegacyDir, ExpandConstant('{app}')) <> 0) then
     Exit;
@@ -333,17 +428,25 @@ begin
        not PreserveFile(ChangeFileExt(Uninstaller, '.msg')) then
       RaiseException('Cannot preserve the legacy uninstaller');
   end;
-  if RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + LegacyHelperService, 'ImagePath', ImagePath) and
-     (Pos(Lowercase(AddBackslash(LegacyDir)), Lowercase(ImagePath)) > 0) then
+  if ServiceOwnedBy(LegacyHelperService, LegacyDir) then
   begin
-    if RunHidden('net.exe', 'stop "' + LegacyHelperService + '"') <> 0 then
-      RaiseException('Cannot stop the legacy Helper');
-    if RunHidden('sc.exe', 'delete "' + LegacyHelperService + '"') <> 0 then
-      RaiseException('Cannot retire the legacy Helper service');
-    KillProcess(LegacyHelperService + '.exe');
+    RunHidden('sc.exe', 'config "' + LegacyHelperService + '" start= disabled');
+    if not StopOwnedService(LegacyHelperService, 30, NetCode) then
+      RaiseException('Cannot stop the legacy Helper (service ' + LegacyHelperService +
+        ', net stop exit ' + IntToStr(NetCode) + ')');
+    DeleteCode := RunHidden('sc.exe', 'delete "' + LegacyHelperService + '"');
+    if not WaitServiceRemoved(LegacyHelperService, 30) then
+      RaiseException('Cannot retire the legacy Helper service (service ' + LegacyHelperService +
+        ', sc delete exit ' + IntToStr(DeleteCode) + ')');
+    StopOwnedProcess(LegacyHelperService + '.exe', LegacyDir);
     if not PreserveFile(AddBackslash(LegacyDir) + LegacyHelperService + '.exe') then
       RaiseException('Cannot preserve the legacy Helper');
   end;
+  // The 0.4.x application binary must not stay runnable beside Portal.exe; it
+  // is renamed into the vault, never deleted.
+  if FileExists(AddBackslash(LegacyDir) + 'FlClashX.exe') then
+    if not PreserveFile(AddBackslash(LegacyDir) + 'FlClashX.exe') then
+      RaiseException('Cannot preserve the legacy application executable');
   if not RegDeleteKeyIncludingSubkeys(LegacyRoot, LegacyUninstallKey) then
     RaiseException('Cannot retire the legacy uninstall registration');
 end;
@@ -464,15 +567,15 @@ begin
     Exit;
   ShutDownApp;
   RetirePreviousHelper;
-  if RegKeyExists(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + HelperService) and
-     not HelperHeld then
+  if HasLegacyInstall and (CompareText(LegacyDir, ExpandConstant('{app}')) = 0) then
+    StopOwnedProcess('FlClashX.exe', LegacyDir);
+  if ServiceOwnedBy(HelperService, ExpandConstant('{app}')) and not HelperHeld then
   begin
     Result := 'Cannot disable the installed Helper before replacing its executable.';
     Exit;
   end;
-  if RunHidden('powershell.exe', '-NoProfile -NonInteractive -Command "' +
-    '$s = Get-Service -Name ''' + HelperService + ''' -ErrorAction SilentlyContinue; ' +
-    'if ($null -eq $s -or $s.Status -eq ''Stopped'') { exit 0 } else { exit 1 }"') <> 0 then
+  if ServiceOwnedBy(HelperService, ExpandConstant('{app}')) and
+     not ServiceStopped(HelperService) then
   begin
     Result := 'The installed Helper did not stop; no files have been replaced.';
     Exit;

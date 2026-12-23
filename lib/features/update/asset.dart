@@ -76,6 +76,17 @@ const portalAndroidDistNames = <String, String>{
   'universal': 'Portal-android-universal.apk',
 };
 
+/// The Windows installer names this project publishes: `Portal.exe` is the
+/// alias older updaters ask for, `Portal_Win_x64.exe` is the release asset
+/// name. Both name the same installer, and the release gate and `pick` share
+/// this list so an offered build can always be downloaded.
+const portalWindowsAssets = <String>['Portal.exe', 'Portal_Win_x64.exe'];
+
+bool servesWindowsRelease(Iterable<String> names) {
+  final listed = names.toSet();
+  return portalWindowsAssets.any(listed.contains);
+}
+
 /// `Portal-<version>-<arch>.deb` and its siblings: the version is inside the name, so the
 /// release's own listing says which one it published.
 bool matchesAssetGlob(String pattern, String name) {
@@ -109,6 +120,17 @@ class UpdateTarget {
     UpdateInstallKind.packageManager || UpdateInstallKind.unsupported => null,
   };
 
+  /// Every published name for [arch], most preferred first.
+  List<String> assetNames(String arch) {
+    final names = <String>[?assetName(arch)];
+    if (kind == UpdateInstallKind.windows) {
+      for (final name in portalWindowsAssets) {
+        if (!names.contains(name)) names.add(name);
+      }
+    }
+    return names;
+  }
+
   /// The glob this target's release assets answer to, for the packages whose name carries a
   /// version. Null for every other kind.
   String? get assetGlob => switch (kind) {
@@ -125,8 +147,9 @@ class UpdateTarget {
   String get expected {
     final names = <String>[];
     for (final arch in archs) {
-      final name = assetName(arch);
-      if (name != null && !names.contains(name)) names.add(name);
+      for (final name in assetNames(arch)) {
+        if (!names.contains(name)) names.add(name);
+      }
     }
     final glob = assetGlob;
     if (glob != null) names.add(glob);
@@ -140,15 +163,15 @@ class UpdateTarget {
   String? pick(Iterable<String> names) {
     final listed = names.toSet();
     for (final arch in archs) {
-      final exact = assetName(arch);
-      if (exact != null) {
+      final candidates = assetNames(arch);
+      for (final exact in candidates) {
         if (listed.contains(exact)) return exact;
-        final dist = kind == UpdateInstallKind.android
-            ? portalAndroidDistNames[arch]
-            : null;
-        if (dist != null && listed.contains(dist)) return dist;
-        continue;
       }
+      if (kind == UpdateInstallKind.android) {
+        final dist = portalAndroidDistNames[arch];
+        if (dist != null && listed.contains(dist)) return dist;
+      }
+      if (candidates.isNotEmpty) continue;
       final glob = assetGlob;
       if (glob == null) continue;
       final matches = [

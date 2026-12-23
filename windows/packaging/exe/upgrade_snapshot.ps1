@@ -6,7 +6,8 @@ param(
   [Parameter(Mandatory=$true)][string]$ServiceName,
   [Parameter(Mandatory=$true)][string]$LegacyServiceName,
   [Parameter(Mandatory=$true)][string]$RestoreScript,
-  [Parameter(Mandatory=$false)][string]$PreviousServiceName = ''
+  [Parameter(Mandatory=$false)][string]$PreviousServiceName = '',
+  [Parameter(Mandatory=$false)][string]$UserSid = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,6 +24,71 @@ function Invoke-Quiet([scriptblock]$Command) {
     & $Command *> $null
   } finally {
     $ErrorActionPreference = $previousErrorAction
+  }
+}
+
+# The interactive desktop user (the one who started Setup) keeps access to the
+# preserved files, even when Setup was elevated with another administrator
+# account. Falls back to the identity running this script when no explorer
+# owner can be resolved; never grants to Everyone or a localized name.
+function Resolve-PortalUserSid([string]$Requested) {
+  if (-not [string]::IsNullOrWhiteSpace($Requested)) {
+    if ($Requested -notmatch '^S-1-5-21-\d+(-\d+)+$') { throw 'Invalid user SID' }
+    return $Requested
+  }
+  foreach ($process in @(Get-CimInstance Win32_Process -Filter "Name = 'explorer.exe'" -ErrorAction SilentlyContinue)) {
+    try {
+      $owner = Invoke-CimMethod -InputObject $process -MethodName GetOwner -ErrorAction Stop
+      if ($owner.ReturnValue -eq 0 -and $owner.User) {
+        $account = [System.Security.Principal.NTAccount]::new(($owner.Domain + '\' + $owner.User))
+        $sid = $account.Translate([System.Security.Principal.SecurityIdentifier]).Value
+        if ($sid -match '^S-1-5-21-\d+(-\d+)+$') { return $sid }
+      }
+    } catch { }
+  }
+  $current = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+  if ($current -match '^S-1-5-21-\d+(-\d+)+$') { return $current }
+  return ''
+}
+
+# Adds (or replaces) one Allow FullControl rule for the user's SID on the
+# exact tree: existing entries stay, no account name is used, and every item
+# is read back. Only the vault and the registered install path are passed in.
+function Grant-PortalUserAccess([string]$Root, [string]$Sid) {
+  if (-not (Test-Path -LiteralPath $Root)) { throw "Path to grant is missing: $Root" }
+  $sidValue = [System.Security.Principal.SecurityIdentifier]::new($Sid)
+  $rootItem = Get-Item -LiteralPath $Root -Force
+  $items = @($rootItem)
+  if ($rootItem.PSIsContainer) {
+    $items += @(Get-ChildItem -LiteralPath $Root -Force -Recurse)
+  }
+  foreach ($item in $items) {
+    if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+      throw "Refusing to change access through a reparse point: $($item.FullName)"
+    }
+    $inherit = [System.Security.AccessControl.InheritanceFlags]::None
+    if ($item.PSIsContainer) {
+      $inherit = [System.Security.AccessControl.InheritanceFlags]'ContainerInherit,ObjectInherit'
+    }
+    $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+      $sidValue, [System.Security.AccessControl.FileSystemRights]::FullControl,
+      $inherit, [System.Security.AccessControl.PropagationFlags]::None, 'Allow')
+    if ($item.PSIsContainer) {
+      $info = [System.IO.DirectoryInfo]::new($item.FullName)
+    } else {
+      $info = [System.IO.FileInfo]::new($item.FullName)
+    }
+    $acl = $info.GetAccessControl()
+    $acl.SetAccessRule($rule)
+    $info.SetAccessControl($acl)
+    $check = Get-Acl -LiteralPath $item.FullName
+    $granted = @($check.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) |
+      Where-Object {
+        $_.IdentityReference.Value -eq $Sid -and
+        $_.AccessControlType -eq 'Allow' -and
+        $_.FileSystemRights -eq [System.Security.AccessControl.FileSystemRights]::FullControl
+      })
+    if ($granted.Count -eq 0) { throw "User access was not applied: $($item.FullName)" }
   }
 }
 
@@ -55,13 +121,15 @@ try {
   if ($LASTEXITCODE -ge 8) { throw "Robocopy failed: $LASTEXITCODE" }
 
   $sourceFiles = @($entries | Where-Object { -not $_.PSIsContainer })
+  $manifestFiles = @()
   foreach ($item in $sourceFiles) {
     $relative = $item.FullName.Substring($Source.Length).TrimStart('\', '/')
     $copy = Join-Path $files $relative
     if (-not (Test-Path -LiteralPath $copy -PathType Leaf)) { throw "Missing backup file: $relative" }
     if ($item.Length -ne (Get-Item -LiteralPath $copy -Force).Length) { throw "Size mismatch: $relative" }
-    if ((Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash -ne
-        (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash) { throw "Hash mismatch: $relative" }
+    $hash = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash
+    if ($hash -ne (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash) { throw "Hash mismatch: $relative" }
+    $manifestFiles += [pscustomobject]@{ path = $relative; bytes = $item.Length; sha256 = $hash }
   }
   $backupFiles = @(Get-ChildItem -LiteralPath $files -Force -Recurse -File -ErrorAction Stop)
   if ($backupFiles.Count -ne $sourceFiles.Count) { throw 'Backup file count mismatch' }
@@ -122,7 +190,19 @@ try {
       }
     }
   }
-  @("Source=$Source", "Files=$($sourceFiles.Count)", "UninstallKey=$uninstallPath", "Service=$ServiceName") |
+  $manifest = [pscustomobject]@{ Source = $Source; files = @($manifestFiles) }
+  $manifest | ConvertTo-Json -Depth 4 |
+    Set-Content -LiteralPath (Join-Path $Vault 'manifest.json') -Encoding UTF8
+
+  # Complete the migration before COMPLETE.txt vouches for the snapshot: the
+  # interactive user keeps full access to the preserved files and to the exact
+  # install tree. User configuration lives outside both and is never touched.
+  $UserSid = Resolve-PortalUserSid $UserSid
+  if ($UserSid) {
+    Grant-PortalUserAccess -Root $Vault -Sid $UserSid
+    Grant-PortalUserAccess -Root $Source -Sid $UserSid
+  }
+  @("Source=$Source", "Files=$($sourceFiles.Count)", "UninstallKey=$uninstallPath", "Service=$ServiceName", "UserSid=$UserSid") |
     Set-Content -LiteralPath (Join-Path $Vault 'COMPLETE.txt') -Encoding UTF8
   exit 0
 } catch {

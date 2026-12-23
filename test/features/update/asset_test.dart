@@ -284,6 +284,53 @@ void main() {
       );
     });
 
+    test('finds the Windows names releases actually publish', () {
+      // v0.7.92 published these four assets and no Portal.exe; the updater
+      // looked only for Portal.exe, so the release was invisible.
+      const published = [
+        'Portal_Win_x64.exe',
+        'Portal_Win_x64.exe.sha256',
+        'Portal_Win_x64.zip',
+        'Portal_Win_x64.zip.sha256',
+      ];
+      final asset = selectUpdateAsset(
+        _release(published, tag: 'v0.7.92', prerelease: false),
+        const UpdateTarget(UpdateInstallKind.windows, ['amd64']),
+        repository: _repository,
+        pre: false,
+      );
+      expect(asset.name, 'Portal_Win_x64.exe');
+      expect(asset.checksumUrl!.path, endsWith('Portal_Win_x64.exe.sha256'));
+      expect(portalWindowsAssets, contains('Portal_Win_x64.exe'));
+      expect(servesWindowsRelease(published), isTrue);
+      expect(
+        servesWindowsRelease([
+          'Portal_Win_x64.zip',
+          'Portal_Win_x64.zip.sha256',
+        ]),
+        isFalse,
+        reason: 'a zip cannot be installed by the Windows updater',
+      );
+      expect(servesWindowsRelease(['Portal_Win_x64.zip']), isFalse);
+    });
+
+    test('prefers the Portal.exe alias when both Windows names exist', () {
+      const names = [
+        'Portal_Win_x64.exe',
+        'Portal.exe',
+        'Portal_Win_x64.exe.sha256',
+        'Portal.exe.sha256',
+      ];
+      final asset = selectUpdateAsset(
+        _release(names, tag: 'v0.7.93', prerelease: false),
+        const UpdateTarget(UpdateInstallKind.windows, ['amd64']),
+        repository: _repository,
+        pre: false,
+      );
+      expect(asset.name, 'Portal.exe');
+      expect(asset.checksumUrl!.path, endsWith('Portal.exe.sha256'));
+    });
+
     test('builds the URL from the tag when the lookup had no assets', () {
       final asset = selectUpdateAsset(
         {'tag_name': 'v0.5.1'},

@@ -167,6 +167,12 @@ class OutputChecks(unittest.TestCase):
         self.assertEqual(m['Portal_Mac_X86.dmg'], 'Portal-macos-amd64.dmg')
         self.assertEqual(m['Portal_Win_x64.zip'], 'Portal-windows-amd64.zip')
         self.assertEqual(m['Portal_Win_x64.exe'], 'Portal-windows-amd64-setup.exe')
+        # Clients up to 0.7.92 look only for Portal.exe (plus its .sha256).
+        # The published setup must carry that alias beside the Win_x64 name.
+        self.assertEqual(m['Portal.exe'], 'Portal-windows-amd64-setup.exe')
+        self.assertEqual(
+            build_release.alias_for('Portal-windows-amd64-setup.exe'),
+            ['Portal.exe', 'Portal_Win_x64.exe'])
 
     def test_receipt_hashes_and_checksums_are_real(self):
         with tempfile.TemporaryDirectory() as t:

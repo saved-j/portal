@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/update/asset.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 
@@ -207,10 +208,7 @@ class Request {
       }.any(names.contains);
     }
     if (Platform.isMacOS) return names.contains('Portal.dmg');
-    if (Platform.isWindows) {
-      return names.contains('Portal.exe') ||
-          names.any((name) => name.endsWith('.zip') && name.contains('windows'));
-    }
+    if (Platform.isWindows) return servesWindowsRelease(names);
     if (Platform.isLinux) {
       return names.any(
         (name) =>
