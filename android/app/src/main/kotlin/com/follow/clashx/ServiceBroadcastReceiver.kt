@@ -8,7 +8,10 @@ import android.os.Looper
 import com.follow.clashx.common.BroadcastAction
 import com.follow.clashx.common.BroadcastLease
 import com.follow.clashx.common.GlobalState
+import com.follow.clashx.common.PortalOwner
+import com.follow.clashx.common.PortalRuntimeState
 import com.follow.clashx.common.action
+import com.follow.clashx.plugins.ServicePlugin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -52,6 +55,16 @@ class ServiceBroadcastReceiver : BroadcastReceiver() {
         if (!ServiceState.beginPing()) {
             return
         }
+        val owner = PortalRuntimeState.current().owner ?: runCatching {
+            if (AndroidServiceStateHost.loadSharedState().nextAction) {
+                PortalOwner.Xray
+            } else {
+                PortalOwner.Mihomo
+            }
+        }.getOrNull()
+        if (owner != null) {
+            ServicePlugin.notifyPingStarted(owner.label)
+        }
         var outcome: PortalOutcome? = null
         try {
             context?.let { Haptics.tap(it) }
@@ -61,6 +74,9 @@ class ServiceBroadcastReceiver : BroadcastReceiver() {
         } catch (error: Exception) {
             GlobalState.log("Shade Test failed unexpectedly: ${error.message}")
         } finally {
+            // The manual ping is complete now (not at its start): reset that core's
+            // auto-ping countdown from this completion, headless included.
+            notePingCompleted(owner?.label)
             // Cancellation, a haptic failure or a native timeout must never leave
             // the notification spinning or prevent the next Test from starting. The measured
             // number is carried through so the shade shows the same result the dashboard holds.
@@ -76,5 +92,16 @@ class ServiceBroadcastReceiver : BroadcastReceiver() {
     companion object {
         private const val BROADCAST_TIMEOUT_MILLIS = 9_000L
         private val mainHandler = Handler(Looper.getMainLooper())
+
+        /// Records the completion instant and tells a live Flutter engine, if any.
+        /// No engine is fine: the stamp alone is the headless reset.
+        internal fun notePingCompleted(
+            owner: String?,
+            atMillis: Long = System.currentTimeMillis(),
+        ) {
+            val label = owner?.takeIf { it.isNotBlank() } ?: return
+            AutoPingManualClock.note(label, atMillis)
+            ServicePlugin.notifyPingCompleted(label)
+        }
     }
 }

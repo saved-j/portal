@@ -191,6 +191,20 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             return true
         }
 
+        fun notifyPingStarted(owner: String) {
+            val channel = appChannel ?: return
+            Handler(Looper.getMainLooper()).post {
+                channel.invokeMethod("pingStarted", owner)
+            }
+        }
+
+        fun notifyPingCompleted(owner: String) {
+            val channel = appChannel ?: return
+            Handler(Looper.getMainLooper()).post {
+                channel.invokeMethod("pingCompleted", owner)
+            }
+        }
+
         fun notifyNextServerDone(selectedName: String) {
             val channel = appChannel ?: return
             GlobalState.log("ServicePlugin notifyNextServerDone name=$selectedName channel=set")

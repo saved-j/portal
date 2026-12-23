@@ -8,6 +8,7 @@ import (
 
 	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
+	adapterprovider "github.com/metacubex/mihomo/adapter/provider"
 	"github.com/metacubex/mihomo/constant"
 	cp "github.com/metacubex/mihomo/constant/provider"
 	"github.com/metacubex/mihomo/tunnel"
@@ -48,6 +49,9 @@ func handleForceNativeUrlTest() bool {
 		}(provider)
 	}
 	completed.Wait()
+	// A completed manual check restarts the core's automatic countdown from
+	// its completion; no second timer or probe is created.
+	adapterprovider.ResetAllSchedules()
 	if delayGeneration.Load() != generation {
 		return false
 	}
@@ -157,6 +161,7 @@ func handleForceNativeProxyGroup(group constant.Proxy) (*ForceNativeUrlTestResul
 	ctx, cancel := context.WithTimeout(context.Background(), defaultDelayTestTimeout)
 	defer cancel()
 	_, _ = proxyGroup.URLTest(ctx, currentTestURL(), anyDelayTestStatus)
+	adapterprovider.ResetAllSchedules()
 	if delayGeneration.Load() != generation {
 		return nil, &MethodError{Code: "config_changed", Message: "The configuration changed during the filter test"}
 	}
@@ -170,7 +175,7 @@ func handleForceNativeProxyGroup(group constant.Proxy) (*ForceNativeUrlTestResul
 
 // rawURLTestFixed reads the group's raw selection, which is the owner's pin when
 // it is a manual pick and the core's transient hold otherwise. The host sees a
-// held pick masked as fixed='' (handleGetProxies), so only this raw read can
+// held pick masked as fixed=” (handleGetProxies), so only this raw read can
 // tell the two apart.
 func rawURLTestFixed(urlTest *outboundgroup.URLTest) string {
 	data, err := urlTest.MarshalJSON()
@@ -268,6 +273,7 @@ func handleForceNativeUrlTestGroup(params *ForceNativeUrlTestParams) (*ForceNati
 	ctx, cancel := context.WithTimeout(context.Background(), defaultDelayTestTimeout)
 	defer cancel()
 	_, _ = urlTest.URLTest(ctx, testURL, anyDelayTestStatus)
+	adapterprovider.ResetAllSchedules()
 	if delayGeneration.Load() != generation {
 		return nil, &MethodError{Code: "config_changed", Message: "The configuration changed during the scoped URLTest"}
 	}

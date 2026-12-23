@@ -112,6 +112,13 @@ abstract mixin class ServiceListener {
   /// The shade's ping button: run the same sweep the working screen's bolt runs.
   void onPingRequested() {}
 
+  /// A native shade ping started for [owner] (`Xray` or `Mihomo`).
+  void onPingStarted(String owner) {}
+
+  /// A native shade ping completed for [owner]; resets that core's auto-ping
+  /// countdown from completion, even though the measurement ran natively.
+  void onPingCompleted(String owner) {}
+
   /// The shade's "next server" cycled the child onto a new node; the app must record the pick.
   void onNextServerDone(String selectedName) {}
 }
@@ -175,6 +182,20 @@ class Service {
           break;
         case 'pingRequested':
           _dispatch('ping request', (listener) => listener.onPingRequested());
+          break;
+        case 'pingStarted':
+          _dispatch(
+            'ping started',
+            (listener) =>
+                listener.onPingStarted(call.arguments as String? ?? ''),
+          );
+          break;
+        case 'pingCompleted':
+          _dispatch(
+            'ping completed',
+            (listener) =>
+                listener.onPingCompleted(call.arguments as String? ?? ''),
+          );
           break;
         case 'nextServerDone':
           _dispatch(

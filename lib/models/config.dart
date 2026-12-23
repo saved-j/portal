@@ -290,21 +290,28 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default(1) int portalDisplay,
 
     /// Auto-ping, per mode: two switches and two periods, stored apart.
-    /// The engine (mihomo) times its nodes natively and cannot be turned off; the rules
-    /// switch only chooses whether the owner's interval overrides the subscription's own.
-    /// The simple portal's child (Xray) has its observable period set by this app, so its
-    /// schedule defaults to on at 120 seconds. Mihomo keeps subscription timing unless
-    /// the owner chooses an override (stored default: 120 seconds). The owner sees one
-    /// control per list, and each list remembers its own number — a period chosen for the
-    /// engine must not become the child's, and vice versa.
+    /// The engine (mihomo) times its nodes natively and the rules switch only
+    /// chooses whether the owner's interval overrides the subscription's own.
+    /// Since 0.7.93 both cores default to a ten-minute period (600 s) and
+    /// Mihomo no longer starts as "as in the subscription"; the simple portal's
+    /// child (Xray) keeps its schedule on by default. The owner sees one
+    /// control per list, and each list remembers its own number — a period
+    /// chosen for the engine must not become the child's, and vice versa.
     @JsonKey(unknownEnumValue: PingAlgorithm.native)
     @Default(PingAlgorithm.native)
     PingAlgorithm portalPingXrayAlgorithm,
     @Default(true) bool portalPingRulesEnabled,
-    @Default(120) int portalPingRulesInterval,
-    @Default(true) bool portalPingRulesAsInSubscription,
+    @Default(600) int portalPingRulesInterval,
+    @Default(false) bool portalPingRulesAsInSubscription,
     @Default(true) bool portalPingXrayEnabled,
-    @Default(120) int portalPingXrayInterval,
+    @Default(600) int portalPingXrayInterval,
+
+    /// Which default policy this settings file has already been migrated to.
+    /// 0 (absent) is a pre-0.7.93 file: its old untouched 120 s / as-in-the-
+    /// subscription values are moved to the new 600 s policy, while every
+    /// explicit historical choice is preserved. Once this is 1, every stored
+    /// auto-ping value is the owner's and is never migrated again.
+    @Default(0) int portalAutoPingPolicyVersion,
 
     /// The server picked in each mode, kept apart for the same reason the order is: the
     /// rules list names the engine's servers, the simple portal names the child's, and a
@@ -401,7 +408,7 @@ abstract class AppSettingProps with _$AppSettingProps {
   }) = _AppSettingProps;
 
   factory AppSettingProps.fromJson(Map<String, Object?> json) =>
-      _$AppSettingPropsFromJson(json);
+      _migrateAutoPingPolicy(json, _$AppSettingPropsFromJson(json));
 
   factory AppSettingProps.safeFromJson(Map<String, Object?>? json) {
     if (json == null) {
@@ -409,6 +416,53 @@ abstract class AppSettingProps with _$AppSettingProps {
     }
     return decodeSalvaging('app settings', json, AppSettingProps.fromJson);
   }
+}
+
+const autoPingPolicyVersion = 1;
+
+/// Moves the pre-0.7.93 auto-ping defaults onto the 600 s policy once.
+///
+/// Only the untouched legacy defaults (Mihomo 120 s as-in-the-subscription,
+/// Xray 120 s) are replaced. Every explicit historical choice — an override
+/// stored as `asInSubscription = false` even at 120 s, a subscription choice
+/// with a non-default stored number, any other period, and either off switch —
+/// survives unchanged. Later files carry [autoPingPolicyVersion] and are
+/// returned as parsed.
+AppSettingProps _migrateAutoPingPolicy(
+  Map<String, Object?> json,
+  AppSettingProps parsed,
+) {
+  if (parsed.portalAutoPingPolicyVersion >= autoPingPolicyVersion) {
+    return parsed;
+  }
+  final hasAnyAutoPingKey =
+      json.containsKey('portalPingRulesInterval') ||
+      json.containsKey('portalPingRulesAsInSubscription') ||
+      json.containsKey('portalPingXrayInterval');
+  if (!hasAnyAutoPingKey) {
+    return parsed.copyWith(portalAutoPingPolicyVersion: autoPingPolicyVersion);
+  }
+  var rulesInterval = parsed.portalPingRulesInterval;
+  var rulesAsInSubscription = parsed.portalPingRulesAsInSubscription;
+  // Mihomo's old default was 120 s with the subscription's timing in charge.
+  // A stored 120 s override (asInSubscription=false) or any other interval
+  // paired with asInSubscription=true is an explicit owner choice and stays.
+  if (rulesAsInSubscription && rulesInterval == 120) {
+    rulesInterval = 600;
+    rulesAsInSubscription = false;
+  }
+  var xrayInterval = parsed.portalPingXrayInterval;
+  // Xray's old untouched default was 120 s; an explicit off switch is
+  // preserved by the boolean itself.
+  if (json.containsKey('portalPingXrayInterval') && xrayInterval == 120) {
+    xrayInterval = 600;
+  }
+  return parsed.copyWith(
+    portalPingRulesInterval: rulesInterval,
+    portalPingRulesAsInSubscription: rulesAsInSubscription,
+    portalPingXrayInterval: xrayInterval,
+    portalAutoPingPolicyVersion: autoPingPolicyVersion,
+  );
 }
 
 @freezed

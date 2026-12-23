@@ -34,18 +34,18 @@ void main() {
       .update((s) => s.copyWith(portalPingRulesInterval: interval.inSeconds));
 
   test(
-    'Mihomo defaults to subscription timing with a 120s override stored',
+    'Mihomo defaults to an explicit 600s period, not subscription timing',
     () {
       for (final mobile in [true, false]) {
         final container = live(mobile: mobile);
         addTearDown(container.dispose);
         expect(container.read(autoPingProvider).enabled, isTrue);
-        expect(container.read(autoPingProvider).asInSubscription, isTrue);
+        expect(container.read(autoPingProvider).asInSubscription, isFalse);
         expect(
           container.read(autoPingProvider).interval,
-          const Duration(seconds: 120),
+          const Duration(seconds: 600),
         );
-        expect(container.read(appSettingProvider).portalPingRulesInterval, 120);
+        expect(container.read(appSettingProvider).portalPingRulesInterval, 600);
       }
     },
   );
@@ -122,14 +122,14 @@ void main() {
         .read(autoPingProvider.notifier)
         .setInterval(const Duration(seconds: 15));
     expect(container.read(appSettingProvider).portalPingRulesInterval, 15);
-    expect(container.read(appSettingProvider).portalPingXrayInterval, 120);
+    expect(container.read(appSettingProvider).portalPingXrayInterval, 600);
 
     container
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: Mode.global));
     expect(
       container.read(autoPingProvider).interval,
-      const Duration(seconds: 120),
+      const Duration(seconds: 600),
     );
 
     container
@@ -157,7 +157,7 @@ void main() {
         container
             .read(patchClashConfigProvider.notifier)
             .update((state) => state.copyWith(mode: Mode.global));
-        expect(container.read(autoPingProvider).interval.inSeconds, 120);
+        expect(container.read(autoPingProvider).interval.inSeconds, 600);
         expect(container.read(autoPingProvider).enabled, isTrue);
         expect(container.read(autoPingProvider).asInSubscription, isFalse);
 
@@ -178,7 +178,7 @@ void main() {
           );
           expect(
             container.read(appSettingProvider).portalPingRulesInterval,
-            120,
+            600,
           );
         }
       },
@@ -205,7 +205,7 @@ void main() {
           container.read(appSettingProvider).portalPingXrayInterval,
           expected,
         );
-        expect(container.read(appSettingProvider).portalPingRulesInterval, 120);
+        expect(container.read(appSettingProvider).portalPingRulesInterval, 600);
       }
     });
   }
@@ -218,8 +218,8 @@ void main() {
     expect(state.asInSubscription, isTrue);
     expect(state.enabled, isTrue);
     // The provider's own interval is not ours to round: nothing is stored for it here, so the
-    // default two minutes stands.
-    expect(state.interval, const Duration(seconds: 120));
+    // default ten minutes stands.
+    expect(state.interval, const Duration(seconds: 600));
     expect(
       container.read(appSettingProvider).portalPingRulesAsInSubscription,
       isTrue,

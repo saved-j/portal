@@ -1,5 +1,6 @@
 package com.follow.clashx.plugins
 
+import com.follow.clashx.AutoPingManualClock
 import com.follow.clashx.PortalOutcome
 import com.follow.clashx.PortalRuntimeCoordinator
 import com.follow.clashx.common.Components
@@ -154,6 +155,20 @@ class PortalRuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             }
 
             "status" -> result.success(PortalRuntimeCoordinator.status())
+
+            // The completion instant of a manual ping, per core. Native notification
+            // pings store it themselves; the app's own bolt writes the same stamp so
+            // one persisted deadline survives a restart and a headless attach.
+            "noteManualPing" -> {
+                val owner = PortalOwner.of(call.argument<String>("owner"))
+                if (owner != null) AutoPingManualClock.note(owner.label)
+                result.success(null)
+            }
+
+            "manualPingAt" -> {
+                val owner = PortalOwner.of(call.argument<String>("owner"))
+                result.success(owner?.let { AutoPingManualClock.at(it.label) })
+            }
 
             // Whether the record may ask api.ipify.org for this app's egress address.
             // Off unless the owner turns on the "check my IP" setting; the probe is a

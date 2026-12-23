@@ -121,7 +121,7 @@ void main() {
     bool simple = false,
   }) async {
     final stops = <int>[];
-    for (var stop = 1; stop <= 9; stop++) {
+    for (var stop = 1; stop <= 12; stop++) {
       final slider = find.byType(Slider);
       if (slider.evaluate().isEmpty) break;
       final widget = tester.widget<Slider>(slider);
@@ -204,7 +204,7 @@ void main() {
   });
 
   testWidgets(
-    'Xray long press selects alternatives with warning and defaults to native at 120s',
+    'Xray long press selects alternatives with warning and defaults to native at 600s',
     (tester) async {
       final opened = await openDialog(
         tester,
@@ -218,7 +218,7 @@ void main() {
         PingAlgorithm.native,
       );
       expect(opened.container.read(autoPingProvider).enabled, isTrue);
-      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 600);
       for (final algorithm in [PingAlgorithm.beautiful, PingAlgorithm.normal]) {
         tester.widget<SegmentedControl<PingAlgorithm>>(selector).onChanged!(
           algorithm,
@@ -244,7 +244,7 @@ void main() {
       await tester.tap(find.text(opened.l10n.autoPingDefault));
       await tester.pumpAndSettle();
       expect(opened.container.read(autoPingProvider).enabled, isTrue);
-      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 600);
       expect(find.byType(Switch), findsNothing);
       await close(tester, opened.container);
     },
@@ -263,8 +263,8 @@ void main() {
       final slider = tester.widget<Slider>(find.byType(Slider));
       expect(slider.min, 0);
       expect(slider.divisions, 9);
-      expect(slider.value, 3);
-      expect(find.text(opened.l10n.profileMinutesFigure(2)), findsOneWidget);
+      expect(slider.value, 6);
+      expect(find.text(opened.l10n.profileMinutesFigure(10)), findsOneWidget);
       final selector = find.byKey(const ValueKey('ping-algorithm'));
       expect(
         tester
@@ -286,7 +286,7 @@ void main() {
       expect(find.text(opened.l10n.profileMinutesFigure(60)), findsOneWidget);
       expect(
         opened.container.read(appSettingProvider).portalPingRulesInterval,
-        120,
+        600,
       );
 
       await tester.tap(find.text(opened.l10n.confirm));
@@ -310,16 +310,16 @@ void main() {
 
       await tester.tap(find.text(opened.l10n.autoPingDefault));
       await tester.pumpAndSettle();
-      expect(tester.widget<Slider>(find.byType(Slider)).value, 3);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 6);
       expect(
         opened.container.read(appSettingProvider).portalPingXrayEnabled,
         isTrue,
       );
       expect(
         opened.container.read(appSettingProvider).portalPingXrayInterval,
-        120,
+        600,
       );
-      expect(find.text(opened.l10n.profileMinutesFigure(2)), findsOneWidget);
+      expect(find.text(opened.l10n.profileMinutesFigure(10)), findsOneWidget);
       await close(tester, opened.container);
     });
 
@@ -332,19 +332,19 @@ void main() {
       expect(find.text(opened.l10n.autoPingThirtyConfirm), findsOneWidget);
       expect(
         opened.container.read(appSettingProvider).portalPingXrayInterval,
-        120,
+        600,
       );
-      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 600);
 
       await tester.tap(find.text(opened.l10n.autoPingThirtyCancel));
       await tester.pumpAndSettle();
       expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
-      expect(tester.widget<Slider>(find.byType(Slider)).value, 3);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 6);
       expect(
         opened.container.read(appSettingProvider).portalPingXrayInterval,
-        120,
+        600,
       );
-      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 600);
 
       tester.widget<Slider>(find.byType(Slider)).onChanged!(1);
       await tester.pumpAndSettle();
@@ -359,7 +359,7 @@ void main() {
       expect(opened.container.read(autoPingProvider).interval.inSeconds, 30);
       expect(
         opened.container.read(appSettingProvider).portalPingRulesInterval,
-        120,
+        600,
       );
       await close(tester, opened.container);
     });
@@ -419,21 +419,21 @@ void main() {
   );
 
   testWidgets(
-    'Mihomo keeps subscription timing and offers thirty seconds first',
+    'Mihomo defaults to an explicit 600s period and offers thirty seconds first',
     (tester) async {
       final opened = await openDialog(tester, mobile: true);
       final slider = tester.widget<Slider>(find.byType(Slider));
-      // Off plus seven periods, preserving the older four-minute stop.
-      expect(slider.divisions, 7);
-      // The native subscription default is five minutes; the unused override stays 120 s.
-      expect(slider.value, 7.0);
+      // Off plus the eleven periods, preserving the older four-minute stop and
+      // extending the slider to one hour.
+      expect(slider.divisions, 11);
+      expect(slider.value, 8.0);
       expect(
         opened.container.read(appSettingProvider).portalPingRulesInterval,
-        120,
+        600,
       );
-      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 600);
       expect(opened.container.read(autoPingProvider).enabled, isTrue);
-      expect(opened.container.read(autoPingProvider).asInSubscription, isTrue);
+      expect(opened.container.read(autoPingProvider).asInSubscription, isFalse);
       expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
       // Moving the slider chooses an explicit override.
       final dialog = tester.widget<Slider>(find.byType(Slider));
@@ -458,9 +458,9 @@ void main() {
       // The question is asked before anything is written, run, or restarted.
       expect(
         opened.container.read(appSettingProvider).portalPingRulesInterval,
-        120,
+        600,
       );
-      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 600);
 
       await tester.tap(find.text(opened.l10n.autoPingThirtyCancel));
       await tester.pumpAndSettle();
@@ -468,12 +468,12 @@ void main() {
       expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
       expect(
         opened.container.read(appSettingProvider).portalPingRulesInterval,
-        120,
+        600,
       );
-      expect(opened.container.read(autoPingProvider).interval.inSeconds, 120);
-      expect(tester.widget<Slider>(find.byType(Slider)).value, 7.0);
+      expect(opened.container.read(autoPingProvider).interval.inSeconds, 600);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 8.0);
       expect(opened.container.read(autoPingProvider).enabled, isTrue);
-      expect(opened.container.read(autoPingProvider).asInSubscription, isTrue);
+      expect(opened.container.read(autoPingProvider).asInSubscription, isFalse);
       await close(tester, opened.container);
     },
   );
@@ -487,7 +487,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       opened.container.read(appSettingProvider).portalPingRulesInterval,
-      120,
+      600,
     );
 
     await tester.tap(find.text(opened.l10n.autoPingThirtyAccept));
@@ -564,18 +564,22 @@ void main() {
       180,
       240,
       300,
+      600,
+      900,
+      1800,
+      3600,
     ]);
     expect(find.text(opened.l10n.autoPingPeriodNote), findsOneWidget);
     expect(find.text(opened.l10n.autoPingHoldHint), findsOneWidget);
     await close(tester, opened.container);
   });
 
-  testWidgets('a desk offers the eight stops from fifteen seconds up', (
+  testWidgets('a desk offers the twelve stops from fifteen seconds up', (
     tester,
   ) async {
     final opened = await openDialog(tester, mobile: false);
     final slider = tester.widget<Slider>(find.byType(Slider));
-    expect(slider.divisions, 8);
+    expect(slider.divisions, 12);
     // The shortest stop is a desk's own: fifteen seconds, named in seconds.
     slider.onChanged!(1.0);
     await tester.pump();
@@ -589,6 +593,10 @@ void main() {
       120,
       180,
       300,
+      600,
+      900,
+      1800,
+      3600,
     ]);
     expect(find.text(opened.l10n.autoPingPeriodNote), findsOneWidget);
     await close(tester, opened.container);

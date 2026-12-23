@@ -10,10 +10,11 @@
 /// range on both platforms because its sweeps cost more than Mihomo's native checks.
 library;
 
-/// How often a desk may ask: fifteen seconds at the shortest, five minutes at the longest.
+/// How often a desk may ask: fifteen seconds at the shortest, an hour at the longest.
 ///
 /// The short stops exist because a desk is plugged in; they are also the ones the battery
-/// sentence under the slider warns about.
+/// sentence under the slider warns about. The longer stops (ten minutes is the default,
+/// up to an hour) match the Xray list so the network mode can follow the same policy.
 const autoPingDesktopStops = <Duration>[
   Duration(seconds: 15),
   Duration(seconds: 30),
@@ -23,9 +24,13 @@ const autoPingDesktopStops = <Duration>[
   Duration(minutes: 2),
   Duration(minutes: 3),
   Duration(minutes: 5),
+  Duration(minutes: 10),
+  Duration(minutes: 15),
+  Duration(minutes: 30),
+  Duration(minutes: 60),
 ];
 
-/// The phone's list: thirty seconds at the shortest, five at the longest.
+/// The phone's list: thirty seconds at the shortest, an hour at the longest.
 ///
 /// It is a list of its own, not the desk's with a filter applied: the phone never shows a stop
 /// it would refuse to run, so there is nothing to explain and nothing to override.
@@ -37,6 +42,10 @@ const autoPingMobileStops = <Duration>[
   Duration(minutes: 3),
   Duration(minutes: 4),
   Duration(minutes: 5),
+  Duration(minutes: 10),
+  Duration(minutes: 15),
+  Duration(minutes: 30),
+  Duration(minutes: 60),
 ];
 
 /// Simple/Xray offers the same wider range on phones and desktops.

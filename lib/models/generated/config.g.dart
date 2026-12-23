@@ -74,12 +74,14 @@ _AppSettingProps _$AppSettingPropsFromJson(
       PingAlgorithm.native,
   portalPingRulesEnabled: json['portalPingRulesEnabled'] as bool? ?? true,
   portalPingRulesInterval:
-      (json['portalPingRulesInterval'] as num?)?.toInt() ?? 120,
+      (json['portalPingRulesInterval'] as num?)?.toInt() ?? 600,
   portalPingRulesAsInSubscription:
-      json['portalPingRulesAsInSubscription'] as bool? ?? true,
+      json['portalPingRulesAsInSubscription'] as bool? ?? false,
   portalPingXrayEnabled: json['portalPingXrayEnabled'] as bool? ?? true,
   portalPingXrayInterval:
-      (json['portalPingXrayInterval'] as num?)?.toInt() ?? 120,
+      (json['portalPingXrayInterval'] as num?)?.toInt() ?? 600,
+  portalAutoPingPolicyVersion:
+      (json['portalAutoPingPolicyVersion'] as num?)?.toInt() ?? 0,
   portalXrayPicks:
       (json['portalXrayPicks'] as Map<String, dynamic>?)?.map(
         (k, e) => MapEntry(k, e as String),
@@ -213,6 +215,7 @@ Map<String, dynamic> _$AppSettingPropsToJson(
   'portalPingRulesAsInSubscription': instance.portalPingRulesAsInSubscription,
   'portalPingXrayEnabled': instance.portalPingXrayEnabled,
   'portalPingXrayInterval': instance.portalPingXrayInterval,
+  'portalAutoPingPolicyVersion': instance.portalAutoPingPolicyVersion,
   'portalXrayPicks': instance.portalXrayPicks,
   'portalRulesPicks': instance.portalRulesPicks,
   'portalRuleFallbacks': instance.portalRuleFallbacks,

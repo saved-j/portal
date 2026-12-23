@@ -37,12 +37,11 @@ type HealthCheck struct {
 	lazy           bool
 	expectedStatus utils.IntRanges[uint16]
 	lastTouch      atomic.TypedValue[time.Time]
-	// singleDo is the manual/on-demand single-flight: a forced check while
-	// another manual check is in flight joins it, and a repeat within one
-	// second reuses the last result. scheduledDo is the automatic cycle's own
-	// single-flight, so a manual check never shares or resets an automatic
-	// one: the two run independently, and a duplicate request is rejected —
-	// joined to the in-flight result — never queued.
+	// Manual/on-demand checks complete on the manual single-flight, then restart
+	// the automatic countdown from their completion: one authoritative deadline
+	// per scheduler, never a second timer or a second probe. scheduledDo is the
+	// automatic cycle's own single-flight, so a manual check never coalesces with
+	// or resets an automatic one.
 	singleDo    *singledo.Single[struct{}]
 	scheduledDo *singledo.Single[struct{}]
 	timeout     time.Duration
@@ -50,23 +49,67 @@ type HealthCheck struct {
 	// its goroutine but skips ticks, so a Stop does not leave every node
 	// being probed on its interval with the tunnel down.
 	pausedFlag atomic.Bool
+	// resetCh restarts the one automatic timer from a completed manual check.
+	// Buffered by one: a newer completion while the process is busy still
+	// leaves one pending reset, which resets to the full interval from when
+	// the process handles it.
+	resetCh chan struct{}
+}
+
+// healthCheckRegistry holds every live provider scheduler so a completed
+// manual measurement of one group or leaf restarts the core's automatic
+// countdowns too, not only the provider-wide check.
+var healthCheckRegistry sync.Map
+
+// ResetAllSchedules restarts every live provider scheduler's countdown from
+// now (the completion of a manual ping). No new timer, goroutine or probe is
+// created; each provider's process loop resets its existing timer.
+func ResetAllSchedules() {
+	healthCheckRegistry.Range(func(key, _ any) bool {
+		if hc, ok := key.(*HealthCheck); ok {
+			hc.ResetSchedule()
+		}
+		return true
+	})
+}
+
+// ResetSchedule asks the automatic cycle to restart its countdown from now.
+func (hc *HealthCheck) ResetSchedule() {
+	select {
+	case hc.resetCh <- struct{}{}:
+	default:
+	}
 }
 
 // process runs the automatic schedule at the configured interval, with the
 // first check immediately. The interval is honored regardless of the device
 // power state: Portal explicitly overrides the upstream background throttle
 // and idle skips, so a configured 30-second interval keeps measuring with the
-// screen off.
+// screen off. One timer owns the deadline; a completed manual check resets it.
 func (hc *HealthCheck) process() {
-	ticker := time.NewTicker(hc.interval)
+	interval := hc.interval
+	timer := time.NewTimer(interval)
+	defer timer.Stop()
 	go hc.check()
 	for {
 		select {
-		case <-ticker.C:
-			hc.scheduledCheck()
+		case <-timer.C:
+			timer.Reset(interval)
+			go hc.scheduledCheck()
+		case <-hc.resetCh:
+			stopAndDrainTimer(timer)
+			timer.Reset(interval)
 		case <-hc.ctx.Done():
-			ticker.Stop()
 			return
+		}
+	}
+}
+
+func stopAndDrainTimer(timer *time.Timer) {
+	if !timer.Stop() {
+		select {
+		case <-timer.C:
+		default:
 		}
 	}
 }
@@ -131,10 +174,11 @@ func (hc *HealthCheck) touch() {
 }
 
 // check checks every url now: at start, after a provider update, on demand.
-// A manual request runs on the manual single-flight, independent of the
-// automatic cycle, so it never stops or resets the schedule.
+// It runs on the manual single-flight independent of the automatic cycle and,
+// once it completes, restarts the one automatic countdown from completion.
 func (hc *HealthCheck) check() {
 	hc.run(hc.singleDo)
+	hc.ResetSchedule()
 }
 
 // scheduledCheck is the automatic cycle's check; it runs on the scheduled
@@ -229,6 +273,7 @@ func (hc *HealthCheck) execute(b *errgroup.Group, url, uid string, option *extra
 }
 
 func (hc *HealthCheck) close() {
+	healthCheckRegistry.Delete(hc)
 	hc.ctxCancel()
 }
 
@@ -254,7 +299,7 @@ func NewHealthCheck(proxies []C.Proxy, url string, timeout uint, interval uint, 
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 
-	return &HealthCheck{
+	hc := &HealthCheck{
 		ctx:            ctx,
 		ctxCancel:      cancel,
 		proxies:        proxies,
@@ -266,5 +311,8 @@ func NewHealthCheck(proxies []C.Proxy, url string, timeout uint, interval uint, 
 		expectedStatus: expectedStatus,
 		singleDo:       singledo.NewSingle[struct{}](time.Second),
 		scheduledDo:    singledo.NewSingle[struct{}](time.Second),
+		resetCh:        make(chan struct{}, 1),
 	}
+	healthCheckRegistry.Store(hc, struct{}{})
+	return hc
 }

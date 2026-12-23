@@ -8,8 +8,8 @@ import (
 
 	"github.com/metacubex/mihomo/common/singledo"
 	"github.com/metacubex/mihomo/common/utils"
-	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/component/powersave"
+	C "github.com/metacubex/mihomo/constant"
 )
 
 const scheduleTestURL = "http://schedule.test/generate_204"
@@ -61,6 +61,32 @@ func (p *blockingProxy) URLTest(ctx context.Context, url string, expectedStatus 
 	case <-ctx.Done():
 		return 0, ctx.Err()
 	}
+}
+
+// heldSecondProxy answers the initial automatic check at once, then holds the
+// second (manual) call on entered/release. The later automatic tick also
+// answers at once, so the test can tell whether an automatic probe ran.
+type heldSecondProxy struct {
+	scheduleProxy
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (p *heldSecondProxy) URLTest(ctx context.Context, url string, expectedStatus utils.IntRanges[uint16]) (uint16, error) {
+	p.mu.Lock()
+	p.calls++
+	call := p.calls
+	p.mu.Unlock()
+	if call == 2 {
+		p.entered <- struct{}{}
+		select {
+		case <-p.release:
+			return 10, nil
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		}
+	}
+	return 10, nil
 }
 
 func newSchedule(t *testing.T, proxy C.Proxy) *HealthCheck {
@@ -191,6 +217,86 @@ func TestDuplicateManualCheckIsRejected(t *testing.T) {
 
 	if got := proxy.count(); got != 1 {
 		t.Fatalf("duplicate manual request was queued: %d checks, want 1", got)
+	}
+}
+
+// TestManualCompletionResetsScheduledDeadline proves a completed manual check
+// restarts the automatic countdown from its completion, not from the old
+// deadline and not from the manual start: with the old ticker the due tick
+// fires 200 ms after completion, and a start-based reset would fire 400 ms
+// after completion; a completion-based reset waits the full interval.
+func TestManualCompletionResetsScheduledDeadline(t *testing.T) {
+	proxy := &heldSecondProxy{entered: make(chan struct{}, 8), release: make(chan struct{})}
+	hc := newSchedule(t, proxy)
+	hc.interval = 1200 * time.Millisecond
+	// No manual cooldown: the initial check must not swallow the manual one.
+	hc.singleDo = singledo.NewSingle[struct{}](0)
+	defer hc.close()
+
+	go hc.process()
+
+	deadline := time.Now().Add(4 * time.Second)
+	for proxy.count() < 1 {
+		if time.Now().After(deadline) {
+			t.Fatalf("initial check did not run: %d checks", proxy.count())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	start := time.Now()
+	// The initial check completes immediately; wait until 800 ms into the
+	// cycle, then run a manual check that completes at 1000 ms — 200 ms before
+	// the original 1200 ms deadline.
+	time.Sleep(time.Until(start.Add(800 * time.Millisecond)))
+	done := make(chan struct{})
+	go func() { hc.check(); close(done) }()
+	<-proxy.entered
+	time.Sleep(time.Until(start.Add(1000 * time.Millisecond)))
+	close(proxy.release)
+	<-done
+	if got := proxy.count(); got != 2 {
+		t.Fatalf("manual check count = %d, want 2", got)
+	}
+
+	// Past the old deadline (1200 ms), nothing automatic may have run.
+	time.Sleep(time.Until(start.Add(1260 * time.Millisecond)))
+	if got := proxy.count(); got != 2 {
+		t.Fatalf("old deadline fired after manual completion: %d checks, want 2", got)
+	}
+
+	// Past a start-based reset (800 + 1200 = 2000 ms) but before
+	// completion + 1200 ms (2200 ms), still nothing automatic.
+	time.Sleep(time.Until(start.Add(2070 * time.Millisecond)))
+	if got := proxy.count(); got != 2 {
+		t.Fatalf("manual start was used as the new origin: %d checks, want 2", got)
+	}
+
+	// One full interval after completion (2200 ms) the automatic cycle resumes.
+	deadline = time.Now().Add(2 * time.Second)
+	for proxy.count() < 3 {
+		if time.Now().After(deadline) {
+			t.Fatalf("automatic cycle did not resume after completion: %d checks, want >= 3", proxy.count())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// TestResetAllSchedulesSignalsEveryLiveProvider proves a completed manual
+// measurement of a group/leaf reaches every provider's one scheduler without
+// creating another timer or probing anything itself.
+func TestResetAllSchedulesSignalsEveryLiveProvider(t *testing.T) {
+	first := NewHealthCheck([]C.Proxy{&scheduleProxy{}}, scheduleTestURL, 1000, 300, false, nil)
+	second := NewHealthCheck([]C.Proxy{&scheduleProxy{}}, scheduleTestURL, 1000, 300, false, nil)
+	defer first.close()
+	defer second.close()
+
+	ResetAllSchedules()
+
+	for name, hc := range map[string]*HealthCheck{"first": first, "second": second} {
+		select {
+		case <-hc.resetCh:
+		default:
+			t.Fatalf("%s scheduler received no reset signal", name)
+		}
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
+	adapterprovider "github.com/metacubex/mihomo/adapter/provider"
 	"github.com/metacubex/mihomo/common/utils"
 	"github.com/metacubex/mihomo/constant"
 )
@@ -121,6 +122,9 @@ func handleTestDelayRPC(params *TestDelayParams) (*Delay, error) {
 			Message: "Core did not start the delay test",
 		}
 	}
+	// Any completed manual measurement resets Mihomo's automatic countdown
+	// from its completion, the same as the provider-wide and scoped checks.
+	adapterprovider.ResetAllSchedules()
 	return delay, nil
 }
 

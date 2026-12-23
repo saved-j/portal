@@ -139,6 +139,26 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
     unawaited(_runShadePing());
   }
 
+  AutoPingCore? _autoPingCoreOf(String owner) => switch (owner) {
+    'Xray' => AutoPingCore.xray,
+    'Mihomo' => AutoPingCore.mihomo,
+    _ => null,
+  };
+
+  @override
+  void onPingStarted(String owner) {
+    final core = _autoPingCoreOf(owner);
+    if (core == null) return;
+    ref.read(autoPingManualProvider.notifier).started(core);
+  }
+
+  @override
+  void onPingCompleted(String owner) {
+    final core = _autoPingCoreOf(owner);
+    if (core == null) return;
+    ref.read(autoPingManualProvider.notifier).completed(core);
+  }
+
   Future<void> _runShadePing() async {
     final simple = ref.read(patchClashConfigProvider).mode == Mode.global;
     if (simple) {

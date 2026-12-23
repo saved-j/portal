@@ -165,7 +165,7 @@ void main() {
       expect(container.read(autoPingProvider).enabled, isTrue);
       expect(
         container.read(autoPingProvider).interval,
-        const Duration(seconds: 120),
+        const Duration(seconds: 600),
       );
       expect(
         container.read(appSettingProvider).portalPingXrayAlgorithm,
@@ -309,7 +309,7 @@ void main() {
 
     container.read(runTimeProvider.notifier).value = 1;
     nodeDelay = 10;
-    await tester.pump(const Duration(seconds: 120));
+    await tester.pump(const Duration(seconds: 600));
     await tester.pumpAndSettle();
     expect(container.read(portalSelectionProvider).xray, 'Node');
     expect(setup.documents, hasLength(1));
@@ -320,21 +320,21 @@ void main() {
 
     // Equal RTTs retain the selected node; a repeated winner is not restarted.
     otherDelay = 10;
-    await tester.pump(const Duration(seconds: 120));
+    await tester.pump(const Duration(seconds: 600));
     await tester.pumpAndSettle();
     expect(setup.documents, hasLength(1));
 
     // An unreachable node must not win even if its reported RTT is lower.
     otherDelay = -1;
     otherAlive = false;
-    await tester.pump(const Duration(seconds: 120));
+    await tester.pump(const Duration(seconds: 600));
     await tester.pumpAndSettle();
     expect(container.read(portalSelectionProvider).xray, 'Node');
     expect(setup.documents, hasLength(1));
 
     otherAlive = true;
     otherDelay = 1;
-    await tester.pump(const Duration(seconds: 120));
+    await tester.pump(const Duration(seconds: 600));
     await tester.pumpAndSettle();
     expect(container.read(portalSelectionProvider).xray, 'Other');
     expect(setup.documents, hasLength(2));
@@ -409,7 +409,7 @@ void main() {
           await pending.future;
         },
       );
-      await tester.pump(const Duration(seconds: 120));
+      await tester.pump(const Duration(seconds: 600));
       expect(calls, 1);
       switch (change) {
         case 'off':
@@ -444,7 +444,7 @@ void main() {
     );
     container.read(portalSelectionProvider.notifier).pickXray('Node');
     container.read(runTimeProvider.notifier).value = 1;
-    await tester.pump(const Duration(seconds: 120));
+    await tester.pump(const Duration(seconds: 600));
     await tester.pumpAndSettle();
     expect(setup.documents, hasLength(2));
     expect(container.read(portalSelectionProvider).xray, 'Node');
@@ -471,7 +471,7 @@ void main() {
       );
       container.read(portalSelectionProvider.notifier).pickXray('Node');
       container.read(runTimeProvider.notifier).value = 1;
-      await tester.pump(const Duration(seconds: 120));
+      await tester.pump(const Duration(seconds: 600));
       await tester.pump();
       expect(setup.documents, hasLength(1));
       expect(container.read(portalSelectionProvider).xray, 'Node');
@@ -481,7 +481,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(container.read(portalSelectionProvider).xray, 'Other');
       expect(container.read(appSettingProvider).portalPingXrayEnabled, isFalse);
-      await tester.pump(const Duration(seconds: 120));
+      await tester.pump(const Duration(seconds: 600));
       expect(setup.documents, hasLength(1));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

@@ -428,6 +428,45 @@ class PortalRuntime {
     }
   }
 
+  /// Records that a manual ping for [owner] finished at this moment.
+  ///
+  /// The native side keeps the completion stamp so a headless notification ping
+  /// and a later Flutter attach agree on one auto-ping deadline per core. A
+  /// missing channel (desktop) is a no-op: the Dart deadline still resets.
+  Future<void> noteManualPing(PortalOwner owner) async {
+    try {
+      await _channel.invokeMethod<void>('noteManualPing', {
+        'owner': owner.label,
+      });
+    } on MissingPluginException {
+      // No portal runtime here: desktop keeps its deadline in memory.
+    } on PlatformException catch (error) {
+      commonPrint.log(
+        'portal manual ping stamp failed: ${error.message}',
+        logLevel: LogLevel.warning,
+      );
+    }
+  }
+
+  /// The last completed manual ping stamp for [owner], or null when none is
+  /// stored (or this build has no native portal runtime).
+  Future<int?> manualPingAt(PortalOwner owner) async {
+    try {
+      final value = await _channel.invokeMethod<num?>('manualPingAt', {
+        'owner': owner.label,
+      });
+      return value?.toInt();
+    } on MissingPluginException {
+      return null;
+    } on PlatformException catch (error) {
+      commonPrint.log(
+        'portal manual ping read failed: ${error.message}',
+        logLevel: LogLevel.warning,
+      );
+      return null;
+    }
+  }
+
   Future<PortalRuntimeAnswer> _invoke(
     String method,
     Map<String, Object?> arguments,

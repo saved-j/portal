@@ -2195,20 +2195,29 @@ final xrayBestAfterPingProvider =
             return;
           }
           final before = read(tcpDelayProvider);
-          await read(xrayManualSweepProvider)(servers, onRequest: onRequest);
-          if (!current() ||
-              !identical(read(xrayServersProvider.future), list)) {
-            return;
+          final manual = read(autoPingManualProvider.notifier);
+          manual.started(AutoPingCore.xray);
+          try {
+            await read(xrayManualSweepProvider)(servers, onRequest: onRequest);
+            if (!current() ||
+                !identical(read(xrayServersProvider.future), list)) {
+              return;
+            }
+            final after = read(tcpDelayProvider);
+            await _pickBestXray(
+              read,
+              servers,
+              candidates: {
+                for (final name in after.keys)
+                  if (!identical(before[name], after[name])) name,
+              },
+            );
+          } finally {
+            if (ref.mounted) {
+              manual.completed(AutoPingCore.xray);
+            }
+            unawaited(PortalRuntime.instance.noteManualPing(PortalOwner.xray));
           }
-          final after = read(tcpDelayProvider);
-          await _pickBestXray(
-            read,
-            servers,
-            candidates: {
-              for (final name in after.keys)
-                if (!identical(before[name], after[name])) name,
-            },
-          );
         } finally {
           source.close();
         }
@@ -2313,6 +2322,7 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   bool _starting = false;
   bool _started = false;
   Timer? _autoTimer;
+  bool _manualInFlight = false;
   int _generation = 0;
   final _observatoryRecords = <String, String>{};
 
@@ -2324,6 +2334,7 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
     super.initState();
     portalModeSwitching.addListener(_modeSwitchChanged);
     _scheduleAuto();
+    unawaited(_scheduleStoredManualCompletion());
     _queueStart();
   }
 
@@ -2343,11 +2354,41 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
     _queueStart();
   }
 
-  void _scheduleAuto() {
+  /// One authoritative auto-ping deadline for the Xray list: the timer is
+  /// cancelled and restarted, never duplicated. A manual ping pauses it for its
+  /// duration and then restarts the full interval from its completion.
+  void _scheduleAuto({Duration? delay}) {
     _autoTimer?.cancel();
+    _autoTimer = null;
+    final auto = ref.read(autoPingProvider);
+    if (!auto.enabled || _manualInFlight) return;
+    _autoTimer = Timer(delay ?? auto.interval, _onAutoDue);
+  }
+
+  void _onAutoDue() {
+    _autoTimer = null;
+    if (!mounted) return;
+    _start(interval: true);
+    final auto = ref.read(autoPingProvider);
+    if (auto.enabled && !_manualInFlight) {
+      _scheduleAuto();
+    }
+  }
+
+  /// A headless notification ping may have completed before this widget was
+  /// built; continue its countdown instead of ignoring it.
+  Future<void> _scheduleStoredManualCompletion() async {
+    final at = await ref.read(autoPingManualPingAtProvider)(
+      AutoPingCore.xray,
+    );
+    if (!mounted || at == null || _manualInFlight) return;
     final auto = ref.read(autoPingProvider);
     if (!auto.enabled) return;
-    _autoTimer = Timer.periodic(auto.interval, (_) => _start(interval: true));
+    final elapsed = DateTime.now().millisecondsSinceEpoch - at;
+    if (elapsed < 0) return;
+    final remaining = auto.interval.inMilliseconds - elapsed;
+    if (remaining <= 0) return;
+    _scheduleAuto(delay: Duration(milliseconds: remaining));
   }
 
   void _queueStart() {
@@ -2546,6 +2587,18 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(autoPingManualProvider, (previous, next) {
+      if (next == null || previous?.seq == next.seq) return;
+      if (next.core != AutoPingCore.xray) return;
+      if (next.started) {
+        _manualInFlight = true;
+        _autoTimer?.cancel();
+        _autoTimer = null;
+        return;
+      }
+      _manualInFlight = false;
+      _scheduleAuto();
+    });
     ref.listen(autoPingProvider, (previous, next) {
       if (previous?.enabled == next.enabled &&
           previous?.interval == next.interval) {
@@ -3202,7 +3255,7 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
                   onPressed: () {
                     if (widget.simple) {
                       _commitStop(
-                        widget.stops.indexOf(const Duration(seconds: 120)),
+                        widget.stops.indexOf(const Duration(seconds: 600)),
                       );
                     } else {
                       setState(() {

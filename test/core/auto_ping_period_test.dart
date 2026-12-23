@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Mihomo keeps its platform-specific stops; Xray gets a wider range and always confirms 30s.
 void main() {
-  test('the desk offers the short stops, in order', () {
+  test('the desk offers the short stops through an hour, in order', () {
     expect(autoPingStopsFor(mobile: false), const <Duration>[
       Duration(seconds: 15),
       Duration(seconds: 30),
@@ -13,10 +13,14 @@ void main() {
       Duration(minutes: 2),
       Duration(minutes: 3),
       Duration(minutes: 5),
+      Duration(minutes: 10),
+      Duration(minutes: 15),
+      Duration(minutes: 30),
+      Duration(minutes: 60),
     ]);
   });
 
-  test('the phone offers nothing below thirty seconds', () {
+  test('the phone offers nothing below thirty seconds and reaches an hour', () {
     final stops = autoPingStopsFor(mobile: true);
     expect(stops, const <Duration>[
       Duration(seconds: 30),
@@ -26,6 +30,10 @@ void main() {
       Duration(minutes: 3),
       Duration(minutes: 4),
       Duration(minutes: 5),
+      Duration(minutes: 10),
+      Duration(minutes: 15),
+      Duration(minutes: 30),
+      Duration(minutes: 60),
     ]);
     for (final stop in stops) {
       expect(
@@ -173,11 +181,11 @@ void main() {
   test('nothing goes past the longest stop', () {
     expect(
       resolveAutoPingPeriod(const Duration(hours: 2), mobile: false),
-      const Duration(minutes: 5),
+      const Duration(minutes: 60),
     );
     expect(
       resolveAutoPingPeriod(const Duration(hours: 2), mobile: true),
-      const Duration(minutes: 5),
+      const Duration(minutes: 60),
     );
   });
 

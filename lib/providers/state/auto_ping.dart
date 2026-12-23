@@ -168,5 +168,70 @@ final autoPingProvider = NotifierProvider<AutoPingNotifier, AutoPingState>(
 /// dialog and the timer have to agree on the answer.
 final autoPingMobileProvider = Provider<bool>((ref) => system.isMobile);
 
-/// The default Xray interval; Mihomo keeps its subscription interval.
-const defaultAutoPingInterval = Duration(seconds: 120);
+/// The default auto-ping interval for both cores since 0.7.93.
+const defaultAutoPingInterval = Duration(seconds: 600);
+
+/// The auto-ping clock a completed manual ping belongs to.
+enum AutoPingCore { xray, mihomo }
+
+/// One manual-ping lifecycle edge, broadcast to the single owner of that
+/// core's auto-ping countdown (`_TcpDelaySweep` for Xray).
+///
+/// The start edge pauses the countdown while the manual measurement runs; the
+/// completion edge restarts it for a full interval from the completion moment.
+/// No second timer or service is created.
+class AutoPingManualEvent {
+  const AutoPingManualEvent({
+    required this.seq,
+    required this.core,
+    required this.started,
+    this.completedAtMillis,
+  });
+
+  final int seq;
+  final AutoPingCore core;
+  final bool started;
+  final int? completedAtMillis;
+}
+
+class AutoPingManualNotifier extends Notifier<AutoPingManualEvent?> {
+  int _seq = 0;
+
+  @override
+  AutoPingManualEvent? build() => null;
+
+  void started(AutoPingCore core) {
+    state = AutoPingManualEvent(seq: ++_seq, core: core, started: true);
+  }
+
+  void completed(AutoPingCore core, {int? atMillis}) {
+    state = AutoPingManualEvent(
+      seq: ++_seq,
+      core: core,
+      started: false,
+      completedAtMillis: atMillis ?? DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+}
+
+final autoPingManualProvider =
+    NotifierProvider<AutoPingManualNotifier, AutoPingManualEvent?>(
+      AutoPingManualNotifier.new,
+    );
+
+/// Reads the persisted completion stamp of a core's last manual ping.
+///
+/// Xray uses it when the widget mounts after a headless notification ping, so
+/// that its one timer continues from the native completion instead of waiting
+/// a fresh interval or firing on the old deadline. Overridden in tests.
+final autoPingManualPingAtProvider =
+    Provider<Future<int?> Function(AutoPingCore)>(
+      (ref) => (core) => switch (core) {
+        AutoPingCore.xray => PortalRuntime.instance.manualPingAt(
+          PortalOwner.xray,
+        ),
+        AutoPingCore.mihomo => PortalRuntime.instance.manualPingAt(
+          PortalOwner.mihomo,
+        ),
+      },
+    );
