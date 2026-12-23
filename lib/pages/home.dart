@@ -489,7 +489,7 @@ class _FadeTabPage extends StatelessWidget {
   }
 }
 
-class HomeBackScopeContainer extends ConsumerWidget {
+class HomeBackScopeContainer extends ConsumerStatefulWidget {
   final Widget child;
   final bool isTV;
 
@@ -500,9 +500,29 @@ class HomeBackScopeContainer extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, ref) {
+  ConsumerState<HomeBackScopeContainer> createState() =>
+      _HomeBackScopeContainerState();
+}
+
+class _HomeBackScopeContainerState
+    extends ConsumerState<HomeBackScopeContainer> {
+  bool _claimedByPage = false;
+
+  @override
+  Widget build(BuildContext context) {
     return CommonPopScope(
       onPop: (context) async {
+        // A page's own Back handler (Access keeps its unsaved-changes prompt
+        // up) runs on this same route: let it take the Back before the root
+        // destination is switched underneath it.
+        await Future<void>.microtask(() {});
+        if (!mounted || !context.mounted) {
+          return false;
+        }
+        if (_claimedByPage) {
+          _claimedByPage = false;
+          return false;
+        }
         final pageLabel = ref.read(shownPageLabelProvider);
         final realContext =
             GlobalObjectKey(pageLabel).currentContext ?? context;
@@ -510,12 +530,12 @@ class HomeBackScopeContainer extends ConsumerWidget {
         if (canPop) {
           // The route's own pop scope may hold an unsaved edit.
           await Navigator.of(realContext).maybePop();
-        } else if ((isTV || system.isAndroid) &&
+        } else if ((widget.isTV || system.isAndroid) &&
             pageLabel != PageLabel.dashboard) {
           ref
               .read(currentPageLabelProvider.notifier)
               .toPage(PageLabel.dashboard);
-        } else if (!isTV && !system.isAndroid) {
+        } else if (!widget.isTV && !system.isAndroid) {
           await portalBack(ref.read);
         } else {
           // TV and Android Back minimize: the portal stays open and the app
@@ -524,7 +544,10 @@ class HomeBackScopeContainer extends ConsumerWidget {
         }
         return false;
       },
-      child: child,
+      child: BackClaimScope(
+        claim: () => _claimedByPage = true,
+        child: widget.child,
+      ),
     );
   }
 }

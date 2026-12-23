@@ -25,8 +25,23 @@ VoidCallback closeRootDestination(
   WidgetRef ref,
   PageLabel label,
 ) {
-  if (!isRootDestination(ref, label)) return Navigator.of(context).pop;
-  return () => ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
+  // Decided when the close runs: the caller may sit above every navigator (the
+  // tour overlay), and a route can be pushed above it after this is wired up.
+  return () {
+    final navigator = Navigator.maybeOf(context);
+    // A route pushed on top of this context closes itself, even when the same
+    // label is also a sidebar destination (a pushed Access page must pop, not
+    // replace the root page underneath it).
+    if (navigator != null && navigator.canPop()) {
+      navigator.pop();
+      return;
+    }
+    if (isRootDestination(ref, label)) {
+      ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
+      return;
+    }
+    navigator?.pop();
+  };
 }
 
 /// Reuse an existing desktop destination; retain the phone's route/back stack.

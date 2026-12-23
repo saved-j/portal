@@ -28,6 +28,20 @@ class _RootPageBack extends InheritedWidget {
   bool updateShouldNotify(_RootPageBack old) => route != old.route || onBack != old.onBack;
 }
 
+/// Lets a page's own [CommonPopScope] take a Back event before the window-level
+/// Back scope navigates the root destination away under it.
+class BackClaimScope extends InheritedWidget {
+  const BackClaimScope({super.key, required this.claim, required super.child});
+
+  final VoidCallback claim;
+
+  static VoidCallback? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<BackClaimScope>()?.claim;
+
+  @override
+  bool updateShouldNotify(BackClaimScope oldWidget) => false;
+}
+
 class CommonPopScope extends StatelessWidget {
   final Widget child;
 
@@ -55,6 +69,9 @@ class CommonPopScope extends StatelessWidget {
               if (didPop) {
                 return;
               }
+              // Claim the Back synchronously so a window-level scope on this
+              // route waits and lets this page's handler decide first.
+              BackClaimScope.maybeOf(context)?.call();
               // BackLayerScope adds its entry a frame after this builds, which
               // rebuilds nothing here on a route with another below it.
               if (route?.willHandlePopInternally == true) {

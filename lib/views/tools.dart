@@ -11,6 +11,7 @@ import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/backup_and_restore.dart';
 import 'package:fl_clash/views/config/general.dart';
 import 'package:fl_clash/views/hotkey.dart';
+import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -240,15 +241,26 @@ class _HotkeyItem extends StatelessWidget {
   }
 }
 
-class _AccessItem extends StatelessWidget {
+class _AccessItem extends ConsumerWidget {
   const _AccessItem();
 
   @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Same root/sidebar destination as the dashboard's Access entry: Access
+    // replaces the page instead of being pushed on top of Settings, so Back
+    // follows the one destination route.
+    return ListItem(
       leading: const GlyphIcon(AppGlyphs.appsList),
       title: Text(context.appLocalizations.accessControl),
-      widget: const AccessView(),
+      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+      onTap: () => unawaited(
+        openRootDestination(
+          context,
+          ref,
+          PageLabel.access,
+          (_) => const AccessView(),
+        ),
+      ),
     );
   }
 }
