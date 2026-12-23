@@ -15,11 +15,11 @@ void main() {
       );
       await api.fetch(
         headers: const {
-          'x-hwid': 'PortalDuo @ vivo v2454da',
+          'x-hwid': 'a1b2c3d4e5f60718',
           'x-device-os': 'Android',
         },
       );
-      expect(seen, containsPair('x-hwid', 'PortalDuo @ vivo v2454da'));
+      expect(seen, containsPair('x-hwid', 'a1b2c3d4e5f60718'));
       expect(seen, containsPair('User-Agent', 'Incy/3.9.9'));
     },
   );

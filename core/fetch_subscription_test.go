@@ -18,7 +18,7 @@ func TestFetchSubscriptionCarriesDeviceIdentityAndClientFormat(t *testing.T) {
 	payload, err := json.Marshal(map[string]any{
 		"url": server.URL, "userAgent": "mihomo/1.19.34",
 		"headers": map[string]string{
-			"x-hwid": "PortalDuo @ vivo v2454da", "x-device-os": "Android",
+			"x-hwid": "a1b2c3d4e5f60718", "x-device-os": "Android",
 			"x-ver-os": "16", "x-device-model": "vivo V2454DA",
 		},
 	})
@@ -34,7 +34,7 @@ func TestFetchSubscriptionCarriesDeviceIdentityAndClientFormat(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, expected := range map[string]string{
-		"User-Agent": "mihomo/1.19.34", "X-Hwid": "PortalDuo @ vivo v2454da",
+		"User-Agent": "mihomo/1.19.34", "X-Hwid": "a1b2c3d4e5f60718",
 		"X-Device-Os": "Android", "X-Ver-Os": "16", "X-Device-Model": "vivo V2454DA",
 	} {
 		if got := observed.Get(name); got != expected {

@@ -92,7 +92,7 @@ void main() {
     await service.fetchSubscription(
       'https://example.invalid/sub',
       userAgent: 'mihomo/1.19.34',
-      headers: const {'x-hwid': 'PortalDuo @ vivo v2454da'},
+      headers: const {'x-hwid': 'a1b2c3d4e5f60718'},
     );
     final payload =
         verify(
@@ -106,7 +106,7 @@ void main() {
     expect(payload['userAgent'], 'mihomo/1.19.34');
     expect(
       payload['headers'],
-      containsPair('x-hwid', 'PortalDuo @ vivo v2454da'),
+      containsPair('x-hwid', 'a1b2c3d4e5f60718'),
     );
   });
 

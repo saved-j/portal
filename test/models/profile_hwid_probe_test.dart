@@ -4,9 +4,13 @@ import '../helpers/scratch_temp.dart';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/android_device_info.dart';
 import '../helpers/app_paths.dart';
 
 void main() {
@@ -15,12 +19,20 @@ void main() {
   test('Xray format probe sends the same HWID as the engine fetch', () async {
     final root = scratchTempDir('portal-hwid-probe-');
     await useAppPaths(root);
-    const device = {
-      'x-hwid': 'PortalDuo @ vivo v2454da',
-      'x-device-os': 'Android',
-      'x-ver-os': '16',
-      'x-device-model': 'vivo V2454DA',
-    };
+    SharedPreferences.setMockInitialValues({});
+    final device = await DeviceIdentity.forAndroid(
+      plugin: DeviceInfoPlugin.setMockInitialValues(
+        androidDeviceInfo: fakeAndroidDeviceInfo(),
+      ),
+      androidId: () async => 'a1b2c3d4e5f60718',
+    ).headers();
+    expect(device, {
+      hwidHeader: 'a1b2c3d4e5f60718',
+      deviceOsHeader: 'Android',
+      deviceOsVersionHeader: '11',
+      deviceModelHeader: 'motorola XT2071-4',
+    });
+    expect(device[hwidHeader], matches(RegExp(r'^[a-zA-Z0-9=-]{10,64}$')));
     final engineRequests = <Map<String, String>>[];
     final xrayRequests = <Map<String, String>>[];
     const url = 'http://127.0.0.1:1/subscription';
@@ -82,6 +94,9 @@ void main() {
             },
       );
       expect(engineRequests.single, containsPair('x-hwid', device['x-hwid']));
+      for (final entry in device.entries) {
+        expect(engineRequests.single, containsPair(entry.key, entry.value));
+      }
       expect(xrayRequests, isNotEmpty);
       for (final headers in xrayRequests) {
         for (final entry in device.entries) {
