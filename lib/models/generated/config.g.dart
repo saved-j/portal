@@ -74,12 +74,12 @@ _AppSettingProps _$AppSettingPropsFromJson(
       PingAlgorithm.native,
   portalPingRulesEnabled: json['portalPingRulesEnabled'] as bool? ?? true,
   portalPingRulesInterval:
-      (json['portalPingRulesInterval'] as num?)?.toInt() ?? 600,
+      (json['portalPingRulesInterval'] as num?)?.toInt() ?? 120,
   portalPingRulesAsInSubscription:
       json['portalPingRulesAsInSubscription'] as bool? ?? false,
   portalPingXrayEnabled: json['portalPingXrayEnabled'] as bool? ?? true,
   portalPingXrayInterval:
-      (json['portalPingXrayInterval'] as num?)?.toInt() ?? 600,
+      (json['portalPingXrayInterval'] as num?)?.toInt() ?? 120,
   portalAutoPingPolicyVersion:
       (json['portalAutoPingPolicyVersion'] as num?)?.toInt() ?? 0,
   portalXrayPicks:
@@ -572,11 +572,9 @@ _Config _$ConfigFromJson(Map<String, dynamic> json) => _Config(
           ?.map((e) => HotKeyAction.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const [],
-  appSettingProps: json['appSettingProps'] == null
-      ? defaultAppSettingProps
-      : AppSettingProps.safeFromJson(
-          json['appSettingProps'] as Map<String, Object?>?,
-        ),
+  appSettingProps: AppSettingProps.safeFromJson(
+    json['appSettingProps'] as Map<String, Object?>?,
+  ),
   davProps: json['davProps'] == null
       ? null
       : DAVProps.fromJson(json['davProps'] as Map<String, dynamic>),

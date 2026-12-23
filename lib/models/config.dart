@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/auto_ping_period.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/ui/color.dart';
 import 'package:flutter/foundation.dart';
@@ -292,23 +293,28 @@ abstract class AppSettingProps with _$AppSettingProps {
     /// Auto-ping, per mode: two switches and two periods, stored apart.
     /// The engine (mihomo) times its nodes natively and the rules switch only
     /// chooses whether the owner's interval overrides the subscription's own.
-    /// Since 0.7.93 both cores default to a ten-minute period (600 s) and
-    /// Mihomo no longer starts as "as in the subscription"; the simple portal's
-    /// child (Xray) keeps its schedule on by default. The owner sees one
-    /// control per list, and each list remembers its own number — a period
-    /// chosen for the engine must not become the child's, and vice versa.
+    /// Since 0.7.93 the fresh/default period is per platform — 600 s on an
+    /// Android phone, 120 s on Android TV and on desktop — and Mihomo no
+    /// longer starts as "as in the subscription"; the simple portal's child
+    /// (Xray) keeps its schedule on by default. The compile-time defaults here
+    /// are the stationary (TV/desktop) 120 s; the phone's 600 s is applied in
+    /// [AppSettingProps.fromJson] because a const default cannot see the
+    /// platform. The owner sees one control per list, and each list remembers
+    /// its own number — a period chosen for the engine must not become the
+    /// child's, and vice versa.
     @JsonKey(unknownEnumValue: PingAlgorithm.native)
     @Default(PingAlgorithm.native)
     PingAlgorithm portalPingXrayAlgorithm,
     @Default(true) bool portalPingRulesEnabled,
-    @Default(600) int portalPingRulesInterval,
+    @Default(120) int portalPingRulesInterval,
     @Default(false) bool portalPingRulesAsInSubscription,
     @Default(true) bool portalPingXrayEnabled,
-    @Default(600) int portalPingXrayInterval,
+    @Default(120) int portalPingXrayInterval,
 
     /// Which default policy this settings file has already been migrated to.
     /// 0 (absent) is a pre-0.7.93 file: its old untouched 120 s / as-in-the-
-    /// subscription values are moved to the new 600 s policy, while every
+    /// subscription values are moved to this platform's 0.7.93 default (600 s
+    /// on an Android phone, 120 s on Android TV and desktop), while every
     /// explicit historical choice is preserved. Once this is 1, every stored
     /// auto-ping value is the owner's and is never migrated again.
     @Default(0) int portalAutoPingPolicyVersion,
@@ -408,11 +414,11 @@ abstract class AppSettingProps with _$AppSettingProps {
   }) = _AppSettingProps;
 
   factory AppSettingProps.fromJson(Map<String, Object?> json) =>
-      _migrateAutoPingPolicy(json, _$AppSettingPropsFromJson(json));
+      _applyAutoPingPolicy(json, _$AppSettingPropsFromJson(json));
 
   factory AppSettingProps.safeFromJson(Map<String, Object?>? json) {
     if (json == null) {
-      return defaultAppSettingProps;
+      return defaultPlatformAppSettingProps();
     }
     return decodeSalvaging('app settings', json, AppSettingProps.fromJson);
   }
@@ -420,48 +426,77 @@ abstract class AppSettingProps with _$AppSettingProps {
 
 const autoPingPolicyVersion = 1;
 
-/// Moves the pre-0.7.93 auto-ping defaults onto the 600 s policy once.
+/// The settings a fresh install starts with on this platform.
 ///
-/// Only the untouched legacy defaults (Mihomo 120 s as-in-the-subscription,
-/// Xray 120 s) are replaced. Every explicit historical choice — an override
-/// stored as `asInSubscription = false` even at 120 s, a subscription choice
-/// with a non-default stored number, any other period, and either off switch —
-/// survives unchanged. Later files carry [autoPingPolicyVersion] and are
-/// returned as parsed.
-AppSettingProps _migrateAutoPingPolicy(
+/// The compile-time defaults are the stationary TV/desktop 120 s; an Android
+/// phone starts at 600 s in both cores.
+AppSettingProps defaultPlatformAppSettingProps({
+  List<DashboardWidget>? dashboardWidgets,
+}) {
+  final seconds = autoPingDefaultSeconds(
+    mobile: system.isMobile,
+    tv: system.isTV,
+  );
+  return AppSettingProps(
+    dashboardWidgets: dashboardWidgets ?? defaultDashboardWidgets,
+    portalPingRulesInterval: seconds,
+    portalPingXrayInterval: seconds,
+  );
+}
+
+/// Applies the 0.7.93 auto-ping defaults for this platform once.
+///
+/// A period the file never stored starts at this platform's default (600 s on
+/// an Android phone, 120 s on Android TV and desktop) — also for a later file
+/// that predates a key. A pre-0.7.93 file whose only values are the untouched
+/// legacy defaults (Mihomo 120 s as-in-the-subscription, Xray 120 s) is moved
+/// to the platform default with Mihomo as an explicit interval. Every explicit
+/// historical choice — an override stored as `asInSubscription = false` even
+/// at 120 s, a subscription choice with a non-default stored number, any other
+/// period, and either off switch — survives unchanged. Later files carry
+/// [autoPingPolicyVersion] and are never migrated again.
+AppSettingProps _applyAutoPingPolicy(
   Map<String, Object?> json,
   AppSettingProps parsed,
 ) {
-  if (parsed.portalAutoPingPolicyVersion >= autoPingPolicyVersion) {
-    return parsed;
-  }
-  final hasAnyAutoPingKey =
-      json.containsKey('portalPingRulesInterval') ||
-      json.containsKey('portalPingRulesAsInSubscription') ||
-      json.containsKey('portalPingXrayInterval');
-  if (!hasAnyAutoPingKey) {
-    return parsed.copyWith(portalAutoPingPolicyVersion: autoPingPolicyVersion);
-  }
-  var rulesInterval = parsed.portalPingRulesInterval;
+  final defaultSeconds = autoPingDefaultSeconds(
+    mobile: system.isMobile,
+    tv: system.isTV,
+  );
+  var rulesInterval = json.containsKey('portalPingRulesInterval')
+      ? parsed.portalPingRulesInterval
+      : defaultSeconds;
   var rulesAsInSubscription = parsed.portalPingRulesAsInSubscription;
-  // Mihomo's old default was 120 s with the subscription's timing in charge.
-  // A stored 120 s override (asInSubscription=false) or any other interval
-  // paired with asInSubscription=true is an explicit owner choice and stays.
-  if (rulesAsInSubscription && rulesInterval == 120) {
-    rulesInterval = 600;
-    rulesAsInSubscription = false;
-  }
-  var xrayInterval = parsed.portalPingXrayInterval;
-  // Xray's old untouched default was 120 s; an explicit off switch is
-  // preserved by the boolean itself.
-  if (json.containsKey('portalPingXrayInterval') && xrayInterval == 120) {
-    xrayInterval = 600;
+  var xrayInterval = json.containsKey('portalPingXrayInterval')
+      ? parsed.portalPingXrayInterval
+      : defaultSeconds;
+  final needsPolicy =
+      parsed.portalAutoPingPolicyVersion < autoPingPolicyVersion &&
+      (json.containsKey('portalPingRulesInterval') ||
+          json.containsKey('portalPingRulesAsInSubscription') ||
+          json.containsKey('portalPingXrayInterval'));
+  if (needsPolicy) {
+    // Mihomo's old default was 120 s with the subscription's timing in charge.
+    // A stored 120 s override (asInSubscription=false) or any other interval
+    // paired with asInSubscription=true is an explicit owner choice and stays.
+    if (rulesAsInSubscription && rulesInterval == 120) {
+      rulesInterval = defaultSeconds;
+      rulesAsInSubscription = false;
+    }
+    // Xray's old untouched default was 120 s; an explicit off switch is
+    // preserved by the boolean itself.
+    if (json.containsKey('portalPingXrayInterval') && xrayInterval == 120) {
+      xrayInterval = defaultSeconds;
+    }
   }
   return parsed.copyWith(
     portalPingRulesInterval: rulesInterval,
     portalPingRulesAsInSubscription: rulesAsInSubscription,
     portalPingXrayInterval: xrayInterval,
-    portalAutoPingPolicyVersion: autoPingPolicyVersion,
+    portalAutoPingPolicyVersion:
+        parsed.portalAutoPingPolicyVersion < autoPingPolicyVersion
+        ? autoPingPolicyVersion
+        : parsed.portalAutoPingPolicyVersion,
   );
 }
 
@@ -749,7 +784,7 @@ abstract class Config with _$Config {
       return Config(
         themeProps: defaultThemeProps,
         hotKeyActions: defaultHotKeyActions,
-        appSettingProps: AppSettingProps(
+        appSettingProps: defaultPlatformAppSettingProps(
           dashboardWidgets: platformDefaultDashboardWidgets,
         ),
       );

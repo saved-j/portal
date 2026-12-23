@@ -60,8 +60,17 @@ void main() {
       ]);
       for (final stop in stops) {
         expect(resolveAutoPingPeriod(stop, mobile: mobile, simple: true), stop);
+        // Where the battery warning applies (a phone or a laptop on battery),
+        // Simple/Xray asks at thirty seconds and only at thirty seconds.
         expect(
-          autoPingNeedsConfirmation(stop, mobile: mobile, simple: true),
+          autoPingNeedsConfirmation(
+            stop,
+            mobile: mobile,
+            simple: true,
+            tv: false,
+            hasBattery: true,
+            onBattery: true,
+          ),
           stop == const Duration(seconds: 30),
         );
       }

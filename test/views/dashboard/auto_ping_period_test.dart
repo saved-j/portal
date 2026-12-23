@@ -1,6 +1,7 @@
 import 'package:fl_clash/ui/segmented_control.dart';
 import 'package:fl_clash/common/system.dart' show system;
 import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
+import 'package:fl_clash/core/power_status.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
@@ -44,14 +45,22 @@ void main() {
     required bool mobile,
     bool readyCore = false,
     bool simple = false,
-    bool tv = true,
+    bool tv = false,
     int? storedInterval,
     Locale locale = const Locale('en'),
+    PowerStatus power = const PowerStatus(
+      hasBattery: false,
+      source: PowerSource.ac,
+    ),
   }) async {
-    // The period menu is reachable on a TV without a long press; a TV is an Android build, so
-    // it is also the phone's list being drawn.
+    // tv=true is Android TV (120 s default, no battery warning, its own button);
+    // tv=false is an Android phone when mobile is true and a desktop otherwise.
+    system.setAndroidForTesting(mobile);
     system.setTVForTesting(tv);
-    addTearDown(() => system.setTVForTesting(false));
+    addTearDown(() {
+      system.setAndroidForTesting(null);
+      system.setTVForTesting(false);
+    });
     tester.view.physicalSize = const Size(600, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -62,6 +71,8 @@ void main() {
         if (readyCore)
           setupActionProvider.overrideWith(_RecordingPeriodSetup.new),
         autoPingMobileProvider.overrideWithValue(mobile),
+        autoPingTvProvider.overrideWithValue(tv),
+        autoPingPowerStatusProvider.overrideWithValue(() async => power),
         profilesProvider.overrideWith(() => TestProfiles([profile])),
         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
         groupsProvider.overrideWithValue([group('Alpha')]),
@@ -263,8 +274,13 @@ void main() {
       final slider = tester.widget<Slider>(find.byType(Slider));
       expect(slider.min, 0);
       expect(slider.divisions, 9);
-      expect(slider.value, 6);
-      expect(find.text(opened.l10n.profileMinutesFigure(10)), findsOneWidget);
+      // Phone default 600 s is the sixth stop above Off; desktop default 120 s
+      // is the second (30, 60, 120).
+      expect(slider.value, mobile ? 6 : 3);
+      expect(
+        find.text(opened.l10n.profileMinutesFigure(mobile ? 10 : 2)),
+        findsOneWidget,
+      );
       final selector = find.byKey(const ValueKey('ping-algorithm'));
       expect(
         tester
@@ -276,7 +292,7 @@ void main() {
       expect(
         tester.getTopLeft(selector).dy,
         greaterThan(
-          tester.getBottomLeft(find.text(opened.l10n.autoPingPeriodNote)).dy,
+          tester.getBottomLeft(find.text(opened.l10n.autoPingHoldHint)).dy,
         ),
       );
       expect(
@@ -286,12 +302,12 @@ void main() {
       expect(find.text(opened.l10n.profileMinutesFigure(60)), findsOneWidget);
       expect(
         opened.container.read(appSettingProvider).portalPingRulesInterval,
-        600,
+        mobile ? 600 : 120,
       );
 
       await tester.tap(find.text(opened.l10n.confirm));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('tv-auto-ping-period')));
+      await tester.longPress(find.byKey(const ValueKey('portal-test-all')));
       await tester.pumpAndSettle();
       expect(tester.widget<Slider>(find.byType(Slider)).value, 9);
       expect(opened.container.read(autoPingProvider).interval.inSeconds, 3600);
@@ -308,18 +324,22 @@ void main() {
         3600,
       );
 
+      await tester.ensureVisible(find.text(opened.l10n.autoPingDefault));
       await tester.tap(find.text(opened.l10n.autoPingDefault));
       await tester.pumpAndSettle();
-      expect(tester.widget<Slider>(find.byType(Slider)).value, 6);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, mobile ? 6 : 3);
       expect(
         opened.container.read(appSettingProvider).portalPingXrayEnabled,
         isTrue,
       );
       expect(
         opened.container.read(appSettingProvider).portalPingXrayInterval,
-        600,
+        mobile ? 600 : 120,
       );
-      expect(find.text(opened.l10n.profileMinutesFigure(10)), findsOneWidget);
+      expect(
+        find.text(opened.l10n.profileMinutesFigure(mobile ? 10 : 2)),
+        findsOneWidget,
+      );
       await close(tester, opened.container);
     });
 
@@ -329,6 +349,20 @@ void main() {
       final opened = await openDialog(tester, mobile: mobile, simple: true);
       tester.widget<Slider>(find.byType(Slider)).onChanged!(1);
       await tester.pumpAndSettle();
+      if (!mobile) {
+        // Stationary desktop: no battery warning, so thirty seconds needs no question.
+        expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
+        expect(
+          opened.container.read(appSettingProvider).portalPingXrayInterval,
+          30,
+        );
+        expect(
+          opened.container.read(appSettingProvider).portalPingRulesInterval,
+          120,
+        );
+        await close(tester, opened.container);
+        return;
+      }
       expect(find.text(opened.l10n.autoPingThirtyConfirm), findsOneWidget);
       expect(
         opened.container.read(appSettingProvider).portalPingXrayInterval,
@@ -379,6 +413,17 @@ void main() {
         await tester.pumpAndSettle();
         tester.widget<Slider>(find.byType(Slider)).onChanged!(1);
         await tester.pumpAndSettle();
+        if (!mobile) {
+          // A stationary desktop never asks; the stored 30 s is taken back on.
+          expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
+          expect(
+            opened.container.read(appSettingProvider).portalPingXrayEnabled,
+            isTrue,
+          );
+          expect(tester.widget<Slider>(find.byType(Slider)).value, 1);
+          await close(tester, opened.container);
+          return;
+        }
         expect(find.text(opened.l10n.autoPingThirtyConfirm), findsOneWidget);
         expect(
           opened.container.read(appSettingProvider).portalPingXrayEnabled,
@@ -598,7 +643,8 @@ void main() {
       1800,
       3600,
     ]);
-    expect(find.text(opened.l10n.autoPingPeriodNote), findsOneWidget);
+    // A stationary desktop has no battery to warn about.
+    expect(find.text(opened.l10n.autoPingPeriodNote), findsNothing);
     await close(tester, opened.container);
   });
 
@@ -627,6 +673,9 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         autoPingMobileProvider.overrideWithValue(true),
+        autoPingPowerStatusProvider.overrideWithValue(
+          () async => const PowerStatus.unknown(),
+        ),
         profilesProvider.overrideWith(() => TestProfiles([profile])),
         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
         groupsProvider.overrideWithValue([group('Alpha')]),

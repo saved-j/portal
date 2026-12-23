@@ -64,6 +64,45 @@ const autoPingSimpleStops = <Duration>[
 /// The shortest period a phone will run, whatever was stored for it.
 const autoPingMobileFloor = Duration(seconds: 30);
 
+/// The fresh/default auto-ping period on an Android phone: ten minutes.
+///
+/// The owner's decision (0.7.93): a phone pays for every background sweep
+/// from its battery, so a new install starts at the longer ten-minute stop.
+const autoPingPhoneDefaultSeconds = 600;
+
+/// The fresh/default auto-ping period on Android TV: two minutes.
+const autoPingTvDefaultSeconds = 120;
+
+/// The fresh/default auto-ping period on a desktop (Windows, macOS, Linux):
+/// two minutes.
+const autoPingDesktopDefaultSeconds = 120;
+
+/// The period a new/default settings state starts at on this platform.
+///
+/// Android phone 600 s, Android TV 120 s, desktop 120 s. This is the default
+/// only: an explicitly persisted user interval is never replaced by it.
+int autoPingDefaultSeconds({required bool mobile, required bool tv}) {
+  if (mobile) return tv ? autoPingTvDefaultSeconds : autoPingPhoneDefaultSeconds;
+  return autoPingDesktopDefaultSeconds;
+}
+
+/// Whether the battery sentence and the short-period question apply here.
+///
+/// An Android phone always warns: every sweep is paid from its battery. Android
+/// TV and a stationary desktop (no battery) never warn. A laptop — a desktop
+/// that reports a battery — warns only while it is currently drawing from that
+/// battery, and never while it is plugged in. Only OS-reported facts are used;
+/// a machine whose power source is unknown is not treated as on battery.
+bool autoPingShowsBatteryWarning({
+  required bool mobile,
+  required bool tv,
+  required bool hasBattery,
+  required bool onBattery,
+}) {
+  if (mobile) return !tv;
+  return hasBattery && onBattery;
+}
+
 /// The stops this mode and platform offer, shortest first.
 List<Duration> autoPingStopsFor({required bool mobile, bool simple = false}) =>
     simple
@@ -72,13 +111,27 @@ List<Duration> autoPingStopsFor({required bool mobile, bool simple = false}) =>
 
 /// Whether choosing [value] must be confirmed by the owner first.
 ///
-/// Thirty-second sweeps need confirmation on phones and in Simple/Xray on either platform.
-/// Mihomo's desktop checks retain their existing behavior.
+/// The question is the battery warning in its short-period form: thirty
+/// seconds asks only where [autoPingShowsBatteryWarning] applies — an Android
+/// phone, or a laptop that is on battery right now (including Simple/Xray).
+/// Android TV, a stationary desktop and a plugged-in laptop take thirty
+/// seconds without asking. [simple] is kept for callers that know the mode;
+/// the battery rule itself no longer depends on it.
 bool autoPingNeedsConfirmation(
   Duration value, {
   required bool mobile,
   bool simple = false,
-}) => (mobile || simple) && value == const Duration(seconds: 30);
+  bool tv = false,
+  bool hasBattery = false,
+  bool onBattery = false,
+}) =>
+    value == const Duration(seconds: 30) &&
+    autoPingShowsBatteryWarning(
+      mobile: mobile,
+      tv: tv,
+      hasBattery: hasBattery,
+      onBattery: onBattery,
+    );
 
 /// [value] moved onto the nearest stop this mode and platform offer.
 ///

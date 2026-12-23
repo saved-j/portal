@@ -24,6 +24,7 @@ import 'package:fl_clash/core/update_backoff.dart';
 import 'package:fl_clash/core/xray_measure.dart';
 import 'package:fl_clash/core/xray_ping.dart';
 import 'package:fl_clash/core/auto_ping_period.dart';
+import 'package:fl_clash/core/power_status.dart';
 import 'package:fl_clash/core/xray_subscription.dart';
 import 'package:fl_clash/core/portal_document.dart';
 import 'package:fl_clash/core/portal_feed.dart';
@@ -2996,6 +2997,10 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
       : PingAlgorithm.native;
   // The mode and platform select the same stops used to resolve the stored period.
   final mobile = ref.read(autoPingMobileProvider);
+  final tv = ref.read(autoPingTvProvider);
+  final defaultInterval = Duration(
+    seconds: autoPingDefaultSeconds(mobile: mobile, tv: tv),
+  );
   final stops = autoPingStopsFor(mobile: mobile, simple: simple);
   // What "as in the subscription" would mean, read from the profile itself. That number is the
   // provider's, not ours: it is not one of the stops, it is not rounded to one, and the phone's
@@ -3010,7 +3015,9 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
     builder: (dialogContext) => _AutoPingPeriodDialog(
       simple: simple,
       mobile: mobile,
+      tv: tv,
       stops: stops,
+      defaultInterval: defaultInterval,
       subscriptionInterval: subscriptionInterval,
       initial: auto.current,
       algorithm: beforeAlgorithm,
@@ -3081,13 +3088,15 @@ void _reapplyXrayAutoPing(WidgetRef ref) {
 /// the slider goes grey, because then the number is not his to move until he moves it again.
 ///
 /// The stops are handed in so the dialog and state use the same list for the mode and platform.
-class _AutoPingPeriodDialog extends StatefulWidget {
+class _AutoPingPeriodDialog extends ConsumerStatefulWidget {
   const _AutoPingPeriodDialog({
     required this.simple,
     required this.algorithm,
     required this.onAlgorithmChanged,
     required this.mobile,
+    required this.tv,
     required this.stops,
+    required this.defaultInterval,
     required this.subscriptionInterval,
     required this.initial,
     required this.onChanged,
@@ -3102,11 +3111,17 @@ class _AutoPingPeriodDialog extends StatefulWidget {
   /// Whether this is the phone's dialog, and so whether its shortest stop asks first.
   final bool mobile;
 
+  /// Whether this is Android TV's dialog: 120 s default, never a battery warning.
+  final bool tv;
+
   /// Off, then the periods this platform offers, shortest first.
   ///
   /// Zero is not on the scale — "as often as never" is the off stop, not a number a core would be
   /// asked to check every zero seconds.
   final List<Duration> stops;
+
+  /// This platform's fresh/default period (phone 600 s, TV/desktop 120 s).
+  final Duration defaultInterval;
   final Duration? subscriptionInterval;
   final AutoPingState initial;
   final void Function({
@@ -3119,10 +3134,11 @@ class _AutoPingPeriodDialog extends StatefulWidget {
   final VoidCallback onClose;
 
   @override
-  State<_AutoPingPeriodDialog> createState() => _AutoPingPeriodDialogState();
+  ConsumerState<_AutoPingPeriodDialog> createState() =>
+      _AutoPingPeriodDialogState();
 }
 
-class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
+class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog> {
   late PingAlgorithm _algorithm = widget.algorithm;
   late bool _enabled = widget.initial.enabled;
   late bool _default = widget.initial.asInSubscription && !widget.simple;
@@ -3130,6 +3146,50 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
 
   /// A question is on screen; further drags wait for its answer.
   bool _confirming = false;
+
+  /// The OS's last answer about the power source. Unknown until the first
+  /// read and never guessed: an unknown state is not treated as on battery.
+  PowerStatus _power = const PowerStatus.unknown();
+  Timer? _powerTimer;
+
+  /// Whether the battery sentence and the 30-second question apply right now:
+  /// phone yes, Android TV and stationary desktop no, laptop only on battery.
+  bool get _batteryWarning => autoPingShowsBatteryWarning(
+    mobile: widget.mobile,
+    tv: widget.tv,
+    hasBattery: _power.hasBattery,
+    onBattery: _power.onBattery,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshPower();
+    _powerTimer = Timer.periodic(
+      autoPingPowerPollInterval,
+      (_) => _refreshPower(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _powerTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshPower() async {
+    final read = ref.read(autoPingPowerStatusProvider);
+    PowerStatus next;
+    try {
+      next = await read();
+    } catch (_) {
+      next = const PowerStatus.unknown();
+    }
+    if (!mounted) return;
+    if (next != _power) {
+      setState(() => _power = next);
+    }
+  }
 
   int get _stopIndex {
     final index = widget.stops.indexOf(_interval);
@@ -3169,6 +3229,9 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
           interval,
           mobile: widget.mobile,
           simple: widget.simple,
+          tv: widget.tv,
+          hasBattery: _power.hasBattery,
+          onBattery: _power.onBattery,
         )) {
       unawaited(_askBeforeThirty(index));
       return;
@@ -3254,9 +3317,7 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
                 child: TextButton(
                   onPressed: () {
                     if (widget.simple) {
-                      _commitStop(
-                        widget.stops.indexOf(const Duration(seconds: 600)),
-                      );
+                      _commitStop(widget.stops.indexOf(widget.defaultInterval));
                     } else {
                       setState(() {
                         _default = true;
@@ -3306,8 +3367,10 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
               ),
               const SizedBox(height: 12),
               Text(widget.hints.hold, style: meta),
-              const SizedBox(height: 6),
-              Text(widget.hints.battery, style: meta),
+              if (_batteryWarning) ...[
+                const SizedBox(height: 6),
+                Text(widget.hints.battery, style: meta),
+              ],
               const SizedBox(height: 20),
               SegmentedControl<PingAlgorithm>(
                 key: const ValueKey('ping-algorithm'),

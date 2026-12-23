@@ -168,8 +168,30 @@ final autoPingProvider = NotifierProvider<AutoPingNotifier, AutoPingState>(
 /// dialog and the timer have to agree on the answer.
 final autoPingMobileProvider = Provider<bool>((ref) => system.isMobile);
 
-/// The default auto-ping interval for both cores since 0.7.93.
-const defaultAutoPingInterval = Duration(seconds: 600);
+/// Whether this build is Android TV's: TV gets the 120 s default and never a
+/// battery warning.
+final autoPingTvProvider = Provider<bool>((ref) => system.isTV);
+
+/// The fresh/default auto-ping period for this build's platform: 600 s on an
+/// Android phone, 120 s on Android TV and desktop. Only a default — an
+/// explicit persisted interval is never replaced by it.
+final autoPingDefaultIntervalProvider = Provider<Duration>((ref) {
+  final mobile = ref.watch(autoPingMobileProvider);
+  final tv = ref.watch(autoPingTvProvider);
+  return Duration(seconds: autoPingDefaultSeconds(mobile: mobile, tv: tv));
+});
+
+/// How often the auto-ping dialog re-reads the OS power source while open, so
+/// unplugging or plugging in a laptop flips the battery warning.
+const autoPingPowerPollInterval = Duration(seconds: 5);
+
+/// Reads the OS power source for the battery warning.
+typedef AutoPingPowerReader = Future<PowerStatus> Function();
+
+/// The reader behind the battery warning; overridden in tests.
+final autoPingPowerStatusProvider = Provider<AutoPingPowerReader>(
+  (ref) => readPowerStatus,
+);
 
 /// The auto-ping clock a completed manual ping belongs to.
 enum AutoPingCore { xray, mihomo }

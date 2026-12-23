@@ -72,6 +72,10 @@ void main() {
     globalState.container = container;
     container.listen(currentProfileIdProvider, (_, _) {});
     container.listen(appSettingProvider, (_, _) {});
+    // Explicit stored interval: it must survive the platform defaults.
+    container
+        .read(appSettingProvider.notifier)
+        .update((s) => s.copyWith(portalPingXrayInterval: 600));
     container.read(currentProfileIdProvider.notifier).value = 1;
     container.read(portalProfileSlotsProvider.notifier).restore((
       networkProfileId: 1,

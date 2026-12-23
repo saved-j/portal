@@ -12,6 +12,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/plugins/portal_runtime.dart';
 import 'package:fl_clash/core/desktop/xray_child.dart';
 import 'package:fl_clash/core/auto_ping_period.dart';
+import 'package:fl_clash/core/power_status.dart';
 import 'package:fl_clash/core/delay_trail.dart';
 import 'package:fl_clash/core/subscription_refresh_failures.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
