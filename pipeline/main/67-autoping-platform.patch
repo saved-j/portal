@@ -1,0 +1,2049 @@
+diff --git a/lib/core/auto_ping_period.dart b/lib/core/auto_ping_period.dart
+index 2006dcad7c11707ea1a1d068b0b1aaeb694e805e..5f5667cb6d5c694bf4bfe393f138e035f00bcfeb 100644
+--- a/lib/core/auto_ping_period.dart
++++ b/lib/core/auto_ping_period.dart
+@@ -64,6 +64,45 @@ const autoPingSimpleStops = <Duration>[
+ /// The shortest period a phone will run, whatever was stored for it.
+ const autoPingMobileFloor = Duration(seconds: 30);
+ 
++/// The fresh/default auto-ping period on an Android phone: ten minutes.
++///
++/// The owner's decision (0.7.93): a phone pays for every background sweep
++/// from its battery, so a new install starts at the longer ten-minute stop.
++const autoPingPhoneDefaultSeconds = 600;
++
++/// The fresh/default auto-ping period on Android TV: two minutes.
++const autoPingTvDefaultSeconds = 120;
++
++/// The fresh/default auto-ping period on a desktop (Windows, macOS, Linux):
++/// two minutes.
++const autoPingDesktopDefaultSeconds = 120;
++
++/// The period a new/default settings state starts at on this platform.
++///
++/// Android phone 600 s, Android TV 120 s, desktop 120 s. This is the default
++/// only: an explicitly persisted user interval is never replaced by it.
++int autoPingDefaultSeconds({required bool mobile, required bool tv}) {
++  if (mobile) return tv ? autoPingTvDefaultSeconds : autoPingPhoneDefaultSeconds;
++  return autoPingDesktopDefaultSeconds;
++}
++
++/// Whether the battery sentence and the short-period question apply here.
++///
++/// An Android phone always warns: every sweep is paid from its battery. Android
++/// TV and a stationary desktop (no battery) never warn. A laptop — a desktop
++/// that reports a battery — warns only while it is currently drawing from that
++/// battery, and never while it is plugged in. Only OS-reported facts are used;
++/// a machine whose power source is unknown is not treated as on battery.
++bool autoPingShowsBatteryWarning({
++  required bool mobile,
++  required bool tv,
++  required bool hasBattery,
++  required bool onBattery,
++}) {
++  if (mobile) return !tv;
++  return hasBattery && onBattery;
++}
++
+ /// The stops this mode and platform offer, shortest first.
+ List<Duration> autoPingStopsFor({required bool mobile, bool simple = false}) =>
+     simple
+@@ -72,13 +111,27 @@ List<Duration> autoPingStopsFor({required bool mobile, bool simple = false}) =>
+ 
+ /// Whether choosing [value] must be confirmed by the owner first.
+ ///
+-/// Thirty-second sweeps need confirmation on phones and in Simple/Xray on either platform.
+-/// Mihomo's desktop checks retain their existing behavior.
++/// The question is the battery warning in its short-period form: thirty
++/// seconds asks only where [autoPingShowsBatteryWarning] applies — an Android
++/// phone, or a laptop that is on battery right now (including Simple/Xray).
++/// Android TV, a stationary desktop and a plugged-in laptop take thirty
++/// seconds without asking. [simple] is kept for callers that know the mode;
++/// the battery rule itself no longer depends on it.
+ bool autoPingNeedsConfirmation(
+   Duration value, {
+   required bool mobile,
+   bool simple = false,
+-}) => (mobile || simple) && value == const Duration(seconds: 30);
++  bool tv = false,
++  bool hasBattery = false,
++  bool onBattery = false,
++}) =>
++    value == const Duration(seconds: 30) &&
++    autoPingShowsBatteryWarning(
++      mobile: mobile,
++      tv: tv,
++      hasBattery: hasBattery,
++      onBattery: onBattery,
++    );
+ 
+ /// [value] moved onto the nearest stop this mode and platform offer.
+ ///
+diff --git a/lib/core/power_status.dart b/lib/core/power_status.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..1d98612b5f99a488d966eec8c0061f2ef582a7fc
+--- /dev/null
++++ b/lib/core/power_status.dart
+@@ -0,0 +1,204 @@
++/// OS power-source facts for the auto-ping battery warning.
++///
++/// Nothing here invents a battery state: every reader is the operating
++/// system's own answer, and a failed or unrecognised read stays [PowerSource.unknown]
++/// (never treated as "on battery").
++library;
++
++import 'dart:ffi';
++import 'dart:io';
++
++import 'package:ffi/ffi.dart';
++
++/// Where the machine is drawing power from, as reported by the OS.
++enum PowerSource { ac, battery, unknown }
++
++/// Whether this machine has a battery and where it draws power from now.
++class PowerStatus {
++  const PowerStatus({required this.hasBattery, required this.source});
++
++  /// The OS could not answer (or there is no supported reader).
++  const PowerStatus.unknown()
++    : hasBattery = false,
++      source = PowerSource.unknown;
++
++  /// A battery is present (a laptop — desktop hardware does not report one).
++  final bool hasBattery;
++
++  /// Current power source.
++  final PowerSource source;
++
++  /// Currently running from the battery (not plugged in).
++  bool get onBattery => source == PowerSource.battery;
++
++  @override
++  bool operator ==(Object other) =>
++      other is PowerStatus &&
++      other.hasBattery == hasBattery &&
++      other.source == source;
++
++  @override
++  int get hashCode => Object.hash(hasBattery, source);
++
++  @override
++  String toString() =>
++      'PowerStatus(hasBattery: $hasBattery, source: ${source.name})';
++}
++
++/// macOS `pmset -g batt` output.
++///
++/// A stationary Mac prints only "Now drawing from 'AC Power'" with no
++/// battery line. A laptop prints the battery line (with a `%`) and the
++/// "Now drawing from 'Battery Power' | 'AC Power'" header.
++PowerStatus parsePmsetOutput(String output) {
++  final lines = output
++      .split(RegExp(r'\r?\n'))
++      .map((line) => line.trim())
++      .where((line) => line.isNotEmpty)
++      .toList();
++  if (lines.isEmpty) return const PowerStatus.unknown();
++  final header = lines.first;
++  final batteryLines = lines.skip(1).where((line) => line.contains('%')).toList();
++  final hasBattery = batteryLines.isNotEmpty;
++  if (!hasBattery) {
++    return header.contains('AC Power')
++        ? const PowerStatus(hasBattery: false, source: PowerSource.ac)
++        : const PowerStatus.unknown();
++  }
++  if (header.contains('Battery Power')) {
++    return const PowerStatus(hasBattery: true, source: PowerSource.battery);
++  }
++  if (header.contains('AC Power')) {
++    return const PowerStatus(hasBattery: true, source: PowerSource.ac);
++  }
++  // Header unrecognised: the battery line itself says whether it discharges.
++  final discharging = batteryLines.any((line) => line.contains('discharging'));
++  return PowerStatus(
++    hasBattery: true,
++    source: discharging ? PowerSource.battery : PowerSource.ac,
++  );
++}
++
++String _readTrimmed(File file) {
++  try {
++    return file.existsSync() ? file.readAsStringSync().trim() : '';
++  } on FileSystemException {
++    return '';
++  }
++}
++
++/// Linux `/sys/class/power_supply` (no external dependency, no UPower).
++///
++/// Every `type == Battery` entry is a battery; `status == Discharging` means
++/// the machine runs from it. No battery entry means a stationary machine.
++PowerStatus readLinuxPowerSupply({Directory? root}) {
++  final directory = root ?? Directory('/sys/class/power_supply');
++  try {
++    if (!directory.existsSync()) return const PowerStatus.unknown();
++    var hasBattery = false;
++    var discharging = false;
++    for (final entity in directory.listSync(followLinks: false)) {
++      if (entity is! Directory) continue;
++      final type = _readTrimmed(File('${entity.path}/type')).toLowerCase();
++      if (type != 'battery') continue;
++      hasBattery = true;
++      final status = _readTrimmed(
++        File('${entity.path}/status'),
++      ).toLowerCase();
++      if (status == 'discharging') discharging = true;
++    }
++    if (!hasBattery) {
++      return const PowerStatus(hasBattery: false, source: PowerSource.ac);
++    }
++    return PowerStatus(
++      hasBattery: true,
++      source: discharging ? PowerSource.battery : PowerSource.ac,
++    );
++  } on FileSystemException {
++    return const PowerStatus.unknown();
++  } on OSError {
++    return const PowerStatus.unknown();
++  }
++}
++
++/// Windows `SYSTEM_POWER_STATUS` flags from `GetSystemPowerStatus`.
++///
++/// `ACLineStatus`: 0 = offline (battery), 1 = online (AC), 255 = unknown.
++/// `BatteryFlag`: 128 = no system battery, 255 = unknown.
++PowerStatus powerStatusFromWindowsFlags({
++  required int acLineStatus,
++  required int batteryFlag,
++}) {
++  if (acLineStatus == 255 || batteryFlag == 255) {
++    return const PowerStatus.unknown();
++  }
++  final hasBattery = (batteryFlag & 128) == 0;
++  if (!hasBattery) {
++    return acLineStatus == 1
++        ? const PowerStatus(hasBattery: false, source: PowerSource.ac)
++        : const PowerStatus(hasBattery: false, source: PowerSource.unknown);
++  }
++  return PowerStatus(
++    hasBattery: true,
++    source: acLineStatus == 0 ? PowerSource.battery : PowerSource.ac,
++  );
++}
++
++/// Windows `kernel32.GetSystemPowerStatus`, read through dart:ffi.
++///
++/// The 12-byte SYSTEM_POWER_STATUS layout starts with ACLineStatus (BYTE 0)
++/// and BatteryFlag (BYTE 1), which are the only two fields we read.
++PowerStatus readWindowsPowerStatus() {
++  try {
++    final kernel32 = DynamicLibrary.open('kernel32.dll');
++    final getSystemPowerStatus = kernel32.lookupFunction<
++      Int32 Function(Pointer<Uint8>),
++      int Function(Pointer<Uint8>)
++    >('GetSystemPowerStatus');
++    final buffer = calloc<Uint8>(12);
++    try {
++      if (getSystemPowerStatus(buffer) == 0) {
++        return const PowerStatus.unknown();
++      }
++      return powerStatusFromWindowsFlags(
++        acLineStatus: buffer[0],
++        batteryFlag: buffer[1],
++      );
++    } finally {
++      calloc.free(buffer);
++    }
++  } catch (_) {
++    return const PowerStatus.unknown();
++  }
++}
++
++/// Reads this machine's power state from its own OS.
++///
++/// The parameters exist for tests: a desktop Mac can only exercise the pmset
++/// path live, the Linux sysfs and Windows FFI readers are proven through
++/// fixtures/flags here and still need their own real host for full proof.
++Future<PowerStatus> readPowerStatus({
++  bool? isMacOS,
++  bool? isLinux,
++  bool? isWindows,
++  Future<ProcessResult> Function(String, List<String>)? runProcess,
++}) async {
++  final mac = isMacOS ?? Platform.isMacOS;
++  final linux = isLinux ?? Platform.isLinux;
++  final windows = isWindows ?? Platform.isWindows;
++  try {
++    if (mac) {
++      final result = await (runProcess ?? Process.run)('pmset', [
++        '-g',
++        'batt',
++      ]);
++      if (result.exitCode != 0) return const PowerStatus.unknown();
++      return parsePmsetOutput(result.stdout.toString());
++    }
++    if (linux) return readLinuxPowerSupply();
++    if (windows) return readWindowsPowerStatus();
++  } catch (_) {
++    return const PowerStatus.unknown();
++  }
++  return const PowerStatus.unknown();
++}
+diff --git a/lib/models/config.dart b/lib/models/config.dart
+index 661a0f767e20389911ba1592c77ef176beb4fe43..6cbd8954ee97db40913647f240c89feac83f7129 100644
+--- a/lib/models/config.dart
++++ b/lib/models/config.dart
+@@ -1,4 +1,5 @@
+ import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/core/auto_ping_period.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/ui/color.dart';
+ import 'package:flutter/foundation.dart';
+@@ -292,23 +293,28 @@ abstract class AppSettingProps with _$AppSettingProps {
+     /// Auto-ping, per mode: two switches and two periods, stored apart.
+     /// The engine (mihomo) times its nodes natively and the rules switch only
+     /// chooses whether the owner's interval overrides the subscription's own.
+-    /// Since 0.7.93 both cores default to a ten-minute period (600 s) and
+-    /// Mihomo no longer starts as "as in the subscription"; the simple portal's
+-    /// child (Xray) keeps its schedule on by default. The owner sees one
+-    /// control per list, and each list remembers its own number — a period
+-    /// chosen for the engine must not become the child's, and vice versa.
++    /// Since 0.7.93 the fresh/default period is per platform — 600 s on an
++    /// Android phone, 120 s on Android TV and on desktop — and Mihomo no
++    /// longer starts as "as in the subscription"; the simple portal's child
++    /// (Xray) keeps its schedule on by default. The compile-time defaults here
++    /// are the stationary (TV/desktop) 120 s; the phone's 600 s is applied in
++    /// [AppSettingProps.fromJson] because a const default cannot see the
++    /// platform. The owner sees one control per list, and each list remembers
++    /// its own number — a period chosen for the engine must not become the
++    /// child's, and vice versa.
+     @JsonKey(unknownEnumValue: PingAlgorithm.native)
+     @Default(PingAlgorithm.native)
+     PingAlgorithm portalPingXrayAlgorithm,
+     @Default(true) bool portalPingRulesEnabled,
+-    @Default(600) int portalPingRulesInterval,
++    @Default(120) int portalPingRulesInterval,
+     @Default(false) bool portalPingRulesAsInSubscription,
+     @Default(true) bool portalPingXrayEnabled,
+-    @Default(600) int portalPingXrayInterval,
++    @Default(120) int portalPingXrayInterval,
+ 
+     /// Which default policy this settings file has already been migrated to.
+     /// 0 (absent) is a pre-0.7.93 file: its old untouched 120 s / as-in-the-
+-    /// subscription values are moved to the new 600 s policy, while every
++    /// subscription values are moved to this platform's 0.7.93 default (600 s
++    /// on an Android phone, 120 s on Android TV and desktop), while every
+     /// explicit historical choice is preserved. Once this is 1, every stored
+     /// auto-ping value is the owner's and is never migrated again.
+     @Default(0) int portalAutoPingPolicyVersion,
+@@ -408,11 +414,11 @@ abstract class AppSettingProps with _$AppSettingProps {
+   }) = _AppSettingProps;
+ 
+   factory AppSettingProps.fromJson(Map<String, Object?> json) =>
+-      _migrateAutoPingPolicy(json, _$AppSettingPropsFromJson(json));
++      _applyAutoPingPolicy(json, _$AppSettingPropsFromJson(json));
+ 
+   factory AppSettingProps.safeFromJson(Map<String, Object?>? json) {
+     if (json == null) {
+-      return defaultAppSettingProps;
++      return defaultPlatformAppSettingProps();
+     }
+     return decodeSalvaging('app settings', json, AppSettingProps.fromJson);
+   }
+@@ -420,48 +426,77 @@ abstract class AppSettingProps with _$AppSettingProps {
+ 
+ const autoPingPolicyVersion = 1;
+ 
+-/// Moves the pre-0.7.93 auto-ping defaults onto the 600 s policy once.
++/// The settings a fresh install starts with on this platform.
+ ///
+-/// Only the untouched legacy defaults (Mihomo 120 s as-in-the-subscription,
+-/// Xray 120 s) are replaced. Every explicit historical choice — an override
+-/// stored as `asInSubscription = false` even at 120 s, a subscription choice
+-/// with a non-default stored number, any other period, and either off switch —
+-/// survives unchanged. Later files carry [autoPingPolicyVersion] and are
+-/// returned as parsed.
+-AppSettingProps _migrateAutoPingPolicy(
++/// The compile-time defaults are the stationary TV/desktop 120 s; an Android
++/// phone starts at 600 s in both cores.
++AppSettingProps defaultPlatformAppSettingProps({
++  List<DashboardWidget>? dashboardWidgets,
++}) {
++  final seconds = autoPingDefaultSeconds(
++    mobile: system.isMobile,
++    tv: system.isTV,
++  );
++  return AppSettingProps(
++    dashboardWidgets: dashboardWidgets ?? defaultDashboardWidgets,
++    portalPingRulesInterval: seconds,
++    portalPingXrayInterval: seconds,
++  );
++}
++
++/// Applies the 0.7.93 auto-ping defaults for this platform once.
++///
++/// A period the file never stored starts at this platform's default (600 s on
++/// an Android phone, 120 s on Android TV and desktop) — also for a later file
++/// that predates a key. A pre-0.7.93 file whose only values are the untouched
++/// legacy defaults (Mihomo 120 s as-in-the-subscription, Xray 120 s) is moved
++/// to the platform default with Mihomo as an explicit interval. Every explicit
++/// historical choice — an override stored as `asInSubscription = false` even
++/// at 120 s, a subscription choice with a non-default stored number, any other
++/// period, and either off switch — survives unchanged. Later files carry
++/// [autoPingPolicyVersion] and are never migrated again.
++AppSettingProps _applyAutoPingPolicy(
+   Map<String, Object?> json,
+   AppSettingProps parsed,
+ ) {
+-  if (parsed.portalAutoPingPolicyVersion >= autoPingPolicyVersion) {
+-    return parsed;
+-  }
+-  final hasAnyAutoPingKey =
+-      json.containsKey('portalPingRulesInterval') ||
+-      json.containsKey('portalPingRulesAsInSubscription') ||
+-      json.containsKey('portalPingXrayInterval');
+-  if (!hasAnyAutoPingKey) {
+-    return parsed.copyWith(portalAutoPingPolicyVersion: autoPingPolicyVersion);
+-  }
+-  var rulesInterval = parsed.portalPingRulesInterval;
++  final defaultSeconds = autoPingDefaultSeconds(
++    mobile: system.isMobile,
++    tv: system.isTV,
++  );
++  var rulesInterval = json.containsKey('portalPingRulesInterval')
++      ? parsed.portalPingRulesInterval
++      : defaultSeconds;
+   var rulesAsInSubscription = parsed.portalPingRulesAsInSubscription;
+-  // Mihomo's old default was 120 s with the subscription's timing in charge.
+-  // A stored 120 s override (asInSubscription=false) or any other interval
+-  // paired with asInSubscription=true is an explicit owner choice and stays.
+-  if (rulesAsInSubscription && rulesInterval == 120) {
+-    rulesInterval = 600;
+-    rulesAsInSubscription = false;
+-  }
+-  var xrayInterval = parsed.portalPingXrayInterval;
+-  // Xray's old untouched default was 120 s; an explicit off switch is
+-  // preserved by the boolean itself.
+-  if (json.containsKey('portalPingXrayInterval') && xrayInterval == 120) {
+-    xrayInterval = 600;
++  var xrayInterval = json.containsKey('portalPingXrayInterval')
++      ? parsed.portalPingXrayInterval
++      : defaultSeconds;
++  final needsPolicy =
++      parsed.portalAutoPingPolicyVersion < autoPingPolicyVersion &&
++      (json.containsKey('portalPingRulesInterval') ||
++          json.containsKey('portalPingRulesAsInSubscription') ||
++          json.containsKey('portalPingXrayInterval'));
++  if (needsPolicy) {
++    // Mihomo's old default was 120 s with the subscription's timing in charge.
++    // A stored 120 s override (asInSubscription=false) or any other interval
++    // paired with asInSubscription=true is an explicit owner choice and stays.
++    if (rulesAsInSubscription && rulesInterval == 120) {
++      rulesInterval = defaultSeconds;
++      rulesAsInSubscription = false;
++    }
++    // Xray's old untouched default was 120 s; an explicit off switch is
++    // preserved by the boolean itself.
++    if (json.containsKey('portalPingXrayInterval') && xrayInterval == 120) {
++      xrayInterval = defaultSeconds;
++    }
+   }
+   return parsed.copyWith(
+     portalPingRulesInterval: rulesInterval,
+     portalPingRulesAsInSubscription: rulesAsInSubscription,
+     portalPingXrayInterval: xrayInterval,
+-    portalAutoPingPolicyVersion: autoPingPolicyVersion,
++    portalAutoPingPolicyVersion:
++        parsed.portalAutoPingPolicyVersion < autoPingPolicyVersion
++        ? autoPingPolicyVersion
++        : parsed.portalAutoPingPolicyVersion,
+   );
+ }
+ 
+@@ -749,7 +784,7 @@ abstract class Config with _$Config {
+       return Config(
+         themeProps: defaultThemeProps,
+         hotKeyActions: defaultHotKeyActions,
+-        appSettingProps: AppSettingProps(
++        appSettingProps: defaultPlatformAppSettingProps(
+           dashboardWidgets: platformDefaultDashboardWidgets,
+         ),
+       );
+diff --git a/lib/models/generated/config.freezed.dart b/lib/models/generated/config.freezed.dart
+index 07626db5d65b8c42f99322ef96af27b54a2648cf..781b9ec66e48699ad307f896b90f09142625b40f 100644
+--- a/lib/models/generated/config.freezed.dart
++++ b/lib/models/generated/config.freezed.dart
+@@ -635,7 +635,7 @@ return $default(_that.locale,_that.dashboardWidgets,_that.dashboardWidgetsChosen
+ @JsonSerializable()
+ 
+ class _AppSettingProps with DiagnosticableTreeMixin implements AppSettingProps {
+-  const _AppSettingProps({this.locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets = defaultDashboardWidgets, @JsonKey(readValue: _readDashboardWidgetsChosen) this.dashboardWidgetsChosen = false, this.onlyStatisticsProxy = false, this.showNotificationStopAction = true, this.autoLaunch = false, this.silentLaunch = false, this.autoRun = false, this.openLogs = false, this.closeConnections = true, this.requestFeed = RequestFeed.live, this.testUrl = defaultTestUrl, this.delayTestTimeout = defaultDelayTestTimeout, this.portalSortRules = '', this.portalSortXray = '',  List<String> portalHiddenFiltersRules = const [],  List<String> portalHiddenFiltersXray = const [],  List<String> portalFilterOrderRules = const [],  List<String> portalFilterOrderXray = const [], this.portalGroupRules = '', this.portalGroupXray = '', this.portalGroupRulesProfile = '', this.portalGroupXrayProfile = '', this.portalDisplay = 1, @JsonKey(unknownEnumValue: PingAlgorithm.native) this.portalPingXrayAlgorithm = PingAlgorithm.native, this.portalPingRulesEnabled = true, this.portalPingRulesInterval = 600, this.portalPingRulesAsInSubscription = false, this.portalPingXrayEnabled = true, this.portalPingXrayInterval = 600, this.portalAutoPingPolicyVersion = 0,  Map<String, String> portalXrayPicks = const {},  Map<String, Map<String, String>> portalRulesPicks = const {},  Map<String, Map<String, String>> portalRuleFallbacks = const {},  Map<String, String> portalSelectionRules = const {}, this.portalSelectionXray = '', @JsonKey(readValue: _readTabAnimation) this.tabAnimation = TabAnimation.fade, @JsonKey(includeFromJson: false, includeToJson: false) this.floatingNavigationBar = true, this.autoCheckUpdate = true, this.portalCheckIp = false, this.portalTelemetryEnabled = false, this.hiddenUpdate, this.delayExplained = false, this.tutorialSeen = false, this.tutorialVersion = 1, this.tutorialStep = 0, @JsonKey(readValue: _readSidebarExpanded) this.sidebarExpanded = true, this.acceptedDisclaimerVersion = 0, this.minimizeOnExit = false, this.menuBarMode = false, this.hidden = false, this.developerMode = false, this.restoreStrategy = RestoreStrategy.compatible, this.showTrayTitle = true, this.monochromeTrayIcon = true, @JsonKey(includeFromJson: false, includeToJson: false) this.checkCertificate = true,  List<Filter> filters = defaultFilters, this.hideIp = false, this.vibration = true, this.editorLineWrap = false, this.editorFontSize = EditorFontSize.standard,  List<String> serviceOrder = const [],  List<String> disabledServices = const [],  Map<String, Map<String, double>> tableColumnWidths = const {},  Map<String, int> subscriptionNotices = const {},  Set<String> ownedSettings = const {},  Set<String> panelSetSettings = const {}, this.appliedHeadersUpdate}): _dashboardWidgets = dashboardWidgets,_portalHiddenFiltersRules = portalHiddenFiltersRules,_portalHiddenFiltersXray = portalHiddenFiltersXray,_portalFilterOrderRules = portalFilterOrderRules,_portalFilterOrderXray = portalFilterOrderXray,_portalXrayPicks = portalXrayPicks,_portalRulesPicks = portalRulesPicks,_portalRuleFallbacks = portalRuleFallbacks,_portalSelectionRules = portalSelectionRules,_filters = filters,_serviceOrder = serviceOrder,_disabledServices = disabledServices,_tableColumnWidths = tableColumnWidths,_subscriptionNotices = subscriptionNotices,_ownedSettings = ownedSettings,_panelSetSettings = panelSetSettings;
++  const _AppSettingProps({this.locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets = defaultDashboardWidgets, @JsonKey(readValue: _readDashboardWidgetsChosen) this.dashboardWidgetsChosen = false, this.onlyStatisticsProxy = false, this.showNotificationStopAction = true, this.autoLaunch = false, this.silentLaunch = false, this.autoRun = false, this.openLogs = false, this.closeConnections = true, this.requestFeed = RequestFeed.live, this.testUrl = defaultTestUrl, this.delayTestTimeout = defaultDelayTestTimeout, this.portalSortRules = '', this.portalSortXray = '',  List<String> portalHiddenFiltersRules = const [],  List<String> portalHiddenFiltersXray = const [],  List<String> portalFilterOrderRules = const [],  List<String> portalFilterOrderXray = const [], this.portalGroupRules = '', this.portalGroupXray = '', this.portalGroupRulesProfile = '', this.portalGroupXrayProfile = '', this.portalDisplay = 1, @JsonKey(unknownEnumValue: PingAlgorithm.native) this.portalPingXrayAlgorithm = PingAlgorithm.native, this.portalPingRulesEnabled = true, this.portalPingRulesInterval = 120, this.portalPingRulesAsInSubscription = false, this.portalPingXrayEnabled = true, this.portalPingXrayInterval = 120, this.portalAutoPingPolicyVersion = 0,  Map<String, String> portalXrayPicks = const {},  Map<String, Map<String, String>> portalRulesPicks = const {},  Map<String, Map<String, String>> portalRuleFallbacks = const {},  Map<String, String> portalSelectionRules = const {}, this.portalSelectionXray = '', @JsonKey(readValue: _readTabAnimation) this.tabAnimation = TabAnimation.fade, @JsonKey(includeFromJson: false, includeToJson: false) this.floatingNavigationBar = true, this.autoCheckUpdate = true, this.portalCheckIp = false, this.portalTelemetryEnabled = false, this.hiddenUpdate, this.delayExplained = false, this.tutorialSeen = false, this.tutorialVersion = 1, this.tutorialStep = 0, @JsonKey(readValue: _readSidebarExpanded) this.sidebarExpanded = true, this.acceptedDisclaimerVersion = 0, this.minimizeOnExit = false, this.menuBarMode = false, this.hidden = false, this.developerMode = false, this.restoreStrategy = RestoreStrategy.compatible, this.showTrayTitle = true, this.monochromeTrayIcon = true, @JsonKey(includeFromJson: false, includeToJson: false) this.checkCertificate = true,  List<Filter> filters = defaultFilters, this.hideIp = false, this.vibration = true, this.editorLineWrap = false, this.editorFontSize = EditorFontSize.standard,  List<String> serviceOrder = const [],  List<String> disabledServices = const [],  Map<String, Map<String, double>> tableColumnWidths = const {},  Map<String, int> subscriptionNotices = const {},  Set<String> ownedSettings = const {},  Set<String> panelSetSettings = const {}, this.appliedHeadersUpdate}): _dashboardWidgets = dashboardWidgets,_portalHiddenFiltersRules = portalHiddenFiltersRules,_portalHiddenFiltersXray = portalHiddenFiltersXray,_portalFilterOrderRules = portalFilterOrderRules,_portalFilterOrderXray = portalFilterOrderXray,_portalXrayPicks = portalXrayPicks,_portalRulesPicks = portalRulesPicks,_portalRuleFallbacks = portalRuleFallbacks,_portalSelectionRules = portalSelectionRules,_filters = filters,_serviceOrder = serviceOrder,_disabledServices = disabledServices,_tableColumnWidths = tableColumnWidths,_subscriptionNotices = subscriptionNotices,_ownedSettings = ownedSettings,_panelSetSettings = panelSetSettings;
+   factory _AppSettingProps.fromJson(Map<String, dynamic> json) => _$AppSettingPropsFromJson(json);
+ 
+ @override final  String? locale;
+diff --git a/lib/models/generated/config.g.dart b/lib/models/generated/config.g.dart
+index 6a0742e7027ae747db25ecdf0811c973694926ef..df2fff6e878c5b372355d50090c4238ebf551176 100644
+--- a/lib/models/generated/config.g.dart
++++ b/lib/models/generated/config.g.dart
+@@ -74,12 +74,12 @@ _AppSettingProps _$AppSettingPropsFromJson(
+       PingAlgorithm.native,
+   portalPingRulesEnabled: json['portalPingRulesEnabled'] as bool? ?? true,
+   portalPingRulesInterval:
+-      (json['portalPingRulesInterval'] as num?)?.toInt() ?? 600,
++      (json['portalPingRulesInterval'] as num?)?.toInt() ?? 120,
+   portalPingRulesAsInSubscription:
+       json['portalPingRulesAsInSubscription'] as bool? ?? false,
+   portalPingXrayEnabled: json['portalPingXrayEnabled'] as bool? ?? true,
+   portalPingXrayInterval:
+-      (json['portalPingXrayInterval'] as num?)?.toInt() ?? 600,
++      (json['portalPingXrayInterval'] as num?)?.toInt() ?? 120,
+   portalAutoPingPolicyVersion:
+       (json['portalAutoPingPolicyVersion'] as num?)?.toInt() ?? 0,
+   portalXrayPicks:
+@@ -572,11 +572,9 @@ _Config _$ConfigFromJson(Map<String, dynamic> json) => _Config(
+           ?.map((e) => HotKeyAction.fromJson(e as Map<String, dynamic>))
+           .toList() ??
+       const [],
+-  appSettingProps: json['appSettingProps'] == null
+-      ? defaultAppSettingProps
+-      : AppSettingProps.safeFromJson(
+-          json['appSettingProps'] as Map<String, Object?>?,
+-        ),
++  appSettingProps: AppSettingProps.safeFromJson(
++    json['appSettingProps'] as Map<String, Object?>?,
++  ),
+   davProps: json['davProps'] == null
+       ? null
+       : DAVProps.fromJson(json['davProps'] as Map<String, dynamic>),
+diff --git a/lib/providers/config.dart b/lib/providers/config.dart
+index 0f565064783e865bdaf85baad202b6699391c8b6..07915f380d0597d7e55d38e54db85c90e9582188 100644
+--- a/lib/providers/config.dart
++++ b/lib/providers/config.dart
+@@ -10,7 +10,7 @@ part 'generated/config.g.dart';
+ class AppSetting extends _$AppSetting with AutoDisposeNotifierMixin {
+   @override
+   AppSettingProps build() {
+-    return const AppSettingProps();
++    return defaultPlatformAppSettingProps();
+   }
+ }
+ 
+diff --git a/lib/providers/state.dart b/lib/providers/state.dart
+index 7ba83b1751df0ed86a83fad8597a31be25f6ae92..73d20fce456873b37ff80ddd04a0f89dd7556923 100644
+--- a/lib/providers/state.dart
++++ b/lib/providers/state.dart
+@@ -12,6 +12,7 @@ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/plugins/portal_runtime.dart';
+ import 'package:fl_clash/core/desktop/xray_child.dart';
+ import 'package:fl_clash/core/auto_ping_period.dart';
++import 'package:fl_clash/core/power_status.dart';
+ import 'package:fl_clash/core/delay_trail.dart';
+ import 'package:fl_clash/core/subscription_refresh_failures.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+diff --git a/lib/providers/state/auto_ping.dart b/lib/providers/state/auto_ping.dart
+index d4b679d24c5c4f800c5becb41262ff114c9493af..4abbd108c6dd9d78361fa530f53ae650f5a31239 100644
+--- a/lib/providers/state/auto_ping.dart
++++ b/lib/providers/state/auto_ping.dart
+@@ -168,8 +168,30 @@ final autoPingProvider = NotifierProvider<AutoPingNotifier, AutoPingState>(
+ /// dialog and the timer have to agree on the answer.
+ final autoPingMobileProvider = Provider<bool>((ref) => system.isMobile);
+ 
+-/// The default auto-ping interval for both cores since 0.7.93.
+-const defaultAutoPingInterval = Duration(seconds: 600);
++/// Whether this build is Android TV's: TV gets the 120 s default and never a
++/// battery warning.
++final autoPingTvProvider = Provider<bool>((ref) => system.isTV);
++
++/// The fresh/default auto-ping period for this build's platform: 600 s on an
++/// Android phone, 120 s on Android TV and desktop. Only a default — an
++/// explicit persisted interval is never replaced by it.
++final autoPingDefaultIntervalProvider = Provider<Duration>((ref) {
++  final mobile = ref.watch(autoPingMobileProvider);
++  final tv = ref.watch(autoPingTvProvider);
++  return Duration(seconds: autoPingDefaultSeconds(mobile: mobile, tv: tv));
++});
++
++/// How often the auto-ping dialog re-reads the OS power source while open, so
++/// unplugging or plugging in a laptop flips the battery warning.
++const autoPingPowerPollInterval = Duration(seconds: 5);
++
++/// Reads the OS power source for the battery warning.
++typedef AutoPingPowerReader = Future<PowerStatus> Function();
++
++/// The reader behind the battery warning; overridden in tests.
++final autoPingPowerStatusProvider = Provider<AutoPingPowerReader>(
++  (ref) => readPowerStatus,
++);
+ 
+ /// The auto-ping clock a completed manual ping belongs to.
+ enum AutoPingCore { xray, mihomo }
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index 91000be147dad81cd336bed747338a455336b59b..1a7c02c304c9a0e4b5c5a0bea829165335b94f70 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -24,6 +24,7 @@ import 'package:fl_clash/core/update_backoff.dart';
+ import 'package:fl_clash/core/xray_measure.dart';
+ import 'package:fl_clash/core/xray_ping.dart';
+ import 'package:fl_clash/core/auto_ping_period.dart';
++import 'package:fl_clash/core/power_status.dart';
+ import 'package:fl_clash/core/xray_subscription.dart';
+ import 'package:fl_clash/core/portal_document.dart';
+ import 'package:fl_clash/core/portal_feed.dart';
+@@ -2996,6 +2997,10 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
+       : PingAlgorithm.native;
+   // The mode and platform select the same stops used to resolve the stored period.
+   final mobile = ref.read(autoPingMobileProvider);
++  final tv = ref.read(autoPingTvProvider);
++  final defaultInterval = Duration(
++    seconds: autoPingDefaultSeconds(mobile: mobile, tv: tv),
++  );
+   final stops = autoPingStopsFor(mobile: mobile, simple: simple);
+   // What "as in the subscription" would mean, read from the profile itself. That number is the
+   // provider's, not ours: it is not one of the stops, it is not rounded to one, and the phone's
+@@ -3010,7 +3015,9 @@ Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
+     builder: (dialogContext) => _AutoPingPeriodDialog(
+       simple: simple,
+       mobile: mobile,
++      tv: tv,
+       stops: stops,
++      defaultInterval: defaultInterval,
+       subscriptionInterval: subscriptionInterval,
+       initial: auto.current,
+       algorithm: beforeAlgorithm,
+@@ -3081,13 +3088,15 @@ void _reapplyXrayAutoPing(WidgetRef ref) {
+ /// the slider goes grey, because then the number is not his to move until he moves it again.
+ ///
+ /// The stops are handed in so the dialog and state use the same list for the mode and platform.
+-class _AutoPingPeriodDialog extends StatefulWidget {
++class _AutoPingPeriodDialog extends ConsumerStatefulWidget {
+   const _AutoPingPeriodDialog({
+     required this.simple,
+     required this.algorithm,
+     required this.onAlgorithmChanged,
+     required this.mobile,
++    required this.tv,
+     required this.stops,
++    required this.defaultInterval,
+     required this.subscriptionInterval,
+     required this.initial,
+     required this.onChanged,
+@@ -3102,11 +3111,17 @@ class _AutoPingPeriodDialog extends StatefulWidget {
+   /// Whether this is the phone's dialog, and so whether its shortest stop asks first.
+   final bool mobile;
+ 
++  /// Whether this is Android TV's dialog: 120 s default, never a battery warning.
++  final bool tv;
++
+   /// Off, then the periods this platform offers, shortest first.
+   ///
+   /// Zero is not on the scale — "as often as never" is the off stop, not a number a core would be
+   /// asked to check every zero seconds.
+   final List<Duration> stops;
++
++  /// This platform's fresh/default period (phone 600 s, TV/desktop 120 s).
++  final Duration defaultInterval;
+   final Duration? subscriptionInterval;
+   final AutoPingState initial;
+   final void Function({
+@@ -3119,10 +3134,11 @@ class _AutoPingPeriodDialog extends StatefulWidget {
+   final VoidCallback onClose;
+ 
+   @override
+-  State<_AutoPingPeriodDialog> createState() => _AutoPingPeriodDialogState();
++  ConsumerState<_AutoPingPeriodDialog> createState() =>
++      _AutoPingPeriodDialogState();
+ }
+ 
+-class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
++class _AutoPingPeriodDialogState extends ConsumerState<_AutoPingPeriodDialog> {
+   late PingAlgorithm _algorithm = widget.algorithm;
+   late bool _enabled = widget.initial.enabled;
+   late bool _default = widget.initial.asInSubscription && !widget.simple;
+@@ -3131,6 +3147,50 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
+   /// A question is on screen; further drags wait for its answer.
+   bool _confirming = false;
+ 
++  /// The OS's last answer about the power source. Unknown until the first
++  /// read and never guessed: an unknown state is not treated as on battery.
++  PowerStatus _power = const PowerStatus.unknown();
++  Timer? _powerTimer;
++
++  /// Whether the battery sentence and the 30-second question apply right now:
++  /// phone yes, Android TV and stationary desktop no, laptop only on battery.
++  bool get _batteryWarning => autoPingShowsBatteryWarning(
++    mobile: widget.mobile,
++    tv: widget.tv,
++    hasBattery: _power.hasBattery,
++    onBattery: _power.onBattery,
++  );
++
++  @override
++  void initState() {
++    super.initState();
++    _refreshPower();
++    _powerTimer = Timer.periodic(
++      autoPingPowerPollInterval,
++      (_) => _refreshPower(),
++    );
++  }
++
++  @override
++  void dispose() {
++    _powerTimer?.cancel();
++    super.dispose();
++  }
++
++  Future<void> _refreshPower() async {
++    final read = ref.read(autoPingPowerStatusProvider);
++    PowerStatus next;
++    try {
++      next = await read();
++    } catch (_) {
++      next = const PowerStatus.unknown();
++    }
++    if (!mounted) return;
++    if (next != _power) {
++      setState(() => _power = next);
++    }
++  }
++
+   int get _stopIndex {
+     final index = widget.stops.indexOf(_interval);
+     return index < 0 ? 0 : index;
+@@ -3169,6 +3229,9 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
+           interval,
+           mobile: widget.mobile,
+           simple: widget.simple,
++          tv: widget.tv,
++          hasBattery: _power.hasBattery,
++          onBattery: _power.onBattery,
+         )) {
+       unawaited(_askBeforeThirty(index));
+       return;
+@@ -3254,9 +3317,7 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
+                 child: TextButton(
+                   onPressed: () {
+                     if (widget.simple) {
+-                      _commitStop(
+-                        widget.stops.indexOf(const Duration(seconds: 600)),
+-                      );
++                      _commitStop(widget.stops.indexOf(widget.defaultInterval));
+                     } else {
+                       setState(() {
+                         _default = true;
+@@ -3306,8 +3367,10 @@ class _AutoPingPeriodDialogState extends State<_AutoPingPeriodDialog> {
+               ),
+               const SizedBox(height: 12),
+               Text(widget.hints.hold, style: meta),
+-              const SizedBox(height: 6),
+-              Text(widget.hints.battery, style: meta),
++              if (_batteryWarning) ...[
++                const SizedBox(height: 6),
++                Text(widget.hints.battery, style: meta),
++              ],
+               const SizedBox(height: 20),
+               SegmentedControl<PingAlgorithm>(
+                 key: const ValueKey('ping-algorithm'),
+diff --git a/test/core/auto_ping_period_test.dart b/test/core/auto_ping_period_test.dart
+index 1c930da2a951a603495d9733dc1da837edbdf9fb..51f91590261dc12a89daec324f45b45990ea2ccb 100644
+--- a/test/core/auto_ping_period_test.dart
++++ b/test/core/auto_ping_period_test.dart
+@@ -60,8 +60,17 @@ void main() {
+       ]);
+       for (final stop in stops) {
+         expect(resolveAutoPingPeriod(stop, mobile: mobile, simple: true), stop);
++        // Where the battery warning applies (a phone or a laptop on battery),
++        // Simple/Xray asks at thirty seconds and only at thirty seconds.
+         expect(
+-          autoPingNeedsConfirmation(stop, mobile: mobile, simple: true),
++          autoPingNeedsConfirmation(
++            stop,
++            mobile: mobile,
++            simple: true,
++            tv: false,
++            hasBattery: true,
++            onBattery: true,
++          ),
+           stop == const Duration(seconds: 30),
+         );
+       }
+diff --git a/test/core/auto_ping_platform_defaults_test.dart b/test/core/auto_ping_platform_defaults_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..3c875e3723a2dbcdaebedbad550a0be1dd03ac17
+--- /dev/null
++++ b/test/core/auto_ping_platform_defaults_test.dart
+@@ -0,0 +1,107 @@
++import 'package:fl_clash/common/system.dart' show system;
++import 'package:fl_clash/core/auto_ping_period.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++/// 0.7.93 product policy: the fresh/default auto-ping period is per platform —
++/// 600 s on an Android phone, 120 s on Android TV and on every desktop. Every
++/// explicit persisted interval survives, in both cores.
++void main() {
++  void setPlatform({required bool android, required bool tv}) {
++    system.setAndroidForTesting(android);
++    system.setTVForTesting(tv);
++  }
++
++  tearDown(() {
++    system.setAndroidForTesting(null);
++    system.setTVForTesting(false);
++  });
++
++  const matrix = <({String name, bool android, bool tv, int seconds})>[
++    (name: 'Android phone', android: true, tv: false, seconds: 600),
++    (name: 'Android TV', android: true, tv: true, seconds: 120),
++    (name: 'desktop Windows/macOS/Linux', android: false, tv: false, seconds: 120),
++  ];
++
++  for (final row in matrix) {
++    test('${row.name} default is ${row.seconds} s in both cores', () {
++      setPlatform(android: row.android, tv: row.tv);
++      expect(
++        autoPingDefaultSeconds(mobile: row.android, tv: row.tv),
++        row.seconds,
++      );
++      final fresh = AppSettingProps.fromJson(const {});
++      expect(fresh.portalPingRulesEnabled, isTrue);
++      expect(fresh.portalPingRulesInterval, row.seconds);
++      expect(fresh.portalPingRulesAsInSubscription, isFalse);
++      expect(fresh.portalPingXrayEnabled, isTrue);
++      expect(fresh.portalPingXrayInterval, row.seconds);
++      expect(fresh.toJson()['portalAutoPingPolicyVersion'], 1);
++    });
++
++    test('${row.name} migrates untouched pre-0.7.93 defaults once', () {
++      setPlatform(android: row.android, tv: row.tv);
++      final migrated = AppSettingProps.fromJson({
++        'portalPingRulesEnabled': true,
++        'portalPingRulesInterval': 120,
++        'portalPingRulesAsInSubscription': true,
++        'portalPingXrayEnabled': true,
++        'portalPingXrayInterval': 120,
++      });
++      expect(migrated.portalPingRulesEnabled, isTrue);
++      expect(migrated.portalPingRulesInterval, row.seconds);
++      expect(migrated.portalPingRulesAsInSubscription, isFalse);
++      expect(migrated.portalPingXrayEnabled, isTrue);
++      expect(migrated.portalPingXrayInterval, row.seconds);
++      expect(migrated.toJson()['portalAutoPingPolicyVersion'], 1);
++    });
++
++    test('${row.name} starts a config without settings at the platform default', () {
++      setPlatform(android: row.android, tv: row.tv);
++      final config = Config.fromJson(const {});
++      expect(config.appSettingProps.portalPingRulesInterval, row.seconds);
++      expect(config.appSettingProps.portalPingXrayInterval, row.seconds);
++      expect(
++        config.appSettingProps.portalPingRulesAsInSubscription,
++        isFalse,
++      );
++    });
++
++    test('${row.name} keeps every explicit persisted interval', () {
++      setPlatform(android: row.android, tv: row.tv);
++      // Explicit override at 120 s: asInSubscription=false is the owner's choice.
++      final explicitRules = AppSettingProps.fromJson({
++        'portalPingRulesEnabled': true,
++        'portalPingRulesInterval': 120,
++        'portalPingRulesAsInSubscription': false,
++        'portalPingXrayEnabled': false,
++        'portalPingXrayInterval': 180,
++      });
++      expect(explicitRules.portalPingRulesInterval, 120);
++      expect(explicitRules.portalPingRulesAsInSubscription, isFalse);
++      expect(explicitRules.portalPingXrayEnabled, isFalse);
++      expect(explicitRules.portalPingXrayInterval, 180);
++
++      // Subscription timing with a non-default stored number is a choice too.
++      final explicitSubscription = AppSettingProps.fromJson({
++        'portalPingRulesInterval': 300,
++        'portalPingRulesAsInSubscription': true,
++        'portalPingXrayInterval': 900,
++      });
++      expect(explicitSubscription.portalPingRulesInterval, 300);
++      expect(explicitSubscription.portalPingRulesAsInSubscription, isTrue);
++      expect(explicitSubscription.portalPingXrayInterval, 900);
++
++      // A file already carrying the policy marker is never migrated again,
++      // even when the owner picked the old 120 s number afterwards.
++      final marked = AppSettingProps.fromJson({
++        'portalAutoPingPolicyVersion': 1,
++        'portalPingRulesInterval': 120,
++        'portalPingRulesAsInSubscription': false,
++        'portalPingXrayInterval': 120,
++      });
++      expect(marked.portalPingRulesInterval, 120);
++      expect(marked.portalPingXrayInterval, 120);
++    });
++  }
++}
+diff --git a/test/core/auto_ping_policy_test.dart b/test/core/auto_ping_policy_test.dart
+index 6c802c90ff3da4d7104f30f9c6362992fc53bc98..2cfc1250aa9c6ffcc557f229a247e343f4b8e111 100644
+--- a/test/core/auto_ping_policy_test.dart
++++ b/test/core/auto_ping_policy_test.dart
+@@ -1,107 +1,24 @@
+ import 'package:fl_clash/core/auto_ping_period.dart';
+-import 'package:fl_clash/models/models.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
+-/// 0.7.93 product policy: both cores default to a ten-minute auto-ping period,
+-/// Mihomo no longer defaults to the subscription's own interval, its slider
+-/// reaches an hour, and a legacy saved configuration keeps every explicit
+-/// historical setting while only the old untouched defaults migrate.
++/// 0.7.93 product policy, slider side: Mihomo's period list still reaches an
++/// hour and every stop resolves to itself in both platform lists. The
++/// platform default matrix (phone 600 s, TV/desktop 120 s) and the legacy
++/// migration live in auto_ping_platform_defaults_test.dart.
+ void main() {
+-  test(
+-    'fresh defaults are 600 s in both cores and Mihomo is not as-in-subscription',
+-    () {
+-      const settings = AppSettingProps();
+-      expect(settings.portalPingRulesEnabled, isTrue);
+-      expect(settings.portalPingRulesInterval, 600);
+-      expect(settings.portalPingRulesAsInSubscription, isFalse);
+-      expect(settings.portalPingXrayEnabled, isTrue);
+-      expect(settings.portalPingXrayInterval, 600);
+-    },
+-  );
+-
+   for (final mobile in [true, false]) {
+-    test(
+-      'Mihomo offers 600 s by default and stops up to 3600 s with mobile=$mobile',
+-      () {
+-        final stops = autoPingStopsFor(mobile: mobile);
+-        expect(stops, contains(const Duration(seconds: 600)));
+-        expect(stops.last, const Duration(seconds: 3600));
+-        expect(
+-          resolveAutoPingPeriod(const Duration(seconds: 600), mobile: mobile),
+-          const Duration(seconds: 600),
+-        );
+-        expect(
+-          resolveAutoPingPeriod(const Duration(hours: 2), mobile: mobile),
+-          const Duration(seconds: 3600),
+-        );
+-      },
+-    );
+-  }
+-
+-  test('legacy old defaults migrate to the new 600 s policy once', () {
+-    final migrated = AppSettingProps.fromJson({
+-      'portalPingRulesEnabled': true,
+-      'portalPingRulesInterval': 120,
+-      'portalPingRulesAsInSubscription': true,
+-      'portalPingXrayEnabled': true,
+-      'portalPingXrayInterval': 120,
+-    });
+-    expect(migrated.portalPingRulesEnabled, isTrue);
+-    expect(migrated.portalPingRulesInterval, 600);
+-    expect(migrated.portalPingRulesAsInSubscription, isFalse);
+-    expect(migrated.portalPingXrayEnabled, isTrue);
+-    expect(migrated.portalPingXrayInterval, 600);
+-    expect(migrated.toJson()['portalAutoPingPolicyVersion'], 1);
+-
+-    // A marker written by 0.7.93 means every later stored value is explicit,
+-    // even when the owner chose the old 120 s number again.
+-    final later = AppSettingProps.fromJson({
+-      'portalAutoPingPolicyVersion': 1,
+-      'portalPingRulesInterval': 120,
+-      'portalPingRulesAsInSubscription': false,
+-      'portalPingXrayInterval': 120,
+-    });
+-    expect(later.portalPingRulesInterval, 120);
+-    expect(later.portalPingXrayInterval, 120);
+-  });
+-
+-  test('legacy migration preserves every explicit historical setting', () {
+-    final explicitRules = AppSettingProps.fromJson({
+-      'portalPingRulesEnabled': true,
+-      'portalPingRulesInterval': 120,
+-      'portalPingRulesAsInSubscription': false,
+-      'portalPingXrayEnabled': false,
+-      'portalPingXrayInterval': 180,
++    test('Mihomo offers stops up to 3600 s with mobile=$mobile', () {
++      final stops = autoPingStopsFor(mobile: mobile);
++      expect(stops, contains(const Duration(seconds: 600)));
++      expect(stops.last, const Duration(seconds: 3600));
++      expect(
++        resolveAutoPingPeriod(const Duration(seconds: 600), mobile: mobile),
++        const Duration(seconds: 600),
++      );
++      expect(
++        resolveAutoPingPeriod(const Duration(hours: 2), mobile: mobile),
++        const Duration(seconds: 3600),
++      );
+     });
+-    expect(explicitRules.portalPingRulesInterval, 120);
+-    expect(explicitRules.portalPingRulesAsInSubscription, isFalse);
+-    expect(explicitRules.portalPingXrayEnabled, isFalse);
+-    expect(explicitRules.portalPingXrayInterval, 180);
+-
+-    final explicitSubscription = AppSettingProps.fromJson({
+-      'portalPingRulesInterval': 300,
+-      'portalPingRulesAsInSubscription': true,
+-      'portalPingXrayInterval': 600,
+-    });
+-    expect(explicitSubscription.portalPingRulesInterval, 300);
+-    expect(explicitSubscription.portalPingRulesAsInSubscription, isTrue);
+-    expect(explicitSubscription.portalPingXrayInterval, 600);
+-
+-    final offXray = AppSettingProps.fromJson({
+-      'portalPingRulesInterval': 120,
+-      'portalPingRulesAsInSubscription': true,
+-      'portalPingXrayEnabled': false,
+-      'portalPingXrayInterval': 120,
+-    });
+-    expect(offXray.portalPingXrayEnabled, isFalse);
+-    expect(offXray.portalPingXrayInterval, 600);
+-    expect(offXray.portalPingRulesInterval, 600);
+-  });
+-
+-  test('a settings file without auto-ping keys starts at the new defaults', () {
+-    final fresh = AppSettingProps.fromJson(const {});
+-    expect(fresh.portalPingRulesInterval, 600);
+-    expect(fresh.portalPingRulesAsInSubscription, isFalse);
+-    expect(fresh.portalPingXrayInterval, 600);
+-  });
++  }
+ }
+diff --git a/test/core/auto_ping_warning_test.dart b/test/core/auto_ping_warning_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..6efdbc92313f9518cb445ec184e2dcb8998f60ad
+--- /dev/null
++++ b/test/core/auto_ping_warning_test.dart
+@@ -0,0 +1,166 @@
++import 'package:fl_clash/core/auto_ping_period.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++/// Battery warning guard: an Android phone keeps its short-period warning,
++/// Android TV and a stationary desktop have none, and a laptop warns only
++/// while it is actually drawing from its battery — at thirty seconds too.
++void main() {
++  test('Android phone warns even when plugged in', () {
++    expect(
++      autoPingShowsBatteryWarning(
++        mobile: true,
++        tv: false,
++        hasBattery: false,
++        onBattery: false,
++      ),
++      isTrue,
++    );
++    expect(
++      autoPingShowsBatteryWarning(
++        mobile: true,
++        tv: false,
++        hasBattery: true,
++        onBattery: false,
++      ),
++      isTrue,
++    );
++  });
++
++  test('Android TV never warns', () {
++    for (final onBattery in [true, false]) {
++      expect(
++        autoPingShowsBatteryWarning(
++          mobile: true,
++          tv: true,
++          hasBattery: true,
++          onBattery: onBattery,
++        ),
++        isFalse,
++      );
++    }
++    expect(
++      autoPingShowsBatteryWarning(
++        mobile: true,
++        tv: true,
++        hasBattery: false,
++        onBattery: false,
++      ),
++      isFalse,
++    );
++  });
++
++  test('stationary desktop has no warning without a battery', () {
++    expect(
++      autoPingShowsBatteryWarning(
++        mobile: false,
++        tv: false,
++        hasBattery: false,
++        onBattery: false,
++      ),
++      isFalse,
++    );
++  });
++
++  test('laptop warns on battery only, never on AC', () {
++    expect(
++      autoPingShowsBatteryWarning(
++        mobile: false,
++        tv: false,
++        hasBattery: true,
++        onBattery: true,
++      ),
++      isTrue,
++    );
++    expect(
++      autoPingShowsBatteryWarning(
++        mobile: false,
++        tv: false,
++        hasBattery: true,
++        onBattery: false,
++      ),
++      isFalse,
++    );
++  });
++
++  test('thirty seconds asks only where the battery warning applies', () {
++    const thirty = Duration(seconds: 30);
++    // Phone: asks in both cores.
++    for (final simple in [true, false]) {
++      expect(
++        autoPingNeedsConfirmation(
++          thirty,
++          mobile: true,
++          simple: simple,
++          tv: false,
++          hasBattery: false,
++          onBattery: false,
++        ),
++        isTrue,
++      );
++      // TV: never.
++      expect(
++        autoPingNeedsConfirmation(
++          thirty,
++          mobile: true,
++          simple: simple,
++          tv: true,
++          hasBattery: true,
++          onBattery: true,
++        ),
++        isFalse,
++      );
++      // Stationary desktop: never.
++      expect(
++        autoPingNeedsConfirmation(
++          thirty,
++          mobile: false,
++          simple: simple,
++          tv: false,
++          hasBattery: false,
++          onBattery: false,
++        ),
++        isFalse,
++      );
++      // Laptop on battery: asks, including Simple/Xray.
++      expect(
++        autoPingNeedsConfirmation(
++          thirty,
++          mobile: false,
++          simple: simple,
++          tv: false,
++          hasBattery: true,
++          onBattery: true,
++        ),
++        isTrue,
++      );
++      // Laptop plugged in: never.
++      expect(
++        autoPingNeedsConfirmation(
++          thirty,
++          mobile: false,
++          simple: simple,
++          tv: false,
++          hasBattery: true,
++          onBattery: false,
++        ),
++        isFalse,
++      );
++    }
++  });
++
++  test('other periods never ask for confirmation', () {
++    for (final seconds in [15, 45, 60, 120, 600, 3600]) {
++      expect(
++        autoPingNeedsConfirmation(
++          Duration(seconds: seconds),
++          mobile: true,
++          simple: true,
++          tv: false,
++          hasBattery: true,
++          onBattery: true,
++        ),
++        isFalse,
++      );
++    }
++  });
++}
+diff --git a/test/core/power_status_test.dart b/test/core/power_status_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..d26970e52596e75e1860927835a39485f347e387
+--- /dev/null
++++ b/test/core/power_status_test.dart
+@@ -0,0 +1,175 @@
++import 'dart:io';
++
++import 'package:fl_clash/core/power_status.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../helpers/scratch_temp.dart';
++
++/// OS power-source facts behind the laptop battery warning. Nothing here
++/// guesses a battery state: every reader comes from the OS's own answer.
++void main() {
++  group('macOS pmset', () {
++    test('a stationary Mac has no battery and draws from AC', () {
++      const output = "Now drawing from 'AC Power'\n";
++      final status = parsePmsetOutput(output);
++      expect(status.hasBattery, isFalse);
++      expect(status.onBattery, isFalse);
++      expect(status.source, PowerSource.ac);
++    });
++
++    test('a laptop plugged in reports a battery on AC', () {
++      const output =
++          "Now drawing from 'AC Power'\n"
++          ' -InternalBattery-0 (id=1234567)\t100%; charged; 0:00 remaining present: true\n';
++      final status = parsePmsetOutput(output);
++      expect(status.hasBattery, isTrue);
++      expect(status.onBattery, isFalse);
++      expect(status.source, PowerSource.ac);
++    });
++
++    test('a laptop on battery reports discharging', () {
++      const output =
++          "Now drawing from 'Battery Power'\n"
++          ' -InternalBattery-0 (id=1234567)\t82%; discharging; 3:12 remaining present: true\n';
++      final status = parsePmsetOutput(output);
++      expect(status.hasBattery, isTrue);
++      expect(status.onBattery, isTrue);
++      expect(status.source, PowerSource.battery);
++    });
++
++    test('empty or unreadable output is unknown, never invented', () {
++      final status = parsePmsetOutput('');
++      expect(status.source, PowerSource.unknown);
++      expect(status.onBattery, isFalse);
++    });
++  });
++
++  group('Linux sysfs', () {
++    late Directory root;
++
++    setUp(() {
++      root = scratchTempDir('power_status');
++    });
++
++    tearDown(() => trashDir(root));
++
++    void addSupply(String name, {required String type, String? status}) {
++      final dir = Directory('${root.path}/$name')..createSync();
++      File('${dir.path}/type').writeAsStringSync('$type\n');
++      if (status != null) File('${dir.path}/status').writeAsStringSync('$status\n');
++    }
++
++    test('no battery directory means a stationary desktop', () {
++      addSupply('AC', type: 'Mains');
++      final status = readLinuxPowerSupply(root: root);
++      expect(status.hasBattery, isFalse);
++      expect(status.onBattery, isFalse);
++    });
++
++    test('discharging battery is on battery, charging is AC', () {
++      addSupply('BAT0', type: 'Battery', status: 'Discharging');
++      addSupply('AC', type: 'Mains');
++      var status = readLinuxPowerSupply(root: root);
++      expect(status.hasBattery, isTrue);
++      expect(status.onBattery, isTrue);
++      expect(status.source, PowerSource.battery);
++
++      File('${root.path}/BAT0/status').writeAsStringSync('Charging\n');
++      status = readLinuxPowerSupply(root: root);
++      expect(status.hasBattery, isTrue);
++      expect(status.onBattery, isFalse);
++      expect(status.source, PowerSource.ac);
++    });
++
++    test('a missing sysfs tree is unknown', () {
++      final status = readLinuxPowerSupply(
++        root: Directory('${root.path}/missing'),
++      );
++      expect(status.source, PowerSource.unknown);
++      expect(status.onBattery, isFalse);
++    });
++  });
++
++  group('Windows GetSystemPowerStatus flags', () {
++    test('AC offline with a battery is on battery', () {
++      final status = powerStatusFromWindowsFlags(
++        acLineStatus: 0,
++        batteryFlag: 1,
++      );
++      expect(status.hasBattery, isTrue);
++      expect(status.onBattery, isTrue);
++    });
++
++    test('AC online is plugged in even while charging', () {
++      final status = powerStatusFromWindowsFlags(
++        acLineStatus: 1,
++        batteryFlag: 8,
++      );
++      expect(status.hasBattery, isTrue);
++      expect(status.onBattery, isFalse);
++      expect(status.source, PowerSource.ac);
++    });
++
++    test('no system battery bit means a stationary desktop', () {
++      final status = powerStatusFromWindowsFlags(
++        acLineStatus: 1,
++        batteryFlag: 128,
++      );
++      expect(status.hasBattery, isFalse);
++      expect(status.onBattery, isFalse);
++    });
++
++    test('unknown flags never invent a battery', () {
++      final status = powerStatusFromWindowsFlags(
++        acLineStatus: 255,
++        batteryFlag: 255,
++      );
++      expect(status.hasBattery, isFalse);
++      expect(status.onBattery, isFalse);
++      expect(status.source, PowerSource.unknown);
++    });
++  });
++
++  group('OS dispatch', () {
++    test('macOS reads pmset output through the injected runner', () async {
++      final status = await readPowerStatus(
++        isMacOS: true,
++        isLinux: false,
++        isWindows: false,
++        runProcess: (executable, arguments) async {
++          expect(executable, 'pmset');
++          expect(arguments, ['-g', 'batt']);
++          return ProcessResult(
++            1,
++            0,
++            "Now drawing from 'Battery Power'\n"
++                ' -InternalBattery-0\t55%; discharging; 2:00 remaining present: true\n',
++            '',
++          );
++        },
++      );
++      expect(status.hasBattery, isTrue);
++      expect(status.onBattery, isTrue);
++    });
++
++    test('a failing pmset is unknown, not a false warning', () async {
++      final status = await readPowerStatus(
++        isMacOS: true,
++        isLinux: false,
++        isWindows: false,
++        runProcess: (executable, arguments) async =>
++            ProcessResult(1, 1, '', 'pmset failed'),
++      );
++      expect(status.source, PowerSource.unknown);
++      expect(status.onBattery, isFalse);
++    });
++
++    test('the live OS answer on this host agrees with pmset', () async {
++      if (!Platform.isMacOS) return;
++      final raw = await Process.run('pmset', ['-g', 'batt']);
++      final expected = parsePmsetOutput(raw.stdout.toString());
++      final actual = await readPowerStatus();
++      expect(actual, expected);
++    });
++  });
++}
+diff --git a/test/providers/auto_ping_test.dart b/test/providers/auto_ping_test.dart
+index 71de644bc43b06408a0c96769ab4690163257f50..a2e746b392671244e98af265ccdea881443397b3 100644
+--- a/test/providers/auto_ping_test.dart
++++ b/test/providers/auto_ping_test.dart
+@@ -1,3 +1,4 @@
++import 'package:fl_clash/common/system.dart' show system;
+ import 'package:fl_clash/core/auto_ping_period.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/providers/config.dart';
+@@ -9,9 +10,18 @@ import 'package:riverpod/riverpod.dart';
+ /// runs, and what it writes must never be a desk's fifteen seconds — and the two modes keep
+ /// their own numbers while that happens.
+ void main() {
+-  ProviderContainer make({required bool mobile}) {
++  ProviderContainer make({required bool mobile, bool tv = false}) {
++    system.setAndroidForTesting(mobile);
++    system.setTVForTesting(tv);
++    addTearDown(() {
++      system.setAndroidForTesting(null);
++      system.setTVForTesting(false);
++    });
+     final container = ProviderContainer(
+-      overrides: [autoPingMobileProvider.overrideWithValue(mobile)],
++      overrides: [
++        autoPingMobileProvider.overrideWithValue(mobile),
++        autoPingTvProvider.overrideWithValue(tv),
++      ],
+     );
+     // A fresh container is in the simple portal; these tests are about the network mode's
+     // switch unless they say otherwise.
+@@ -23,8 +33,8 @@ void main() {
+ 
+   /// The settings are an auto-disposed provider: without a listener the value written by one
+   /// `read` is gone by the next, and the test would be reading defaults.
+-  ProviderContainer live({required bool mobile}) {
+-    final container = make(mobile: mobile);
++  ProviderContainer live({required bool mobile, bool tv = false}) {
++    final container = make(mobile: mobile, tv: tv);
+     container.listen(appSettingProvider, (_, _) {});
+     return container;
+   }
+@@ -34,22 +44,58 @@ void main() {
+       .update((s) => s.copyWith(portalPingRulesInterval: interval.inSeconds));
+ 
+   test(
+-    'Mihomo defaults to an explicit 600s period, not subscription timing',
++    'a fresh engine period follows the platform: phone 600 s, TV/desktop 120 s',
++    () {
++      for (final (android, tv, seconds) in [
++        (true, false, 600),
++        (true, true, 120),
++        (false, false, 120),
++      ]) {
++        final container = live(mobile: android, tv: tv);
++        addTearDown(container.dispose);
++        expect(container.read(autoPingProvider).enabled, isTrue);
++        expect(container.read(autoPingProvider).asInSubscription, isFalse);
++        expect(container.read(autoPingProvider).interval.inSeconds, seconds);
++      }
++    },
++  );
++
++  test(
++    'Mihomo defaults to an explicit platform period, not subscription timing',
+     () {
+       for (final mobile in [true, false]) {
+         final container = live(mobile: mobile);
+         addTearDown(container.dispose);
++        final expected = mobile ? 600 : 120;
+         expect(container.read(autoPingProvider).enabled, isTrue);
+         expect(container.read(autoPingProvider).asInSubscription, isFalse);
+         expect(
+           container.read(autoPingProvider).interval,
+-          const Duration(seconds: 600),
++          Duration(seconds: expected),
++        );
++        expect(
++          container.read(appSettingProvider).portalPingRulesInterval,
++          expected,
+         );
+-        expect(container.read(appSettingProvider).portalPingRulesInterval, 600);
+       }
+     },
+   );
+ 
++  test(
++    'explicit intervals the owner stored survive the platform default',
++    () async {
++      final container = live(mobile: true);
++      addTearDown(container.dispose);
++      seed(container, const Duration(seconds: 120));
++      expect(
++        container.read(autoPingProvider).interval,
++        const Duration(seconds: 120),
++      );
++      await Future<void>.delayed(Duration.zero);
++      expect(container.read(appSettingProvider).portalPingRulesInterval, 120);
++    },
++  );
++
+   test(
+     'a phone does not read back a fifteen-second period chosen on a desk',
+     () async {
+@@ -122,14 +168,14 @@ void main() {
+         .read(autoPingProvider.notifier)
+         .setInterval(const Duration(seconds: 15));
+     expect(container.read(appSettingProvider).portalPingRulesInterval, 15);
+-    expect(container.read(appSettingProvider).portalPingXrayInterval, 600);
++    expect(container.read(appSettingProvider).portalPingXrayInterval, 120);
+ 
+     container
+         .read(patchClashConfigProvider.notifier)
+         .update((state) => state.copyWith(mode: Mode.global));
+     expect(
+       container.read(autoPingProvider).interval,
+-      const Duration(seconds: 600),
++      const Duration(seconds: 120),
+     );
+ 
+     container
+@@ -157,7 +203,11 @@ void main() {
+         container
+             .read(patchClashConfigProvider.notifier)
+             .update((state) => state.copyWith(mode: Mode.global));
+-        expect(container.read(autoPingProvider).interval.inSeconds, 600);
++        final defaultSeconds = mobile ? 600 : 120;
++        expect(
++          container.read(autoPingProvider).interval.inSeconds,
++          defaultSeconds,
++        );
+         expect(container.read(autoPingProvider).enabled, isTrue);
+         expect(container.read(autoPingProvider).asInSubscription, isFalse);
+ 
+@@ -178,7 +228,7 @@ void main() {
+           );
+           expect(
+             container.read(appSettingProvider).portalPingRulesInterval,
+-            600,
++            defaultSeconds,
+           );
+         }
+       },
+@@ -187,6 +237,7 @@ void main() {
+     test('Xray migrates old stops with mobile=$mobile', () async {
+       final container = live(mobile: mobile);
+       addTearDown(container.dispose);
++      final defaultSeconds = mobile ? 600 : 120;
+       container
+           .read(patchClashConfigProvider.notifier)
+           .update((state) => state.copyWith(mode: Mode.global));
+@@ -205,7 +256,10 @@ void main() {
+           container.read(appSettingProvider).portalPingXrayInterval,
+           expected,
+         );
+-        expect(container.read(appSettingProvider).portalPingRulesInterval, 600);
++        expect(
++          container.read(appSettingProvider).portalPingRulesInterval,
++          defaultSeconds,
++        );
+       }
+     });
+   }
+diff --git a/test/views/dashboard/auto_ping_battery_warning_test.dart b/test/views/dashboard/auto_ping_battery_warning_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..b7c975e3764f7d2218981a50efc20e41d8eb24b3
+--- /dev/null
++++ b/test/views/dashboard/auto_ping_battery_warning_test.dart
+@@ -0,0 +1,313 @@
++import 'package:fl_clash/common/system.dart' show system;
++import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
++import 'package:fl_clash/core/power_status.dart';
++import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/l10n/l10n.dart';
++import 'package:fl_clash/models/models.dart';
++import 'package:fl_clash/providers/providers.dart';
++import 'package:fl_clash/state.dart';
++import 'package:fl_clash/views/dashboard/portal_controls.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../../helpers/test_app.dart';
++import '../../helpers/test_profiles.dart';
++
++/// The auto-ping dialog's battery warning follows the machine: an Android
++/// phone keeps it, Android TV and a stationary desktop never show it, and a
++/// laptop shows it only while it is drawing from its battery.
++void main() {
++  Group group(String name) => Group(
++    type: GroupType.Selector,
++    name: name,
++    hidden: false,
++    now: 'Server $name',
++    all: [Proxy(name: 'Server $name', type: 'ss')],
++  );
++
++  Future<
++    ({
++      ProviderContainer container,
++      ValueNotifier<PowerStatus> power,
++      AppLocalizations l10n,
++    })
++  >
++  openDialog(
++    WidgetTester tester, {
++    required bool mobile,
++    required bool tv,
++    required PowerStatus power,
++    bool simple = false,
++  }) async {
++    system.setAndroidForTesting(mobile);
++    system.setTVForTesting(tv);
++    addTearDown(() {
++      system.setAndroidForTesting(null);
++      system.setTVForTesting(false);
++    });
++    final status = ValueNotifier<PowerStatus>(power);
++    addTearDown(status.dispose);
++    tester.view.physicalSize = const Size(600, 900);
++    tester.view.devicePixelRatio = 1;
++    addTearDown(tester.view.reset);
++    final profile = Profile.normal(url: 'https://example.invalid/warning');
++    final container = ProviderContainer(
++      overrides: [
++        autoPingMobileProvider.overrideWithValue(mobile),
++        autoPingTvProvider.overrideWithValue(tv),
++        autoPingPowerStatusProvider.overrideWithValue(
++          () async => status.value,
++        ),
++        profilesProvider.overrideWith(() => TestProfiles([profile])),
++        currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++        groupsProvider.overrideWithValue([group('Alpha')]),
++        portalAvailabilityProvider.overrideWith(
++          (ref) => (
++            engine: (available: true, strikes: const FeedStrikes(), reason: ''),
++            xray: (available: true, strikes: const FeedStrikes(), reason: ''),
++          ),
++        ),
++      ],
++    );
++    addTearDown(container.dispose);
++    globalState.container = container;
++    container.listen(appSettingProvider, (_, _) {});
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: simple ? Mode.global : Mode.rule));
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(
++          locale: Locale('en'),
++          child: Scaffold(body: PortalModeSwitch()),
++        ),
++      ),
++    );
++    await tester.pumpAndSettle();
++    if (tv) {
++      await tester.tap(find.byKey(const ValueKey('tv-auto-ping-period')));
++    } else {
++      await tester.longPress(find.byKey(const ValueKey('portal-test-all')));
++    }
++    await tester.pumpAndSettle();
++    expect(find.byType(AlertDialog), findsOneWidget);
++    return (
++      container: container,
++      power: status,
++      l10n: await AppLocalizations.load(const Locale('en')),
++    );
++  }
++
++  int storedInterval(ProviderContainer container, {required bool simple}) {
++    final settings = container.read(appSettingProvider);
++    return simple
++        ? settings.portalPingXrayInterval
++        : settings.portalPingRulesInterval;
++  }
++
++  Future<void> close(WidgetTester tester, ProviderContainer container) async {
++    await tester.pumpWidget(const SizedBox.shrink());
++    container.dispose();
++    await tester.pump(const Duration(milliseconds: 1));
++  }
++
++  const acDesktop = PowerStatus(hasBattery: false, source: PowerSource.ac);
++  const laptopAc = PowerStatus(hasBattery: true, source: PowerSource.ac);
++  const laptopBattery = PowerStatus(
++    hasBattery: true,
++    source: PowerSource.battery,
++  );
++
++  for (final simple in [false, true]) {
++    final core = simple ? 'Xray' : 'Mihomo';
++
++    testWidgets('$core: phone keeps the battery warning and 30s question', (
++      tester,
++    ) async {
++      final opened = await openDialog(
++        tester,
++        mobile: true,
++        tv: false,
++        power: laptopAc,
++        simple: simple,
++      );
++      expect(find.text(opened.l10n.autoPingPeriodNote), findsOneWidget);
++      expect(storedInterval(opened.container, simple: simple), 600);
++      tester.widget<Slider>(find.byType(Slider)).onChanged!(1);
++      await tester.pumpAndSettle();
++      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsOneWidget);
++      await close(tester, opened.container);
++    });
++
++    testWidgets('$core: Android TV has no warning and no 30s question', (
++      tester,
++    ) async {
++      final opened = await openDialog(
++        tester,
++        mobile: true,
++        tv: true,
++        power: laptopBattery,
++        simple: simple,
++      );
++      expect(find.text(opened.l10n.autoPingPeriodNote), findsNothing);
++      expect(storedInterval(opened.container, simple: simple), 120);
++      tester.widget<Slider>(find.byType(Slider)).onChanged!(1);
++      await tester.pumpAndSettle();
++      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
++      expect(storedInterval(opened.container, simple: simple), 30);
++      await close(tester, opened.container);
++    });
++
++    testWidgets('$core: stationary desktop has no warning and no 30s question', (
++      tester,
++    ) async {
++      final opened = await openDialog(
++        tester,
++        mobile: false,
++        tv: false,
++        power: acDesktop,
++        simple: simple,
++      );
++      expect(find.text(opened.l10n.autoPingPeriodNote), findsNothing);
++      expect(storedInterval(opened.container, simple: simple), 120);
++      // Desktop Mihomo stops: 15 s is the first period, 30 s the second.
++      tester.widget<Slider>(find.byType(Slider)).onChanged!(
++        simple ? 1 : 2,
++      );
++      await tester.pumpAndSettle();
++      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
++      expect(storedInterval(opened.container, simple: simple), 30);
++      await close(tester, opened.container);
++    });
++
++    testWidgets('$core: laptop on AC has no warning and no 30s question', (
++      tester,
++    ) async {
++      final opened = await openDialog(
++        tester,
++        mobile: false,
++        tv: false,
++        power: laptopAc,
++        simple: simple,
++      );
++      expect(find.text(opened.l10n.autoPingPeriodNote), findsNothing);
++      tester.widget<Slider>(find.byType(Slider)).onChanged!(
++        simple ? 1 : 2,
++      );
++      await tester.pumpAndSettle();
++      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
++      expect(storedInterval(opened.container, simple: simple), 30);
++      await close(tester, opened.container);
++    });
++
++    testWidgets('$core: laptop on battery warns and asks at 30 s', (
++      tester,
++    ) async {
++      final opened = await openDialog(
++        tester,
++        mobile: false,
++        tv: false,
++        power: laptopBattery,
++        simple: simple,
++      );
++      expect(find.text(opened.l10n.autoPingPeriodNote), findsOneWidget);
++      tester.widget<Slider>(find.byType(Slider)).onChanged!(
++        simple ? 1 : 2,
++      );
++      await tester.pumpAndSettle();
++      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsOneWidget);
++      await tester.tap(find.text(opened.l10n.autoPingThirtyCancel));
++      await tester.pumpAndSettle();
++      expect(storedInterval(opened.container, simple: simple), 120);
++
++      tester.widget<Slider>(find.byType(Slider)).onChanged!(
++        simple ? 1 : 2,
++      );
++      await tester.pumpAndSettle();
++      await tester.tap(find.text(opened.l10n.autoPingThirtyAccept));
++      await tester.pumpAndSettle();
++      expect(storedInterval(opened.container, simple: simple), 30);
++      await close(tester, opened.container);
++    });
++  }
++
++  testWidgets(
++    'laptop unplugged and plugged back in while the dialog is open flips the warning',
++    (tester) async {
++      final opened = await openDialog(
++        tester,
++        mobile: false,
++        tv: false,
++        power: laptopAc,
++      );
++      expect(find.text(opened.l10n.autoPingPeriodNote), findsNothing);
++
++      // Unplug: the next poll sees the battery and the warning appears.
++      opened.power.value = laptopBattery;
++      await tester.pump(autoPingPowerPollInterval);
++      await tester.pumpAndSettle();
++      expect(find.text(opened.l10n.autoPingPeriodNote), findsOneWidget);
++      tester.widget<Slider>(find.byType(Slider)).onChanged!(2);
++      await tester.pumpAndSettle();
++      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsOneWidget);
++      await tester.tap(find.text(opened.l10n.autoPingThirtyCancel));
++      await tester.pumpAndSettle();
++
++      // Plug back in: the warning and the 30 s question are gone again.
++      opened.power.value = laptopAc;
++      await tester.pump(autoPingPowerPollInterval);
++      await tester.pumpAndSettle();
++      expect(find.text(opened.l10n.autoPingPeriodNote), findsNothing);
++      tester.widget<Slider>(find.byType(Slider)).onChanged!(2);
++      await tester.pumpAndSettle();
++      expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
++      expect(
++        storedInterval(opened.container, simple: false),
++        30,
++      );
++      await close(tester, opened.container);
++    },
++  );
++
++  testWidgets('Xray "Default" returns to the platform default: 120 s on TV', (
++    tester,
++  ) async {
++    final opened = await openDialog(
++      tester,
++      mobile: true,
++      tv: true,
++      power: laptopBattery,
++      simple: true,
++    );
++    expect(tester.widget<Slider>(find.byType(Slider)).value, 3.0);
++    tester.widget<Slider>(find.byType(Slider)).onChanged!(7);
++    await tester.pumpAndSettle();
++    expect(storedInterval(opened.container, simple: true), 900);
++    await tester.ensureVisible(find.text(opened.l10n.autoPingDefault));
++    await tester.tap(find.text(opened.l10n.autoPingDefault));
++    await tester.pumpAndSettle();
++    expect(storedInterval(opened.container, simple: true), 120);
++    await close(tester, opened.container);
++  });
++
++  testWidgets('Xray "Default" stays 600 s on an Android phone', (tester) async {
++    final opened = await openDialog(
++      tester,
++      mobile: true,
++      tv: false,
++      power: laptopAc,
++      simple: true,
++    );
++    expect(tester.widget<Slider>(find.byType(Slider)).value, 6.0);
++    tester.widget<Slider>(find.byType(Slider)).onChanged!(2);
++    await tester.pumpAndSettle();
++    expect(storedInterval(opened.container, simple: true), 60);
++    await tester.ensureVisible(find.text(opened.l10n.autoPingDefault));
++    await tester.tap(find.text(opened.l10n.autoPingDefault));
++    await tester.pumpAndSettle();
++    expect(storedInterval(opened.container, simple: true), 600);
++    await close(tester, opened.container);
++  });
++}
+diff --git a/test/views/dashboard/auto_ping_manual_reset_test.dart b/test/views/dashboard/auto_ping_manual_reset_test.dart
+index 48552faa7d5621fa63e5a8c005448f2129083fd6..58d048cbffc799165535e66bae4ee2410fcccbfe 100644
+--- a/test/views/dashboard/auto_ping_manual_reset_test.dart
++++ b/test/views/dashboard/auto_ping_manual_reset_test.dart
+@@ -72,6 +72,10 @@ void main() {
+     globalState.container = container;
+     container.listen(currentProfileIdProvider, (_, _) {});
+     container.listen(appSettingProvider, (_, _) {});
++    // Explicit stored interval: it must survive the platform defaults.
++    container
++        .read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(portalPingXrayInterval: 600));
+     container.read(currentProfileIdProvider.notifier).value = 1;
+     container.read(portalProfileSlotsProvider.notifier).restore((
+       networkProfileId: 1,
+diff --git a/test/views/dashboard/auto_ping_period_test.dart b/test/views/dashboard/auto_ping_period_test.dart
+index a745c3e63c0034e20928ff6249f0a2403cd1d83d..692176f62e2c21f46272153be8f6e2ed24f73cb5 100644
+--- a/test/views/dashboard/auto_ping_period_test.dart
++++ b/test/views/dashboard/auto_ping_period_test.dart
+@@ -1,6 +1,7 @@
+ import 'package:fl_clash/ui/segmented_control.dart';
+ import 'package:fl_clash/common/system.dart' show system;
+ import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
++import 'package:fl_clash/core/power_status.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
+ import 'package:fl_clash/models/models.dart';
+@@ -44,14 +45,22 @@ void main() {
+     required bool mobile,
+     bool readyCore = false,
+     bool simple = false,
+-    bool tv = true,
++    bool tv = false,
+     int? storedInterval,
+     Locale locale = const Locale('en'),
++    PowerStatus power = const PowerStatus(
++      hasBattery: false,
++      source: PowerSource.ac,
++    ),
+   }) async {
+-    // The period menu is reachable on a TV without a long press; a TV is an Android build, so
+-    // it is also the phone's list being drawn.
++    // tv=true is Android TV (120 s default, no battery warning, its own button);
++    // tv=false is an Android phone when mobile is true and a desktop otherwise.
++    system.setAndroidForTesting(mobile);
+     system.setTVForTesting(tv);
+-    addTearDown(() => system.setTVForTesting(false));
++    addTearDown(() {
++      system.setAndroidForTesting(null);
++      system.setTVForTesting(false);
++    });
+     tester.view.physicalSize = const Size(600, 900);
+     tester.view.devicePixelRatio = 1;
+     addTearDown(tester.view.reset);
+@@ -62,6 +71,8 @@ void main() {
+         if (readyCore)
+           setupActionProvider.overrideWith(_RecordingPeriodSetup.new),
+         autoPingMobileProvider.overrideWithValue(mobile),
++        autoPingTvProvider.overrideWithValue(tv),
++        autoPingPowerStatusProvider.overrideWithValue(() async => power),
+         profilesProvider.overrideWith(() => TestProfiles([profile])),
+         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+         groupsProvider.overrideWithValue([group('Alpha')]),
+@@ -263,8 +274,13 @@ void main() {
+       final slider = tester.widget<Slider>(find.byType(Slider));
+       expect(slider.min, 0);
+       expect(slider.divisions, 9);
+-      expect(slider.value, 6);
+-      expect(find.text(opened.l10n.profileMinutesFigure(10)), findsOneWidget);
++      // Phone default 600 s is the sixth stop above Off; desktop default 120 s
++      // is the second (30, 60, 120).
++      expect(slider.value, mobile ? 6 : 3);
++      expect(
++        find.text(opened.l10n.profileMinutesFigure(mobile ? 10 : 2)),
++        findsOneWidget,
++      );
+       final selector = find.byKey(const ValueKey('ping-algorithm'));
+       expect(
+         tester
+@@ -276,7 +292,7 @@ void main() {
+       expect(
+         tester.getTopLeft(selector).dy,
+         greaterThan(
+-          tester.getBottomLeft(find.text(opened.l10n.autoPingPeriodNote)).dy,
++          tester.getBottomLeft(find.text(opened.l10n.autoPingHoldHint)).dy,
+         ),
+       );
+       expect(
+@@ -286,12 +302,12 @@ void main() {
+       expect(find.text(opened.l10n.profileMinutesFigure(60)), findsOneWidget);
+       expect(
+         opened.container.read(appSettingProvider).portalPingRulesInterval,
+-        600,
++        mobile ? 600 : 120,
+       );
+ 
+       await tester.tap(find.text(opened.l10n.confirm));
+       await tester.pumpAndSettle();
+-      await tester.tap(find.byKey(const ValueKey('tv-auto-ping-period')));
++      await tester.longPress(find.byKey(const ValueKey('portal-test-all')));
+       await tester.pumpAndSettle();
+       expect(tester.widget<Slider>(find.byType(Slider)).value, 9);
+       expect(opened.container.read(autoPingProvider).interval.inSeconds, 3600);
+@@ -308,18 +324,22 @@ void main() {
+         3600,
+       );
+ 
++      await tester.ensureVisible(find.text(opened.l10n.autoPingDefault));
+       await tester.tap(find.text(opened.l10n.autoPingDefault));
+       await tester.pumpAndSettle();
+-      expect(tester.widget<Slider>(find.byType(Slider)).value, 6);
++      expect(tester.widget<Slider>(find.byType(Slider)).value, mobile ? 6 : 3);
+       expect(
+         opened.container.read(appSettingProvider).portalPingXrayEnabled,
+         isTrue,
+       );
+       expect(
+         opened.container.read(appSettingProvider).portalPingXrayInterval,
+-        600,
++        mobile ? 600 : 120,
++      );
++      expect(
++        find.text(opened.l10n.profileMinutesFigure(mobile ? 10 : 2)),
++        findsOneWidget,
+       );
+-      expect(find.text(opened.l10n.profileMinutesFigure(10)), findsOneWidget);
+       await close(tester, opened.container);
+     });
+ 
+@@ -329,6 +349,20 @@ void main() {
+       final opened = await openDialog(tester, mobile: mobile, simple: true);
+       tester.widget<Slider>(find.byType(Slider)).onChanged!(1);
+       await tester.pumpAndSettle();
++      if (!mobile) {
++        // Stationary desktop: no battery warning, so thirty seconds needs no question.
++        expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
++        expect(
++          opened.container.read(appSettingProvider).portalPingXrayInterval,
++          30,
++        );
++        expect(
++          opened.container.read(appSettingProvider).portalPingRulesInterval,
++          120,
++        );
++        await close(tester, opened.container);
++        return;
++      }
+       expect(find.text(opened.l10n.autoPingThirtyConfirm), findsOneWidget);
+       expect(
+         opened.container.read(appSettingProvider).portalPingXrayInterval,
+@@ -379,6 +413,17 @@ void main() {
+         await tester.pumpAndSettle();
+         tester.widget<Slider>(find.byType(Slider)).onChanged!(1);
+         await tester.pumpAndSettle();
++        if (!mobile) {
++          // A stationary desktop never asks; the stored 30 s is taken back on.
++          expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
++          expect(
++            opened.container.read(appSettingProvider).portalPingXrayEnabled,
++            isTrue,
++          );
++          expect(tester.widget<Slider>(find.byType(Slider)).value, 1);
++          await close(tester, opened.container);
++          return;
++        }
+         expect(find.text(opened.l10n.autoPingThirtyConfirm), findsOneWidget);
+         expect(
+           opened.container.read(appSettingProvider).portalPingXrayEnabled,
+@@ -598,7 +643,8 @@ void main() {
+       1800,
+       3600,
+     ]);
+-    expect(find.text(opened.l10n.autoPingPeriodNote), findsOneWidget);
++    // A stationary desktop has no battery to warn about.
++    expect(find.text(opened.l10n.autoPingPeriodNote), findsNothing);
+     await close(tester, opened.container);
+   });
+ 
+@@ -627,6 +673,9 @@ void main() {
+     final container = ProviderContainer(
+       overrides: [
+         autoPingMobileProvider.overrideWithValue(true),
++        autoPingPowerStatusProvider.overrideWithValue(
++          () async => const PowerStatus.unknown(),
++        ),
+         profilesProvider.overrideWith(() => TestProfiles([profile])),
+         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+         groupsProvider.overrideWithValue([group('Alpha')]),
+diff --git a/test/views/dashboard/xray_auto_ping_start_test.dart b/test/views/dashboard/xray_auto_ping_start_test.dart
+index a31040d219f21262156c1b09a192ce161e8bc25e..704b9b488fc3d40da604178706583d7c75c60ee3 100644
+--- a/test/views/dashboard/xray_auto_ping_start_test.dart
++++ b/test/views/dashboard/xray_auto_ping_start_test.dart
+@@ -120,6 +120,10 @@ void main() {
+     globalState.container = container;
+     container.listen(currentProfileIdProvider, (_, _) {});
+     container.listen(appSettingProvider, (_, _) {});
++    // Explicit stored interval: it must survive the platform defaults.
++    container
++        .read(appSettingProvider.notifier)
++        .update((s) => s.copyWith(portalPingXrayInterval: 600));
+     container.read(currentProfileIdProvider.notifier).value = 1;
+     container.read(portalProfileSlotsProvider.notifier).restore((
+       networkProfileId: 1,

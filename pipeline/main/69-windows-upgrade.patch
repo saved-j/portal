@@ -1,0 +1,850 @@
+diff --git a/lib/common/request.dart b/lib/common/request.dart
+index 202611b80b49fb69da13804fc308aa03a2279678..1c90dcfbceaf0ff39b8023aab869642b44812fe7 100644
+--- a/lib/common/request.dart
++++ b/lib/common/request.dart
+@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
+ import 'package:dio/io.dart';
+ import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/enum/enum.dart';
++import 'package:fl_clash/features/update/asset.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:flutter/foundation.dart' show compute, visibleForTesting;
+ 
+@@ -207,10 +208,7 @@ class Request {
+       }.any(names.contains);
+     }
+     if (Platform.isMacOS) return names.contains('Portal.dmg');
+-    if (Platform.isWindows) {
+-      return names.contains('Portal.exe') ||
+-          names.any((name) => name.endsWith('.zip') && name.contains('windows'));
+-    }
++    if (Platform.isWindows) return servesWindowsRelease(names);
+     if (Platform.isLinux) {
+       return names.any(
+         (name) =>
+diff --git a/lib/features/update/asset.dart b/lib/features/update/asset.dart
+index 2f3fc644d2e5726772aa208d3c94462a0354f2d9..854ed2f8f78715a08c25f9eaba9f3d3187f26232 100644
+--- a/lib/features/update/asset.dart
++++ b/lib/features/update/asset.dart
+@@ -76,6 +76,17 @@ const portalAndroidDistNames = <String, String>{
+   'universal': 'Portal-android-universal.apk',
+ };
+ 
++/// The Windows installer names this project publishes: `Portal.exe` is the
++/// alias older updaters ask for, `Portal_Win_x64.exe` is the release asset
++/// name. Both name the same installer, and the release gate and `pick` share
++/// this list so an offered build can always be downloaded.
++const portalWindowsAssets = <String>['Portal.exe', 'Portal_Win_x64.exe'];
++
++bool servesWindowsRelease(Iterable<String> names) {
++  final listed = names.toSet();
++  return portalWindowsAssets.any(listed.contains);
++}
++
+ /// `Portal-<version>-<arch>.deb` and its siblings: the version is inside the name, so the
+ /// release's own listing says which one it published.
+ bool matchesAssetGlob(String pattern, String name) {
+@@ -109,6 +120,17 @@ class UpdateTarget {
+     UpdateInstallKind.packageManager || UpdateInstallKind.unsupported => null,
+   };
+ 
++  /// Every published name for [arch], most preferred first.
++  List<String> assetNames(String arch) {
++    final names = <String>[?assetName(arch)];
++    if (kind == UpdateInstallKind.windows) {
++      for (final name in portalWindowsAssets) {
++        if (!names.contains(name)) names.add(name);
++      }
++    }
++    return names;
++  }
++
+   /// The glob this target's release assets answer to, for the packages whose name carries a
+   /// version. Null for every other kind.
+   String? get assetGlob => switch (kind) {
+@@ -125,8 +147,9 @@ class UpdateTarget {
+   String get expected {
+     final names = <String>[];
+     for (final arch in archs) {
+-      final name = assetName(arch);
+-      if (name != null && !names.contains(name)) names.add(name);
++      for (final name in assetNames(arch)) {
++        if (!names.contains(name)) names.add(name);
++      }
+     }
+     final glob = assetGlob;
+     if (glob != null) names.add(glob);
+@@ -140,15 +163,15 @@ class UpdateTarget {
+   String? pick(Iterable<String> names) {
+     final listed = names.toSet();
+     for (final arch in archs) {
+-      final exact = assetName(arch);
+-      if (exact != null) {
++      final candidates = assetNames(arch);
++      for (final exact in candidates) {
+         if (listed.contains(exact)) return exact;
+-        final dist = kind == UpdateInstallKind.android
+-            ? portalAndroidDistNames[arch]
+-            : null;
++      }
++      if (kind == UpdateInstallKind.android) {
++        final dist = portalAndroidDistNames[arch];
+         if (dist != null && listed.contains(dist)) return dist;
+-        continue;
+       }
++      if (candidates.isNotEmpty) continue;
+       final glob = assetGlob;
+       if (glob == null) continue;
+       final matches = [
+diff --git a/test/features/update/asset_test.dart b/test/features/update/asset_test.dart
+index a1504bebc32dbf88215d013410d72f74b2490f21..8817358d714ea3b39779a7b56785563851ca9b46 100644
+--- a/test/features/update/asset_test.dart
++++ b/test/features/update/asset_test.dart
+@@ -284,6 +284,53 @@ void main() {
+       );
+     });
+ 
++    test('finds the Windows names releases actually publish', () {
++      // v0.7.92 published these four assets and no Portal.exe; the updater
++      // looked only for Portal.exe, so the release was invisible.
++      const published = [
++        'Portal_Win_x64.exe',
++        'Portal_Win_x64.exe.sha256',
++        'Portal_Win_x64.zip',
++        'Portal_Win_x64.zip.sha256',
++      ];
++      final asset = selectUpdateAsset(
++        _release(published, tag: 'v0.7.92', prerelease: false),
++        const UpdateTarget(UpdateInstallKind.windows, ['amd64']),
++        repository: _repository,
++        pre: false,
++      );
++      expect(asset.name, 'Portal_Win_x64.exe');
++      expect(asset.checksumUrl!.path, endsWith('Portal_Win_x64.exe.sha256'));
++      expect(portalWindowsAssets, contains('Portal_Win_x64.exe'));
++      expect(servesWindowsRelease(published), isTrue);
++      expect(
++        servesWindowsRelease([
++          'Portal_Win_x64.zip',
++          'Portal_Win_x64.zip.sha256',
++        ]),
++        isFalse,
++        reason: 'a zip cannot be installed by the Windows updater',
++      );
++      expect(servesWindowsRelease(['Portal_Win_x64.zip']), isFalse);
++    });
++
++    test('prefers the Portal.exe alias when both Windows names exist', () {
++      const names = [
++        'Portal_Win_x64.exe',
++        'Portal.exe',
++        'Portal_Win_x64.exe.sha256',
++        'Portal.exe.sha256',
++      ];
++      final asset = selectUpdateAsset(
++        _release(names, tag: 'v0.7.93', prerelease: false),
++        const UpdateTarget(UpdateInstallKind.windows, ['amd64']),
++        repository: _repository,
++        pre: false,
++      );
++      expect(asset.name, 'Portal.exe');
++      expect(asset.checksumUrl!.path, endsWith('Portal.exe.sha256'));
++    });
++
+     test('builds the URL from the tag when the lookup had no assets', () {
+       final asset = selectUpdateAsset(
+         {'tag_name': 'v0.5.1'},
+diff --git a/test/windows_upgrade_snapshot_test.dart b/test/windows_upgrade_snapshot_test.dart
+index fc66b169cf7e70535cc510f91a400972c93e6559..d921e20fbf37304277a87fae78fb257d8f7290f8 100644
+--- a/test/windows_upgrade_snapshot_test.dart
++++ b/test/windows_upgrade_snapshot_test.dart
+@@ -417,4 +417,220 @@ void main() {
+       );
+     });
+   });
++
++  group('reversible Windows legacy cleanup, ACL and updater contracts', () {
++    String read(String path) => File(path).readAsStringSync();
++    final script = read('windows/packaging/exe/inno_setup.iss');
++    final snapshot = read('windows/packaging/exe/upgrade_snapshot.ps1');
++    final restore = read('windows/packaging/exe/restore_snapshot.ps1');
++
++    test('no process is stopped by a global image name', () {
++      expect(script, isNot(contains('taskkill')));
++      expect(script, isNot(contains('/im ')));
++      expect(
++        script,
++        matches(
++          RegExp(
++            r'function StopOwnedProcess\(const ImageName, Dir: String\): Boolean;[\s\S]*?'
++            r'\$_\.Path\.StartsWith\(\$dir, \[StringComparison\]::OrdinalIgnoreCase\)[\s\S]*?'
++            r'Stop-Process -Force',
++          ),
++        ),
++        reason: 'only a process whose executable is inside the install directory may be stopped',
++      );
++      expect(
++        script,
++        matches(
++          RegExp(
++            r'procedure KillProcess\(const Name: String\);\s*begin\s+'
++            r"StopOwnedProcess\(Name, ExpandConstant\('\{app\}'\)\);\s*end;",
++          ),
++        ),
++        reason: 'the app and its Helper are stopped only from {app}',
++      );
++      expect(
++        script,
++        contains("StopOwnedProcess(LegacyHelperService + '.exe', LegacyDir);"),
++        reason: 'the legacy Helper is stopped only from LegacyDir',
++      );
++    });
++
++    test('a service is touched only when its ImagePath is inside the install directory', () {
++      expect(
++        script,
++        matches(
++          RegExp(
++            r"RegQueryStringValue\(HKEY_LOCAL_MACHINE, 'SYSTEM\\CurrentControlSet\\Services\\' \+ Name, 'ImagePath', Value\)",
++          ),
++        ),
++      );
++      expect(
++        script,
++        matches(
++          RegExp(
++            r'function ServiceOwnedBy\(const Name, Dir: String\): Boolean;[\s\S]*?'
++            r'ImagePath := ServiceImagePath\(Name\);[\s\S]*?'
++            r'Pos\(Lowercase\(AddBackslash\(Dir\)\), Lowercase\(ImagePath\)\) > 0',
++          ),
++        ),
++      );
++      expect(
++        script,
++        contains("if ServiceOwnedBy(HelperService, ExpandConstant('{app}')) then"),
++        reason: 'a foreign PortalHelperService from another directory must not be disabled or stopped',
++      );
++      expect(
++        script,
++        contains('if ServiceOwnedBy(LegacyHelperService, LegacyDir) then'),
++      );
++      expect(
++        script,
++        contains("ServiceOwnedBy(PreviousHelperService, ExpandConstant('{app}'))"),
++      );
++      expect(
++        script,
++        matches(
++          RegExp(
++            r"if ServiceOwnedBy\(HelperService, ExpandConstant\('\{app\}'\)\) and\s+not HelperHeld then",
++          ),
++        ),
++        reason: 'an unrelated service sharing the name must not fail the upgrade',
++      );
++      expect(
++        script,
++        matches(
++          RegExp(
++            r"if ServiceOwnedBy\(HelperService, ExpandConstant\('\{app\}'\)\) and\s+not ServiceStopped\(HelperService\) then",
++          ),
++        ),
++        reason: 'the install waits only for its own Helper',
++      );
++    });
++
++    test('stopping the legacy Helper is idempotent by state and reports the code', () {
++      expect(
++        script,
++        isNot(
++          matches(
++            RegExp(
++              r'''if RunHidden\('net\.exe', 'stop "' \+ LegacyHelperService \+ '"'\) <> 0 then\s+'''
++              r'''RaiseException\('Cannot stop the legacy Helper'\);''',
++            ),
++          ),
++        ),
++        reason: 'a non-zero net stop code is not proof the service is running',
++      );
++      expect(
++        script,
++        matches(
++          RegExp(
++            r'function StopOwnedService\(const Name: String; Attempts: Integer; var NetCode: Integer\): Boolean;[\s\S]*?'
++            r'Result := ServiceStopped\(Name\);\s*if Result then\s+Exit;[\s\S]*?'
++            r'''NetCode := RunHidden\('net\.exe', 'stop "' \+ Name \+ '"'\);[\s\S]*?'''
++            r'for I := 1 to Attempts do[\s\S]*?Sleep\(500\);',
++          ),
++        ),
++        reason: 'already stopped skips net stop; STOP_PENDING is waited for boundedly',
++      );
++      expect(script, contains('function ServiceStopped(const Name: String): Boolean;'));
++      expect(
++        script,
++        contains("RunHidden('sc.exe', 'config \"' + LegacyHelperService + '\" start= disabled');"),
++        reason: 'the legacy service is disabled before it is stopped or deleted',
++      );
++      expect(
++        script,
++        contains('if not StopOwnedService(LegacyHelperService, 30, NetCode) then'),
++      );
++      expect(
++        script,
++        matches(
++          RegExp(
++            r"RaiseException\('Cannot stop the legacy Helper \(service ' \+ LegacyHelperService \+[\s\S]*?IntToStr\(NetCode\)",
++          ),
++        ),
++        reason: 'a failure names the service and the net stop exit code',
++      );
++      expect(
++        script,
++        contains("StopOwnedProcess('FlClashX.exe', LegacyDir);"),
++        reason: 'the 0.4.x app is stopped only from LegacyDir before it is preserved',
++      );
++      expect(
++        script,
++        contains("PreserveFile(AddBackslash(LegacyDir) + 'FlClashX.exe')"),
++        reason: 'the 0.4.x application binary is quarantined in the vault, never deleted',
++      );
++      expect(script, contains('function WaitServiceRemoved(const Name: String; Attempts: Integer): Boolean;'));
++      expect(
++        script,
++        matches(
++          RegExp(
++            r'''DeleteCode := RunHidden\('sc\.exe', 'delete "' \+ LegacyHelperService \+ '"'\);[\s\S]*?'''
++            r'if not WaitServiceRemoved\(LegacyHelperService, 30\) then[\s\S]*?'
++            r"RaiseException\('Cannot retire the legacy Helper service[\s\S]*?IntToStr\(DeleteCode\)",
++          ),
++        ),
++        reason: 'a pending delete is waited for and a failure is verified, not ignored',
++      );
++    });
++
++    test('the snapshot writes a hash manifest and restore verifies it', () {
++      expect(snapshot, contains('manifest.json'));
++      expect(
++        snapshot,
++        matches(
++          RegExp(r'path = \$relative; bytes = \$item\.Length; sha256 = \$hash'),
++        ),
++      );
++      expect(
++        snapshot.indexOf("Join-Path \$Vault 'manifest.json'"),
++        lessThan(snapshot.indexOf("Join-Path \$Vault 'COMPLETE.txt'")),
++        reason: 'COMPLETE.txt is written only after the manifest exists',
++      );
++      expect(restore, contains('manifest.json'));
++      expect(restore, contains('ConvertFrom-Json'));
++      expect(restore, contains('Snapshot file hash mismatch'));
++      expect(restore, contains('Restored file hash mismatch'));
++      for (final text in [snapshot, restore]) {
++        expect(text, isNot(contains('Remove-Item')));
++        expect(text, isNot(contains('rm -')));
++        expect(text, isNot(contains('APPDATA')));
++        expect(text, isNot(contains('profiles')));
++      }
++    });
++
++    test('preserved files and the install tree stay open to the current user SID', () {
++      for (final text in [snapshot, restore]) {
++        expect(text, contains('function Grant-PortalUserAccess'));
++        expect(text, contains('SetAccessRule'));
++        expect(text, contains('FullControl'));
++        expect(text, contains('Get-Acl'));
++        expect(text, isNot(contains('S-1-1-0')), reason: 'never grant Everyone');
++      }
++      expect(snapshot, contains('function Resolve-PortalUserSid'));
++      expect(snapshot, contains('Get-CimInstance Win32_Process'));
++      expect(snapshot, contains("'explorer.exe'"));
++      expect(snapshot, contains('WindowsIdentity]::GetCurrent().User.Value'));
++      expect(snapshot, contains(r'^S-1-5-21-'));
++      expect(snapshot, contains(r'UserSid=$UserSid'));
++      expect(
++        snapshot,
++        contains(r'Grant-PortalUserAccess -Root $Vault -Sid $UserSid'),
++      );
++      expect(
++        snapshot,
++        contains(r'Grant-PortalUserAccess -Root $Source -Sid $UserSid'),
++      );
++      expect(restore, contains(r"values['UserSid']"));
++      expect(
++        restore,
++        contains(r'Grant-PortalUserAccess -Root $source -Sid $UserSid'),
++      );
++      expect(
++        restore,
++        contains(r'Grant-PortalUserAccess -Root $Vault -Sid $UserSid'),
++      );
++    });
++  });
+ }
+diff --git a/windows/packaging/exe/inno_setup.iss b/windows/packaging/exe/inno_setup.iss
+index 5ea1211f9ba32583a2a04dc5989cd5ce881b1e9f..8a7bc4e674383bfafaada9c2c1cb1fba53e4adec 100644
+--- a/windows/packaging/exe/inno_setup.iss
++++ b/windows/packaging/exe/inno_setup.iss
+@@ -63,20 +63,109 @@ begin
+   Result := ResultCode;
+ end;
+ 
++function PsQuote(const Value: String): String;
++begin
++  Result := Value;
++  StringChangeEx(Result, '''', '''''', True);
++end;
++
++// Stops only processes whose executable is inside Dir: a foreign FlClashX,
++// Koala Clash or another copy that shares a global image name keeps running.
++function StopOwnedProcess(const ImageName, Dir: String): Boolean;
++var
++  Name: String;
++  Script: String;
++begin
++  Name := ChangeFileExt(ExtractFileName(ImageName), '');
++  Script := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' +
++    '$dir = ''' + PsQuote(AddBackslash(Dir)) + '''; ' +
++    'Get-Process -Name ''' + PsQuote(Name) + ''' -ErrorAction SilentlyContinue | ' +
++    'Where-Object { $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) } | ' +
++    'Stop-Process -Force -ErrorAction SilentlyContinue"';
++  Result := (RunHidden('powershell.exe', Script) = 0);
++end;
++
+ procedure KillProcess(const Name: String);
+ begin
+-  RunHidden('taskkill.exe', '/f /t /im ' + Name);
++  StopOwnedProcess(Name, ExpandConstant('{app}'));
+ end;
+ 
+ // The stable app and a pre-release run Cores of the same name, so only the
+ // one started from this install goes.
+ procedure KillCore;
++begin
++  StopOwnedProcess('FlClashCore.exe', ExpandConstant('{app}'));
++end;
++
++function ServiceImagePath(const Name: String): String;
+ var
+-  Dir: String;
++  Value: String;
+ begin
+-  Dir := AddBackslash(ExpandConstant('{app}'));
+-  StringChangeEx(Dir, '''', '''''', True);
+-  RunHidden('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-Process -Name FlClashCore -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith(''' + Dir + ''', [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"');
++  Value := '';
++  if RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + Name, 'ImagePath', Value) then
++    Result := Value
++  else
++    Result := '';
++end;
++
++// A service belongs to this installation only when its ImagePath is inside
++// Dir; a foreign service that shares the name is left alone.
++function ServiceOwnedBy(const Name, Dir: String): Boolean;
++var
++  ImagePath: String;
++begin
++  ImagePath := ServiceImagePath(Name);
++  Result := (ImagePath <> '') and
++            (Pos(Lowercase(AddBackslash(Dir)), Lowercase(ImagePath)) > 0);
++end;
++
++function ServiceStopped(const Name: String): Boolean;
++begin
++  Result := (RunHidden('powershell.exe', '-NoProfile -NonInteractive -Command "' +
++    '$s = Get-Service -Name ''' + Name + ''' -ErrorAction SilentlyContinue; ' +
++    'if ($null -eq $s -or $s.Status -eq ''Stopped'') { exit 0 } else { exit 1 }"') = 0);
++end;
++
++function ServiceKeyExists(const Name: String): Boolean;
++begin
++  Result := RegKeyExists(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + Name);
++end;
++
++// Stopping is idempotent by state, not by one exit code: an absent or already
++// Stopped service succeeds without net stop, STOP_PENDING is waited for a
++// bounded time, and the net.exe code is returned for the diagnostic.
++function StopOwnedService(const Name: String; Attempts: Integer; var NetCode: Integer): Boolean;
++var
++  I: Integer;
++begin
++  NetCode := 0;
++  Result := ServiceStopped(Name);
++  if Result then
++    Exit;
++  NetCode := RunHidden('net.exe', 'stop "' + Name + '"');
++  Log('net stop ' + Name + ' exited ' + IntToStr(NetCode));
++  for I := 1 to Attempts do
++  begin
++    Result := ServiceStopped(Name);
++    if Result then
++      Exit;
++    Sleep(500);
++  end;
++  Result := ServiceStopped(Name);
++end;
++
++function WaitServiceRemoved(const Name: String; Attempts: Integer): Boolean;
++var
++  I: Integer;
++begin
++  Result := not ServiceKeyExists(Name);
++  for I := 1 to Attempts do
++  begin
++    if Result then
++      Exit;
++    Sleep(500);
++    Result := not ServiceKeyExists(Name);
++  end;
+ end;
+ 
+ // The Helper of the previous release was registered under its former FlClashX
+@@ -85,32 +174,38 @@ end;
+ // longer registered and nothing launches it.
+ procedure RetirePreviousHelper;
+ var
+-  ImagePath: String;
+   Dir: String;
++  NetCode, DeleteCode: Integer;
+ begin
+   if CompareText(PreviousHelperService, HelperService) = 0 then
+     Exit;
+-  if not RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + PreviousHelperService, 'ImagePath', ImagePath) then
++  if not ServiceOwnedBy(PreviousHelperService, ExpandConstant('{app}')) then
+     Exit;
+   Dir := AddBackslash(ExpandConstant('{app}'));
+-  if Pos(Lowercase(Dir), Lowercase(ImagePath)) = 0 then
+-    Exit;
+   RunHidden('sc.exe', 'config "' + PreviousHelperService + '" start= disabled');
+-  RunHidden('net.exe', 'stop "' + PreviousHelperService + '"');
+-  RunHidden('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' +
+-    'Get-Process -Name ''' + PreviousHelperService + ''' -ErrorAction SilentlyContinue | ' +
+-    'Where-Object { $_.Path -and $_.Path.StartsWith(''' + Dir + ''', [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"');
+-  RunHidden('sc.exe', 'delete "' + PreviousHelperService + '"');
++  if not StopOwnedService(PreviousHelperService, 30, NetCode) then
++    Log('previous Helper ' + PreviousHelperService + ' not stopped; net stop exit ' + IntToStr(NetCode));
++  StopOwnedProcess(PreviousHelperService + '.exe', Dir);
++  DeleteCode := RunHidden('sc.exe', 'delete "' + PreviousHelperService + '"');
++  if not WaitServiceRemoved(PreviousHelperService, 30) then
++    Log('cannot retire previous Helper service ' + PreviousHelperService + '; sc delete exit ' + IntToStr(DeleteCode));
+ end;
+ 
+ // The client goes first so it cannot bring the Helper back, and the Helper is
+ // disabled before it stops because the SCM restarts a killed Helper in 5 s.
++// Both service and processes are touched only when they come from {app}.
+ procedure ShutDownApp;
++var
++  NetCode: Integer;
+ begin
+   KillProcess('{{EXECUTABLE_NAME}}');
+-  HelperHeld := RunHidden('sc.exe', 'config "' + HelperService + '" start= disabled') = 0;
+-  RunHidden('net.exe', 'stop "' + HelperService + '"');
+-  KillProcess(HelperService + '.exe');
++  if ServiceOwnedBy(HelperService, ExpandConstant('{app}')) then
++  begin
++    HelperHeld := RunHidden('sc.exe', 'config "' + HelperService + '" start= disabled') = 0;
++    if not StopOwnedService(HelperService, 30, NetCode) then
++      Log('Portal Helper ' + HelperService + ' not stopped; net stop exit ' + IntToStr(NetCode));
++    KillProcess(HelperService + '.exe');
++  end;
+   KillCore;
+   Sleep(1000);
+ end;
+@@ -298,7 +393,7 @@ var
+   RawUninstaller: String;
+   EndQuote: Integer;
+   ExeEnd: Integer;
+-  ImagePath: String;
++  NetCode, DeleteCode: Integer;
+ begin
+   if not HasLegacyInstall or (CompareText(LegacyDir, ExpandConstant('{app}')) <> 0) then
+     Exit;
+@@ -333,17 +428,25 @@ begin
+        not PreserveFile(ChangeFileExt(Uninstaller, '.msg')) then
+       RaiseException('Cannot preserve the legacy uninstaller');
+   end;
+-  if RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + LegacyHelperService, 'ImagePath', ImagePath) and
+-     (Pos(Lowercase(AddBackslash(LegacyDir)), Lowercase(ImagePath)) > 0) then
++  if ServiceOwnedBy(LegacyHelperService, LegacyDir) then
+   begin
+-    if RunHidden('net.exe', 'stop "' + LegacyHelperService + '"') <> 0 then
+-      RaiseException('Cannot stop the legacy Helper');
+-    if RunHidden('sc.exe', 'delete "' + LegacyHelperService + '"') <> 0 then
+-      RaiseException('Cannot retire the legacy Helper service');
+-    KillProcess(LegacyHelperService + '.exe');
++    RunHidden('sc.exe', 'config "' + LegacyHelperService + '" start= disabled');
++    if not StopOwnedService(LegacyHelperService, 30, NetCode) then
++      RaiseException('Cannot stop the legacy Helper (service ' + LegacyHelperService +
++        ', net stop exit ' + IntToStr(NetCode) + ')');
++    DeleteCode := RunHidden('sc.exe', 'delete "' + LegacyHelperService + '"');
++    if not WaitServiceRemoved(LegacyHelperService, 30) then
++      RaiseException('Cannot retire the legacy Helper service (service ' + LegacyHelperService +
++        ', sc delete exit ' + IntToStr(DeleteCode) + ')');
++    StopOwnedProcess(LegacyHelperService + '.exe', LegacyDir);
+     if not PreserveFile(AddBackslash(LegacyDir) + LegacyHelperService + '.exe') then
+       RaiseException('Cannot preserve the legacy Helper');
+   end;
++  // The 0.4.x application binary must not stay runnable beside Portal.exe; it
++  // is renamed into the vault, never deleted.
++  if FileExists(AddBackslash(LegacyDir) + 'FlClashX.exe') then
++    if not PreserveFile(AddBackslash(LegacyDir) + 'FlClashX.exe') then
++      RaiseException('Cannot preserve the legacy application executable');
+   if not RegDeleteKeyIncludingSubkeys(LegacyRoot, LegacyUninstallKey) then
+     RaiseException('Cannot retire the legacy uninstall registration');
+ end;
+@@ -464,15 +567,15 @@ begin
+     Exit;
+   ShutDownApp;
+   RetirePreviousHelper;
+-  if RegKeyExists(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\' + HelperService) and
+-     not HelperHeld then
++  if HasLegacyInstall and (CompareText(LegacyDir, ExpandConstant('{app}')) = 0) then
++    StopOwnedProcess('FlClashX.exe', LegacyDir);
++  if ServiceOwnedBy(HelperService, ExpandConstant('{app}')) and not HelperHeld then
+   begin
+     Result := 'Cannot disable the installed Helper before replacing its executable.';
+     Exit;
+   end;
+-  if RunHidden('powershell.exe', '-NoProfile -NonInteractive -Command "' +
+-    '$s = Get-Service -Name ''' + HelperService + ''' -ErrorAction SilentlyContinue; ' +
+-    'if ($null -eq $s -or $s.Status -eq ''Stopped'') { exit 0 } else { exit 1 }"') <> 0 then
++  if ServiceOwnedBy(HelperService, ExpandConstant('{app}')) and
++     not ServiceStopped(HelperService) then
+   begin
+     Result := 'The installed Helper did not stop; no files have been replaced.';
+     Exit;
+diff --git a/windows/packaging/exe/restore_snapshot.ps1 b/windows/packaging/exe/restore_snapshot.ps1
+index 121d71134c08369db914c130261f8db450b8810a..b1064c46abb7849262ed8c8d1f72ef9d8d004266 100644
+--- a/windows/packaging/exe/restore_snapshot.ps1
++++ b/windows/packaging/exe/restore_snapshot.ps1
+@@ -18,6 +18,47 @@ function Invoke-Quiet([scriptblock]$Command) {
+   }
+ }
+ 
++# Same SID rule as the snapshot: add one Allow FullControl rule for the
++# recorded interactive user on the restored tree and the vault, keep every
++# other entry, and read every item back.
++function Grant-PortalUserAccess([string]$Root, [string]$Sid) {
++  if (-not (Test-Path -LiteralPath $Root)) { throw "Path to grant is missing: $Root" }
++  $sidValue = [System.Security.Principal.SecurityIdentifier]::new($Sid)
++  $rootItem = Get-Item -LiteralPath $Root -Force
++  $items = @($rootItem)
++  if ($rootItem.PSIsContainer) {
++    $items += @(Get-ChildItem -LiteralPath $Root -Force -Recurse)
++  }
++  foreach ($item in $items) {
++    if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
++      throw "Refusing to change access through a reparse point: $($item.FullName)"
++    }
++    $inherit = [System.Security.AccessControl.InheritanceFlags]::None
++    if ($item.PSIsContainer) {
++      $inherit = [System.Security.AccessControl.InheritanceFlags]'ContainerInherit,ObjectInherit'
++    }
++    $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
++      $sidValue, [System.Security.AccessControl.FileSystemRights]::FullControl,
++      $inherit, [System.Security.AccessControl.PropagationFlags]::None, 'Allow')
++    if ($item.PSIsContainer) {
++      $info = [System.IO.DirectoryInfo]::new($item.FullName)
++    } else {
++      $info = [System.IO.FileInfo]::new($item.FullName)
++    }
++    $acl = $info.GetAccessControl()
++    $acl.SetAccessRule($rule)
++    $info.SetAccessControl($acl)
++    $check = Get-Acl -LiteralPath $item.FullName
++    $granted = @($check.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) |
++      Where-Object {
++        $_.IdentityReference.Value -eq $Sid -and
++        $_.AccessControlType -eq 'Allow' -and
++        $_.FileSystemRights -eq [System.Security.AccessControl.FileSystemRights]::FullControl
++      })
++    if ($granted.Count -eq 0) { throw "User access was not applied: $($item.FullName)" }
++  }
++}
++
+ $marker = Join-Path $Vault 'COMPLETE.txt'
+ if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) { throw 'Snapshot is not verified' }
+ $values = @{}
+@@ -37,6 +78,25 @@ $uninstall = Join-Path $Vault 'uninstall.reg'
+ if (-not (Test-Path -LiteralPath $files -PathType Container) -or
+     -not (Test-Path -LiteralPath $uninstall -PathType Leaf)) { throw 'Snapshot contents missing' }
+ 
++# Verify the preserved copy against the manifest before touching the install.
++$manifestPath = Join-Path $Vault 'manifest.json'
++if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'Snapshot manifest missing' }
++$manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
++$manifestFiles = @($manifest.files)
++$backupFiles = @(Get-ChildItem -LiteralPath $files -Force -Recurse -File -ErrorAction Stop)
++if ($manifestFiles.Count -ne $backupFiles.Count) { throw 'Snapshot manifest file count mismatch' }
++foreach ($entry in $manifestFiles) {
++  if ([string]::IsNullOrWhiteSpace($entry.path) -or $entry.path -match '(^[\\/]|(^|[\\/])\.\.([\\/]|$))') {
++    throw 'Snapshot manifest has an unsafe path'
++  }
++  $copy = Join-Path $files ($entry.path -replace '/', '\')
++  if (-not (Test-Path -LiteralPath $copy -PathType Leaf)) { throw "Snapshot file missing: $($entry.path)" }
++  if ((Get-Item -LiteralPath $copy -Force).Length -ne [int64]$entry.bytes) { throw "Snapshot file size mismatch: $($entry.path)" }
++  if ((Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash -ne $entry.sha256) {
++    throw "Snapshot file hash mismatch: $($entry.path)"
++  }
++}
++
+ # Run this as administrator with Portal closed. Keep the replaced installation
+ # next to its original path; never delete it as part of rollback.
+ Invoke-Quiet { & sc.exe stop $service }
+@@ -54,6 +114,20 @@ New-Item -ItemType Directory -Path $source -ErrorAction Stop | Out-Null
+   Out-File -LiteralPath (Join-Path $Vault 'restore-copy.log') -Encoding UTF8
+ if ($LASTEXITCODE -ge 8) { throw 'Restoring files failed; the previous installation remains in the snapshot' }
+ 
++# The restored tree must equal the verified manifest, not just "robocopy 0".
++foreach ($entry in $manifestFiles) {
++  $restoredFile = Join-Path $source ($entry.path -replace '/', '\')
++  if (-not (Test-Path -LiteralPath $restoredFile -PathType Leaf)) { throw "Restored file missing: $($entry.path)" }
++  if ((Get-Item -LiteralPath $restoredFile -Force).Length -ne [int64]$entry.bytes) {
++    throw "Restored file size mismatch: $($entry.path)"
++  }
++  if ((Get-FileHash -LiteralPath $restoredFile -Algorithm SHA256).Hash -ne $entry.sha256) {
++    throw "Restored file hash mismatch: $($entry.path)"
++  }
++}
++$restoredFiles = @(Get-ChildItem -LiteralPath $source -Force -Recurse -File -ErrorAction Stop)
++if ($restoredFiles.Count -ne $manifestFiles.Count) { throw 'Restored file count mismatch' }
++
+ # Importing a .reg file merges values, so replace the matching registration.
+ # First preserve any registration written by the failed/new installation.
+ $uninstallKey = $values['UninstallKey']
+@@ -82,5 +156,11 @@ if (Test-Path -LiteralPath $serviceExport -PathType Leaf) {
+     if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 1056) { throw 'Previous service did not restart' }
+   }
+ }
++
++$UserSid = $values['UserSid']
++if ($UserSid -and ($UserSid -match '^S-1-5-21-\d+(-\d+)+$')) {
++  Grant-PortalUserAccess -Root $source -Sid $UserSid
++  Grant-PortalUserAccess -Root $Vault -Sid $UserSid
++}
+ "Restored from $Vault; replaced installation: $replaced" |
+   Set-Content -LiteralPath (Join-Path $Vault 'RESTORED.txt') -Encoding UTF8
+diff --git a/windows/packaging/exe/upgrade_snapshot.ps1 b/windows/packaging/exe/upgrade_snapshot.ps1
+index 0a0e0ddaa1f70d25fc876dbc8994c0806e7478ce..e01bffe66090b6e9c53418ac0afb196b9d608f7a 100644
+--- a/windows/packaging/exe/upgrade_snapshot.ps1
++++ b/windows/packaging/exe/upgrade_snapshot.ps1
+@@ -6,7 +6,8 @@ param(
+   [Parameter(Mandatory=$true)][string]$ServiceName,
+   [Parameter(Mandatory=$true)][string]$LegacyServiceName,
+   [Parameter(Mandatory=$true)][string]$RestoreScript,
+-  [Parameter(Mandatory=$false)][string]$PreviousServiceName = ''
++  [Parameter(Mandatory=$false)][string]$PreviousServiceName = '',
++  [Parameter(Mandatory=$false)][string]$UserSid = ''
+ )
+ 
+ $ErrorActionPreference = 'Stop'
+@@ -26,6 +27,71 @@ function Invoke-Quiet([scriptblock]$Command) {
+   }
+ }
+ 
++# The interactive desktop user (the one who started Setup) keeps access to the
++# preserved files, even when Setup was elevated with another administrator
++# account. Falls back to the identity running this script when no explorer
++# owner can be resolved; never grants to Everyone or a localized name.
++function Resolve-PortalUserSid([string]$Requested) {
++  if (-not [string]::IsNullOrWhiteSpace($Requested)) {
++    if ($Requested -notmatch '^S-1-5-21-\d+(-\d+)+$') { throw 'Invalid user SID' }
++    return $Requested
++  }
++  foreach ($process in @(Get-CimInstance Win32_Process -Filter "Name = 'explorer.exe'" -ErrorAction SilentlyContinue)) {
++    try {
++      $owner = Invoke-CimMethod -InputObject $process -MethodName GetOwner -ErrorAction Stop
++      if ($owner.ReturnValue -eq 0 -and $owner.User) {
++        $account = [System.Security.Principal.NTAccount]::new(($owner.Domain + '\' + $owner.User))
++        $sid = $account.Translate([System.Security.Principal.SecurityIdentifier]).Value
++        if ($sid -match '^S-1-5-21-\d+(-\d+)+$') { return $sid }
++      }
++    } catch { }
++  }
++  $current = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
++  if ($current -match '^S-1-5-21-\d+(-\d+)+$') { return $current }
++  return ''
++}
++
++# Adds (or replaces) one Allow FullControl rule for the user's SID on the
++# exact tree: existing entries stay, no account name is used, and every item
++# is read back. Only the vault and the registered install path are passed in.
++function Grant-PortalUserAccess([string]$Root, [string]$Sid) {
++  if (-not (Test-Path -LiteralPath $Root)) { throw "Path to grant is missing: $Root" }
++  $sidValue = [System.Security.Principal.SecurityIdentifier]::new($Sid)
++  $rootItem = Get-Item -LiteralPath $Root -Force
++  $items = @($rootItem)
++  if ($rootItem.PSIsContainer) {
++    $items += @(Get-ChildItem -LiteralPath $Root -Force -Recurse)
++  }
++  foreach ($item in $items) {
++    if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
++      throw "Refusing to change access through a reparse point: $($item.FullName)"
++    }
++    $inherit = [System.Security.AccessControl.InheritanceFlags]::None
++    if ($item.PSIsContainer) {
++      $inherit = [System.Security.AccessControl.InheritanceFlags]'ContainerInherit,ObjectInherit'
++    }
++    $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
++      $sidValue, [System.Security.AccessControl.FileSystemRights]::FullControl,
++      $inherit, [System.Security.AccessControl.PropagationFlags]::None, 'Allow')
++    if ($item.PSIsContainer) {
++      $info = [System.IO.DirectoryInfo]::new($item.FullName)
++    } else {
++      $info = [System.IO.FileInfo]::new($item.FullName)
++    }
++    $acl = $info.GetAccessControl()
++    $acl.SetAccessRule($rule)
++    $info.SetAccessControl($acl)
++    $check = Get-Acl -LiteralPath $item.FullName
++    $granted = @($check.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) |
++      Where-Object {
++        $_.IdentityReference.Value -eq $Sid -and
++        $_.AccessControlType -eq 'Allow' -and
++        $_.FileSystemRights -eq [System.Security.AccessControl.FileSystemRights]::FullControl
++      })
++    if ($granted.Count -eq 0) { throw "User access was not applied: $($item.FullName)" }
++  }
++}
++
+ $vaultCreated = $false
+ try {
+   $Source = $Source.TrimEnd('\', '/')
+@@ -55,13 +121,15 @@ try {
+   if ($LASTEXITCODE -ge 8) { throw "Robocopy failed: $LASTEXITCODE" }
+ 
+   $sourceFiles = @($entries | Where-Object { -not $_.PSIsContainer })
++  $manifestFiles = @()
+   foreach ($item in $sourceFiles) {
+     $relative = $item.FullName.Substring($Source.Length).TrimStart('\', '/')
+     $copy = Join-Path $files $relative
+     if (-not (Test-Path -LiteralPath $copy -PathType Leaf)) { throw "Missing backup file: $relative" }
+     if ($item.Length -ne (Get-Item -LiteralPath $copy -Force).Length) { throw "Size mismatch: $relative" }
+-    if ((Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash -ne
+-        (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash) { throw "Hash mismatch: $relative" }
++    $hash = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash
++    if ($hash -ne (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash) { throw "Hash mismatch: $relative" }
++    $manifestFiles += [pscustomobject]@{ path = $relative; bytes = $item.Length; sha256 = $hash }
+   }
+   $backupFiles = @(Get-ChildItem -LiteralPath $files -Force -Recurse -File -ErrorAction Stop)
+   if ($backupFiles.Count -ne $sourceFiles.Count) { throw 'Backup file count mismatch' }
+@@ -122,7 +190,19 @@ try {
+       }
+     }
+   }
+-  @("Source=$Source", "Files=$($sourceFiles.Count)", "UninstallKey=$uninstallPath", "Service=$ServiceName") |
++  $manifest = [pscustomobject]@{ Source = $Source; files = @($manifestFiles) }
++  $manifest | ConvertTo-Json -Depth 4 |
++    Set-Content -LiteralPath (Join-Path $Vault 'manifest.json') -Encoding UTF8
++
++  # Complete the migration before COMPLETE.txt vouches for the snapshot: the
++  # interactive user keeps full access to the preserved files and to the exact
++  # install tree. User configuration lives outside both and is never touched.
++  $UserSid = Resolve-PortalUserSid $UserSid
++  if ($UserSid) {
++    Grant-PortalUserAccess -Root $Vault -Sid $UserSid
++    Grant-PortalUserAccess -Root $Source -Sid $UserSid
++  }
++  @("Source=$Source", "Files=$($sourceFiles.Count)", "UninstallKey=$uninstallPath", "Service=$ServiceName", "UserSid=$UserSid") |
+     Set-Content -LiteralPath (Join-Path $Vault 'COMPLETE.txt') -Encoding UTF8
+   exit 0
+ } catch {

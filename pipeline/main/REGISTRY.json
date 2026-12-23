@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "ffcd9125cf788403780d209be887c6cefef72a4f",
+  "product_tree": "a0083760b1f7abfddf06b05865065e8ca62b5259",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -1416,6 +1416,42 @@
         "test/fixtures/xray_happ.json",
         "test/portal_note_index_test.dart"
       ]
+    },
+    {
+      "file": "65-android-hwid.patch", "title": "Restore FlClashX Android HWID", "id": "android-hwid",
+      "sha256": "4394b9a29ed5b2fec65612e0256d5934807f95dcc3385a09703d16eae68aa593", "bytes": 20715,
+      "paths": ["core/fetch_subscription_test.go", "lib/common/device_identity.dart", "test/common/device_identity_test.dart", "test/core/panel_api_hwid_test.dart", "test/core/service_test.dart", "test/helpers/android_device_info.dart", "test/models/profile_hwid_probe_test.dart"],
+      "requirement": "Android HWID uses the persisted app-scoped Android ID with an independent model header."
+    },
+    {
+      "file": "66-autoping-reset.patch", "title": "Reset manual ping deadlines", "id": "autoping-reset",
+      "sha256": "49ab83f42976da35c8ba49be930c9af9f05ea6514011309c3cae49f0d6cc60d0", "bytes": 202063,
+      "paths": ["android/app/src/main/kotlin/com/follow/clashx/AutoPingManualClock.kt", "android/app/src/main/kotlin/com/follow/clashx/ServiceBroadcastReceiver.kt", "android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt", "android/app/src/main/kotlin/com/follow/clashx/plugins/ServicePlugin.kt", "android/tests/app/AutoPingManualClockTest.kt", "core/delay.go", "core/native_healthcheck.go", "core/third_party/prizrak-core/adapter/provider/healthcheck.go", "core/third_party/prizrak-core/adapter/provider/healthcheck_schedule_test.go", "lib/core/auto_ping_period.dart", "lib/manager/android_manager.dart", "lib/models/config.dart", "lib/models/generated/config.freezed.dart", "lib/models/generated/config.g.dart", "lib/plugins/portal_runtime.dart", "lib/plugins/service.dart", "lib/providers/state/auto_ping.dart", "lib/views/dashboard/portal_controls.dart", "test/core/auto_ping_period_test.dart", "test/core/auto_ping_policy_test.dart", "test/providers/auto_ping_test.dart", "test/views/dashboard/auto_ping_manual_reset_test.dart", "test/views/dashboard/auto_ping_period_test.dart", "test/views/dashboard/xray_auto_ping_start_test.dart"],
+      "requirement": "Manual measurement completion resets Xray and Mihomo automatic ping deadlines."
+    },
+    {
+      "file": "67-autoping-platform.patch", "title": "Platform defaults and power-state warning", "id": "autoping-platform",
+      "sha256": "7d5513590916bb3cd9264d9f4e7b604568934825f89f2b2755b731c7d03cb869", "bytes": 87823,
+      "paths": ["lib/core/auto_ping_period.dart", "lib/core/power_status.dart", "lib/models/config.dart", "lib/models/generated/config.freezed.dart", "lib/models/generated/config.g.dart", "lib/providers/config.dart", "lib/providers/state.dart", "lib/providers/state/auto_ping.dart", "lib/views/dashboard/portal_controls.dart", "test/core/auto_ping_period_test.dart", "test/core/auto_ping_platform_defaults_test.dart", "test/core/auto_ping_policy_test.dart", "test/core/auto_ping_warning_test.dart", "test/core/power_status_test.dart", "test/providers/auto_ping_test.dart", "test/views/dashboard/auto_ping_battery_warning_test.dart", "test/views/dashboard/auto_ping_manual_reset_test.dart", "test/views/dashboard/auto_ping_period_test.dart", "test/views/dashboard/xray_auto_ping_start_test.dart"],
+      "requirement": "Phone auto-ping defaults to 600 seconds, TV and desktop to 120 seconds, with a battery-only laptop warning."
+    },
+    {
+      "file": "68-access-route.patch", "title": "Unify Access entry and Back arbitration", "id": "access-route",
+      "sha256": "dac1753254b6bcbfb796eb1717ec85833a80166405f714dc0be1ba7529ec7fba", "bytes": 24144,
+      "paths": ["lib/pages/home.dart", "lib/ui/pop_scope.dart", "lib/views/navigation.dart", "lib/views/tools.dart", "test/views/access_route_test.dart"],
+      "requirement": "Settings and dashboard share root Access navigation while legacy pushed routes and unsaved changes Back safely."
+    },
+    {
+      "file": "69-windows-upgrade.patch", "title": "Reversible Windows upgrade and updater assets", "id": "windows-upgrade",
+      "sha256": "219ed867f79db084af79b8fdeea24fa3f66aca621515593cb5711ce2068f03a9", "bytes": 37551,
+      "paths": ["lib/common/request.dart", "lib/features/update/asset.dart", "test/features/update/asset_test.dart", "test/windows_upgrade_snapshot_test.dart", "windows/packaging/exe/inno_setup.iss", "windows/packaging/exe/restore_snapshot.ps1", "windows/packaging/exe/upgrade_snapshot.ps1"],
+      "requirement": "Retire legacy Windows binaries reversibly and recognize the published Windows installer names."
+    },
+    {
+      "file": "70-version-0.7.95.patch", "title": "Local 0.7.95 candidate version", "id": "version-0.7.95",
+      "sha256": "817715fcfde6a19ae28182c112256f55554fa5611c2aa1137134c989701584ae", "bytes": 439,
+      "paths": ["pubspec.yaml"],
+      "requirement": "Set the locally testable release candidate to 0.7.95 with a monotonic Android version code."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

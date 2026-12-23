@@ -1,0 +1,582 @@
+diff --git a/core/fetch_subscription_test.go b/core/fetch_subscription_test.go
+index 77a5eb1c11332a783637f285a732f2480ce5c1cf..fb09bb8abbc3bcbdc05987540530cd4a51fc8802 100644
+--- a/core/fetch_subscription_test.go
++++ b/core/fetch_subscription_test.go
+@@ -18,7 +18,7 @@ func TestFetchSubscriptionCarriesDeviceIdentityAndClientFormat(t *testing.T) {
+ 	payload, err := json.Marshal(map[string]any{
+ 		"url": server.URL, "userAgent": "mihomo/1.19.34",
+ 		"headers": map[string]string{
+-			"x-hwid": "PortalDuo @ vivo v2454da", "x-device-os": "Android",
++			"x-hwid": "a1b2c3d4e5f60718", "x-device-os": "Android",
+ 			"x-ver-os": "16", "x-device-model": "vivo V2454DA",
+ 		},
+ 	})
+@@ -34,7 +34,7 @@ func TestFetchSubscriptionCarriesDeviceIdentityAndClientFormat(t *testing.T) {
+ 		t.Fatal(err)
+ 	}
+ 	for name, expected := range map[string]string{
+-		"User-Agent": "mihomo/1.19.34", "X-Hwid": "PortalDuo @ vivo v2454da",
++		"User-Agent": "mihomo/1.19.34", "X-Hwid": "a1b2c3d4e5f60718",
+ 		"X-Device-Os": "Android", "X-Ver-Os": "16", "X-Device-Model": "vivo V2454DA",
+ 	} {
+ 		if got := observed.Get(name); got != expected {
+diff --git a/lib/common/device_identity.dart b/lib/common/device_identity.dart
+index a66b972591c000df9976d6ef5bda80ca98c2cc96..9e2ad514e756f5dfb40a866ca30fea79edbf4855 100644
+--- a/lib/common/device_identity.dart
++++ b/lib/common/device_identity.dart
+@@ -3,7 +3,9 @@ import 'dart:io';
+ 
+ import 'package:crypto/crypto.dart';
+ import 'package:device_info_plus/device_info_plus.dart';
++import 'package:fl_clash/plugins/app.dart';
+ import 'package:flutter/foundation.dart' show visibleForTesting;
++import 'package:shared_preferences/shared_preferences.dart';
+ import 'package:win32_registry/win32_registry.dart';
+ 
+ import 'print.dart';
+@@ -13,19 +15,55 @@ const deviceOsHeader = 'x-device-os';
+ const deviceOsVersionHeader = 'x-ver-os';
+ const deviceModelHeader = 'x-device-model';
+ 
++/// FlClashX v0.3.2 keeps its Android HWID in this SharedPreferences entry.
++const hwidStorageKey = 'app_persistent_hwid';
++
+ const _machineGuidKey = r'SOFTWARE\Microsoft\Cryptography';
+ const _compactHwidLength = 16;
+ 
+ /// Request headers that tell a panel which device, OS and model this is.
+ class DeviceIdentity {
+   DeviceIdentity({DeviceInfoPlugin? plugin})
+-    : _plugin = plugin ?? DeviceInfoPlugin();
++    : this._(plugin: plugin, isAndroid: Platform.isAndroid);
++
++  /// Runs the Android branch on any test host, where `Platform.isAndroid` is
++  /// false.
++  @visibleForTesting
++  DeviceIdentity.forAndroid({
++    DeviceInfoPlugin? plugin,
++    Future<String?> Function()? androidId,
++    Future<String?> Function()? readStoredHwid,
++    Future<void> Function(String value)? writeStoredHwid,
++  }) : this._(
++         plugin: plugin,
++         isAndroid: true,
++         androidId: androidId,
++         readStoredHwid: readStoredHwid,
++         writeStoredHwid: writeStoredHwid,
++       );
++
++  DeviceIdentity._({
++    DeviceInfoPlugin? plugin,
++    required bool isAndroid,
++    Future<String?> Function()? androidId,
++    Future<String?> Function()? readStoredHwid,
++    Future<void> Function(String value)? writeStoredHwid,
++  }) : _plugin = plugin ?? DeviceInfoPlugin(),
++       _isAndroid = isAndroid,
++       _androidId = androidId,
++       _readStoredHwid = readStoredHwid,
++       _writeStoredHwid = writeStoredHwid;
+ 
+   final DeviceInfoPlugin _plugin;
++  final bool _isAndroid;
++  final Future<String?> Function()? _androidId;
++  final Future<String?> Function()? _readStoredHwid;
++  final Future<void> Function(String value)? _writeStoredHwid;
+   Future<Map<String, String>>? _headers;
+ 
+-  /// Resolved once per run; nothing is persisted, since the same inputs give
+-  /// the same id again.
++  /// Resolved once per run. On Android the value is also stored under
++  /// [hwidStorageKey], as FlClashX v0.3.2 does, so a later run reuses it even
++  /// if the inputs change.
+   Future<Map<String, String>> headers() => _headers ??= _resolve();
+ 
+   Future<Map<String, String>> _resolve() async {
+@@ -33,7 +71,7 @@ class DeviceIdentity {
+       final (id, os, version, model) = await _platformDetails();
+       final hwid = id == null || id.isEmpty
+           ? null
+-          : Platform.isAndroid
++          : _isAndroid
+           ? id
+           : compactHwid(id);
+       return {
+@@ -50,17 +88,18 @@ class DeviceIdentity {
+   }
+ 
+   Future<(String?, String?, String?, String?)> _platformDetails() async {
+-    if (Platform.isAndroid) {
+-      final info = await _plugin.androidInfo;
+-      return (
+-        // A readable, stable device identity the owner recognises in the panel's device
+-        // list: "PortalDuo @ vivo v2454da". The model is fixed per device, so one phone
+-        // always occupies one slot.
+-        'PortalDuo @ ${info.manufacturer.toLowerCase()} ${info.model.toLowerCase()}',
+-        'Android',
+-        info.version.release,
+-        '${info.manufacturer} ${info.model}',
+-      );
++    if (_isAndroid) {
++      final id = await _resolveAndroidHwid();
++      try {
++        final info = await _plugin.androidInfo;
++        return (id, 'Android', info.version.release, androidModel(info));
++      } catch (error) {
++        commonPrint.log(
++          'device identity: Android device info unavailable '
++          '(${error.runtimeType})',
++        );
++        return (id, null, null, null);
++      }
+     }
+     if (Platform.isWindows) {
+       final guid = _machineGuid();
+@@ -103,6 +142,37 @@ class DeviceIdentity {
+     return (null, null, null, null);
+   }
+ 
++  /// FlClashX v0.3.2 Android identity, kept byte-for-byte: the persisted HWID
++  /// wins, otherwise the raw `ANDROID_ID` is used and saved.
++  Future<String?> _resolveAndroidHwid() => androidHwid(
++    androidId: _androidId ?? _getAndroidId,
++    fallback: () async {
++      try {
++        return androidFallbackId(await _plugin.androidInfo);
++      } catch (error) {
++        commonPrint.log(
++          'device identity: Android fallback id unavailable '
++          '(${error.runtimeType})',
++        );
++        return null;
++      }
++    },
++    readStored: _readStoredHwid ?? _readPersistedHwid,
++    writeStored: _writeStoredHwid ?? _writePersistedHwid,
++  );
++
++  Future<String?> _getAndroidId() async {
++    try {
++      final id = await (app?.getAndroidId() ?? Future<String?>.value());
++      return id == null || id.isEmpty ? null : id;
++    } catch (error) {
++      commonPrint.log(
++        'device identity: Failed to get Android ID (${error.runtimeType})',
++      );
++      return null;
++    }
++  }
++
+   String? _machineGuid() {
+     try {
+       final key = LOCAL_MACHINE.open(_machineGuidKey);
+@@ -120,6 +190,86 @@ class DeviceIdentity {
+   }
+ }
+ 
++/// FlClashX v0.3.2 `_getOrCreatePersistentHwid` for Android: reuse the stored
++/// value when present; otherwise the raw Android ID is sent unmodified and
++/// saved. Never hashes the Android value and never invents another scheme.
++///
++/// When `ANDROID_ID` is absent upstream falls back to the raw
++/// `${brand}-${device}-${hardware}-${id}`. That string can contain dots (the
++/// build id) and can fail a panel's `^[a-zA-Z0-9=-]{10,64}$` check; it is
++/// kept as upstream sends it and is not guaranteed to be accepted.
++@visibleForTesting
++Future<String?> androidHwid({
++  required Future<String?> Function() androidId,
++  required Future<String?> Function() fallback,
++  Future<String?> Function() readStored = _readPersistedHwid,
++  Future<void> Function(String value) writeStored = _writePersistedHwid,
++}) async {
++  try {
++    final stored = await readStored();
++    if (stored != null && stored.isNotEmpty) {
++      return stored;
++    }
++  } catch (error) {
++    commonPrint.log(
++      'device identity: HWID store unavailable (${error.runtimeType})',
++    );
++    return null;
++  }
++  String? deviceId;
++  try {
++    deviceId = await androidId();
++  } catch (error) {
++    commonPrint.log(
++      'device identity: Failed to get Android ID (${error.runtimeType})',
++    );
++  }
++  if (deviceId == null || deviceId.isEmpty) {
++    try {
++      deviceId = await fallback();
++    } catch (error) {
++      commonPrint.log(
++        'device identity: Android fallback id unavailable '
++        '(${error.runtimeType})',
++      );
++    }
++  }
++  if (deviceId == null || deviceId.isEmpty) {
++    commonPrint.log('device identity: Android device id is null or empty');
++    return null;
++  }
++  try {
++    await writeStored(deviceId);
++  } catch (error) {
++    commonPrint.log(
++      'device identity: HWID store unavailable (${error.runtimeType})',
++    );
++    return null;
++  }
++  return deviceId;
++}
++
++/// FlClashX v0.3.2 Android fallback when `ANDROID_ID` is missing or empty:
++/// the raw `${brand}-${device}-${hardware}-${id}`.
++@visibleForTesting
++String androidFallbackId(AndroidDeviceInfo info) =>
++    '${info.brand}-${info.device}-${info.hardware}-${info.id}';
++
++/// FlClashX v0.3.2 `x-device-model` on Android: manufacturer, space, model.
++@visibleForTesting
++String androidModel(AndroidDeviceInfo info) =>
++    '${info.manufacturer} ${info.model}';
++
++Future<String?> _readPersistedHwid() async {
++  final preferences = await SharedPreferences.getInstance();
++  return preferences.getString(hwidStorageKey);
++}
++
++Future<void> _writePersistedHwid(String value) async {
++  final preferences = await SharedPreferences.getInstance();
++  await preferences.setString(hwidStorageKey, value);
++}
++
+ /// The first 16 hex digits of the SHA-256 of [id], upper-cased: the panel
+ /// sees a short opaque token, never the machine id itself.
+ @visibleForTesting
+diff --git a/test/common/device_identity_test.dart b/test/common/device_identity_test.dart
+index c2e5d522012f9774ea1d60463e7cced8793dda77..f976bbff1eddafdb5d6fc2b8f39089475a1b220c 100644
+--- a/test/common/device_identity_test.dart
++++ b/test/common/device_identity_test.dart
+@@ -1,11 +1,19 @@
+ import 'dart:io';
+ 
++import 'package:device_info_plus/device_info_plus.dart';
+ import 'package:fl_clash/common/common.dart';
++import 'package:flutter/foundation.dart' show debugPrint;
+ import 'package:flutter/services.dart';
+ import 'package:flutter_test/flutter_test.dart';
++import 'package:shared_preferences/shared_preferences.dart';
++
++import '../helpers/android_device_info.dart';
+ 
+ const _channel = MethodChannel('dev.fluttercommunity.plus/device_info');
+ 
++/// Remnawave validates `x-hwid` with this expression.
++final _panelHwid = RegExp(r'^[a-zA-Z0-9=-]{10,64}$');
++
+ const _macInfo = {
+   'computerName': 'Studio',
+   'hostName': 'studio.local',
+@@ -98,4 +106,151 @@ void main() {
+ 
+     expect(await DeviceIdentity().headers(), isEmpty);
+   });
++
++  group('Android HWID', () {
++    const rawAndroidId = 'a1b2c3d4e5f60718';
++    const fallbackId = 'motorola-xt2071-qcom-TP1A.220624.014';
++
++    setUp(() => SharedPreferences.setMockInitialValues({}));
++
++    DeviceInfoPlugin androidPlugin() => DeviceInfoPlugin.setMockInitialValues(
++      androidDeviceInfo: fakeAndroidDeviceInfo(),
++    );
++
++    List<String> captureLogs() {
++      final logs = <String>[];
++      final original = debugPrint;
++      debugPrint = (message, {wrapWidth}) {
++        if (message != null) logs.add(message);
++      };
++      addTearDown(() => debugPrint = original);
++      return logs;
++    }
++
++    testWidgets(
++      'sends the raw Android ID and the exact manufacturer and model',
++      (tester) async {
++        final identity = DeviceIdentity.forAndroid(
++          plugin: androidPlugin(),
++          androidId: () async => rawAndroidId,
++        );
++
++        final headers = await identity.headers();
++
++        expect(headers, {
++          hwidHeader: rawAndroidId,
++          deviceOsHeader: 'Android',
++          deviceOsVersionHeader: '11',
++          deviceModelHeader: 'motorola XT2071-4',
++        });
++        expect(headers[hwidHeader], matches(_panelHwid));
++      },
++    );
++
++    test('the panel expression rejects the old Portal Duo label', () {
++      expect('PortalDuo @ vivo v2454da', isNot(matches(_panelHwid)));
++      expect(rawAndroidId, matches(_panelHwid));
++    });
++
++    test('the model header is manufacturer and model exactly', () {
++      expect(androidModel(fakeAndroidDeviceInfo()), 'motorola XT2071-4');
++      expect(
++        androidModel(
++          fakeAndroidDeviceInfo(manufacturer: 'vivo', model: 'V2454DA'),
++        ),
++        'vivo V2454DA',
++      );
++    });
++
++    test('the raw Android ID persists and is reused across instances', () async {
++      var asked = 0;
++      DeviceIdentity identity() => DeviceIdentity.forAndroid(
++        plugin: androidPlugin(),
++        androidId: () async {
++          asked++;
++          return rawAndroidId;
++        },
++      );
++
++      final first = await identity().headers();
++      final second = await identity().headers();
++
++      expect(first[hwidHeader], rawAndroidId);
++      expect(second, first);
++      expect(asked, 1);
++      final stored = await SharedPreferences.getInstance();
++      expect(stored.getString(hwidStorageKey), rawAndroidId);
++    });
++
++    test('an already stored HWID is reused without asking Android', () async {
++      SharedPreferences.setMockInitialValues({
++        hwidStorageKey: 'STOREDHWID000001',
++      });
++      var asked = 0;
++
++      final headers = await DeviceIdentity.forAndroid(
++        plugin: androidPlugin(),
++        androidId: () async {
++          asked++;
++          return rawAndroidId;
++        },
++      ).headers();
++
++      expect(headers[hwidHeader], 'STOREDHWID000001');
++      expect(asked, 0);
++      final stored = await SharedPreferences.getInstance();
++      expect(stored.getString(hwidStorageKey), 'STOREDHWID000001');
++    });
++
++    for (final missing in <String?>[null, '']) {
++      test('without an Android ID ($missing) sends the raw device signature',
++          () async {
++        final headers = await DeviceIdentity.forAndroid(
++          plugin: androidPlugin(),
++          androidId: () async => missing,
++        ).headers();
++
++        expect(headers[hwidHeader], fallbackId);
++        // Upstream's fallback carries the build id with dots, which the panel
++        // expression rejects; it is documented, not repaired with a hash.
++        expect(fallbackId, isNot(matches(_panelHwid)));
++        final stored = await SharedPreferences.getInstance();
++        expect(stored.getString(hwidStorageKey), fallbackId);
++      });
++    }
++
++    test('a failing Android ID lookup falls back and logs no id values',
++        () async {
++      final logs = captureLogs();
++
++      final headers = await DeviceIdentity.forAndroid(
++        plugin: androidPlugin(),
++        androidId: () async => throw StateError(rawAndroidId),
++      ).headers();
++
++      expect(headers[hwidHeader], fallbackId);
++      expect(logs, isNotEmpty);
++      for (final line in logs) {
++        expect(line, isNot(contains(rawAndroidId)));
++        expect(line, isNot(contains(fallbackId)));
++      }
++    });
++
++    test('a failing HWID store sends no header and logs no id values',
++        () async {
++      final logs = captureLogs();
++
++      final headers = await DeviceIdentity.forAndroid(
++        plugin: androidPlugin(),
++        androidId: () async => rawAndroidId,
++        readStoredHwid: () async => throw StateError(rawAndroidId),
++      ).headers();
++
++      expect(headers[hwidHeader], isNull);
++      expect(logs, isNotEmpty);
++      for (final line in logs) {
++        expect(line, isNot(contains(rawAndroidId)));
++      }
++    });
++  });
+ }
+diff --git a/test/core/panel_api_hwid_test.dart b/test/core/panel_api_hwid_test.dart
+index cf996806bca1a686dffd257f2474b25ccc9bb376..2e5a6d7c47aed83d5b9b12158d45417638b01ba8 100644
+--- a/test/core/panel_api_hwid_test.dart
++++ b/test/core/panel_api_hwid_test.dart
+@@ -15,11 +15,11 @@ void main() {
+       );
+       await api.fetch(
+         headers: const {
+-          'x-hwid': 'PortalDuo @ vivo v2454da',
++          'x-hwid': 'a1b2c3d4e5f60718',
+           'x-device-os': 'Android',
+         },
+       );
+-      expect(seen, containsPair('x-hwid', 'PortalDuo @ vivo v2454da'));
++      expect(seen, containsPair('x-hwid', 'a1b2c3d4e5f60718'));
+       expect(seen, containsPair('User-Agent', 'Incy/3.9.9'));
+     },
+   );
+diff --git a/test/core/service_test.dart b/test/core/service_test.dart
+index c9dec1be410e5148394ce8a340e1fc417c31f827..e8e8b6c2ae8121a478e8e5514dd4ac5fce3ae4ef 100644
+--- a/test/core/service_test.dart
++++ b/test/core/service_test.dart
+@@ -92,7 +92,7 @@ void main() {
+     await service.fetchSubscription(
+       'https://example.invalid/sub',
+       userAgent: 'mihomo/1.19.34',
+-      headers: const {'x-hwid': 'PortalDuo @ vivo v2454da'},
++      headers: const {'x-hwid': 'a1b2c3d4e5f60718'},
+     );
+     final payload =
+         verify(
+@@ -106,7 +106,7 @@ void main() {
+     expect(payload['userAgent'], 'mihomo/1.19.34');
+     expect(
+       payload['headers'],
+-      containsPair('x-hwid', 'PortalDuo @ vivo v2454da'),
++      containsPair('x-hwid', 'a1b2c3d4e5f60718'),
+     );
+   });
+ 
+diff --git a/test/helpers/android_device_info.dart b/test/helpers/android_device_info.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..6d27af0a642f5f3cb4c1f0fda60714db4c42e89b
+--- /dev/null
++++ b/test/helpers/android_device_info.dart
+@@ -0,0 +1,46 @@
++import 'package:device_info_plus/device_info_plus.dart';
++
++/// A fake Android device for the device identity and HWID tests.
++AndroidDeviceInfo fakeAndroidDeviceInfo({
++  String manufacturer = 'motorola',
++  String model = 'XT2071-4',
++  String brand = 'motorola',
++  String device = 'xt2071',
++  String hardware = 'qcom',
++  String id = 'TP1A.220624.014',
++  String release = '11',
++}) => AndroidDeviceInfo.setMockInitialValues(
++  version: AndroidBuildVersion.setMockInitialValues(
++    codename: 'REL',
++    incremental: '1',
++    previewSdkInt: 0,
++    release: release,
++    sdkInt: 30,
++  ),
++  board: 'board',
++  bootloader: 'unknown',
++  brand: brand,
++  device: device,
++  display: 'display',
++  fingerprint: 'fingerprint',
++  hardware: hardware,
++  host: 'host',
++  id: id,
++  manufacturer: manufacturer,
++  model: model,
++  product: 'product',
++  name: 'name',
++  supported32BitAbis: const [],
++  supported64BitAbis: const [],
++  supportedAbis: const [],
++  tags: 'release-keys',
++  time: 0,
++  type: 'user',
++  isPhysicalDevice: true,
++  freeDiskSize: 0,
++  totalDiskSize: 0,
++  systemFeatures: const [],
++  isLowRamDevice: false,
++  physicalRamSize: 0,
++  availableRamSize: 0,
++);
+diff --git a/test/models/profile_hwid_probe_test.dart b/test/models/profile_hwid_probe_test.dart
+index d02ff1a929964870d578f23c229f7a747f7d9783..6f0038387fcd5657eb85605e1a25a68777512190 100644
+--- a/test/models/profile_hwid_probe_test.dart
++++ b/test/models/profile_hwid_probe_test.dart
+@@ -4,9 +4,13 @@ import '../helpers/scratch_temp.dart';
+ import 'dart:typed_data';
+ 
+ import 'package:dio/dio.dart';
++import 'package:device_info_plus/device_info_plus.dart';
++import 'package:fl_clash/common/common.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:flutter_test/flutter_test.dart';
++import 'package:shared_preferences/shared_preferences.dart';
+ 
++import '../helpers/android_device_info.dart';
+ import '../helpers/app_paths.dart';
+ 
+ void main() {
+@@ -15,12 +19,20 @@ void main() {
+   test('Xray format probe sends the same HWID as the engine fetch', () async {
+     final root = scratchTempDir('portal-hwid-probe-');
+     await useAppPaths(root);
+-    const device = {
+-      'x-hwid': 'PortalDuo @ vivo v2454da',
+-      'x-device-os': 'Android',
+-      'x-ver-os': '16',
+-      'x-device-model': 'vivo V2454DA',
+-    };
++    SharedPreferences.setMockInitialValues({});
++    final device = await DeviceIdentity.forAndroid(
++      plugin: DeviceInfoPlugin.setMockInitialValues(
++        androidDeviceInfo: fakeAndroidDeviceInfo(),
++      ),
++      androidId: () async => 'a1b2c3d4e5f60718',
++    ).headers();
++    expect(device, {
++      hwidHeader: 'a1b2c3d4e5f60718',
++      deviceOsHeader: 'Android',
++      deviceOsVersionHeader: '11',
++      deviceModelHeader: 'motorola XT2071-4',
++    });
++    expect(device[hwidHeader], matches(RegExp(r'^[a-zA-Z0-9=-]{10,64}$')));
+     final engineRequests = <Map<String, String>>[];
+     final xrayRequests = <Map<String, String>>[];
+     const url = 'http://127.0.0.1:1/subscription';
+@@ -82,6 +94,9 @@ void main() {
+             },
+       );
+       expect(engineRequests.single, containsPair('x-hwid', device['x-hwid']));
++      for (final entry in device.entries) {
++        expect(engineRequests.single, containsPair(entry.key, entry.value));
++      }
+       expect(xrayRequests, isNotEmpty);
+       for (final headers in xrayRequests) {
+         for (final entry in device.entries) {
