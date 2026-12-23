@@ -1,15 +1,11 @@
-/// The document the simple portal actually runs: every node of the subscription, one selected.
+/// The document the simple portal runs: the selected panel configuration when
+/// that configuration owns a reserve balancer, otherwise Portal's own list.
 ///
-/// The child used to be started on the selected node alone, which made the core blind to the
-/// rest of the list: it holds one outbound, so there is nothing to measure and every figure had
-/// to be produced by the app — a second core, a sweep, a map of its own. mihomo has never worked
-/// that way. It holds every node of a group and its own url-test keeps the numbers fresh, which
-/// is why a dashboard can show them live without measuring anything.
-///
-/// This document gives the child the same shape: one outbound per node, a routing rule that
-/// sends the tunnel's traffic to the selected one, and a `burstObservatory` that makes the core
-/// time all of them on its own schedule. The app then reads the numbers instead of producing
-/// them.
+/// The panel's reserve route and its observatory clock must not be replaced by
+/// an app-generated selector. For ordinary nodes without that policy, Portal's
+/// own document keeps the core's node list and automatic measurements available.
+/// Notification measurements use a separate catalog, never injected into the
+/// active panel configuration.
 library;
 
 import 'dart:convert';
@@ -43,6 +39,13 @@ String portalChildDocument(
   String probeUrl = 'https://www.gstatic.com/generate_204',
   PingAlgorithm pingAlgorithm = PingAlgorithm.native,
 }) {
+  final chosen = xrayServerFor(servers, selected);
+  // The panel's fallback and observatory are one routing policy. Passing its
+  // selected document through unchanged keeps both its reserve chain and its
+  // own probe clock, independent of Portal's separate AUTO setting.
+  if (chosen != null && xrayHasPanelFallback(chosen.config)) {
+    return const JsonEncoder.withIndent(' ').convert(chosen.config);
+  }
   if (pingAlgorithm == PingAlgorithm.native || probeInterval == null) {
     return _nativePortalChildDocument(
       servers,
@@ -51,7 +54,6 @@ String portalChildDocument(
       probeUrl: probeUrl,
     );
   }
-  final chosen = xrayServerFor(servers, selected);
   final selectedBalancer = chosen == null
       ? null
       : xrayBalancerTag(chosen.config);

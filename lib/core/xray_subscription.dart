@@ -423,6 +423,81 @@ String? _firstProxyTag(Map<String, dynamic> config) {
   return null;
 }
 
+/// Whether the selected document owns a working fallback route. This is separate
+/// from classifying a multi-member default balancer: a single primary may still
+/// fall through the panel's own loopback and reserve tiers.
+bool xrayHasPanelFallback(Map<String, dynamic> config) {
+  final routing = config['routing'];
+  final outbounds = config['outbounds'];
+  if (routing is! Map || outbounds is! List) return false;
+  final rules = routing['rules'];
+  final balancers = routing['balancers'];
+  if (rules is! List || balancers is! List) return false;
+  for (final rule in rules) {
+    if (rule is! Map || !_isDefaultTrafficRule(rule)) continue;
+    final tag = rule['balancerTag'];
+    if (tag is! String || tag.isEmpty) return false;
+    for (final balancer in balancers) {
+      if (balancer is! Map || balancer['tag'] != tag) continue;
+      final fallback = balancer['fallbackTag'];
+      return fallback is String &&
+          fallback.isNotEmpty &&
+          (outbounds.any((item) => item is Map && item['tag'] == fallback) ||
+              balancers.any((item) => item is Map && item['tag'] == fallback));
+    }
+    return false;
+  }
+  return false;
+}
+
+/// The reserve tier reached from the default balancer's loopback fallback.
+/// Its members can be checked without treating that restricted tier as the
+/// default route or changing the panel's routing document.
+String? xrayPanelReserveBalancerTag(Map<String, dynamic> config) {
+  if (!xrayHasPanelFallback(config)) return null;
+  final routing = config['routing'] as Map;
+  final rules = routing['rules'] as List;
+  final balancers = routing['balancers'] as List;
+  final outbounds = config['outbounds'] as List;
+  String? fallbackTag;
+  for (final rule in rules) {
+    if (rule is! Map || !_isDefaultTrafficRule(rule)) continue;
+    final tag = rule['balancerTag'];
+    for (final balancer in balancers) {
+      if (balancer is Map && balancer['tag'] == tag) {
+        fallbackTag = balancer['fallbackTag'] as String?;
+        break;
+      }
+    }
+    break;
+  }
+  if (fallbackTag == null) return null;
+  for (final outbound in outbounds) {
+    if (outbound is! Map ||
+        outbound['tag'] != fallbackTag ||
+        outbound['protocol'] != 'loopback') {
+      continue;
+    }
+    final settings = outbound['settings'];
+    final inbound = settings is Map ? settings['inboundTag'] : null;
+    if (inbound is! String || inbound.isEmpty) return null;
+    for (final rule in rules) {
+      if (rule is! Map) continue;
+      final tags = rule['inboundTag'];
+      final matches =
+          tags == inbound || (tags is List && tags.contains(inbound));
+      final reserve = rule['balancerTag'];
+      if (matches &&
+          reserve is String &&
+          reserve != fallbackTag &&
+          balancerMembers(config, reserve).length >= 2) {
+        return reserve;
+      }
+    }
+  }
+  return null;
+}
+
 /// The default route's balancer, only when it selects at least two real proxies.
 ///
 /// Happ wraps an ordinary node in a single-member balancer and routes fallback

@@ -23,6 +23,8 @@ const _allowed = {
   // `App` is the process-wide Android plugin; the notifier relays keyboard
   // state from the platform channel for the whole run.
   'lib/plugins/app.dart#floatingKeyboard',
+  // PortalRuntime is a process-wide singleton; its status remains live until exit.
+  'lib/plugins/portal_runtime.dart#status',
 };
 
 final _declaration = RegExp(

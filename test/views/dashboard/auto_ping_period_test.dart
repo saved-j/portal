@@ -179,6 +179,34 @@ void main() {
     },
   );
 
+  testWidgets('holding AUTO opens only the private country menu', (
+    tester,
+  ) async {
+    final opened = await openDialog(tester, mobile: true, simple: true);
+    await tester.tap(find.text(opened.l10n.confirm));
+    await tester.pumpAndSettle();
+    final before = opened.container.read(autoPingProvider).enabled;
+    await tester.longPress(
+      find.byKey(const ValueKey('portal-auto-exclusions-hold')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(opened.l10n.presetRegionRussia), findsOneWidget);
+    expect(find.text(opened.l10n.presetRegionChina), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(opened.container.read(autoPingProvider).enabled, before);
+    await tester.tap(find.text(opened.l10n.presetRegionRussia));
+    await tester.pumpAndSettle();
+    expect(
+      opened.container.read(appSettingProvider).portalAutoExcludedCountries,
+      contains('CN'),
+    );
+    expect(
+      opened.container.read(appSettingProvider).portalAutoExcludedCountries,
+      isNot(contains('RU')),
+    );
+    await close(tester, opened.container);
+  });
+
   testWidgets('Mihomo shows exactly three disabled methods fixed at True', (
     tester,
   ) async {

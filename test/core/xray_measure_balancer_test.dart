@@ -118,7 +118,7 @@ void main() {
     );
   });
 
-  test('alternatives retain the observer and original fallback URL', () {
+  test('panel-owned alternatives do not rewrite its routing or native observer', () {
     for (final algorithm in [PingAlgorithm.beautiful, PingAlgorithm.normal]) {
       final document = jsonDecode(
         portalChildDocument(
@@ -129,28 +129,10 @@ void main() {
           pingAlgorithm: algorithm,
         ),
       );
-      final ping = document['burstObservatory']['pingConfig'];
-      final request = Uri.parse(ping['destination'] as String);
-      expect(request.host, algorithm.name);
-      expect(request.queryParameters['url'], 'http://test.example:8080/204');
-      expect(document['routing'], balancerServer.config['routing']);
-      expect(ping['interval'], '120s');
-      final outbounds = document['outbounds'] as List;
+      expect(document, balancerServer.config);
+      expect(document['burstObservatory']['pingConfig']['interval'], '20s');
       expect(
-        outbounds.where((o) => o['tag'] == 'auto').single,
-        (balancerServer.config['outbounds'] as List).first,
-      );
-      expect(
-        outbounds.where((o) => o['tag'] == 'node:Auto#0').single['mux'],
-        isNull,
-      );
-      // Off stops the app's observer; the balancer retains its native mechanism.
-      expect(
-        portalChildDocument(
-          [balancerServer],
-          selected: 'Auto',
-          pingAlgorithm: algorithm,
-        ),
+        portalChildDocument([balancerServer], selected: 'Auto', pingAlgorithm: algorithm),
         portalChildDocument([balancerServer], selected: 'Auto'),
       );
     }
@@ -330,48 +312,29 @@ void main() {
     });
   });
 
-  group(
-    'the child document keeps the panel balancer but not its broken probe',
-    () {
-      test('the observatory is pointed at the app\'s own test url', () {
-        final built = portalChildDocument(
-          [balancerServer],
-          selected: 'Auto',
-          probeUrl: 'https://example.test/generate_204',
-        );
-        final config = jsonDecode(built) as Map;
-        expect(
-          config['routing']['balancers'],
-          isNotEmpty,
-          reason: 'the route itself stays the panel\'s',
-        );
-        expect(config['routing']['balancers'][0]['fallbackTag'], 'direct');
-        expect(
-          config['burstObservatory']['pingConfig']['destination'],
-          'https://example.test/generate_204',
-          reason:
-              'the panel probes http on port 80; the app knows a url that answers',
-        );
-        expect(
-          config['burstObservatory']['pingConfig']['timeout'],
-          '3s',
-          reason: 'the timeout is not the fix; the destination is',
-        );
-      });
+  group('the child document preserves the panel balancer and its probe', () {
+    test('the subscription retains its own HTTP destination', () {
+      final built = portalChildDocument(
+        [balancerServer],
+        selected: 'Auto',
+        probeUrl: 'https://example.test/generate_204',
+      );
+      final config = jsonDecode(built) as Map;
+      expect(config, balancerServer.config);
+      expect(config['routing']['balancers'][0]['fallbackTag'], 'direct');
+      expect(
+        config['burstObservatory']['pingConfig']['destination'],
+        'http://www.gstatic.com/generate_204',
+      );
+    });
 
-      test('restart retains the current custom probe URL', () {
-        final restarted = portalRestartChildDocument(
-          [balancerServer],
-          selected: 'Auto',
-          probeUrl: 'https://probe.example/204',
-        );
-        expect(
-          jsonDecode(
-            restarted,
-          )['burstObservatory']['pingConfig']['destination'],
-          'https://probe.example/204',
-        );
-      });
-    },
-  );
+    test('restart does not replace the subscription probe URL', () {
+      final restarted = portalRestartChildDocument(
+        [balancerServer],
+        selected: 'Auto',
+        probeUrl: 'https://probe.example/204',
+      );
+      expect(jsonDecode(restarted), balancerServer.config);
+    });
+  });
 }

@@ -86,7 +86,9 @@ class SetupAction extends _$SetupAction {
     final base = await appPath.getProfilePath(profile.id.toString());
     final path = member == 'main'
         ? base
-        : member == 'xray' ? '$base.xray.txt' : '$base.$member';
+        : member == 'xray'
+        ? '$base.xray.txt'
+        : '$base.$member';
     if (await FileSystemEntity.type(path, followLinks: false) !=
         FileSystemEntityType.file) {
       return null;
@@ -684,9 +686,14 @@ class SetupAction extends _$SetupAction {
     // owner chose; an empty or stale name falls back to the panel's first server.
     final settings = ref.read(appSettingProvider);
     final servers = parseXraySubscription(body);
-    final server = xrayServerFor(
+    final remembered = portalXrayPickFor(settings, profile.id);
+    final server = initialAutoServer(
       servers,
-      portalXrayPickFor(settings, profile.id),
+      remembered,
+      settings.portalAutoExcludedCountries.toSet(),
+      manual:
+          settings.portalXrayManualPicks[portalProfileKey(profile.id)] ==
+          remembered,
     );
     if (server == null) {
       _reportPortalFailureReason(
@@ -694,12 +701,30 @@ class SetupAction extends _$SetupAction {
       );
       return null;
     }
-    // The document carries every node, not just the picked one: the core times them all itself
-    // and the list reads its numbers, which is how mihomo has always worked.
-    // Off is no schedule at all, not a long one: a core told to check every 24 hours would be
-    // carrying a promise the switch never made.
+    // A selected panel reserve config stays intact. The notification's separate
+    // catalog holds the full list and shares the dashboard's member probes.
+    // Ordinary nodes without that policy retain Portal's own multi-node document.
+    // Off is no app schedule at all, independent of any panel-owned clock.
     final autoPing = ref.read(autoPingProvider);
     final interval = autoPing.enabled ? autoPing.interval : null;
+    if (system.isAndroid) {
+      final saved = await portalRuntime.setXrayCatalog(
+        xrayShadeCatalog(
+          servers,
+          profileId: profile.id,
+          probeInterval: interval,
+          probeUrl: settings.testUrl,
+          pingAlgorithm: settings.portalPingXrayAlgorithm,
+          excluded: settings.portalAutoExcludedCountries.toSet(),
+        ),
+      );
+      if (!saved) {
+        commonPrint.log(
+          'Xray notification list was not saved',
+          logLevel: LogLevel.warning,
+        );
+      }
+    }
     return _PortalChildDocument(
       profileId: profile.id,
       name: server.name,
@@ -1024,11 +1049,12 @@ class SetupAction extends _$SetupAction {
       final message = await _setupScheduler.run(() {
         final networkSetting = ref.read(networkSettingProvider);
         return _core.updateConfig(
-          _effectivePatchConfig(ref.read(patchClashConfigProvider))
-              .toUpdateParams(
-                authentication: networkSetting.authentication.credentials,
-                skipCertVerify: !ref.read(appSettingProvider).checkCertificate,
-              ),
+          _effectivePatchConfig(
+            ref.read(patchClashConfigProvider),
+          ).toUpdateParams(
+            authentication: networkSetting.authentication.credentials,
+            skipCertVerify: !ref.read(appSettingProvider).checkCertificate,
+          ),
         );
       });
       if (message.isNotEmpty) {
@@ -1671,7 +1697,8 @@ class SetupAction extends _$SetupAction {
     // `find-process-mode: off` (or a provider lock on the key) would silently
     // disable. Strict only looks a process up when such a rule exists, so the
     // access control takes precedence and nothing else pays for it.
-    final processRules = !system.isAndroid &&
+    final processRules =
+        !system.isAndroid &&
         accessControl.enable &&
         accessControl.hasPackages &&
         patchConfig.mode == Mode.rule &&

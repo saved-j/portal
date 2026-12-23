@@ -27,4 +27,26 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Verified before-fix report: `RUNTIME_COMPARISON.md`.
 - No second Portal process; UI adds runtime threads and memory. Render/Tokio workers were idle in background samples.
 
-Publication remains gated on final device tests and the owner's release conditions. No public upload has occurred.
+## 095-panel-reserve-preservation (planned)
+
+- Requirements: R-095-001, R-095-002.
+- Product scope: `lib/core/xray_subscription.dart`, `lib/core/portal_document.dart`, `lib/core/xray_measure.dart`, dashboard labels and focused regression tests.
+- Status: local dirty-tree prototype; must become a dedicated reversible product commit and registered patch. Current RC artifacts predate this edit.
+
+## 095-notification-lightning-parity (planned)
+
+- Requirement: R-095-002.
+- Product scope: Android headless measurement catalog, Dart bridge and selection tests. The active panel document must remain untouched, including when a native notification changes the selected server.
+- Status: pending RED/GREEN tests, commit, registry entry, replay and installed verification.
+
+## 095-auto-country-exclusions (planned)
+
+- Requirement: R-095-003.
+- Product scope: bounded country classifier, persisted app-only exclusion set, AUTO dropdown and selector-path tests; no subscription rewrite.
+- Status: pending RED/GREEN tests, commit, registry entry, replay and installed verification.
+
+## 095-release-and-comparison (planned)
+
+- Requirement: R-095-004.
+- State: source/replay, all supported native-host artifacts, installed device checks and three two-hour competitor windows outstanding. Earlier 0.7.95-303 artifacts are stale after the above source changes.
+- Owner override: for this release only, autonomous publication after thorough machine checks was explicitly authorized on 24 Dec; any missing named verification remains a release blocker.

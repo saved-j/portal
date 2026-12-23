@@ -43,17 +43,21 @@ class PortalRuntimeStatus {
     this.engine = false,
     this.child = false,
     this.childLine = '',
+    this.selectedServer = '',
+    this.selectedProfileId,
   });
 
   const PortalRuntimeStatus.unknown()
-      : generation = 0,
-        phase = 'Off',
-        owner = null,
-        fdEpoch = 0,
-        reason = '',
-        engine = false,
-        child = false,
-        childLine = '';
+    : generation = 0,
+      phase = 'Off',
+      owner = null,
+      fdEpoch = 0,
+      reason = '',
+      engine = false,
+      child = false,
+      childLine = '',
+      selectedServer = '',
+      selectedProfileId = null;
 
   final int generation;
   final String phase;
@@ -69,6 +73,10 @@ class PortalRuntimeStatus {
 
   /// The child's own last line, for a refusal that has to be shown as it happened.
   final String childLine;
+
+  /// Native selection after a cold notification action, before Flutter resumes.
+  final String selectedServer;
+  final int? selectedProfileId;
 
   bool get active => phase == 'Active';
 
@@ -87,6 +95,8 @@ class PortalRuntimeStatus {
       engine: map['engine'] == true,
       child: map['child'] == true,
       childLine: (map['childLine'] as String?) ?? '',
+      selectedServer: (map['selectedServer'] as String?) ?? '',
+      selectedProfileId: (map['selectedProfileId'] as num?)?.toInt(),
     );
   }
 
@@ -139,8 +149,9 @@ class PortalRuntime {
 
   /// The newest record the app has seen. The switch screen reads it so a transaction in
   /// flight is shown as one instead of as an open or a closed portal.
-  final ValueNotifier<PortalRuntimeStatus> status =
-      ValueNotifier(const PortalRuntimeStatus.unknown());
+  final ValueNotifier<PortalRuntimeStatus> status = ValueNotifier(
+    const PortalRuntimeStatus.unknown(),
+  );
 
   /// Builds the child's document for an entry that arrived without one.
   ///
@@ -158,8 +169,9 @@ class PortalRuntime {
         case 'state':
           final arguments = call.arguments;
           if (arguments is Map) {
-            status.value =
-                PortalRuntimeStatus.fromMap(arguments.cast<Object?, Object?>());
+            status.value = PortalRuntimeStatus.fromMap(
+              arguments.cast<Object?, Object?>(),
+            );
           }
           return null;
         case 'prepareChildConfig':
@@ -183,10 +195,7 @@ class PortalRuntime {
     unawaited(refresh());
   }
 
-  Future<PortalRuntimeAnswer> open(
-    PortalOwner owner, {
-    String? config,
-  }) async {
+  Future<PortalRuntimeAnswer> open(PortalOwner owner, {String? config}) async {
     return _invoke('open', {'owner': owner.label, 'config': ?config});
   }
 
@@ -201,6 +210,25 @@ class PortalRuntime {
   /// A row tap while the child owns the tunnel: the same owner, a new document.
   Future<PortalRuntimeAnswer> startChild(String config) {
     return _invoke('startChild', {'config': config});
+  }
+
+  /// Keep the native notification's headless list beside, never inside, the
+  /// selected subscription document. No URL or node credentials are logged.
+  Future<bool> setXrayCatalog(String catalog) async {
+    try {
+      return await _channel.invokeMethod<bool>('setXrayCatalog', {
+            'catalog': catalog,
+          }) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException catch (error) {
+      commonPrint.log(
+        'Xray shade catalog unavailable: ${error.code}',
+        logLevel: LogLevel.warning,
+      );
+      return false;
+    }
   }
 
   /// The switch's tap, for the record's own clock.
@@ -343,7 +371,9 @@ class PortalRuntime {
 
   Future<PortalRuntimeStatus> refresh() async {
     try {
-      final result = await _channel.invokeMethod<Map<Object?, Object?>>('status');
+      final result = await _channel.invokeMethod<Map<Object?, Object?>>(
+        'status',
+      );
       final next = result == null
           ? const PortalRuntimeStatus.unknown()
           : PortalRuntimeStatus.fromMap(result);
@@ -373,16 +403,14 @@ class PortalRuntime {
     int limit = 0,
   }) async {
     try {
-      final result = await _channel.invokeMethod<Map<Object?, Object?>>(
-        'measureStart',
-        {
-          'config': config,
-          'tags': tags,
-          'url': url,
-          'timeoutMs': timeoutMs,
-          'limit': limit,
-        },
-      );
+      final result = await _channel
+          .invokeMethod<Map<Object?, Object?>>('measureStart', {
+            'config': config,
+            'tags': tags,
+            'url': url,
+            'timeoutMs': timeoutMs,
+            'limit': limit,
+          });
       return (
         ok: result?['ok'] == true,
         message: '${result?['message'] ?? ''}',
@@ -402,7 +430,9 @@ class PortalRuntime {
   /// `{"rows":[{"tag":"node-3","delay":214,"alive":true,"all":5,"fail":0}]}`.
   Future<({bool ok, String message, String rows})> observatory() async {
     try {
-      final result = await _channel.invokeMethod<Map<Object?, Object?>>('observatory');
+      final result = await _channel.invokeMethod<Map<Object?, Object?>>(
+        'observatory',
+      );
       return (
         ok: result?['ok'] == true,
         message: '${result?['message'] ?? ''}',
@@ -419,7 +449,9 @@ class PortalRuntime {
   /// would keep its listeners and its memory for the rest of the process.
   Future<bool> stopMeasure() async {
     try {
-      final result = await _channel.invokeMethod<Map<Object?, Object?>>('measureStop');
+      final result = await _channel.invokeMethod<Map<Object?, Object?>>(
+        'measureStop',
+      );
       return result?['ok'] == true;
     } on PlatformException {
       return false;

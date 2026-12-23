@@ -231,6 +231,9 @@ Object? _readTabAnimation(Map<dynamic, dynamic> json, String key) {
   };
 }
 
+Object? _readAppSettingProps(Map<dynamic, dynamic> json, String key) =>
+    json[key] ?? const <String, Object?>{};
+
 @freezed
 abstract class Filter with _$Filter {
   const factory Filter({required String label, required String regex}) =
@@ -273,6 +276,10 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default([]) List<String> portalHiddenFiltersXray,
     @Default([]) List<String> portalFilterOrderRules,
     @Default([]) List<String> portalFilterOrderXray,
+
+    /// App-owned AUTO choice exclusions. These never edit a subscription's routing.
+    /// A saved empty list means the owner deliberately allowed every country.
+    @Default(['RU', 'CN']) List<String> portalAutoExcludedCountries,
 
     /// The filter chip the strip had open, per mode. Its own key for the same reason the
     /// order has one: the two lists are different builds of a subscription, and a group
@@ -327,6 +334,10 @@ abstract class AppSettingProps with _$AppSettingProps {
     /// a pick made on one profile must never move the highlight on another. See
     /// `models/portal_selection.dart` for the reads and writes.
     @Default({}) Map<String, String> portalXrayPicks,
+
+    /// A remembered selection overrides AUTO exclusions only after an explicit row tap.
+    /// Older automatic picks have no marker and are re-evaluated on upgrade.
+    @Default({}) Map<String, String> portalXrayManualPicks,
     @Default({}) Map<String, Map<String, String>> portalRulesPicks,
 
     /// The deterministic fallback each filter activates onto when it was never explicitly
@@ -754,7 +765,10 @@ abstract class Config with _$Config {
     SimplePortalFormat? simpleProfileFormat,
     String? simpleProfileVariantId,
     @Default([]) List<HotKeyAction> hotKeyActions,
-    @JsonKey(fromJson: AppSettingProps.safeFromJson)
+    @JsonKey(
+      fromJson: AppSettingProps.safeFromJson,
+      readValue: _readAppSettingProps,
+    )
     @Default(defaultAppSettingProps)
     AppSettingProps appSettingProps,
     DAVProps? davProps,

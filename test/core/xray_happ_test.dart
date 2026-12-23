@@ -30,62 +30,37 @@ void main() {
     expect(xrayBalancerTag(config), isNull);
   });
 
-  test(
-    'Happ measurement uses the row outbound instead of fallback members',
-    () {
-      final measured = measureConfig([server]);
-      expect(measured.entries, [(name: '🇪🇪 Эстония', tag: 'node-0')]);
-      final outbounds = jsonDecode(measured.config)['outbounds'] as List;
-      expect(outbounds, [
-        {...(config['outbounds'] as List).first as Map, 'tag': 'node-0'},
-        {'tag': 'blocked', 'protocol': 'blackhole'},
-      ]);
-      expect(
-        outbounds.first['settings']['vnext'][0]['address'],
-        'ee.bb008.co.uk',
-      );
-    },
-  );
+  test('Happ reserve measurement asks the configured fallback members', () {
+    final measured = measureConfig([server]);
+    expect(measured.entries, [
+      (name: server.name, tag: 'node-0-0'),
+      (name: server.name, tag: 'node-0-1'),
+    ]);
+    final outbounds = (jsonDecode(measured.config)['outbounds'] as List).cast<Map>();
+    expect(outbounds.take(2).map((outbound) => outbound['tag']), [
+      'node-0-0',
+      'node-0-1',
+    ]);
+    expect(xrayPanelReserveBalancerTag(config), 'tier2');
+  });
 
   for (final algorithm in PingAlgorithm.values) {
     for (final interval in [null, const Duration(seconds: 120)]) {
-      test('Happ child uses its own node (${algorithm.name}, $interval)', () {
-        final child =
-            jsonDecode(
-                  portalChildDocument(
-                    [server],
-                    selected: '🇪🇪 Эстония',
-                    pingAlgorithm: algorithm,
-                    probeInterval: interval,
-                  ),
-                )
-                as Map;
-        final outbounds = (child['outbounds'] as List).cast<Map>();
-        expect(outbounds.map((outbound) => outbound['tag']), [
-          'node:🇪🇪 Эстония',
-          'portal-selected',
-          'portal-direct',
-          'portal-blocked',
-        ]);
-        final own = (config['outbounds'] as List).first as Map;
-        for (final tag in ['node:🇪🇪 Эстония', 'portal-selected']) {
-          final node = outbounds.singleWhere(
-            (outbound) => outbound['tag'] == tag,
-          );
-          expect(node, {...own, 'tag': tag});
-          expect(node['settings']['vnext'][0]['address'], 'ee.bb008.co.uk');
-        }
-        expect(child['routing']['balancers'], isNull);
-        expect(child['routing']['rules'], [
-          {
-            'type': 'field',
-            'network': 'tcp,udp',
-            'outboundTag': 'portal-selected',
-          },
-        ]);
-        if (interval != null) {
-          expect(child['burstObservatory']['subjectSelector'], ['node:']);
-        }
+      test('Happ child preserves its own route and clock (${algorithm.name}, $interval)', () {
+        final child = jsonDecode(
+          portalChildDocument(
+            [server],
+            selected: server.name,
+            pingAlgorithm: algorithm,
+            probeInterval: interval,
+          ),
+        ) as Map;
+        expect(child, config);
+        expect(child['routing']['balancers'][0]['fallbackTag'], 'loop-to-fb');
+        expect(
+          child['burstObservatory']['pingConfig']['interval'],
+          config['burstObservatory']['pingConfig']['interval'],
+        );
       });
     }
   }

@@ -5,6 +5,7 @@ import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
+import 'package:fl_clash/plugins/portal_runtime.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
@@ -90,6 +91,14 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
         }
       }
     });
+    ref.listenManual(portalStatusProvider, (_, _) => _restoreNativeXrayPick());
+    ref.listenManual(
+      currentProfileIdProvider,
+      (_, _) => _restoreNativeXrayPick(),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _restoreNativeXrayPick();
+    });
     service?.addListener(this);
     app?.onPackagesChanged = _reloadPackages;
     app?.onVpnPermissionDenied = explainVpnRefusal;
@@ -157,6 +166,26 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
     final core = _autoPingCoreOf(owner);
     if (core == null) return;
     ref.read(autoPingManualProvider.notifier).completed(core);
+  }
+
+  void _restoreNativeXrayPick() {
+    if (!mounted) return;
+    final native = ref.read(portalStatusProvider);
+    if (!native.active ||
+        native.owner != PortalOwner.xray ||
+        native.selectedServer.isEmpty ||
+        native.selectedProfileId != ref.read(currentProfileIdProvider)) {
+      return;
+    }
+    final settings = ref.read(appSettingProvider);
+    final profileId = native.selectedProfileId;
+    if (portalXrayPickFor(settings, profileId) == native.selectedServer) return;
+    ref
+        .read(appSettingProvider.notifier)
+        .update(
+          (state) =>
+              withPortalXrayPick(state, profileId, native.selectedServer),
+        );
   }
 
   Future<void> _runShadePing() async {

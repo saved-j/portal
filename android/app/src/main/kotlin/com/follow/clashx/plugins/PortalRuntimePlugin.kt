@@ -104,6 +104,10 @@ class PortalRuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 }
             }
 
+            "setXrayCatalog" -> {
+                val catalog = call.argument<String>("catalog")
+                result.success(catalog != null && PortalRuntimeCoordinator.rememberXrayCatalog(catalog))
+            }
             // The measurement core: started for a sweep and stopped right after, never a
             // portal. The core itself belongs to the xray plugin; the bridge is how this
             // channel reaches it.

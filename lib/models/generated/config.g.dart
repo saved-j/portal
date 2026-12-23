@@ -60,6 +60,11 @@ _AppSettingProps _$AppSettingPropsFromJson(
           ?.map((e) => e as String)
           .toList() ??
       const [],
+  portalAutoExcludedCountries:
+      (json['portalAutoExcludedCountries'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const ['RU', 'CN'],
   portalGroupRules: json['portalGroupRules'] as String? ?? '',
   portalGroupXray: json['portalGroupXray'] as String? ?? '',
   portalGroupRulesProfile: json['portalGroupRulesProfile'] as String? ?? '',
@@ -84,6 +89,11 @@ _AppSettingProps _$AppSettingPropsFromJson(
       (json['portalAutoPingPolicyVersion'] as num?)?.toInt() ?? 0,
   portalXrayPicks:
       (json['portalXrayPicks'] as Map<String, dynamic>?)?.map(
+        (k, e) => MapEntry(k, e as String),
+      ) ??
+      const {},
+  portalXrayManualPicks:
+      (json['portalXrayManualPicks'] as Map<String, dynamic>?)?.map(
         (k, e) => MapEntry(k, e as String),
       ) ??
       const {},
@@ -203,6 +213,7 @@ Map<String, dynamic> _$AppSettingPropsToJson(
   'portalHiddenFiltersXray': instance.portalHiddenFiltersXray,
   'portalFilterOrderRules': instance.portalFilterOrderRules,
   'portalFilterOrderXray': instance.portalFilterOrderXray,
+  'portalAutoExcludedCountries': instance.portalAutoExcludedCountries,
   'portalGroupRules': instance.portalGroupRules,
   'portalGroupXray': instance.portalGroupXray,
   'portalGroupRulesProfile': instance.portalGroupRulesProfile,
@@ -217,6 +228,7 @@ Map<String, dynamic> _$AppSettingPropsToJson(
   'portalPingXrayInterval': instance.portalPingXrayInterval,
   'portalAutoPingPolicyVersion': instance.portalAutoPingPolicyVersion,
   'portalXrayPicks': instance.portalXrayPicks,
+  'portalXrayManualPicks': instance.portalXrayManualPicks,
   'portalRulesPicks': instance.portalRulesPicks,
   'portalRuleFallbacks': instance.portalRuleFallbacks,
   'portalSelectionRules': instance.portalSelectionRules,
@@ -572,9 +584,12 @@ _Config _$ConfigFromJson(Map<String, dynamic> json) => _Config(
           ?.map((e) => HotKeyAction.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const [],
-  appSettingProps: AppSettingProps.safeFromJson(
-    json['appSettingProps'] as Map<String, Object?>?,
-  ),
+  appSettingProps: _readAppSettingProps(json, 'appSettingProps') == null
+      ? defaultAppSettingProps
+      : AppSettingProps.safeFromJson(
+          _readAppSettingProps(json, 'appSettingProps')
+              as Map<String, Object?>?,
+        ),
   davProps: json['davProps'] == null
       ? null
       : DAVProps.fromJson(json['davProps'] as Map<String, dynamic>),

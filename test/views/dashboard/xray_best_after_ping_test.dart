@@ -115,6 +115,50 @@ void main() {
     expect(picks, isEmpty);
   });
 
+  test('AUTO ignores RU and CN flags despite lower measured delays', () async {
+    final countryServers = [
+      const XrayServerConfig(
+        name: '🇷🇺 Россия',
+        protocol: 'socks',
+        config: {},
+      ),
+      const XrayServerConfig(name: '🇨🇳 中国', protocol: 'socks', config: {}),
+      const XrayServerConfig(
+        name: '🇪🇪 Estonia',
+        protocol: 'socks',
+        config: {},
+      ),
+    ];
+    mount(servers: countryServers);
+    results = {'🇷🇺 Россия': 1, '🇨🇳 中国': 2, '🇪🇪 Estonia': 60};
+    measured.complete();
+    await container.read(xrayBestAfterPingProvider)();
+    expect(picks, ['🇪🇪 Estonia']);
+  });
+
+  test('the explicit empty exclusion list allows RU again', () async {
+    final countryServers = [
+      const XrayServerConfig(
+        name: '🇷🇺 Россия',
+        protocol: 'socks',
+        config: {},
+      ),
+      const XrayServerConfig(
+        name: '🇪🇪 Estonia',
+        protocol: 'socks',
+        config: {},
+      ),
+    ];
+    mount(servers: countryServers);
+    container
+        .read(appSettingProvider.notifier)
+        .update((s) => s.copyWith(portalAutoExcludedCountries: []));
+    results = {'🇷🇺 Россия': 1, '🇪🇪 Estonia': 60};
+    measured.complete();
+    await container.read(xrayBestAfterPingProvider)();
+    expect(picks, ['🇷🇺 Россия']);
+  });
+
   test(
     'an empty list cannot select a reported node from another list',
     () async {

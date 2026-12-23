@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fl_clash/common/system.dart' show system;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/manager/android_manager.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/plugins/portal_runtime.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -145,6 +147,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(shadePings, 1);
     expect(_RecordingSetupAction.requests, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'a headless shade pick is restored to the matching profile on UI attach',
+    (tester) async {
+      system.setAndroidForTesting(true);
+      addTearDown(() => system.setAndroidForTesting(null));
+      addTearDown(
+        () => portalRuntime.status.value = const PortalRuntimeStatus.unknown(),
+      );
+      container.read(currentProfileIdProvider.notifier).value = 42;
+      container
+          .read(appSettingProvider.notifier)
+          .update((s) => withPortalXrayPick(s, 42, 'Old node'));
+      portalRuntime.status.value = PortalRuntimeStatus.fromMap(const {
+        'phase': 'Active',
+        'owner': 'Xray',
+        'selectedProfileId': 42,
+        'selectedServer': 'New node',
+      });
+      await pumpAndroidManager(tester);
+      expect(
+        portalXrayPickFor(container.read(appSettingProvider), 42),
+        'New node',
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 2));
+    },
+  );
+
+  testWidgets('a headless shade pick from another profile is ignored', (
+    tester,
+  ) async {
+    system.setAndroidForTesting(true);
+    addTearDown(() => system.setAndroidForTesting(null));
+    addTearDown(
+      () => portalRuntime.status.value = const PortalRuntimeStatus.unknown(),
+    );
+    container.read(currentProfileIdProvider.notifier).value = 42;
+    portalRuntime.status.value = PortalRuntimeStatus.fromMap(const {
+      'phase': 'Active',
+      'owner': 'Xray',
+      'selectedProfileId': 43,
+      'selectedServer': 'Foreign node',
+    });
+    await pumpAndroidManager(tester);
+    expect(
+      portalXrayPickFor(container.read(appSettingProvider), 42),
+      isNot('Foreign node'),
+    );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

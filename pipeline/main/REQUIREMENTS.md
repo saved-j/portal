@@ -25,8 +25,36 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Acceptance: retain machine-read observations; explain extra runtimes/threads with source entry points; do not equate sleeping threads with heating or USB-powered samples with battery-drain proof.
 - Status: before-fix process/thread comparison verified on Motorola; see `RUNTIME_COMPARISON.md`. Post-fix energy comparison remains part of R-MAIN-017.
 
+## R-095-001: Preserve the panel's reserve policy
+
+- Source: owner correction, 24 Dec. The subscription's reserve routing and probe timer belong to the subscription, not Portal.
+- Requirement: import each full panel document without rewriting its reserve balancers, observatory or schedule. Portal's ordinary non-reserve documents retain their own selection behavior.
+- Acceptance: source tests compare routing, outbounds and observatory to the saved panel element; the packaged core accepts it and routed traffic works on a test device.
+- Status: local source change and focused tests, not yet packaged or device-verified.
+
+## R-095-002: Notification lightning parity
+
+- Source: owner order, 24 Dec: the notification bolt must sweep and select exactly as the working-screen bolt, including when Flutter is absent.
+- Requirement: use the same full list, probe configuration, exclusion policy and winning-node rules; keep the subscription documents untouched, and never replace them with a synthetic one when switching.
+- Acceptance: RED/GREEN catalog and stale-run tests, Kotlin bridge tests, device test via notification and screen with the same profile including cold/headless launch.
+- Status: pending.
+
+## R-095-003: Discreet AUTO exclusion editor
+
+- Source: owner order, 23–24 Dec.
+- Requirement: long-press AUTO opens a dropdown list of excluded countries, initially Russia and China; match flag and bounded multilingual country names. Exclude from initial automatic fallback and periodic/manual all-node winner without blocking explicit manual server choice. Do not edit the subscription's own Mihomo URLTest membership or Xray reserve route: those are panel-owned and may choose an excluded country independently of Portal's AUTO. Lightning long-press remains its own period control.
+- Acceptance: aliases, persistence, fresh profile, all-excluded set and every Portal-owned AUTO selection path have tests; UI long-press is exercised on installed devices.
+- Status: pending.
+
+## R-095-004: Reproducible all-platform release and energy comparison
+
+- Source: owner order, 24 Dec; autonomous publication authorized after thorough checks while owner sleeps.
+- Requirement: freeze every product edit in the main patch registry, prove 1:1 replay, build Android/macOS on Mac and Windows/Linux on their native savedesktop/WSL hosts, return artifacts to the approved integration workspace, verify installed Portal on M1 Pro/Motorola/Samsung/Windows, then publish only verified platform artifacts. Incy, Happ and FlClashX each run a sequential two-hour UI-connect/Home window using the same subscription, with VPN/traffic, PID-filtered logcat, all-process CPU and thermal samples.
+- Acceptance: complete artifact manifests/hashes and installation receipts, working tunnel/notification/AUTO on named hosts, measured comparison with min/median/max and tails; any unverified named platform blocks the full release rather than being represented as green.
+- Status: pending.
+
 ## Boundaries
 
-- No Vivo operations, public release, GitHub publication, unrelated UI redesign, profile stripping, or relaxation of real-node checks.
-- Other selection/rollback findings require separate reproduction and approval; they are not bundled here.
-- Local release build and Motorola install/test are approved. Device proof is required; source tests alone are not acceptance.
+- Earlier R-MAIN-016 through R-MAIN-018 and the frozen 0.7.84 requirements remain in force unless the 24 Dec owner instruction explicitly superseded a gate. For 0.7.95 the owner authorized autonomous release only after the specified checks.
+- No Vivo operations, unrelated UI redesign, profile stripping, or relaxation of real-node checks. Never alter the reserve mechanism in the subscription.
+- Device proof is required; source tests alone are not acceptance.

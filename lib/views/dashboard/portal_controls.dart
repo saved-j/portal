@@ -21,7 +21,9 @@ import 'package:fl_clash/ui/haptics.dart';
 import 'package:fl_clash/core/delay_trail.dart';
 import 'package:fl_clash/core/sweep_ledger.dart';
 import 'package:fl_clash/core/update_backoff.dart';
+import 'package:fl_clash/core/auto_country_filter.dart';
 import 'package:fl_clash/core/xray_measure.dart';
+import 'package:fl_clash/core/xray_shade_catalog.dart';
 import 'package:fl_clash/core/xray_ping.dart';
 import 'package:fl_clash/core/auto_ping_period.dart';
 import 'package:fl_clash/core/power_status.dart';
@@ -1480,36 +1482,51 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
                   ),
                 ] else if (simple) ...[
                   const SizedBox(width: _modeActionGap),
-                  Semantics(
-                    toggled: autoPing.enabled,
-                    child: IconButton(
-                      key: const ValueKey('portal-xray-auto'),
-                      tooltip: 'AUTO',
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        final auto = ref.read(autoPingProvider.notifier);
-                        auto.setEnabled(!auto.current.enabled);
-                        _reapplyXrayAutoPing(ref);
-                      },
-                      icon: SizedBox(
-                        width: 24,
-                        child: FittedBox(
-                          child: Text(
-                            'AUTO',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: autoPing.enabled
-                                  ? const Color(0xFF00F5A0)
-                                  : theme.colorScheme.onSurfaceVariant
-                                        .withValues(alpha: 0.4),
-                              shadows: autoPing.enabled
-                                  ? const [
-                                      Shadow(
-                                        color: Color(0x9900F5A0),
-                                        blurRadius: 8,
-                                      ),
-                                    ]
-                                  : const [],
+                  GestureDetector(
+                    key: const ValueKey('portal-auto-exclusions-hold'),
+                    behavior: HitTestBehavior.opaque,
+                    onLongPressStart: (details) {
+                      HapticFeedback.heavyImpact();
+                      unawaited(
+                        _showAutoExclusionsMenu(
+                          context,
+                          ref,
+                          details.globalPosition,
+                        ),
+                      );
+                    },
+                    child: Semantics(
+                      label: 'AUTO',
+                      toggled: autoPing.enabled,
+                      child: IconButton(
+                        key: const ValueKey('portal-xray-auto'),
+                        tooltip: null,
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          final auto = ref.read(autoPingProvider.notifier);
+                          auto.setEnabled(!auto.current.enabled);
+                          _reapplyXrayAutoPing(ref);
+                        },
+                        icon: SizedBox(
+                          width: 24,
+                          child: FittedBox(
+                            child: Text(
+                              'AUTO',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: autoPing.enabled
+                                    ? const Color(0xFF00F5A0)
+                                    : theme.colorScheme.onSurfaceVariant
+                                          .withValues(alpha: 0.4),
+                                shadows: autoPing.enabled
+                                    ? const [
+                                        Shadow(
+                                          color: Color(0x9900F5A0),
+                                          blurRadius: 8,
+                                        ),
+                                      ]
+                                    : const [],
+                              ),
                             ),
                           ),
                         ),
@@ -2074,6 +2091,7 @@ Future<PortalRuntimeAnswer> _restartChildOn(
               : null,
         )
       : jsonEncode(server.config);
+  await _syncXrayShadeCatalog(ref.read, servers: servers);
   final started = await ref
       .read(setupActionProvider.notifier)
       .startPortalChild(document);
@@ -2127,6 +2145,28 @@ Future<void> _startFromList(Ref ref, XrayServerConfig server) async {
     restored
         ? started.reason
         : '${started.reason}; the previous node did not come back either',
+  );
+}
+
+Future<void> _syncXrayShadeCatalog(
+  ProviderReader read, {
+  List<XrayServerConfig>? servers,
+}) async {
+  if (!system.isAndroid) return;
+  final list =
+      servers ?? read(xrayServersProvider).value ?? const <XrayServerConfig>[];
+  if (list.isEmpty) return;
+  final settings = read(appSettingProvider);
+  final auto = read(autoPingProvider);
+  await portalRuntime.setXrayCatalog(
+    xrayShadeCatalog(
+      list,
+      profileId: read(currentProfileIdProvider),
+      probeInterval: auto.enabled ? auto.interval : null,
+      probeUrl: settings.testUrl,
+      pingAlgorithm: settings.portalPingXrayAlgorithm,
+      excluded: settings.portalAutoExcludedCountries.toSet(),
+    ),
   );
 }
 
@@ -2235,6 +2275,7 @@ Future<void> _pickBestXray(
   Set<String>? candidates,
 }) async {
   final selected = read(portalSelectionProvider).xray;
+  final excluded = read(appSettingProvider).portalAutoExcludedCountries.toSet();
   final delays = read(tcpDelayProvider);
   final notifier = read(tcpDelayProvider.notifier);
   XrayServerConfig? best;
@@ -2244,6 +2285,7 @@ Future<void> _pickBestXray(
     names.update(server.name, (count) => count + 1, ifAbsent: () => 1);
   }
   for (final server in servers) {
+    if (excluded.contains(serverCountryCode(server))) continue;
     final ms = newestDelay(delays[server.name]);
     if (ms == null || ms <= 0) continue;
     if (candidates != null
@@ -2379,9 +2421,7 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   /// A headless notification ping may have completed before this widget was
   /// built; continue its countdown instead of ignoring it.
   Future<void> _scheduleStoredManualCompletion() async {
-    final at = await ref.read(autoPingManualPingAtProvider)(
-      AutoPingCore.xray,
-    );
+    final at = await ref.read(autoPingManualPingAtProvider)(AutoPingCore.xray);
     if (!mounted || at == null || _manualInFlight) return;
     final auto = ref.read(autoPingProvider);
     if (!auto.enabled) return;
@@ -2985,6 +3025,70 @@ Future<void> testDelayWithChild(
 /// battery is the price — so the choices are bounded, and the sentence under them says why the
 /// short ones are the expensive ones. Thirty seconds asks first on phones and in Simple/Xray
 /// on either platform, so the dialog gets the owner's answer before it writes anything.
+Future<void> _showAutoExclusionsMenu(
+  BuildContext context,
+  WidgetRef ref,
+  Offset globalPosition,
+) async {
+  final servers =
+      ref.read(xrayServersProvider).value ?? const <XrayServerConfig>[];
+  final countries = availableAutoCountries(servers);
+  final excluded = ref
+      .read(appSettingProvider)
+      .portalAutoExcludedCountries
+      .toSet();
+  final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+  final position = overlay.globalToLocal(globalPosition);
+  final selected = await showMenu<String>(
+    context: context,
+    position: RelativeRect.fromRect(
+      Rect.fromLTWH(position.dx, position.dy, 1, 1),
+      Offset.zero & overlay.size,
+    ),
+    constraints: const BoxConstraints(maxHeight: 360),
+    items: [
+      for (final code in countries)
+        PopupMenuItem<String>(
+          value: code,
+          child: Row(
+            children: [
+              Text(countryFlag(code)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(switch (code) {
+                  'RU' => context.appLocalizations.presetRegionRussia,
+                  'CN' => context.appLocalizations.presetRegionChina,
+                  _ => code,
+                }),
+              ),
+              if (excluded.contains(code))
+                const GlyphIcon(AppGlyphs.check, size: 18),
+            ],
+          ),
+        ),
+    ],
+  );
+  if (selected == null || !context.mounted) return;
+  if (!excluded.add(selected)) excluded.remove(selected);
+  ref
+      .read(appSettingProvider.notifier)
+      .update(
+        (settings) =>
+            settings.copyWith(portalAutoExcludedCountries: excluded.toList()),
+      );
+  await _syncXrayShadeCatalog(ref.read, servers: servers);
+  if (!context.mounted) return;
+  final currentName = ref.read(portalSelectionProvider).xray;
+  final currentServer = servers
+      .where((server) => server.name == currentName)
+      .firstOrNull;
+  if (ref.read(autoPingProvider).enabled &&
+      currentServer != null &&
+      excluded.contains(serverCountryCode(currentServer))) {
+    unawaited(ref.read(xrayBestAfterPingProvider)());
+  }
+}
+
 Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
   final l10n = context.appLocalizations;
   final auto = ref.read(autoPingProvider.notifier);
@@ -4057,6 +4161,10 @@ class _ServerRowState extends ConsumerState<_ServerRow>
     // The child dials the outbound in its document, so a balancer row remains
     // measurable even though it has no single TCP endpoint.
     final measurable = widget.xrayServer != null;
+    final memberDelay =
+        widget.xrayServer != null &&
+        (xrayBalancerTag(widget.xrayServer!.config) != null ||
+            xrayPanelReserveBalancerTag(widget.xrayServer!.config) != null);
     // Two cores, two maps: a row's number is read from the map of the core that produced it,
     // so a name present in both subscriptions can never show the other core's value.
     // The trail of the last measurements, newest first, from the core that produced them.
@@ -4241,13 +4349,9 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                   // The transport above the number it belongs to: the protocol chain is the
                   // row's second line on the right and the measurement sits under it, the same
                   // two-line shape the name and its note make on the left.
-                  if (protocolLabel.trim().isNotEmpty ||
-                      (widget.xrayServer != null &&
-                          xrayBalancerTag(widget.xrayServer!.config) !=
-                              null)) ...[
+                  if (protocolLabel.trim().isNotEmpty || memberDelay) ...[
                     Text(
-                      widget.xrayServer != null &&
-                              xrayBalancerTag(widget.xrayServer!.config) != null
+                      memberDelay
                           ? 'FASTEST MEMBER'
                           : protocolLabel.toUpperCase(),
                       maxLines: 1,
@@ -4345,7 +4449,25 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                   // The simple portal's list is the child's, and a tap there is the child's
                   // business: keep the pick and restart the child on it. The engine is not asked
                   // to change a proxy it does not have — it has none in this mode.
-                  unawaited(ref.read(xrayServerSelectionProvider)(server));
+                  final profileId = ref.read(currentProfileIdProvider);
+                  unawaited(() async {
+                    await ref.read(xrayServerSelectionProvider)(server);
+                    if (!mounted ||
+                        ref.read(currentProfileIdProvider) != profileId ||
+                        ref.read(portalSelectionProvider).xray != server.name) {
+                      return;
+                    }
+                    ref
+                        .read(appSettingProvider.notifier)
+                        .update(
+                          (settings) => settings.copyWith(
+                            portalXrayManualPicks: {
+                              ...settings.portalXrayManualPicks,
+                              portalProfileKey(profileId): server.name,
+                            },
+                          ),
+                        );
+                  }());
                   return;
                 }
                 // The filter the owner has chosen is the one this pick belongs to. A list drawn

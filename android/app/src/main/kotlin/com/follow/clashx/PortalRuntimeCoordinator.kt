@@ -103,6 +103,7 @@ object PortalRuntimeCoordinator {
 
     /// The last document a run actually started on, for a start with no Flutter engine.
     private const val SAVED_DOCUMENT = "portal-last-node.json"
+    private const val SAVED_CATALOG = "portal-xray-shade-catalog.json"
 
     private val mutex = Mutex()
 
@@ -163,6 +164,22 @@ object PortalRuntimeCoordinator {
         file.readText(Charsets.UTF_8).takeIf { it.isNotBlank() }
     }.getOrNull()
 
+    /** The app's separate full-list sweep plan, never part of a panel document. */
+    fun rememberXrayCatalog(payload: String): Boolean = runCatching {
+        if (payload.length > 4_000_000) return false
+        JsonParser.parseString(payload).asJsonObject
+        File(GlobalState.application.filesDir, SAVED_CATALOG).writeText(payload, Charsets.UTF_8)
+        true
+    }.getOrElse {
+        GlobalState.log("$TAG cannot save the Xray shade list")
+        false
+    }
+
+    private fun savedXrayCatalog(): String? = runCatching {
+        File(GlobalState.application.filesDir, SAVED_CATALOG)
+            .takeIf { it.exists() }?.readText(Charsets.UTF_8)
+    }.getOrNull()
+
     /** The owner the shared state asks for: the mode, as the app last wrote it. */
     fun desiredOwner(): PortalOwner {
         val options = runCatching { AndroidServiceStateHost.loadSharedState().vpnOptions }.getOrNull()
@@ -173,11 +190,22 @@ object PortalRuntimeCoordinator {
     /// no engine attached, the document the last run started on.
     suspend fun openDesired(): PortalOutcome = open(desiredOwner())
 
-    fun status(): Map<String, Any?> = PortalRuntimeState.current().toMap() + mapOf(
-        "engine" to (ServiceController.runtime != null),
-        "child" to (child?.running == true),
-        "childLine" to (child?.coreLine.orEmpty()),
-    )
+    fun status(): Map<String, Any?> {
+        val runtime = PortalRuntimeState.current()
+        val state = if (runtime is PortalRuntime.Active && runtime.owner == PortalOwner.Xray)
+            runCatching { loadState() }.getOrNull() else null
+        val document = if (state != null) savedDocument() else null
+        val selected = if (document != null) savedXrayCatalog()?.let {
+            XrayShadeCatalog.parse(it, state?.profileId, document)?.nameForDocument(document)
+        } else null
+        return runtime.toMap() + mapOf(
+            "engine" to (ServiceController.runtime != null),
+            "child" to (child?.running == true),
+            "childLine" to (child?.coreLine.orEmpty()),
+            "selectedServer" to selected,
+            "selectedProfileId" to state?.profileId,
+        )
+    }
 
     /** Opens the tunnel for [owner], or moves it there from whoever holds it now. */
     suspend fun open(
@@ -260,24 +288,38 @@ object PortalRuntimeCoordinator {
             runtime to (savedDocument()
                 ?: return PortalOutcome(ok = false, reason = "no saved Xray list"))
         }
-        val selection = XrayPingSelection.parse(document)
-            ?: return PortalOutcome(ok = false, reason = "no selectable Xray nodes")
-        val url = selection.probeUrl(
+        val catalogBody = savedXrayCatalog()
+        val catalog = catalogBody?.let { XrayShadeCatalog.parse(it, state.profileId, document) }
+        if (catalogBody != null && catalog == null) {
+            return PortalOutcome(ok = false, cancelled = true, reason = "Xray notification list changed")
+        }
+        val legacy = if (catalogBody == null) XrayPingSelection.parse(document) else null
+        if (catalog == null && legacy == null) {
+            return PortalOutcome(ok = false, reason = "no selectable Xray nodes")
+        }
+        val url = catalog?.probeUrl ?: legacy!!.probeUrl(
             state.setupParams?.testUrl?.takeIf { it.isNotBlank() }
                 ?: "https://www.gstatic.com/generate_204",
         )
         // Measuring never holds the tunnel lock: Stop and a profile change must remain usable.
         val answer = withContext(Dispatchers.IO) {
-            XrayPlugin.obtain().measureForShade(selection.measurementDocument, selection.tags, url)
+            XrayPlugin.obtain().measureForShade(
+                catalog?.measurementDocument ?: legacy!!.measurementDocument,
+                catalog?.tags ?: legacy!!.tags,
+                url,
+            )
         }
         if (answer["ok"] != true) return PortalOutcome(ok = false, reason = "Xray measurement failed")
-        val best = selection.best(answer["rows"] as? String ?: "", state.currentServer)
-            ?: return PortalOutcome(ok = false, reason = "no Xray node answered")
+        val rows = answer["rows"] as? String ?: ""
+        val best = if (catalog != null) catalog.best(rows, state.currentServer)
+            else legacy!!.best(rows, state.currentServer)
+        best ?: return PortalOutcome(ok = false, reason = "no Xray node answered")
         return mutex.withLock {
             val current = loadState()
             if (PortalRuntimeState.current() != runtime ||
                 !current.nextAction || current.profileId != state.profileId ||
-                current.routeRevision != state.routeRevision || savedDocument() != document
+                current.routeRevision != state.routeRevision || savedDocument() != document ||
+                savedXrayCatalog() != catalogBody
             ) {
                 return@withLock PortalOutcome(ok = false, cancelled = true, reason = "Xray list changed")
             }

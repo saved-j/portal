@@ -39,7 +39,9 @@ export 'xray_subscription.dart' show balancerMembers;
     // The delay ledger and visible rows are keyed by name. Two independent nodes with the
     // same name cannot be attributed safely until that identity model changes.
     if (counts[server.name] != 1) continue;
-    final balancer = xrayBalancerTag(server.config);
+    final balancer =
+        xrayPanelReserveBalancerTag(server.config) ??
+        xrayBalancerTag(server.config);
     if (balancer != null) {
       final members = balancerMembers(server.config, balancer);
       if (members.isNotEmpty) {
