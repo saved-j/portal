@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "a0083760b1f7abfddf06b05865065e8ca62b5259",
+  "product_tree": "834d995b7e161d04a5826059257a8064641187d7",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -1449,7 +1449,7 @@
     },
     {
       "file": "70-version-0.7.95.patch", "title": "Local 0.7.95 candidate version", "id": "version-0.7.95",
-      "sha256": "817715fcfde6a19ae28182c112256f55554fa5611c2aa1137134c989701584ae", "bytes": 439,
+      "sha256": "84e4b2346a4dcea85f208324e8a025ee6c03fbecb1df6a1994540dca61edc2c7", "bytes": 439,
       "paths": ["pubspec.yaml"],
       "requirement": "Set the locally testable release candidate to 0.7.95 with a monotonic Android version code."
     }
