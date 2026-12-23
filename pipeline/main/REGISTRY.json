@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "834d995b7e161d04a5826059257a8064641187d7",
+  "product_tree": "80666f59ca208712c1d29732e59d230bc049188a",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -1452,6 +1452,42 @@
       "sha256": "84e4b2346a4dcea85f208324e8a025ee6c03fbecb1df6a1994540dca61edc2c7", "bytes": 439,
       "paths": ["pubspec.yaml"],
       "requirement": "Set the locally testable release candidate to 0.7.95 with a monotonic Android version code."
+    },
+    {
+      "file": "71-xray-reserve-shade-auto.patch",
+      "title": "Preserve panel reserve, unify notification lightning, exclude AUTO countries",
+      "id": "xray-reserve-shade-auto",
+      "sha256": "7857ee19c3de73117a4624f81bfb815183a0ba7ddf80063060880cad764da0b1",
+      "bytes": 233062,
+      "paths": [
+        "android/app/src/main/kotlin/com/follow/clashx/PortalRuntimeCoordinator.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/XrayShadeCatalog.kt",
+        "android/app/src/main/kotlin/com/follow/clashx/plugins/PortalRuntimePlugin.kt",
+        "android/tests/app/XrayShadeCatalogTest.kt",
+        "lib/core/auto_country_filter.dart",
+        "lib/core/portal_document.dart",
+        "lib/core/xray_measure.dart",
+        "lib/core/xray_shade_catalog.dart",
+        "lib/core/xray_subscription.dart",
+        "lib/manager/android_manager.dart",
+        "lib/models/config.dart",
+        "lib/models/generated/config.freezed.dart",
+        "lib/models/generated/config.g.dart",
+        "lib/plugins/portal_runtime.dart",
+        "lib/providers/action.dart",
+        "lib/providers/actions/setup.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "test/core/auto_country_filter_test.dart",
+        "test/core/xray_happ_test.dart",
+        "test/core/xray_measure_balancer_test.dart",
+        "test/core/xray_panel_preservation_test.dart",
+        "test/core/xray_shade_catalog_test.dart",
+        "test/lint/disposable_field_test.dart",
+        "test/manager/android_manager_test.dart",
+        "test/views/dashboard/auto_ping_period_test.dart",
+        "test/views/dashboard/xray_best_after_ping_test.dart"
+      ],
+      "requirement": "R-095-001..003: preserve panel-owned reserve and timer while the notification and dashboard share the full member measurement and the AUTO exclusion policy."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

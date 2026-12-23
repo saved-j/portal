@@ -27,26 +27,15 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Verified before-fix report: `RUNTIME_COMPARISON.md`.
 - No second Portal process; UI adds runtime threads and memory. Render/Tokio workers were idle in background samples.
 
-## 095-panel-reserve-preservation (planned)
+## 71-xray-reserve-shade-auto.patch
 
-- Requirements: R-095-001, R-095-002.
-- Product scope: `lib/core/xray_subscription.dart`, `lib/core/portal_document.dart`, `lib/core/xray_measure.dart`, dashboard labels and focused regression tests.
-- Status: local dirty-tree prototype; must become a dedicated reversible product commit and registered patch. Current RC artifacts predate this edit.
-
-## 095-notification-lightning-parity (planned)
-
-- Requirement: R-095-002.
-- Product scope: Android headless measurement catalog, Dart bridge and selection tests. The active panel document must remain untouched, including when a native notification changes the selected server.
-- Status: pending RED/GREEN tests, commit, registry entry, replay and installed verification.
-
-## 095-auto-country-exclusions (planned)
-
-- Requirement: R-095-003.
-- Product scope: bounded country classifier, persisted app-only exclusion set, AUTO dropdown and selector-path tests; no subscription rewrite.
-- Status: pending RED/GREEN tests, commit, registry entry, replay and installed verification.
+- Requirements: R-095-001 through R-095-003.
+- Product commit: `a6da86c2` (26 product paths); patch SHA-256 `7857ee19c3de73117a4624f81bfb815183a0ba7ddf80063060880cad764da0b1`, 233062 bytes.
+- Source proof: `bash apply.sh main verify` EXPECTED = REPLAYED = HEAD_PRODUCT `80666f59ca208712c1d29732e59d230bc049188a`; DIFFERING_PATHS 0; REVERSE PASS. Flutter focused +580 / ~6, Kotlin app and service JVM tasks BUILD SUCCESSFUL, driver 43 tests OK. Full Flutter suite exposed one newly formatted singleton-lint assertion, now explicitly allowlisted; the remaining baseline failures need a final diff against a clean source run.
+- Runtime proof: panel reserve selected documents match all 26 private panel elements; 52 reserve members are separately measurable. New Android shade catalog and AUTO menu remain unverified in an installed APK.
 
 ## 095-release-and-comparison (planned)
 
 - Requirement: R-095-004.
-- State: source/replay, all supported native-host artifacts, installed device checks and three two-hour competitor windows outstanding. Earlier 0.7.95-303 artifacts are stale after the above source changes.
+- State: source/replay complete, Android and macOS final artifacts plus Windows/Linux native-host artifacts, installed device checks and three two-hour competitor windows outstanding. Earlier 0.7.95-303 artifacts are stale; final driver patch is 304.
 - Owner override: for this release only, autonomous publication after thorough machine checks was explicitly authorized on 24 Dec; any missing named verification remains a release blocker.

@@ -30,21 +30,21 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Source: owner correction, 24 Dec. The subscription's reserve routing and probe timer belong to the subscription, not Portal.
 - Requirement: import each full panel document without rewriting its reserve balancers, observatory or schedule. Portal's ordinary non-reserve documents retain their own selection behavior.
 - Acceptance: source tests compare routing, outbounds and observatory to the saved panel element; the packaged core accepts it and routed traffic works on a test device.
-- Status: local source change and focused tests, not yet packaged or device-verified.
+- Status: commit `a6da86c2` and registered patch 71; source tests + real 26-element fixture pass, native core acceptance on M1 Pro passed. Final APK/device proof pending.
 
 ## R-095-002: Notification lightning parity
 
 - Source: owner order, 24 Dec: the notification bolt must sweep and select exactly as the working-screen bolt, including when Flutter is absent.
 - Requirement: use the same full list, probe configuration, exclusion policy and winning-node rules; keep the subscription documents untouched, and never replace them with a synthetic one when switching.
 - Acceptance: RED/GREEN catalog and stale-run tests, Kotlin bridge tests, device test via notification and screen with the same profile including cold/headless launch.
-- Status: pending.
+- Status: commit `a6da86c2` and registered patch 71; Dart missing-feature RED tests and Kotlin catalog/notification GREEN tests verified. Android device and cold/headless notification proof pending.
 
 ## R-095-003: Discreet AUTO exclusion editor
 
 - Source: owner order, 23–24 Dec.
 - Requirement: long-press AUTO opens a dropdown list of excluded countries, initially Russia and China; match flag and bounded multilingual country names. Exclude from initial automatic fallback and periodic/manual all-node winner without blocking explicit manual server choice. Do not edit the subscription's own Mihomo URLTest membership or Xray reserve route: those are panel-owned and may choose an excluded country independently of Portal's AUTO. Lightning long-press remains its own period control.
 - Acceptance: aliases, persistence, fresh profile, all-excluded set and every Portal-owned AUTO selection path have tests; UI long-press is exercised on installed devices.
-- Status: pending.
+- Status: commit `a6da86c2` and registered patch 71, Dart classifier/winner/menu tests pass; device proof pending.
 
 ## R-095-004: Reproducible all-platform release and energy comparison
 
