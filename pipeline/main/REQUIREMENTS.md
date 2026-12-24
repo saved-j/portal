@@ -120,3 +120,9 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Source: owner correction, 25 Dec: the right-hand Simple/Xray badge shows `FASTEST MEMBER` instead of the protocol; Network mode already shows protocols. The owner included this fix in 0.7.98.
 - Acceptance: balancer and ordinary Xray rows show their real protocol without changing the fastest-member delay or routing; Network labels remain unchanged. Verify on installed UI.
 - Status: product commit `57e436e6`, patch 82; focused tests pass. Installed device verification pending.
+
+## R-098-003: Assemble the 0.7.98 release from one versioned product tree
+
+- Source: owner correction, 25 Dec: the TV and right-hand protocol-label fixes belong to 0.7.98 rather than the previous candidate.
+- Acceptance: main replay has zero differing paths; Android, macOS, Windows and Linux artifacts all carry 0.7.98 and patch 312, with matching receipts/hashes and installed checks on the named devices. Public release follows the authorization and verification gates in R-095-004.
+- Status: product version commit `1865f1bf`, patch 83; packaging and installed verification pending.

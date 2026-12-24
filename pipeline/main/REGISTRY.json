@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "c18005bbc73519524002707c838a0901b4e871d0",
+  "product_tree": "1475b8e8fc39778503958672936c22fe93705f8c",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -1685,6 +1685,15 @@
       "bytes": 7781,
       "paths": ["lib/views/dashboard/portal_controls.dart", "test/views/dashboard/portal_mode_control_test.dart"],
       "requirement": "R-098-001: no automatic or manual Simple intro on TV; R-098-002: Xray server-row badges show the protocol, preserving delay, routing and Network badges."
+    },
+    {
+      "file": "83-version-0.7.98.patch",
+      "title": "Set Portal release version 0.7.98",
+      "id": "version-0.7.98",
+      "sha256": "6070cd2cd336d190e33704c9e84591b18f042763bb6318c1f87e5e8d03522b57",
+      "bytes": 439,
+      "paths": ["pubspec.yaml"],
+      "requirement": "R-098-003: all-platform release metadata carries 0.7.98 with monotonic Android build and patch 312."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

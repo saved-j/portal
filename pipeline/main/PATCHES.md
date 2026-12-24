@@ -104,3 +104,8 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirements: R-098-001, R-098-002. Product commit `57e436e6`; patch SHA-256 `54a8bc41655ad0653188a296a73e885a562b16d6cc9fa3d2aeb48ce325e97299`, 7781 bytes.
 - Reproduction: the Simple intro could open on TV through automatic entry or manual replay; the Xray balancer row showed `FASTEST MEMBER` where the protocol belongs. Both behavior tests failed before correction.
 - Verification: 40 focused dashboard/TV/tutorial tests passed; analyzer clean. Full suite has the same 16 failing names as the prior baseline, zero newly failing. Installed-device proof remains open.
+
+## 83-version-0.7.98.patch
+
+- Requirement: R-098-003. Product commit `1865f1bf`; patch SHA-256 `6070cd2cd336d190e33704c9e84591b18f042763bb6318c1f87e5e8d03522b57`, 439 bytes.
+- Product version `0.7.98+2026122501`; release driver defaults version `0.7.98`, patch `312`. Build receipts and installed version are separate checks.
