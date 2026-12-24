@@ -1377,6 +1377,12 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
         lightningRect:
             _introRect(tutorialKeys[TutorialTarget.autoPing]!) ?? lightning,
         autoRect: _introRect(_autoIntroKey) ?? auto,
+        // The dashboard is one scrollable page; the intro re-measures on
+        // every scroll so its markers stay on the real controls.
+        scrollListenable: Scrollable.maybeOf(context)?.position,
+        onScrollChanged: () {
+          if (entry.mounted) entry.markNeedsBuild();
+        },
         onClose: _dismissSimpleIntro,
       ),
     );
@@ -1445,6 +1451,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
         key: _autoEditorKey,
         hint: context.appLocalizations.portalAutoExcludeHint,
         anchorKey: portalPlanCardKey,
+        serverListKey: tutorialKeys[TutorialTarget.autoPingColumn],
         okLabel: context.appLocalizations.portalAutoExcludeOk,
         onSave: () => _closeAutoEditor(save: true),
         onDiscard: () => _closeAutoEditor(save: false),

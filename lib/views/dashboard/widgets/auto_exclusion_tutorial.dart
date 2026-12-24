@@ -19,15 +19,12 @@ const autoExclusionTutorialBackDiscardKey = Key(
   'auto-exclusion-tutorial-back-discard',
 );
 
-/// How the owner answered the Back question.
 enum AutoExclusionBackChoice { save, discard, stay }
 
-/// The gap between the subscription card and the explanation floating above
-/// it, and the screen margin both respect.
-const autoExclusionGap = 12.0;
+/// The screen margin the hint panel and the pinned OK button respect.
 const autoExclusionMargin = 16.0;
 
-/// A hole smaller than this is no place for the hint; it stays hidden.
+/// Without this much readable height the hint stays hidden.
 const autoExclusionMinHintRoom = 60.0;
 
 /// The Back question itself, in the app's own dialog language: the last
@@ -65,10 +62,10 @@ Future<AutoExclusionBackChoice> autoExclusionAskSaveOrDiscard(
 }
 
 /// The AUTO exclusion mini-tutorial: a dimmed screen with a cutout over the
-/// subscription info card, the explanation floating above the card and
-/// following it as the server list scrolls, and a Material OK button pinned
-/// to the screen's bottom-right corner, liquid glass while transparency is
-/// on.
+/// server list and a green frame around it, the explanation as an upper
+/// overlay panel over the subscription info card and following it as the
+/// list scrolls, and a Material OK button pinned to the screen's bottom-right
+/// corner, liquid glass while transparency is on.
 ///
 /// It is drawn over the dashboard rather than inside it, so the layout under
 /// the dim is the real one; the checkboxes the parent adds to the server rows
@@ -78,10 +75,14 @@ Future<AutoExclusionBackChoice> autoExclusionAskSaveOrDiscard(
 /// The host supplies every word — [hint] and the labels — from its own
 /// translations; when a label is omitted the app's current localization is
 /// used. The card is located by [anchorKey] (a key on the card) or by
-/// [anchorLink] (the link of a [CompositedTransformTarget] on the card), and
-/// [scrollable] is the list the card lives in so the hint can follow its
-/// scrolls. [onSave] and [onDiscard] are the owner's two confirmed answers;
-/// each also tells the host to close the overlay.
+/// [anchorLink] (the link of a [CompositedTransformTarget] on the card), so
+/// the hint can cover and follow it. The green spotlight frames
+/// [serverListKey] (a key on the server list), falling back to the card only
+/// when no list key is supplied. [scrollable] is the list the anchors live in
+/// so the hint and spotlight follow its scrolls; when omitted, the scrollable
+/// of the first mounted anchor is used. [onSave] and [onDiscard] are the
+/// owner's two confirmed answers; each also tells the host to close the
+/// overlay.
 class AutoExclusionTutorial extends StatefulWidget {
   const AutoExclusionTutorial({
     super.key,
@@ -90,6 +91,7 @@ class AutoExclusionTutorial extends StatefulWidget {
     required this.onDiscard,
     this.anchorKey,
     this.anchorLink,
+    this.serverListKey,
     this.scrollable,
     this.okLabel,
     this.backTitle,
@@ -98,7 +100,7 @@ class AutoExclusionTutorial extends StatefulWidget {
     this.dimColor = const Color(0xB8000000),
   });
 
-  /// The explanation the parent localized, floated above the card.
+  /// The explanation the parent localized, shown over the subscription card.
   final String hint;
 
   /// The owner confirmed saving: the parent persists the exclusions and
@@ -116,8 +118,14 @@ class AutoExclusionTutorial extends StatefulWidget {
   /// The link of the subscription info card's [CompositedTransformTarget].
   final LayerLink? anchorLink;
 
-  /// The scrollable the card lives in; the hint re-measures on its scrolls.
-  /// When omitted, the scrollable of [anchorKey]'s context is used.
+  /// A key on the server list the green highlight frames. Only the part of
+  /// the measured list visible on screen is framed, so tall scroll content
+  /// never stretches the spotlight off screen. When omitted, the card anchor
+  /// is framed instead.
+  final GlobalKey? serverListKey;
+
+  /// The scrollable the anchors live in; the overlay re-measures on its scrolls.
+  /// When omitted, the scrollable of the first mounted anchor is used.
   final ScrollableState? scrollable;
 
   final String? okLabel;
@@ -155,7 +163,8 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
   void didUpdateWidget(AutoExclusionTutorial oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.scrollable != widget.scrollable ||
-        oldWidget.anchorKey != widget.anchorKey) {
+        oldWidget.anchorKey != widget.anchorKey ||
+        oldWidget.serverListKey != widget.serverListKey) {
       _syncScrollListener();
     }
   }
@@ -177,11 +186,17 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
   }
 
   ScrollPosition? _positionFromAnchor() {
-    final context = widget.anchorKey?.currentContext;
-    if (context == null) {
-      return null;
+    for (final key in [widget.anchorKey, widget.serverListKey]) {
+      final context = key?.currentContext;
+      if (context == null) {
+        continue;
+      }
+      final position = Scrollable.maybeOf(context)?.position;
+      if (position != null) {
+        return position;
+      }
     }
-    return Scrollable.maybeOf(context)?.position;
+    return null;
   }
 
   void _onScroll() {
@@ -219,14 +234,19 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
     return box;
   }
 
+  /// A keyed box in screen coordinates, or null until it is laid out.
+  Rect? _keyGlobalRect(GlobalKey? key) {
+    final box = _renderBoxOf(key);
+    if (box == null) {
+      return null;
+    }
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
   /// The card in screen coordinates, by key or by its layer link.
   Rect? _anchorGlobalRect() {
     if (widget.anchorKey != null) {
-      final box = _renderBoxOf(widget.anchorKey);
-      if (box == null) {
-        return null;
-      }
-      return box.localToGlobal(Offset.zero) & box.size;
+      return _keyGlobalRect(widget.anchorKey);
     }
     final leader = widget.anchorLink?.leader;
     final size = widget.anchorLink?.leaderSize;
@@ -238,6 +258,17 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
     // rectangle.
     final rect = leader.offset & size;
     return rect.isEmpty ? null : rect;
+  }
+
+  /// The server-list rect in overlay coordinates, clipped to the part that
+  /// is visible on screen. Tall scroll content otherwise stretches the
+  /// spotlight far below the viewport.
+  Rect? _visibleListRect(Rect? list, Rect viewport) {
+    if (list == null) {
+      return null;
+    }
+    final clipped = list.intersect(viewport);
+    return clipped.isEmpty ? null : clipped;
   }
 
   /// Where the overlay itself lies, to draw the cutout in its coordinates.
@@ -287,34 +318,37 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
     final padding = MediaQuery.paddingOf(context);
-    final globalRect = _anchorGlobalRect();
-    final card = globalRect?.shift(-_overlayOrigin());
-    // The cutout is a little wider than the card so its ring reads as a
-    // frame; the hint is laid out against the card itself.
-    final hole = card?.inflate(6);
+    final origin = _overlayOrigin();
+    final cardGlobal = _anchorGlobalRect();
+    final card = cardGlobal?.shift(-origin);
+    final listGlobal = widget.serverListKey != null
+        ? _keyGlobalRect(widget.serverListKey)
+        : cardGlobal;
+    final safeViewport = Rect.fromLTRB(
+      0,
+      padding.top,
+      screen.width,
+      screen.height - padding.bottom,
+    ).deflate(autoExclusionMargin);
+    final list = _visibleListRect(listGlobal?.shift(-origin), safeViewport);
+    // The cutout frames the visible server list rather than the card; the
+    // hint is an upper layer panel over the card itself.
+    final hole = list?.inflate(6);
     final safeTop = padding.top + autoExclusionMargin;
     final safeBottom = screen.height - padding.bottom - autoExclusionMargin;
-    double? aboveRoom;
-    double? belowRoom;
-    if (card != null) {
-      aboveRoom = (card.top - autoExclusionGap - safeTop).clamp(
-        0.0,
-        double.infinity,
-      );
-      belowRoom = (safeBottom - autoExclusionGap - card.bottom).clamp(
-        0.0,
-        double.infinity,
-      );
-    }
-    // The explanation floats above the card when a readable page fits there;
-    // a card near the top edge gets it below instead, and a card with no
-    // room on either side gets no hint rather than one over the list.
-    final above = card != null && (aboveRoom! >= 96 || aboveRoom >= belowRoom!);
-    final room = card == null ? null : (above ? aboveRoom : belowRoom);
-    final showHint = room != null && room >= autoExclusionMinHintRoom;
-    final hintMaxHeight = showHint
-        ? room.clamp(0.0, screen.height * 0.42)
-        : 0.0;
+    final safeHeight = (safeBottom - safeTop).clamp(0.0, double.infinity);
+    final hintMaxHeight = (screen.height * 0.42).clamp(0.0, safeHeight);
+    final cardOnScreen =
+        card != null &&
+        card.overlaps(
+          Rect.fromLTRB(
+            0,
+            padding.top,
+            screen.width,
+            screen.height - padding.bottom,
+          ),
+        );
+    final showHint = cardOnScreen && hintMaxHeight >= autoExclusionMinHintRoom;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -332,17 +366,25 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
               child: IgnorePointer(
                 child: CustomPaint(
                   key: autoExclusionTutorialDimKey,
-                  painter: _DimPainter(hole: hole, color: widget.dimColor),
+                  painter: AutoExclusionDimPainter(
+                    hole: hole,
+                    color: widget.dimColor,
+                  ),
                 ),
               ),
             ),
             if (showHint)
-              _hintCard(
-                context,
-                hole: card!,
-                above: above,
-                maxHeight: hintMaxHeight,
-                screenHeight: screen.height,
+              Positioned.fill(
+                child: CustomSingleChildLayout(
+                  delegate: _HintLayoutDelegate(
+                    anchorCenterY: card.center.dy,
+                    margin: autoExclusionMargin,
+                    safeTop: safeTop,
+                    safeBottom: safeBottom,
+                    maxHeight: hintMaxHeight,
+                  ),
+                  child: _hintCard(context),
+                ),
               ),
             Positioned(
               right: autoExclusionMargin,
@@ -355,42 +397,27 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
     );
   }
 
-  Widget _hintCard(
-    BuildContext context, {
-    required Rect hole,
-    required bool above,
-    required double maxHeight,
-    required double screenHeight,
-  }) {
+  Widget _hintCard(BuildContext context) {
     final theme = Theme.of(context);
-    return Positioned(
-      left: autoExclusionMargin,
-      right: autoExclusionMargin,
-      top: above ? null : hole.bottom + autoExclusionGap,
-      bottom: above ? screenHeight - (hole.top - autoExclusionGap) : null,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: Material(
-          key: autoExclusionTutorialHintKey,
-          color: theme.colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(20),
-          elevation: 8,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Text(
-                      widget.hint,
-                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
-                    ),
-                  ),
+    return Material(
+      key: autoExclusionTutorialHintKey,
+      color: theme.colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(20),
+      elevation: 8,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                child: Text(
+                  widget.hint,
+                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -420,11 +447,60 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
   }
 }
 
-/// The dimmed screen with a rounded cutout over the card and a green ring on
-/// it, the tour's own spotlight: the dim is painted but never touched, so the
-/// server list under it keeps scrolling and the checkboxes stay reachable.
-class _DimPainter extends CustomPainter {
-  _DimPainter({required this.hole, required this.color});
+/// Lays the hint panel over the card: centered on the anchor and clamped to
+/// the safe vertical bounds, so it follows scrolls without leaving the screen.
+class _HintLayoutDelegate extends SingleChildLayoutDelegate {
+  const _HintLayoutDelegate({
+    required this.anchorCenterY,
+    required this.margin,
+    required this.safeTop,
+    required this.safeBottom,
+    required this.maxHeight,
+  });
+
+  final double anchorCenterY;
+  final double margin;
+  final double safeTop;
+  final double safeBottom;
+  final double maxHeight;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final width = (constraints.maxWidth - margin * 2).clamp(
+      0.0,
+      double.infinity,
+    );
+    return BoxConstraints(
+      minWidth: width,
+      maxWidth: width,
+      maxHeight: maxHeight,
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final centered = anchorCenterY - childSize.height / 2;
+    final lowestTop = safeBottom - childSize.height;
+    final top = lowestTop <= safeTop
+        ? safeTop
+        : centered.clamp(safeTop, lowestTop);
+    return Offset(margin, top);
+  }
+
+  @override
+  bool shouldRelayout(_HintLayoutDelegate oldDelegate) =>
+      oldDelegate.anchorCenterY != anchorCenterY ||
+      oldDelegate.margin != margin ||
+      oldDelegate.safeTop != safeTop ||
+      oldDelegate.safeBottom != safeBottom ||
+      oldDelegate.maxHeight != maxHeight;
+}
+
+/// The dimmed screen with a rounded cutout over the server list and a green
+/// ring on it, the tour's own spotlight: the dim is painted but never touched,
+/// so the list under it keeps scrolling and the checkboxes stay reachable.
+class AutoExclusionDimPainter extends CustomPainter {
+  AutoExclusionDimPainter({required this.hole, required this.color});
 
   final Rect? hole;
   final Color color;
@@ -487,6 +563,6 @@ class _DimPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DimPainter oldDelegate) =>
+  bool shouldRepaint(AutoExclusionDimPainter oldDelegate) =>
       oldDelegate.hole != hole || oldDelegate.color != color;
 }

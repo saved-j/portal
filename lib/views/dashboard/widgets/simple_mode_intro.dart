@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 /// The intro's own keys, distinct from the first-run tour's and the AUTO
@@ -7,26 +9,54 @@ const simpleModeIntroCloseKey = ValueKey('portal-simple-intro-close');
 const simpleModeIntroArrowsKey = Key('simple-mode-intro-arrows');
 const simpleModeIntroCardKey = Key('simple-mode-intro-card');
 
-/// Paints the intro's arrow markers: a green ring around each target and a
-/// yellow arrow pointing at it from whichever side has room. Nothing is
-/// dimmed and nothing catches a pointer, so the controls under the intro
-/// stay live — a long press on AUTO still opens its menu.
+/// Paints the intro's markers: the screen dimmed except for rounded holes
+/// around the two targets, a green ring on each and a yellow arrow standing
+/// on it from above or below — whichever side has the room. Nothing catches
+/// a pointer, so the controls under the intro stay live — a long press on
+/// AUTO still opens its menu.
 class SimpleModeIntroPainter extends CustomPainter {
-  SimpleModeIntroPainter({required this.lightning, required this.auto});
+  SimpleModeIntroPainter({
+    required this.lightning,
+    required this.auto,
+    this.dimColor = const Color(0xB8000000),
+  });
 
   /// The two targets, in the intro's own coordinates.
   final Rect lightning;
   final Rect auto;
 
+  /// The shade the rest of the screen takes under the intro.
+  final Color dimColor;
+
   /// How many arrows the latest paint actually drew; a target with no room
-  /// beside it on a narrow screen gets its ring alone.
+  /// beside it on a cramped screen gets its ring alone.
   int paintedArrows = 0;
 
   @override
   void paint(Canvas canvas, Size size) {
     paintedArrows = 0;
+    _dim(canvas, size);
     _target(canvas, size, lightning);
     _target(canvas, size, auto);
+  }
+
+  /// The dimmed screen with the two target holes cut out of it, so the
+  /// controls the intro points at stay bright while everything else fades.
+  void _dim(Canvas canvas, Size size) {
+    final outer = Path()..addRect(Offset.zero & size);
+    final holes = Path();
+    for (final rect in [lightning, auto]) {
+      if (rect.isEmpty) {
+        continue;
+      }
+      holes.addRRect(
+        RRect.fromRectAndRadius(rect.inflate(6), const Radius.circular(18)),
+      );
+    }
+    canvas.drawPath(
+      Path.combine(PathOperation.difference, outer, holes),
+      Paint()..color = dimColor,
+    );
   }
 
   void _target(Canvas canvas, Size size, Rect rect) {
@@ -43,32 +73,33 @@ class SimpleModeIntroPainter extends CustomPainter {
     _arrow(canvas, size, rect);
   }
 
-  /// The pointer, as the tour draws it: a ten-pixel shaft into a thirty-pixel
-  /// head, from the side of the target that has the room.
+  /// The pointer, standing this time: a ten-pixel shaft into a thirty-pixel
+  /// head, drawn vertically from the side of the target that has the room,
+  /// so it never competes with the card across the top.
   void _arrow(Canvas canvas, Size size, Rect rect) {
     const yellow = Color(0xFFFFD400);
     const half = 16.0;
     const shaft = 9.0;
-    final cy = rect.center.dy;
-    final spaceRight = size.width - (rect.right + 18);
-    final spaceLeft = rect.left - 18;
-    final right = spaceRight >= spaceLeft;
-    final len = ((right ? spaceRight : spaceLeft) - 8).clamp(0.0, 92.0);
+    final cx = rect.center.dx;
+    final spaceAbove = rect.top - 18;
+    final spaceBelow = size.height - (rect.bottom + 18);
+    final below = spaceBelow >= spaceAbove;
+    final len = ((below ? spaceBelow : spaceAbove) - 8).clamp(0.0, 92.0);
     if (len < 24) {
       return;
     }
     final headLen = (len * 0.45).clamp(14.0, 26.0);
-    final tipX = right ? rect.right + 18 : rect.left - 18;
-    final dirX = right ? -1.0 : 1.0;
-    final tailX = tipX - dirX * len;
+    final tipY = below ? rect.bottom + 18 : rect.top - 18;
+    final dirY = below ? -1.0 : 1.0;
+    final tailY = tipY - dirY * len;
     final head = Path()
-      ..moveTo(tipX, cy)
-      ..lineTo(tipX - dirX * headLen, cy - half)
-      ..lineTo(tipX - dirX * headLen, cy + half)
+      ..moveTo(cx, tipY)
+      ..lineTo(cx - half, tipY - dirY * headLen)
+      ..lineTo(cx + half, tipY - dirY * headLen)
       ..close();
     canvas.drawLine(
-      Offset(tailX, cy),
-      Offset(tipX - dirX * (headLen - 2), cy),
+      Offset(cx, tailY),
+      Offset(cx, tipY - dirY * (headLen - 2)),
       Paint()
         ..color = yellow
         ..strokeWidth = shaft
@@ -80,21 +111,32 @@ class SimpleModeIntroPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(SimpleModeIntroPainter oldDelegate) =>
-      oldDelegate.lightning != lightning || oldDelegate.auto != auto;
+      oldDelegate.lightning != lightning ||
+      oldDelegate.auto != auto ||
+      oldDelegate.dimColor != dimColor;
 }
 
-/// The first-entry Simple-mode intro: an arrow marker over the lightning
-/// (manual ping) and one over Auto Fastest, the words under them, and a close
-/// cross in the corner. The only thing that answers a pointer is the cross;
-/// everything else is painted and lets the press through, so the owner's
-/// first long press on a real control opens its menu, not a dead overlay.
+/// The first-entry Simple-mode intro: the explanation card pinned across the
+/// top, the rest of the screen dimmed except the lightning (manual ping) and
+/// Auto Fastest controls, a yellow arrow standing beside each, and a close
+/// cross in the corner. An enlarged font scrolls inside the card instead of
+/// pushing it over the controls it explains. The painted markers let the
+/// press through, so the owner's first long press on a real control opens
+/// its menu, not a dead overlay; the card itself stays transparent to
+/// presses while its text fits, or whenever it would cover one of the two
+/// controls, and answers only its own scrolls once the text overflows the
+/// cap without touching them.
 ///
 /// The parent owns the lifecycle: it inserts the intro into the root overlay
 /// from [PortalModeSwitch], passes the two targets as screen-space rects it
-/// re-measures itself, and removes the entry — the explicit dismissal — when
-/// any menu opens or the cross is pressed. [body] is the parent's own
+/// re-measures on every rebuild, and removes the entry — the explicit
+/// dismissal — when any menu opens or the cross is pressed. While the intro
+/// lives, the parent also passes the dashboard's scroll position as
+/// [scrollListenable]; after every scroll settles the intro calls
+/// [onScrollChanged], and the parent rebuilds the entry there so the markers
+/// land on the controls' settled positions. [body] is the parent's own
 /// localized text.
-class SimpleModeIntro extends StatelessWidget {
+class SimpleModeIntro extends StatefulWidget {
   const SimpleModeIntro({
     super.key,
     required this.body,
@@ -102,6 +144,8 @@ class SimpleModeIntro extends StatelessWidget {
     required this.autoRect,
     required this.onClose,
     this.closeTooltip,
+    this.scrollListenable,
+    this.onScrollChanged,
   });
 
   /// The parent-localized explanation.
@@ -118,6 +162,62 @@ class SimpleModeIntro extends StatelessWidget {
 
   final String? closeTooltip;
 
+  /// The dashboard list's scroll position; the intro asks the parent to
+  /// re-measure the targets on every change so the markers follow the real
+  /// controls while the page scrolls.
+  final Listenable? scrollListenable;
+
+  /// Fired once per scroll, after the frame settles; the parent re-measures
+  /// the targets and rebuilds its overlay entry here.
+  final VoidCallback? onScrollChanged;
+
+  @override
+  SimpleModeIntroState createState() => SimpleModeIntroState();
+}
+
+class SimpleModeIntroState extends State<SimpleModeIntro> {
+  Listenable? _scrollListenable;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncScrollListener();
+  }
+
+  @override
+  void didUpdateWidget(SimpleModeIntro oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scrollListenable != widget.scrollListenable) {
+      _syncScrollListener();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollListenable?.removeListener(_onScroll);
+    super.dispose();
+  }
+
+  void _syncScrollListener() {
+    if (identical(widget.scrollListenable, _scrollListenable)) {
+      return;
+    }
+    _scrollListenable?.removeListener(_onScroll);
+    _scrollListenable = widget.scrollListenable;
+    _scrollListenable?.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    // The parent re-measures after the frame, not during it: a scroll jump
+    // re-lays out the page in the same frame, and markers measured before
+    // the layout would paint a frame behind the controls.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        widget.onScrollChanged?.call();
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -130,21 +230,42 @@ class SimpleModeIntro extends StatelessWidget {
     if (box is RenderBox) {
       origin = box.localToGlobal(Offset.zero);
     }
-    final lightning = lightningRect.shift(-origin);
-    final auto = autoRect.shift(-origin);
-    // The words sit under the targets when both are high, above them when
-    // either sits low, and never span more than two fifths of the screen.
-    final targetsLow =
-        lightning.bottom > screen.height * 0.6 ||
-        auto.bottom > screen.height * 0.6;
+    final lightning = widget.lightningRect.shift(-origin);
+    final auto = widget.autoRect.shift(-origin);
     final paddingTop = MediaQuery.paddingOf(context).top;
     // In a compact header the lightning can occupy the top-right corner.
     // Move the close control to the opposite corner rather than covering the
     // very button this intro asks the owner to hold.
     final closeOnLeft =
-        lightningRect.top < paddingTop + 72 &&
-        lightningRect.right > screen.width - 90;
+        widget.lightningRect.top < paddingTop + 72 &&
+        widget.lightningRect.right > screen.width - 90;
+    // The card never spans more than two fifths of the screen, so an
+    // enlarged font scrolls inside it rather than covering the controls.
     final cardMaxHeight = screen.height * 0.42;
+    // Whether the text fits the capped card at its real width decides what
+    // the card answers: while it fits, every press falls through to the
+    // controls beneath, and only when it overflows does the card need its
+    // own scrolls. A card that would cover one of the very controls it
+    // explains stays out of their way as well, scrolls or no.
+    final textStyle = theme.textTheme.bodyMedium?.copyWith(height: 1.35);
+    final cardTextWidth = (screen.width - 68).clamp(0.0, double.infinity);
+    final textPainter = TextPainter(
+      text: TextSpan(text: widget.body, style: textStyle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: cardTextWidth);
+    final cardFits = textPainter.height + 28 <= cardMaxHeight;
+    final cardHeight = math.min(textPainter.height + 28, cardMaxHeight);
+    final cardRect = Rect.fromLTRB(
+      16,
+      paddingTop + 16,
+      screen.width - 16,
+      paddingTop + 16 + cardHeight,
+    );
+    final coversTargets =
+        cardRect.overlaps(widget.lightningRect) ||
+        cardRect.overlaps(widget.autoRect);
+    textPainter.dispose();
     return Material(
       key: simpleModeIntroKey,
       type: MaterialType.transparency,
@@ -160,30 +281,20 @@ class SimpleModeIntro extends StatelessWidget {
           Positioned(
             left: 16,
             right: 16,
-            top: targetsLow ? paddingTop + 16 : null,
-            bottom: targetsLow ? null : 16,
+            top: paddingTop + 16,
             child: IgnorePointer(
+              ignoring: cardFits || coversTargets,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: cardMaxHeight),
-                child: Align(
-                  alignment: targetsLow
-                      ? Alignment.topCenter
-                      : Alignment.bottomCenter,
-                  child: SingleChildScrollView(
-                    child: Material(
-                      key: simpleModeIntroCardKey,
-                      color: theme.colorScheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(20),
-                      elevation: 8,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                        child: Text(
-                          body,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            height: 1.35,
-                          ),
-                        ),
-                      ),
+                child: SingleChildScrollView(
+                  child: Material(
+                    key: simpleModeIntroCardKey,
+                    color: theme.colorScheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(20),
+                    elevation: 8,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                      child: Text(widget.body, style: textStyle),
                     ),
                   ),
                 ),
@@ -203,14 +314,14 @@ class SimpleModeIntro extends StatelessWidget {
                   child: IconButton(
                     key: simpleModeIntroCloseKey,
                     tooltip:
-                        closeTooltip ??
+                        widget.closeTooltip ??
                         MaterialLocalizations.of(context).closeButtonTooltip,
                     icon: const Icon(
                       Icons.close,
                       color: Colors.white,
                       size: 18,
                     ),
-                    onPressed: onClose,
+                    onPressed: widget.onClose,
                   ),
                 ),
               ),
