@@ -86,3 +86,9 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-095-009. Product commit `9cb8ea80`; patch SHA-256 `2f9102ebf1144288b117e46e1126757539505f37725b16893f7cde31fde7ebec`, 55813 bytes.
 - Reproduction: installed Android 308 put the first Simple intro below the controls with horizontal arrows that did not follow scroll; AUTO editor framed the plan card and floated its hint outside rather than over it.
 - Verification: 54 combined focused widget/layer tests passed, `flutter analyze --no-pub` reported no issues. A new 309 build and installed-UI proof are required; 308 artifacts are superseded diagnostic outputs.
+
+## 80-mode-aware-simple-intro.patch
+
+- Requirement: R-096-001. Product commit `5495bbfe`; patch SHA-256 `653a8acff480a52bc3d03d0b2627eeb600d6bd559cfb02bbdee3b782dab09a57`, 77287 bytes.
+- Reproduction: the network tour auto-opened while Simple mode was active and forced a mode switch; the Simple intro used numbered copy and could overlap its close at large text scales. The owner approved the replacement RU/EN copy and translation into all seven locales.
+- Verification: 79 combined focused tests passed, including mode-dependent automatic/manual entry and 400% internal scrolling; Flutter analyzer reported no issues. Full Flutter suite has the same 16 failing names as the prior baseline, with zero new failures. Installed 310 proof remains pending; 309 is a superseded diagnostic candidate.

@@ -95,3 +95,10 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Earlier R-MAIN-016 through R-MAIN-018 and the frozen 0.7.84 requirements remain in force unless the 24 Dec owner instruction explicitly superseded a gate. For 0.7.95 the owner authorized autonomous release only after the specified checks.
 - Vivo is now an explicitly authorized test device for this UI batch. No unrelated UI redesign, profile stripping or relaxation of real-node checks. Never alter the reserve mechanism in the subscription.
 - Device proof is required; source tests alone are not acceptance.
+
+## R-096-001: Show the tutorial for the active mode
+
+- Source: owner correction on 25 Dec: when Simple mode is active, show its independent mini-intro; when Portal Network is active, show the network tour. The owner approved a shorter unnumbered intro in all supported languages and requested clearance below the close cross and internal scroll at 400% text size.
+- Requirement: automatic first entry and manual Settings replay select the tutorial of the currently active mode. Simple and Network retain independent completion flags; opening Network must not force Simple just to teach its switch. The Simple card clears its close and both controls, and enlarged text scrolls inside it.
+- Acceptance: RED/GREEN routing and persistence tests, exact RU/EN copy and all-locale parity, 400% layout and internal drag tests, replay proof and installed GUI checks.
+- Status: product commit `5495bbfe`, patch 80; 79 focused tests and analyzer pass. Full Flutter suite has 16 baseline failures and zero new failing names. Installed 310 checks pending.

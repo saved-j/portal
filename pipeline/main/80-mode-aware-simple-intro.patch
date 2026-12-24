@@ -1,0 +1,1354 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index f418353e41137e7fa9806837ece8c47811024d7c..f419c44ff90228b3a3ddf80b9907d939b8e16db2 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -135,7 +135,7 @@
+   "portalAutoFastest": "Auto\nFastest",
+   "portalAutoExcludeHint": "Exclude servers from the contest for first place. For example, if your subscription includes a Russian server, exclude it so it will not be selected automatically even if it has the lowest latency.",
+   "portalAutoExcludeOk": "OK",
+-  "portalSimpleIntro": "0. You switched to Simple mode.\nIt uses the X-Ray core, which supports more protocols for bypassing blocks, but does not let you choose which countries different services use.\n\n1. Hold the lightning button to open the automatic latency measurement settings and choose a measurement method.\n\n2. Hold Auto Fastest to adjust the filter and exclude servers from the contest.\n\nOpen these settings to get acquainted.",
++  "portalSimpleIntro": "🙋🏼‍♂️ Hello, you've switched to Simple Mode!\n\nX-Ray supports more protocols for bypassing blocks. To choose a different country for each service, use Portal Network.\n\n⚡️ Hold the lightning button to choose how often and how to measure latency.\n✨ Hold Auto Fastest to exclude servers from automatic selection. You can still select them manually.\n\nTry opening both menus.",
+   "light": "Light",
+   "dark": "Dark",
+   "importFromLink": "Import from link",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 987f9eec5bc463903bff54a7dbc3e5ff8127e716..c5b236da7cfcc1fffb325a118ca4a2cf75ab9fb0 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -126,7 +126,7 @@
+   "portalAutoFastest": "Auto\nmás rápido",
+   "portalAutoExcludeHint": "Excluye servidores del concurso por el primer puesto. Por ejemplo, si tu suscripción incluye un servidor ruso, exclúyelo para que no se seleccione automáticamente aunque tenga la latencia más baja.",
+   "portalAutoExcludeOk": "OK",
+-  "portalSimpleIntro": "0. Has cambiado al modo simple.\nUsa el núcleo X-Ray, que admite más protocolos para eludir bloqueos, pero no permite elegir por qué países pasan los distintos servicios.\n\n1. Mantén pulsado el botón del rayo para abrir los ajustes de medición automática de la latencia y elegir un método de medición.\n\n2. Mantén pulsado «Auto más rápido» para ajustar el filtro y excluir servidores del concurso.\n\nAbre estos ajustes para familiarizarte.",
++  "portalSimpleIntro": "🙋🏼‍♂️ ¡Hola! Estás en el modo simple.\n\nAquí funciona X-Ray: admite más formas de eludir bloqueos. Pero solo puedes elegir un país distinto para cada servicio en la «Red de portales».\n\n⚡️ Mantén pulsado el botón del rayo — configura con qué frecuencia y cómo medir la latencia.\n✨ Mantén pulsado «Auto más rápido» — excluye servidores de la selección automática. Seguirán disponibles manualmente.\n\nPrueba a abrir ambos menús.",
+   "light": "Claro",
+   "dark": "Oscuro",
+   "importFromLink": "Importar desde enlace",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index f1279ccf5423d09da87bf982921239a2fe8c910f..4a02f19c3272ddfdeb1c6e7bbe968833aebb2d46 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -126,7 +126,7 @@
+   "portalAutoFastest": "Auto\nplus rapide",
+   "portalAutoExcludeHint": "Excluez des serveurs du concours pour la première place. Par exemple, si votre abonnement inclut un serveur russe, excluez-le pour qu’il ne soit pas sélectionné automatiquement, même s’il a la latence la plus faible.",
+   "portalAutoExcludeOk": "OK",
+-  "portalSimpleIntro": "0. Vous avez basculé en mode simple.\nIl utilise le cœur X-Ray, qui prend en charge davantage de protocoles pour contourner les blocages, mais ne permet pas de choisir par quels pays passent les différents services.\n\n1. Maintenez le bouton éclair pour ouvrir les paramètres de mesure automatique de la latence et choisir une méthode de mesure.\n\n2. Maintenez « Auto plus rapide » pour régler le filtre et exclure des serveurs du concours.\n\nOuvrez ces paramètres pour les découvrir.",
++  "portalSimpleIntro": "🙋🏼‍♂️ Bonjour ! Vous êtes en mode simple.\n\nIci, X-Ray prend en charge plus de méthodes pour contourner les blocages. Mais le choix d’un pays différent pour chaque service n’est possible que dans le « Réseau des portails ».\n\n⚡️ Maintenez l’éclair — configurez la fréquence et la méthode de mesure de la latence.\n✨ Maintenez « Auto plus rapide » — excluez des serveurs de la sélection automatique. Ils resteront disponibles manuellement.\n\nEssayez d’ouvrir les deux menus.",
+   "light": "Clair",
+   "dark": "Sombre",
+   "importFromLink": "Importer depuis un lien",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 346950b329d11f7087cdbbde10bb3953e229dc77..f74f0f13112893658cb6ab5890d5261cd8a3427b 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -126,7 +126,7 @@
+   "portalAutoFastest": "自動\n最速",
+   "portalAutoExcludeHint": "1位の座を競う対象からサーバーを除外します。たとえば、サブスクリプションにロシアのサーバーが含まれる場合は、遅延が最も低くても自動で選択されないよう除外してください。",
+   "portalAutoExcludeOk": "OK",
+-  "portalSimpleIntro": "0. シンプルモードに切り替えました。\nX-Ray コアを使用し、ブロック回避に対応するプロトコルが増えますが、サービスごとに経由する国を選ぶことはできません。\n\n1. 稲妻ボタンを長押しすると、遅延の自動計測設定が開き、計測方法を選べます。\n\n2. 「自動最速」を長押しすると、フィルターを調整してサーバーを競争から除外できます。\n\nこれらの設定を開いて確認してください。",
++  "portalSimpleIntro": "🙋🏼‍♂️ こんにちは！シンプルモードに切り替わりました。\n\nここでは X-Ray が動作し、より多くのブロック回避方法に対応しています。ただし、サービスごとに別の国を選べるのは「ポータルネットワーク」だけです。\n\n⚡️ 稲妻ボタンを長押しすると、遅延を確認する頻度と方法を設定できます。\n✨ 「自動最速」を長押しすると、サーバーを自動選択から除外できます。手動で選ぶことは引き続き可能です。\n\n両方のメニューを開いてみてください。",
+   "light": "ライト",
+   "dark": "ダーク",
+   "importFromLink": "リンクからインポート",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index cef418d856e1781e222b9833a8d76bed7a97b179..0efb93b85adfee84c0c157945bbbe2188b9e923d 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -126,7 +126,7 @@
+   "portalAutoFastest": "자동\n최고 속도",
+   "portalAutoExcludeHint": "1위 경쟁에서 서버를 제외합니다. 예를 들어, 구독에 러시아 서버가 포함되어 있으면 지연이 가장 낮더라도 자동으로 선택되지 않도록 제외하세요.",
+   "portalAutoExcludeOk": "확인",
+-  "portalSimpleIntro": "0. 간편 모드로 전환했습니다.\nX-Ray 코어를 사용하여 차단 우회를 위한 프로토콜을 더 많이 지원하지만, 서비스별로 어느 국가를 거칠지 선택할 수는 없습니다.\n\n1. 번개 버튼을 길게 누르면 자동 지연 측정 설정이 열리고 측정 방법을 선택할 수 있습니다.\n\n2. “자동 최고 속도”를 길게 누르면 필터를 조정하고 서버를 경쟁에서 제외할 수 있습니다.\n\n이 설정을 열어 살펴보세요.",
++  "portalSimpleIntro": "🙋🏼‍♂️ 안녕하세요! 간편 모드로 전환했습니다.\n\n여기에서는 X-Ray가 작동하며 차단 우회 방식을 더 많이 지원합니다. 하지만 서비스별로 다른 국가를 선택하는 것은 포털 네트워크에서만 가능합니다.\n\n⚡️ 번개 버튼을 길게 눌러 지연을 확인하는 빈도와 방법을 설정하세요.\n✨ “자동 최고 속도”를 길게 눌러 서버를 자동 선택에서 제외하세요. 수동으로는 계속 선택할 수 있습니다.\n\n두 메뉴를 모두 열어 보세요.",
+   "light": "라이트",
+   "dark": "다크",
+   "importFromLink": "링크에서 가져오기",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index dc0be0a9b41cbf8779046bc4115c9fd60b3116c8..cb9b127ff7d68cefab866a06de1ff55f01d1c1fc 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -135,7 +135,7 @@
+   "portalAutoFastest": "Авто\nбыстрейший",
+   "portalAutoExcludeHint": "Исключите сервера из конкурса за первое место. Например, если в вашей подписке есть РФ-сервер, его стоит исключить, чтобы он не выбирался автоматически, даже если у него будет самая низкая задержка.",
+   "portalAutoExcludeOk": "ОК",
+-  "portalSimpleIntro": "0. Вы переключились в \"Простой режим\".\nОн работает на ядре X-Ray, которое поддерживает больше протоколов для обхода средств блокировки, но при этом не позволяет выбирать, через какие страны пускать разные сервисы.\n\n1. Удержание на молнии открывает меню настройки автозамера задержки и выбора метода замера.\n\n2. Удержание на кнопке \"авто быстрейший\" позволяет настроить фильтр и исключить ненужные сервера из конкурса.\n\nОткройте эти настройки для ознакомления.",
++  "portalSimpleIntro": "🙋🏼‍♂️ Привет! Ты в Простом режиме.\n\nЗдесь работает X-Ray: он поддерживает больше способов обхода блокировок. Но выбирать отдельную страну для каждого сервиса можно только в «Сети порталов».\n\n⚡️ Удержи молнию — настрой, как часто и каким способом проверять задержку.\n✨ Удержи «Авто быстрейший» — исключи серверы из автоматического выбора. Вручную они останутся доступны.\n\nПопробуй открыть оба меню.",
+   "light": "Светлая",
+   "dark": "Тёмная",
+   "importFromLink": "Импорт по ссылке",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index 7ca0a7e1e03876a787d910864aa9a33e8f5d1544..79dad9f159f5b0ee888d7168c3b59e5b6c910f77 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -145,7 +145,7 @@
+   "portalAutoFastest": "自动\n最快",
+   "portalAutoExcludeHint": "将服务器排除在最快选择之外。例如，若订阅中有俄罗斯服务器，可将其排除，这样即使它的延迟最低，也不会被自动选中。",
+   "portalAutoExcludeOk": "确定",
+-  "portalSimpleIntro": "0. 你已切换到简易模式。\n它使用 X-Ray 内核，支持更多绕过封锁的协议，但无法指定不同服务经过哪些国家。\n\n1. 长按闪电按钮可打开自动延迟测量设置，并选择测量方法。\n\n2. 长按“自动最快”可设置筛选器，将不需要的服务器排除出最快选择。\n\n请打开这些设置了解一下。",
++  "portalSimpleIntro": "🙋🏼‍♂️ 你好！你已切换到简单模式。\n\n这里使用 X-Ray：它支持更多绕过封锁的方式。不过，只有在“门户网络”中才能为不同服务分别选择国家。\n\n⚡️ 长按闪电按钮——设置检查延迟的频率和方式。\n✨ 长按“自动最快”——将服务器排除在自动选择之外。仍可手动选择。\n\n试试打开这两个菜单。",
+   "light": "浅色",
+   "dark": "深色",
+   "importFromLink": "从链接导入",
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index 25dce8cc6b73913d89fdd3db2d5388bde30ce235..fd2095573afb343fee4281ee005ded28a747bc97 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -1520,7 +1520,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Back into the portal",
+     ),
+     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
+-      "0. You switched to Simple mode.\nIt uses the X-Ray core, which supports more protocols for bypassing blocks, but does not let you choose which countries different services use.\n\n1. Hold the lightning button to open the automatic latency measurement settings and choose a measurement method.\n\n2. Hold Auto Fastest to adjust the filter and exclude servers from the contest.\n\nOpen these settings to get acquainted.",
++      "🙋🏼‍♂️ Hello, you\'ve switched to Simple Mode!\n\nX-Ray supports more protocols for bypassing blocks. To choose a different country for each service, use Portal Network.\n\n⚡️ Hold the lightning button to choose how often and how to measure latency.\n✨ Hold Auto Fastest to exclude servers from automatic selection. You can still select them manually.\n\nTry opening both menus.",
+     ),
+     "portalStartFailed": m67,
+     "portalStrikes": m68,
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 4196092e67de436627ca27f75f24b59cc452bc21..66cd15d51a9dca1d39edca2d3377403f9ea16c7b 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -1630,7 +1630,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "De vuelta al portal",
+     ),
+     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
+-      "0. Has cambiado al modo simple.\nUsa el núcleo X-Ray, que admite más protocolos para eludir bloqueos, pero no permite elegir por qué países pasan los distintos servicios.\n\n1. Mantén pulsado el botón del rayo para abrir los ajustes de medición automática de la latencia y elegir un método de medición.\n\n2. Mantén pulsado «Auto más rápido» para ajustar el filtro y excluir servidores del concurso.\n\nAbre estos ajustes para familiarizarte.",
++      "🙋🏼‍♂️ ¡Hola! Estás en el modo simple.\n\nAquí funciona X-Ray: admite más formas de eludir bloqueos. Pero solo puedes elegir un país distinto para cada servicio en la «Red de portales».\n\n⚡️ Mantén pulsado el botón del rayo — configura con qué frecuencia y cómo medir la latencia.\n✨ Mantén pulsado «Auto más rápido» — excluye servidores de la selección automática. Seguirán disponibles manualmente.\n\nPrueba a abrir ambos menús.",
+     ),
+     "portalStartFailed": m67,
+     "portalStrikes": m68,
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index 151379ad4983f4752fddc57478361704d903a8dd..a5a450c5bd89b718756c790372a5ea345fe427bc 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -1632,7 +1632,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "De retour dans le portail",
+     ),
+     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
+-      "0. Vous avez basculé en mode simple.\nIl utilise le cœur X-Ray, qui prend en charge davantage de protocoles pour contourner les blocages, mais ne permet pas de choisir par quels pays passent les différents services.\n\n1. Maintenez le bouton éclair pour ouvrir les paramètres de mesure automatique de la latence et choisir une méthode de mesure.\n\n2. Maintenez « Auto plus rapide » pour régler le filtre et exclure des serveurs du concours.\n\nOuvrez ces paramètres pour les découvrir.",
++      "🙋🏼‍♂️ Bonjour ! Vous êtes en mode simple.\n\nIci, X-Ray prend en charge plus de méthodes pour contourner les blocages. Mais le choix d’un pays différent pour chaque service n’est possible que dans le « Réseau des portails ».\n\n⚡️ Maintenez l’éclair — configurez la fréquence et la méthode de mesure de la latence.\n✨ Maintenez « Auto plus rapide » — excluez des serveurs de la sélection automatique. Ils resteront disponibles manuellement.\n\nEssayez d’ouvrir les deux menus.",
+     ),
+     "portalStartFailed": m67,
+     "portalStrikes": m68,
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index a63aac95f983c60076b88ed1b0a93e1ea5ab1848..403e1153821656b59186e360ce4897258974de54 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -1310,7 +1310,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalOff": MessageLookupByLibrary.simpleMessage("ポータルはオフ"),
+     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("ポータル経由に戻す"),
+     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
+-      "0. シンプルモードに切り替えました。\nX-Ray コアを使用し、ブロック回避に対応するプロトコルが増えますが、サービスごとに経由する国を選ぶことはできません。\n\n1. 稲妻ボタンを長押しすると、遅延の自動計測設定が開き、計測方法を選べます。\n\n2. 「自動最速」を長押しすると、フィルターを調整してサーバーを競争から除外できます。\n\nこれらの設定を開いて確認してください。",
++      "🙋🏼‍♂️ こんにちは！シンプルモードに切り替わりました。\n\nここでは X-Ray が動作し、より多くのブロック回避方法に対応しています。ただし、サービスごとに別の国を選べるのは「ポータルネットワーク」だけです。\n\n⚡️ 稲妻ボタンを長押しすると、遅延を確認する頻度と方法を設定できます。\n✨ 「自動最速」を長押しすると、サーバーを自動選択から除外できます。手動で選ぶことは引き続き可能です。\n\n両方のメニューを開いてみてください。",
+     ),
+     "portalStartFailed": m67,
+     "portalStrikes": m68,
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index bbf31b9b998b70710be8f82d948e2a88cccc86c5..c260d8234535949aaedc975fc0ae2daed6db8991 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -1289,7 +1289,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalOff": MessageLookupByLibrary.simpleMessage("포털 꺼짐"),
+     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("포털 경유로 복원"),
+     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
+-      "0. 간편 모드로 전환했습니다.\nX-Ray 코어를 사용하여 차단 우회를 위한 프로토콜을 더 많이 지원하지만, 서비스별로 어느 국가를 거칠지 선택할 수는 없습니다.\n\n1. 번개 버튼을 길게 누르면 자동 지연 측정 설정이 열리고 측정 방법을 선택할 수 있습니다.\n\n2. “자동 최고 속도”를 길게 누르면 필터를 조정하고 서버를 경쟁에서 제외할 수 있습니다.\n\n이 설정을 열어 살펴보세요.",
++      "🙋🏼‍♂️ 안녕하세요! 간편 모드로 전환했습니다.\n\n여기에서는 X-Ray가 작동하며 차단 우회 방식을 더 많이 지원합니다. 하지만 서비스별로 다른 국가를 선택하는 것은 포털 네트워크에서만 가능합니다.\n\n⚡️ 번개 버튼을 길게 눌러 지연을 확인하는 빈도와 방법을 설정하세요.\n✨ “자동 최고 속도”를 길게 눌러 서버를 자동 선택에서 제외하세요. 수동으로는 계속 선택할 수 있습니다.\n\n두 메뉴를 모두 열어 보세요.",
+     ),
+     "portalStartFailed": m67,
+     "portalStrikes": m68,
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index b6719222246c1c4471b3ffeeebd6c53821cc25ed..8349f13515e742eaade3b22b4670de62b1c58ae3 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -1586,7 +1586,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Вернуть в портал",
+     ),
+     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
+-      "0. Вы переключились в \"Простой режим\".\nОн работает на ядре X-Ray, которое поддерживает больше протоколов для обхода средств блокировки, но при этом не позволяет выбирать, через какие страны пускать разные сервисы.\n\n1. Удержание на молнии открывает меню настройки автозамера задержки и выбора метода замера.\n\n2. Удержание на кнопке \"авто быстрейший\" позволяет настроить фильтр и исключить ненужные сервера из конкурса.\n\nОткройте эти настройки для ознакомления.",
++      "🙋🏼‍♂️ Привет! Ты в Простом режиме.\n\nЗдесь работает X-Ray: он поддерживает больше способов обхода блокировок. Но выбирать отдельную страну для каждого сервиса можно только в «Сети порталов».\n\n⚡️ Удержи молнию — настрой, как часто и каким способом проверять задержку.\n✨ Удержи «Авто быстрейший» — исключи серверы из автоматического выбора. Вручную они останутся доступны.\n\nПопробуй открыть оба меню.",
+     ),
+     "portalStartFailed": m67,
+     "portalStrikes": m68,
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index a864ff0919bd039223263aebff7ebdd23ee8a55e..58e4bbe2181fb26f4a389e9d625e33809a00609a 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -1186,7 +1186,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalOff": MessageLookupByLibrary.simpleMessage("门户已关闭"),
+     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("恢复经由门户"),
+     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
+-      "0. 你已切换到简易模式。\n它使用 X-Ray 内核，支持更多绕过封锁的协议，但无法指定不同服务经过哪些国家。\n\n1. 长按闪电按钮可打开自动延迟测量设置，并选择测量方法。\n\n2. 长按“自动最快”可设置筛选器，将不需要的服务器排除出最快选择。\n\n请打开这些设置了解一下。",
++      "🙋🏼‍♂️ 你好！你已切换到简单模式。\n\n这里使用 X-Ray：它支持更多绕过封锁的方式。不过，只有在“门户网络”中才能为不同服务分别选择国家。\n\n⚡️ 长按闪电按钮——设置检查延迟的频率和方式。\n✨ 长按“自动最快”——将服务器排除在自动选择之外。仍可手动选择。\n\n试试打开这两个菜单。",
+     ),
+     "portalStartFailed": m67,
+     "portalStrikes": m68,
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 6cfa3a52e7be0a4914cfc762383f11b2aa92aeda..b9646dcaaa6f534c4de4d9055c9a055370b3b4be 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -1105,10 +1105,10 @@ class AppLocalizations {
+     return Intl.message('OK', name: 'portalAutoExcludeOk', desc: '', args: []);
+   }
+ 
+-  /// `0. You switched to Simple mode.\nIt uses the X-Ray core, which supports more protocols for bypassing blocks, but does not let you choose which countries different services use.\n\n1. Hold the lightning button to open the automatic latency measurement settings and choose a measurement method.\n\n2. Hold Auto Fastest to adjust the filter and exclude servers from the contest.\n\nOpen these settings to get acquainted.`
++  /// `🙋🏼‍♂️ Hello, you've switched to Simple Mode!\n\nX-Ray supports more protocols for bypassing blocks. To choose a different country for each service, use Portal Network.\n\n⚡️ Hold the lightning button to choose how often and how to measure latency.\n✨ Hold Auto Fastest to exclude servers from automatic selection. You can still select them manually.\n\nTry opening both menus.`
+   String get portalSimpleIntro {
+     return Intl.message(
+-      '0. You switched to Simple mode.\nIt uses the X-Ray core, which supports more protocols for bypassing blocks, but does not let you choose which countries different services use.\n\n1. Hold the lightning button to open the automatic latency measurement settings and choose a measurement method.\n\n2. Hold Auto Fastest to adjust the filter and exclude servers from the contest.\n\nOpen these settings to get acquainted.',
++      '🙋🏼‍♂️ Hello, you\'ve switched to Simple Mode!\n\nX-Ray supports more protocols for bypassing blocks. To choose a different country for each service, use Portal Network.\n\n⚡️ Hold the lightning button to choose how often and how to measure latency.\n✨ Hold Auto Fastest to exclude servers from automatic selection. You can still select them manually.\n\nTry opening both menus.',
+       name: 'portalSimpleIntro',
+       desc: '',
+       args: [],
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index 81b6f3292c3b4bd79e7f25440527b05f5fde6c6c..ce1f33c934b43a88c5ee4682a6f675d774dc8f0d 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -73,10 +73,14 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+   }
+ 
+   /// Shows the tour once a profile exists to point at, but only on the first
+-  /// launch before the owner has completed it. Called on the first frame and
+-  /// whenever the profile list changes — a subscription imported after launch
+-  /// (the normal first run: install, then import) still starts the tour instead
+-  /// of being missed by a one-shot check that ran before the list was populated.
++  /// launch before the owner has completed it, and only in the network mode:
++  /// the simple portal's first run belongs to its own intro. Called on the
++  /// first frame, whenever the profile list changes — a subscription imported
++  /// after launch (the normal first run: install, then import) still starts the
++  /// tour instead of being missed by a one-shot check that ran before the list
++  /// was populated — and whenever the mode changes, so a first run that began
++  /// in the simple portal still starts the walk the moment the owner switches
++  /// to the network himself.
+   ///
+   /// A completed tour is never auto-started again, neither on later startups
+   /// nor after an upgrade; the Settings item remains the manual replay entry.
+@@ -87,6 +91,10 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+     // A desktop never opens the first-run tour on its own; it stays manual in Settings.
+     if (!system.isMobile) return;
+     if (ref.read(profilesProvider).isEmpty) return;
++    // Each mode teaches itself: the simple portal's intro owns the simple mode's first run,
++    // and the walk owns the network mode's. In the simple mode the walk is not opened — it
++    // would force the simple portal back just to teach the switch.
++    if (ref.read(patchClashConfigProvider).mode != Mode.rule) return;
+     // There is nothing to teach without a network subscription: the tour is about the mode
+     // switch, the filter strip and the tile layout, and those are the engine's. A user who only
+     // has an xray subscription keeps `tutorialSeen` false, so if a network subscription arrives
+@@ -159,6 +167,17 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
+         });
+       },
+     );
++    // The walk belongs to the network mode: a first run that began in the simple portal starts
++    // it the moment the owner switches to the network, instead of having been turned away once
++    // and never offered again.
++    ref.listen(
++      patchClashConfigProvider.select((config) => config.mode),
++      (_, _) {
++        WidgetsBinding.instance.addPostFrameCallback((_) {
++          if (mounted) _maybeShowTutorial();
++        });
++      },
++    );
+     // A subscription whose engine file reads as corrupt (a half-written download, or a panel
+     // that answered an error page) is not shown a dead switch: it is updated once, and if the
+     // update fails the profile is removed — which drops the owner on the add-subscription screen.
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index f0ba8891458d1869929c9bd40881dd98cfd8562a..5fba1bef2da6466cc60330490a443bf59512fdce 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1309,6 +1309,12 @@ double _widestModeLabel(
+   return (width: width, labelSize: labelSize);
+ }
+ 
++/// A manual request for the simple portal's intro: the Settings tutorial item
++/// in the simple mode, and any future replay entry. Bumped instead of flagged
++/// so two requests in a row still open it. The mode switch listens and shows
++/// the intro over the dashboard — the one place its targets live.
++final simpleIntroRequests = ValueNotifier<int>(0);
++
+ /// Mode control with the two list controls beside it: sorting and the delay test.
+ class PortalModeSwitch extends ConsumerStatefulWidget {
+   const PortalModeSwitch({super.key});
+@@ -1328,6 +1334,22 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+   bool _introQueued = false;
+   bool _introDismissedInSession = false;
+ 
++  @override
++  void initState() {
++    super.initState();
++    simpleIntroRequests.addListener(_onSimpleIntroRequest);
++  }
++
++  /// A replay request arrived from a page the owner left for the dashboard
++  /// (Settings → Tutorial): show after the frame so the mode switch is laid
++  /// out and measurable.
++  void _onSimpleIntroRequest() {
++    if (!mounted) return;
++    WidgetsBinding.instance.addPostFrameCallback((_) {
++      if (mounted) _maybeShowSimpleIntro(force: true);
++    });
++  }
++
+   Rect? _introRect(GlobalKey key) {
+     final box = key.currentContext?.findRenderObject();
+     if (box is! RenderBox || !box.hasSize) return null;
+@@ -1346,23 +1368,21 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+         .update((settings) => settings.copyWith(portalSimpleIntroSeen: true));
+   }
+ 
+-  void _maybeShowSimpleIntro() {
++  void _maybeShowSimpleIntro({bool force = false}) {
+     _introQueued = false;
+-    if (!mounted || _introDismissedInSession || _simpleIntroEntry != null) {
++    if (!mounted || _simpleIntroEntry != null) {
+       return;
+     }
++    if (!force && _introDismissedInSession) return;
+     final settings = ref.read(appSettingProvider);
+     final mode = ref.read(patchClashConfigProvider).mode;
+     final availability = ref.read(portalAvailabilityProvider);
+     final slots = ref.read(portalProfileSlotsProvider);
+-    if (settings.portalSimpleIntroSeen ||
++    if ((!force && settings.portalSimpleIntroSeen) ||
+         mode != Mode.global ||
+         slots.simpleProfileFormat != SimplePortalFormat.xray ||
+         !availability.xray.available ||
+         tourScrollLocked.value ||
+-        (system.isMobile &&
+-            !settings.tutorialSeen &&
+-            availability.engine.available) ||
+         portalModeSwitching.value) {
+       return;
+     }
+@@ -1464,6 +1484,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+ 
+   @override
+   void dispose() {
++    simpleIntroRequests.removeListener(_onSimpleIntroRequest);
+     _dismissSimpleIntro(markSeen: false);
+     // The provider container may already be unmounted here; only detach the
+     // visual entry. The next editor open resets its working copy.
+diff --git a/lib/views/dashboard/widgets/simple_mode_intro.dart b/lib/views/dashboard/widgets/simple_mode_intro.dart
+index 1b14f926015bc46b62852ac8d59429d9d61ef7e6..b882d3615411c9e3bfce87fdc7abd3680278b36b 100644
+--- a/lib/views/dashboard/widgets/simple_mode_intro.dart
++++ b/lib/views/dashboard/widgets/simple_mode_intro.dart
+@@ -9,6 +9,15 @@ const simpleModeIntroCloseKey = ValueKey('portal-simple-intro-close');
+ const simpleModeIntroArrowsKey = Key('simple-mode-intro-arrows');
+ const simpleModeIntroCardKey = Key('simple-mode-intro-card');
+ 
++/// The corner cross's layout: its circular tap target, the inset around it
++/// and the gap the card keeps below it so the two never overlap.
++const _closeTapSize = 48.0;
++const _closeInset = 10.0;
++const _cardGapBelowClose = 8.0;
++
++/// Breathing room the card keeps above the highest control it points at.
++const _targetGap = 12.0;
++
+ /// Paints the intro's markers: the screen dimmed except for rounded holes
+ /// around the two targets, a green ring on each and a yellow arrow standing
+ /// on it from above or below — whichever side has the room. Nothing catches
+@@ -117,15 +126,17 @@ class SimpleModeIntroPainter extends CustomPainter {
+ }
+ 
+ /// The first-entry Simple-mode intro: the explanation card pinned across the
+-/// top, the rest of the screen dimmed except the lightning (manual ping) and
+-/// Auto Fastest controls, a yellow arrow standing beside each, and a close
+-/// cross in the corner. An enlarged font scrolls inside the card instead of
+-/// pushing it over the controls it explains. The painted markers let the
+-/// press through, so the owner's first long press on a real control opens
+-/// its menu, not a dead overlay; the card itself stays transparent to
+-/// presses while its text fits, or whenever it would cover one of the two
+-/// controls, and answers only its own scrolls once the text overflows the
+-/// cap without touching them.
++/// top below the corner cross, the rest of the screen dimmed except the
++/// lightning (manual ping) and Auto Fastest controls, a yellow arrow standing
++/// beside each. An enlarged font scrolls inside the card instead of pushing
++/// it over the controls it explains, and the card's height is capped just
++/// above the highest target when there is room, so its own scrolls stay live
++/// without covering either control. The painted markers let the press
++/// through, so the owner's first long press on a real control opens its
++/// menu, not a dead overlay; the card itself stays transparent to presses
++/// while its text fits, or whenever the targets sit so high that the card
++/// cannot avoid covering them, and answers only its own scrolls once the
++/// text overflows the cap without touching them.
+ ///
+ /// The parent owns the lifecycle: it inserts the intro into the root overlay
+ /// from [PortalModeSwitch], passes the two targets as screen-space rects it
+@@ -237,11 +248,30 @@ class SimpleModeIntroState extends State<SimpleModeIntro> {
+     // Move the close control to the opposite corner rather than covering the
+     // very button this intro asks the owner to hold.
+     final closeOnLeft =
+-        widget.lightningRect.top < paddingTop + 72 &&
+-        widget.lightningRect.right > screen.width - 90;
+-    // The card never spans more than two fifths of the screen, so an
+-    // enlarged font scrolls inside it rather than covering the controls.
+-    final cardMaxHeight = screen.height * 0.42;
++        lightning.top < paddingTop + 72 && lightning.right > screen.width - 90;
++    // The card starts below the whole close control, so the cross never sits
++    // over its first line. Keep this in step with the Positioned close below:
++    // its SafeArea top inset, its surrounding padding and its square target.
++    final cardTop =
++        paddingTop + _closeInset + _closeTapSize + _cardGapBelowClose;
++    // The card never spans more than two fifths of the screen, and it also
++    // stops short of the highest target whenever there is room between the
++    // close and that control. Bounding it above the targets keeps both the
++    // markers clear and its own scrolls live at large font scales; only when
++    // a target sits inside the header band is the card allowed to overlap it
++    // (and then it stays transparent to presses below).
++    final targetTops = [
++      if (!lightning.isEmpty) lightning.top,
++      if (!auto.isEmpty) auto.top,
++    ];
++    final highestTargetTop = targetTops.isEmpty
++        ? double.infinity
++        : targetTops.reduce(math.min);
++    final roomAboveTargets = highestTargetTop - _targetGap - cardTop;
++    final screenCap = screen.height * 0.42;
++    final cardMaxHeight = roomAboveTargets > 0
++        ? math.min(screenCap, roomAboveTargets)
++        : screenCap;
+     // Whether the text fits the capped card at its real width decides what
+     // the card answers: while it fits, every press falls through to the
+     // controls beneath, and only when it overflows does the card need its
+@@ -258,13 +288,12 @@ class SimpleModeIntroState extends State<SimpleModeIntro> {
+     final cardHeight = math.min(textPainter.height + 28, cardMaxHeight);
+     final cardRect = Rect.fromLTRB(
+       16,
+-      paddingTop + 16,
++      cardTop,
+       screen.width - 16,
+-      paddingTop + 16 + cardHeight,
++      cardTop + cardHeight,
+     );
+     final coversTargets =
+-        cardRect.overlaps(widget.lightningRect) ||
+-        cardRect.overlaps(widget.autoRect);
++        cardRect.overlaps(lightning) || cardRect.overlaps(auto);
+     textPainter.dispose();
+     return Material(
+       key: simpleModeIntroKey,
+@@ -281,7 +310,7 @@ class SimpleModeIntroState extends State<SimpleModeIntro> {
+           Positioned(
+             left: 16,
+             right: 16,
+-            top: paddingTop + 16,
++            top: cardTop,
+             child: IgnorePointer(
+               ignoring: cardFits || coversTargets,
+               child: ConstrainedBox(
+@@ -307,12 +336,16 @@ class SimpleModeIntroState extends State<SimpleModeIntro> {
+             right: closeOnLeft ? null : 0,
+             child: SafeArea(
+               child: Padding(
+-                padding: const EdgeInsets.all(10),
++                padding: const EdgeInsets.all(_closeInset),
+                 child: Material(
+                   color: Colors.black.withValues(alpha: 0.45),
+                   shape: const CircleBorder(),
+                   child: IconButton(
+                     key: simpleModeIntroCloseKey,
++                    constraints: const BoxConstraints.tightFor(
++                      width: _closeTapSize,
++                      height: _closeTapSize,
++                    ),
+                     tooltip:
+                         widget.closeTooltip ??
+                         MaterialLocalizations.of(context).closeButtonTooltip,
+diff --git a/lib/views/tools.dart b/lib/views/tools.dart
+index 8a29e78278e32e9da5f9bb64a249cb05281422db..901dea109edc5360dc3dc6465b16318ac7d09ea1 100644
+--- a/lib/views/tools.dart
++++ b/lib/views/tools.dart
+@@ -19,6 +19,8 @@ import 'package:url_launcher/url_launcher.dart';
+ 
+ import 'config/advanced.dart';
+ import 'config/custom_resources.dart';
++import 'dashboard/portal_controls.dart'
++    show portalAvailabilityProvider, simpleIntroRequests;
+ import 'developer.dart';
+ import 'disclaimer.dart';
+ import 'theme.dart';
+@@ -348,20 +350,26 @@ class _TutorialItem extends ConsumerWidget {
+ 
+   @override
+   Widget build(BuildContext context, WidgetRef ref) {
+-    // The tour teaches split-tunnelling, which only a mihomo subscription has. Without one the
+-    // item is greyed and explains itself instead of launching a tour with nothing to point at.
+-    final hasMihomo = ref.watch(
+-      availableModesProvider.select((modes) => modes.contains(Mode.rule)),
+-    );
++    // Each mode owns its tutorial: the network walk for the network mode, the simple
++    // portal's intro for the simple mode. The item is greyed when the enabled mode has
++    // nothing to teach — a walk without a runnable engine, an intro without xray.
++    final mode = ref.watch(patchClashConfigProvider.select((c) => c.mode));
++    final availability = ref.watch(portalAvailabilityProvider);
++    final slots = ref.watch(portalProfileSlotsProvider);
++    final networkReady = mode == Mode.rule && availability.engine.available;
++    final simpleReady = mode == Mode.global &&
++        availability.xray.available &&
++        slots.simpleProfileFormat == SimplePortalFormat.xray;
++    final teachable = networkReady || simpleReady;
+     final item = Opacity(
+-      opacity: hasMihomo ? 1.0 : 0.5,
++      opacity: teachable ? 1.0 : 0.5,
+       child: ListItem(
+         leading: const GlyphIcon(AppGlyphs.sparkle),
+         title: Text(context.appLocalizations.tutorialStart),
+-        onTap: hasMihomo
++        onTap: teachable
+             ? () {
+-                // The tour runs over the working screen, framing its switch and tiles — not over
+-                // this settings page. Leave it first so the controls the tour points at are the
++                // The tutorial runs over the working screen, framing its switch and tiles — not
++                // over this settings page. Leave it first so the controls it points at are the
+                 // visible ones.
+                 ref.read(currentPageLabelProvider.notifier).toPage(
+                   PageLabel.dashboard,
+@@ -374,17 +382,28 @@ class _TutorialItem extends ConsumerWidget {
+                   final dashboardContext =
+                       const GlobalObjectKey(PageLabel.dashboard).currentContext;
+                   if (dashboardContext != null && dashboardContext.mounted) {
+-                    unawaited(showPortalTutorial(dashboardContext));
++                    _startTutorialForActiveMode(dashboardContext, ref);
+                   }
+                 });
+               }
+             : null,
+       ),
+     );
+-    if (hasMihomo) return item;
++    if (teachable) return item;
+     return Tooltip(
+       message: context.appLocalizations.tutorialUnavailableSplitTunnel,
+       child: item,
+     );
+   }
++
++  /// Opens the tutorial of the enabled mode: the network walk in the network
++  /// mode, the simple portal's intro in the simple mode.
++  void _startTutorialForActiveMode(BuildContext context, WidgetRef ref) {
++    final mode = ref.read(patchClashConfigProvider).mode;
++    if (mode == Mode.rule) {
++      unawaited(showPortalTutorial(context));
++    } else if (mode == Mode.global) {
++      simpleIntroRequests.value++;
++    }
++  }
+ }
+diff --git a/lib/views/tutorial/portal_tutorial.dart b/lib/views/tutorial/portal_tutorial.dart
+index dd5326a98f1ce1a377e237defe918c0138cd2562..1b5e39e6542e183a9ccad51da2552e940e69ac11 100644
+--- a/lib/views/tutorial/portal_tutorial.dart
++++ b/lib/views/tutorial/portal_tutorial.dart
+@@ -2175,23 +2175,33 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async
+   // touch. A TV's remote walks focus under the mask instead, so the tour is not shown there.
+   if (system.isTV) return;
+   tourIsShowing = true;
+-  tourSimulatesSimple.value = true;
++  final container = ProviderScope.containerOf(context, listen: false);
++  final mode = container.read(patchClashConfigProvider).mode;
++  // The walk teaches the network mode from the simple portal, so in the simple mode the switch
++  // must sit on it before the walk opens — whatever launched it — and the `tourSimulatesSimple`
++  // flag keeps a `noglobal` panel from pushing the rule mode back over the lesson mid-walk.
++  // In the network mode the switch lesson is already done by fact: the walk opens on the first
++  // network lesson, the active mode is left alone, and the flag stays off so the real switch
++  // keeps working under the walk.
++  final simulatesSimple = mode != Mode.rule;
++  tourSimulatesSimple.value = simulatesSimple;
+   // A press made before the tour opened (the owner switched to the simple portal, or any
+   // control fired an event) left `last` holding it. `ValueNotifier` only notifies on change,
+   // so the tour's own switch press would then be a silent no-op. Forget it so that press is heard.
+   TutorialBus.last.value = null;
+-  // The tour teaches the network mode from the simple portal, so the switch must sit on the
+-  // simple mode before the tour opens — whatever launched the tour (the first run or the
+-  // settings item). Forced here, in the one shared entry point, and the `tourSimulatesSimple`
+-  // flag keeps a `noglobal` panel from pushing the rule mode back over it mid-tour.
+-  if (fromStep == 0) {
+-    final container = ProviderScope.containerOf(context, listen: false);
+-    container
+-        .read(patchClashConfigProvider.notifier)
+-        .update((state) => state.copyWith(mode: Mode.global));
+-    container
+-        .read(proxiesActionProvider.notifier)
+-        .updateCurrentGroupName(GroupName.GLOBAL.name);
++  if (simulatesSimple) {
++    if (fromStep == 0) {
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((state) => state.copyWith(mode: Mode.global));
++      container
++          .read(proxiesActionProvider.notifier)
++          .updateCurrentGroupName(GroupName.GLOBAL.name);
++    }
++  } else if (fromStep == 0) {
++    // The switch page keeps the first index so a stored resume step means the same page it
++    // always did; a fresh walk in the network mode starts past it, on the first network lesson.
++    fromStep = 1;
+   }
+   final overlay = Overlay.of(context, rootOverlay: true);
+   late final OverlayEntry entry;
+diff --git a/test/tutorial_copy_test.dart b/test/tutorial_copy_test.dart
+index f37cb84bd940e5d0eb1a280b8ec63ba031952c80..ae9a1fe0796027378cf9b283c5923cc97d8dc87c 100644
+--- a/test/tutorial_copy_test.dart
++++ b/test/tutorial_copy_test.dart
+@@ -7,17 +7,75 @@ import 'package:material_ui/material_ui.dart';
+ void main() {
+   TestWidgetsFlutterBinding.ensureInitialized();
+ 
+-  test('Simple-mode intro preserves the approved Russian copy', () async {
+-    final ru = await AppLocalizations.load(const Locale('ru'));
+-    expect(
+-      ru.portalSimpleIntro,
+-      '0. Вы переключились в "Простой режим".\n'
+-      'Он работает на ядре X-Ray, которое поддерживает больше протоколов для обхода средств блокировки, но при этом не позволяет выбирать, через какие страны пускать разные сервисы.\n\n'
+-      '1. Удержание на молнии открывает меню настройки автозамера задержки и выбора метода замера.\n\n'
+-      '2. Удержание на кнопке "авто быстрейший" позволяет настроить фильтр и исключить ненужные сервера из конкурса.\n\n'
+-      'Откройте эти настройки для ознакомления.',
+-    );
+-  });
++  test(
++    'Simple-mode intro preserves the approved owner copy in Russian and English',
++    () async {
++      const greeting = '\u{1F64B}\u{1F3FC}\u200D\u2642\uFE0F';
++      final ru = await AppLocalizations.load(const Locale('ru'));
++      expect(
++        ru.portalSimpleIntro,
++        '$greeting Привет! Ты в Простом режиме.\n\n'
++        'Здесь работает X-Ray: он поддерживает больше способов обхода блокировок. Но выбирать отдельную страну для каждого сервиса можно только в «Сети порталов».\n\n'
++        '⚡\uFE0F Удержи молнию — настрой, как часто и каким способом проверять задержку.\n'
++        '✨ Удержи «Авто быстрейший» — исключи серверы из автоматического выбора. Вручную они останутся доступны.\n\n'
++        'Попробуй открыть оба меню.',
++      );
++
++      final en = await AppLocalizations.load(const Locale('en'));
++      expect(
++        en.portalSimpleIntro,
++        "$greeting Hello, you've switched to Simple Mode!\n\n"
++        'X-Ray supports more protocols for bypassing blocks. To choose a different country for each service, use Portal Network.\n\n'
++        '⚡\uFE0F Hold the lightning button to choose how often and how to measure latency.\n'
++        '✨ Hold Auto Fastest to exclude servers from automatic selection. You can still select them manually.\n\n'
++        'Try opening both menus.',
++      );
++    },
++  );
++
++  test(
++    'Simple-mode intro keeps the same unnumbered structure in all locales',
++    () async {
++      const greeting = '\u{1F64B}\u{1F3FC}\u200D\u2642\uFE0F';
++      const lightning = '⚡\uFE0F';
++      for (final locale in AppLocalizations.delegate.supportedLocales) {
++        final l10n = await AppLocalizations.load(locale);
++        final intro = l10n.portalSimpleIntro;
++        expect(
++          intro.startsWith(greeting),
++          isTrue,
++          reason: '$locale greeting emoji',
++        );
++        expect(
++          intro,
++          isNot(contains('0. ')),
++          reason: '$locale must drop the numbered intro',
++        );
++        expect(
++          intro,
++          contains('\n$lightning '),
++          reason: '$locale lightning hint',
++        );
++        expect(
++          intro,
++          contains('\n✨ '),
++          reason: '$locale sparkles hint',
++        );
++        expect(
++          intro,
++          isNot(contains(r'\n')),
++          reason: '$locale must not contain a literal backslash-n',
++        );
++        final paragraphs = intro.split('\n\n');
++        expect(paragraphs, hasLength(4), reason: '$locale paragraphs');
++        expect(
++          paragraphs[2].split('\n'),
++          hasLength(2),
++          reason: '$locale two hint lines',
++        );
++      }
++    },
++  );
+ 
+   test(
+     'step 1 explains both cores and subscription support in all locales',
+diff --git a/test/views/dashboard/portal_mode_control_test.dart b/test/views/dashboard/portal_mode_control_test.dart
+index 712bcef75ba7f698e1909e0b6ce2118b2aa43b26..38cdc86b7add8c658aff5116d3d282264418846b 100644
+--- a/test/views/dashboard/portal_mode_control_test.dart
++++ b/test/views/dashboard/portal_mode_control_test.dart
+@@ -226,7 +226,7 @@ void main() {
+     await _pump(tester, container, locale: const Locale('ru'));
+     await tester.pump();
+     expect(
+-      find.textContaining('0. Вы переключились в "Простой режим".'),
++      find.textContaining('🙋🏼‍♂️ Привет! Ты в Простом режиме.'),
+       findsOneWidget,
+     );
+     expect(
+diff --git a/test/views/dashboard/simple_mode_intro_test.dart b/test/views/dashboard/simple_mode_intro_test.dart
+index f87b4e3a98719eb53f9d0d4a016196925dca155a..990fbe2d59a27f14e25b6d74cde8d646a61e8cc7 100644
+--- a/test/views/dashboard/simple_mode_intro_test.dart
++++ b/test/views/dashboard/simple_mode_intro_test.dart
+@@ -35,6 +35,8 @@ class _IntroHarness extends StatelessWidget {
+     required this.holdCount,
+     required this.onClose,
+     this.intro,
++    this.textScale = 1.0,
++    this.paddingTop = 0.0,
+   });
+ 
+   final Rect lightningRect;
+@@ -45,6 +47,8 @@ class _IntroHarness extends StatelessWidget {
+   final List<String> holdCount;
+   final VoidCallback onClose;
+   final Widget? intro;
++  final double textScale;
++  final double paddingTop;
+ 
+   @override
+   Widget build(BuildContext context) {
+@@ -66,6 +70,20 @@ class _IntroHarness extends StatelessWidget {
+       ),
+     );
+     return TestApp(
++      homeBuilder: (child) {
++        if (textScale == 1.0 && paddingTop == 0.0) {
++          return child;
++        }
++        return Builder(
++          builder: (context) => MediaQuery(
++            data: MediaQuery.of(context).copyWith(
++              padding: EdgeInsets.only(top: paddingTop),
++              textScaler: TextScaler.linear(textScale),
++            ),
++            child: child,
++          ),
++        );
++      },
+       child: Stack(
+         children: [
+           Positioned.fill(
+@@ -198,6 +216,8 @@ void main() {
+     Rect lightning = lightningRect,
+     Rect auto = autoRect,
+     Widget? intro,
++    double textScale = 1.0,
++    double paddingTop = 0.0,
+   }) async {
+     tester.view.physicalSize = const Size(400, 700);
+     tester.view.devicePixelRatio = 1;
+@@ -212,6 +232,8 @@ void main() {
+         holdCount: <String>[],
+         onClose: () {},
+         intro: intro,
++        textScale: textScale,
++        paddingTop: paddingTop,
+       ),
+     );
+     await tester.pumpAndSettle();
+@@ -237,7 +259,7 @@ void main() {
+     expect(painter.dimColor, const Color(0xB8000000));
+   });
+ 
+-  testWidgets('the card stays at the top no matter where the targets sit', (
++  testWidgets('the card clears the close and stays above the targets', (
+     tester,
+   ) async {
+     const placements = [
+@@ -246,18 +268,25 @@ void main() {
+     ];
+     for (final (lightning, auto) in placements) {
+       await pumpIntro(tester, lightning: lightning, auto: auto);
+-      final card = tester.getRect(find.byKey(simpleModeIntroCardKey));
+-      // 400x700 view: the card hugs the top edge in both placements.
+-      expect(card.top, lessThan(40));
+-      expect(card.bottom, lessThan(300));
++      final card = tester.getRect(
++        find.ancestor(
++          of: find.byKey(simpleModeIntroCardKey),
++          matching: find.byType(SingleChildScrollView),
++        ),
++      );
++      final close = tester.getRect(find.byKey(simpleModeIntroCloseKey));
++      // 400x700 view: the card starts under the corner cross, not behind it.
++      expect(card.top, greaterThanOrEqualTo(close.bottom + 6));
++      expect(card.top, closeTo(66, 0.5));
++      expect(card.bottom, lessThan(lightning.top));
++      expect(card.overlaps(lightning), isFalse);
++      expect(card.overlaps(auto), isFalse);
+     }
+   });
+ 
+   testWidgets('an enlarged font scrolls inside the card, not past it', (
+     tester,
+   ) async {
+-    tester.platformDispatcher.textScaleFactorTestValue = 3.0;
+-    addTearDown(tester.platformDispatcher.clearAllTestValues);
+     // The targets sit below the card's capped reach, so the overflowing
+     // card may take its own scrolls instead of yielding to them.
+     const lowLightning = Rect.fromLTWH(20, 560, 140, 44);
+@@ -266,6 +295,7 @@ void main() {
+       tester,
+       lightning: lowLightning,
+       auto: lowAuto,
++      textScale: 4.0,
+       intro: SimpleModeIntro(
+         body: introBody * 3,
+         lightningRect: lowLightning,
+@@ -273,6 +303,12 @@ void main() {
+         onClose: () {},
+       ),
+     );
++    expect(
++      MediaQuery.textScalerOf(
++        tester.element(find.byKey(simpleModeIntroKey)),
++      ).scale(1),
++      4.0,
++    );
+ 
+     final card = tester.getRect(
+       find.ancestor(
+@@ -281,7 +317,7 @@ void main() {
+       ),
+     );
+     // Two fifths of the 700-pixel screen is the hard cap; the long text at
+-    // three times its size cannot push the card's viewport past it.
++    // four times its size cannot push the card's viewport past it.
+     expect(card.height, closeTo(700 * 0.42, 0.5));
+     final position = Scrollable.of(
+       tester.element(find.byKey(simpleModeIntroCardKey)),
+@@ -303,6 +339,97 @@ void main() {
+     expect(position.pixels, lessThanOrEqualTo(position.maxScrollExtent));
+   });
+ 
++  testWidgets('at 400% on a phone the card clears close and targets and '
++      'its inner text scrolls by drag', (tester) async {
++    const phone = Size(360, 800);
++    const topInset = 24.0;
++    const phoneLightning = Rect.fromLTWH(16, 320, 140, 44);
++    const phoneAuto = Rect.fromLTWH(204, 320, 140, 44);
++    final taps = <String>[];
++    final holds = <String>[];
++    final lightningKey = GlobalKey();
++    final autoKey = GlobalKey();
++    var closed = 0;
++    tester.view.physicalSize = phone;
++    tester.view.devicePixelRatio = 1;
++    addTearDown(tester.view.reset);
++    await tester.pumpWidget(
++      _IntroHarness(
++        lightningRect: phoneLightning,
++        autoRect: phoneAuto,
++        lightningKey: lightningKey,
++        autoKey: autoKey,
++        tapCount: taps,
++        holdCount: holds,
++        onClose: () {},
++        textScale: 4.0,
++        paddingTop: topInset,
++        intro: SimpleModeIntro(
++          body: introBody,
++          lightningRect: phoneLightning,
++          autoRect: phoneAuto,
++          onClose: () => closed++,
++        ),
++      ),
++    );
++    await tester.pumpAndSettle();
++
++    final introContext = tester.element(find.byKey(simpleModeIntroKey));
++    expect(MediaQuery.textScalerOf(introContext).scale(1), 4.0);
++    expect(MediaQuery.paddingOf(introContext).top, topInset);
++
++    final closeRect = tester.getRect(find.byKey(simpleModeIntroCloseKey));
++    final scrollFinder = find.ancestor(
++      of: find.byKey(simpleModeIntroCardKey),
++      matching: find.byType(SingleChildScrollView),
++    );
++    final cardRect = tester.getRect(scrollFinder);
++    final lightningRectOnScreen = tester.getRect(find.byKey(lightningKey));
++    final autoRectOnScreen = tester.getRect(find.byKey(autoKey));
++
++    // Render geometry: the card begins under the X and is capped above the
++    // highest target, so none of the three rectangles overlap.
++    expect(cardRect.top, greaterThanOrEqualTo(closeRect.bottom + 6));
++    expect(cardRect.overlaps(closeRect), isFalse);
++    expect(cardRect.bottom, lessThanOrEqualTo(lightningRectOnScreen.top - 8));
++    expect(cardRect.bottom, lessThanOrEqualTo(autoRectOnScreen.top - 8));
++    expect(cardRect.overlaps(lightningRectOnScreen), isFalse);
++    expect(cardRect.overlaps(autoRectOnScreen), isFalse);
++    expect(cardRect.top, closeTo(topInset + 10 + 48 + 8, 0.5));
++    expect(cardRect.height, lessThanOrEqualTo(phone.height * 0.42));
++    expect(cardRect.height, closeTo(320 - 12 - cardRect.top, 0.5));
++
++    final position = Scrollable.of(
++      tester.element(find.byKey(simpleModeIntroCardKey)),
++    ).position;
++    expect(position.pixels, 0);
++    expect(position.maxScrollExtent, greaterThan(0));
++
++    // An actual drag on the card, not a synthetic scroll call, moves the
++    // body text upward inside the clipped viewport.
++    final bodyTopBefore = tester.getTopLeft(find.text(introBody)).dy;
++    await tester.drag(scrollFinder, const Offset(0, -120));
++    await tester.pumpAndSettle();
++    expect(position.pixels, greaterThan(50));
++    expect(
++      tester.getTopLeft(find.text(introBody)).dy,
++      lessThan(bodyTopBefore - 40),
++    );
++    expect(tester.getRect(scrollFinder), cardRect);
++
++    // The close cross still receives a real tap at its centre.
++    await tester.tapAt(closeRect.center);
++    await tester.pump();
++    expect(closed, 1);
++
++    // The highlighted controls still receive taps and long presses.
++    await tester.tap(find.byKey(lightningKey));
++    await tester.longPress(find.byKey(autoKey));
++    await tester.pumpAndSettle();
++    expect(taps, ['lightning']);
++    expect(holds, ['auto']);
++  });
++
+   testWidgets('the dim darkens everything but the targets, arrows vertical', (
+     tester,
+   ) async {
+@@ -387,8 +514,6 @@ void main() {
+   testWidgets('a card covering the targets still lets presses through', (
+     tester,
+   ) async {
+-    tester.platformDispatcher.textScaleFactorTestValue = 3.0;
+-    addTearDown(tester.platformDispatcher.clearAllTestValues);
+     // Targets at the very top: the overflowing card would cover them, so
+     // it must stay transparent to presses instead of taking its scrolls.
+     const topLightning = Rect.fromLTWH(20, 60, 140, 44);
+@@ -409,6 +534,7 @@ void main() {
+         tapCount: taps,
+         holdCount: holds,
+         onClose: () {},
++        textScale: 4.0,
+         intro: SimpleModeIntro(
+           body: introBody * 3,
+           lightningRect: topLightning,
+diff --git a/test/views/desktop_tutorial_entry_test.dart b/test/views/desktop_tutorial_entry_test.dart
+index 220beb294b8efd91ea4b87fa463816d49cc02d32..67a1a0b5bcbe76392f5e85b164a3407c9dab4cf2 100644
+--- a/test/views/desktop_tutorial_entry_test.dart
++++ b/test/views/desktop_tutorial_entry_test.dart
+@@ -3,8 +3,11 @@ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
++import 'package:fl_clash/views/dashboard/hero.dart' show tourScrollLocked;
+ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+-    show portalAvailabilityProvider;
++    show PortalModeSwitch, portalAvailabilityProvider;
++import 'package:fl_clash/views/dashboard/widgets/simple_mode_intro.dart'
++    show simpleModeIntroCloseKey, simpleModeIntroKey;
+ import 'package:fl_clash/views/tools.dart';
+ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+ import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+@@ -15,6 +18,16 @@ import 'package:material_ui/material_ui.dart';
+ import '../helpers/test_app.dart';
+ import '../helpers/test_profiles.dart';
+ 
++/// Answers a mode switch the way the real setup action does, but without a core:
++/// the mode is the only thing these tests need to see move.
++class _RecordingSetupAction extends SetupAction {
++  @override
++  Future<bool> setRunning(bool running, {bool initialize = false}) async {
++    ref.read(runTimeProvider.notifier).value = running ? 1 : null;
++    return Future.value(true);
++  }
++}
++
+ void main() {
+   testWidgets('desktop Settings opens the tutorial on the dashboard manually', (
+     tester,
+@@ -39,6 +52,9 @@ void main() {
+     );
+     addTearDown(container.dispose);
+     globalState.container = container;
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.rule));
+     container.read(currentPageLabelProvider.notifier).toPage(PageLabel.tools);
+ 
+     await tester.pumpWidget(
+@@ -75,6 +91,12 @@ void main() {
+     expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+     expect(tourIsShowing, isTrue);
+     expect(find.byType(PortalTutorial), findsOneWidget);
++    // The network is already on: the replay starts on the first network lesson
++    // and never forces the simple portal back to teach the switch.
++    expect(find.text('Tap to enable a filter'), findsOneWidget);
++    expect(find.text('Portal network'), findsNothing);
++    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
++    expect(tourSimulatesSimple.value, isFalse);
+     expect(tester.takeException(), isNull);
+ 
+     await tester.tap(find.byIcon(Icons.close).last);
+@@ -82,7 +104,100 @@ void main() {
+     expect(tourIsShowing, isFalse);
+   });
+ 
+-  testWidgets('desktop manual replay of a completed old tour starts on page one', (
++  testWidgets(
++    'desktop manual replay of a completed tour starts on the first network lesson',
++    (tester) async {
++      tester.view.physicalSize = const Size(1400, 900);
++      tester.view.devicePixelRatio = 1;
++      addTearDown(tester.view.reset);
++      tourIsShowing = false;
++      tourSimulatesSimple.value = false;
++      TutorialBus.last.value = null;
++
++      final profile = Profile.normal(
++        url: 'https://example.invalid/desktop-replay',
++      );
++      final container = ProviderContainer(
++        overrides: [
++          profilesProvider.overrideWith(() => TestProfiles([profile])),
++          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++          portalAvailabilityProvider.overrideWith(
++            (ref) => (
++              engine: (available: true, strikes: const FeedStrikes(), reason: ''),
++              xray: (available: true, strikes: const FeedStrikes(), reason: ''),
++            ),
++          ),
++        ],
++      );
++      addTearDown(container.dispose);
++      final settingsSub = container.listen(appSettingProvider, (_, _) {});
++      addTearDown(settingsSub.close);
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((state) => state.copyWith(mode: Mode.rule));
++      container.read(appSettingProvider.notifier).update(
++        (state) => state.copyWith(
++          tutorialSeen: true,
++          tutorialVersion: tutorialVersion - 1,
++          tutorialStep: 3,
++        ),
++      );
++      globalState.container = container;
++      container.read(currentPageLabelProvider.notifier).toPage(PageLabel.tools);
++
++    await tester.pumpWidget(
++      UncontrolledProviderScope(
++        container: container,
++        child: const TestApp(
++          includeNavigatorKey: false,
++          locale: Locale('en'),
++          child: Scaffold(
++            body: Row(
++              children: [
++                Expanded(
++                  child: SizedBox(
++                    key: GlobalObjectKey(PageLabel.dashboard),
++                    child: Text('Dashboard tour target'),
++                  ),
++                ),
++                Expanded(child: ToolsView()),
++              ],
++            ),
++          ),
++        ),
++      ),
++    );
++    await tester.pumpAndSettle();
++
++    expect(tourIsShowing, isFalse, reason: 'desktop must not auto-launch');
++    final entry = find.text('Tutorial');
++    expect(entry, findsOneWidget);
++    await tester.ensureVisible(entry);
++    await tester.tap(entry);
++    await tester.pump();
++    await tester.pump(const Duration(milliseconds: 100));
++
++    expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
++    expect(tourIsShowing, isTrue);
++    expect(find.byType(PortalTutorial), findsOneWidget);
++    // The replay belongs to the enabled mode: the network walk starts on its
++    // first network lesson, not on the switch page that teaches entering it.
++    expect(find.text('Tap to enable a filter'), findsOneWidget);
++    expect(find.text('2 of 8'), findsOneWidget);
++    expect(find.text('Portal network'), findsNothing);
++    expect(find.text('Adding exceptions'), findsNothing);
++    expect(container.read(patchClashConfigProvider).mode, Mode.rule);
++    expect(tourSimulatesSimple.value, isFalse);
++
++    await tester.tap(find.byIcon(Icons.close).last);
++    await tester.pumpAndSettle();
++    expect(tourIsShowing, isFalse);
++    tourSimulatesSimple.value = false;
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
++  testWidgets('desktop Settings in the simple mode replays the simple intro', (
+     tester,
+   ) async {
+     tester.view.physicalSize = const Size(1400, 900);
+@@ -90,13 +205,16 @@ void main() {
+     addTearDown(tester.view.reset);
+     tourIsShowing = false;
+     tourSimulatesSimple.value = false;
+-    TutorialBus.last.value = null;
++    tourScrollLocked.value = false;
+ 
+-    final profile = Profile.normal(url: 'https://example.invalid/desktop-replay');
++    final profile = Profile.normal(
++      url: 'https://example.invalid/desktop-simple-replay',
++    );
+     final container = ProviderContainer(
+       overrides: [
+         profilesProvider.overrideWith(() => TestProfiles([profile])),
+         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
++        setupActionProvider.overrideWith(_RecordingSetupAction.new),
+         portalAvailabilityProvider.overrideWith(
+           (ref) => (
+             engine: (available: true, strikes: const FeedStrikes(), reason: ''),
+@@ -106,16 +224,23 @@ void main() {
+       ],
+     );
+     addTearDown(container.dispose);
+-    final settingsSub = container.listen(appSettingProvider, (_, _) {});
+-    addTearDown(settingsSub.close);
++    globalState.container = container;
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: Mode.global));
++    container.read(portalProfileSlotsProvider.notifier).restore((
++      networkProfileId: profile.id,
++      simpleProfileId: profile.id,
++      simpleProfileFormat: SimplePortalFormat.xray,
++      simpleProfileVariantId: null,
++    ));
+     container.read(appSettingProvider.notifier).update(
+       (state) => state.copyWith(
+-        tutorialSeen: true,
+-        tutorialVersion: tutorialVersion - 1,
+-        tutorialStep: 3,
++        portalPingRulesEnabled: false,
++        portalPingXrayEnabled: false,
++        portalSimpleIntroSeen: true,
+       ),
+     );
+-    globalState.container = container;
+     container.read(currentPageLabelProvider.notifier).toPage(PageLabel.tools);
+ 
+     await tester.pumpWidget(
+@@ -130,7 +255,10 @@ void main() {
+                 Expanded(
+                   child: SizedBox(
+                     key: GlobalObjectKey(PageLabel.dashboard),
+-                    child: Text('Dashboard tour target'),
++                    child: Align(
++                      alignment: Alignment.topLeft,
++                      child: PortalModeSwitch(),
++                    ),
+                   ),
+                 ),
+                 Expanded(child: ToolsView()),
+@@ -142,25 +270,24 @@ void main() {
+     );
+     await tester.pumpAndSettle();
+ 
+-    expect(tourIsShowing, isFalse, reason: 'desktop must not auto-launch');
++    // The intro is marked seen: nothing may open on its own before the tap.
++    expect(find.byKey(simpleModeIntroKey), findsNothing);
+     final entry = find.text('Tutorial');
+     expect(entry, findsOneWidget);
+     await tester.ensureVisible(entry);
+     await tester.tap(entry);
+-    await tester.pump();
+-    await tester.pump(const Duration(milliseconds: 100));
++    await tester.pumpAndSettle();
+ 
+     expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+-    expect(tourIsShowing, isTrue);
+-    expect(find.byType(PortalTutorial), findsOneWidget);
+-    expect(find.text('Portal network'), findsOneWidget);
+-    expect(find.text('1 of 8'), findsOneWidget);
+-    expect(find.text('Adding exceptions'), findsNothing);
++    // The simple mode owns its intro: the walk is not opened over it.
++    expect(tourIsShowing, isFalse);
++    expect(find.byType(PortalTutorial), findsNothing);
++    expect(find.byKey(simpleModeIntroKey), findsOneWidget);
++    expect(container.read(patchClashConfigProvider).mode, Mode.global);
+ 
+-    await tester.tap(find.byIcon(Icons.close).last);
++    await tester.tap(find.byKey(simpleModeIntroCloseKey));
+     await tester.pumpAndSettle();
+-    expect(tourIsShowing, isFalse);
+-    tourSimulatesSimple.value = false;
++    expect(find.byKey(simpleModeIntroKey), findsNothing);
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+diff --git a/test/views/tutorial_first_launch_entry_test.dart b/test/views/tutorial_first_launch_entry_test.dart
+index dbfa2a1b6bc664187608749eae7d824809eb4856..7ed3a97752f33457ba6d20e1b0ae0961994d9c02 100644
+--- a/test/views/tutorial_first_launch_entry_test.dart
++++ b/test/views/tutorial_first_launch_entry_test.dart
+@@ -13,6 +13,8 @@ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/views/dashboard/hero.dart';
+ import 'package:fl_clash/views/dashboard/portal_controls.dart'
+     show portalAvailabilityProvider;
++import 'package:fl_clash/views/dashboard/widgets/simple_mode_intro.dart'
++    show simpleModeIntroKey;
+ import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
+ import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -94,6 +96,8 @@ void main() {
+     required bool tutorialSeen,
+     int? tutorialVersion,
+     int tutorialStep = 0,
++    Mode mode = Mode.global,
++    bool portalSimpleIntroSeen = false,
+   }) {
+     _tutorialSeen = tutorialSeen;
+     _tutorialVersion = tutorialVersion ?? 1;
+@@ -138,6 +142,15 @@ void main() {
+     container.read(currentProfileIdProvider.notifier).value = 1;
+     container.listen(groupsProvider, (_, _) {});
+     container.read(groupsProvider.notifier).value = indexGroupMembers([]);
++    container
++        .read(patchClashConfigProvider.notifier)
++        .update((state) => state.copyWith(mode: mode));
++    container.read(portalProfileSlotsProvider.notifier).restore((
++      networkProfileId: 1,
++      simpleProfileId: 1,
++      simpleProfileFormat: SimplePortalFormat.xray,
++      simpleProfileVariantId: null,
++    ));
+     container.read(appSettingProvider.notifier).update(
+       (s) => s.copyWith(
+         portalPingRulesEnabled: false,
+@@ -145,18 +158,20 @@ void main() {
+         tutorialSeen: _tutorialSeen!,
+         tutorialVersion: _tutorialVersion,
+         tutorialStep: _tutorialStep,
++        portalSimpleIntroSeen: portalSimpleIntroSeen,
+       ),
+     );
+   }
+ 
+-  Future<void> pumpHero(WidgetTester tester) async {
++  Future<void> pumpHero(WidgetTester tester, {bool lockScroll = true}) async {
+     tester.view.physicalSize = const Size(450, 900);
+     tester.view.devicePixelRatio = 1;
+     addTearDown(tester.view.resetPhysicalSize);
+     addTearDown(tester.view.resetDevicePixelRatio);
+     // The tour locks scrolling in initState; starting locked avoids a debug-only
+-    // setState-during-build assertion on the dashboard's lock listener.
+-    tourScrollLocked.value = true;
++    // setState-during-build assertion on the dashboard's lock listener. The simple
++    // intro never touches the lock, so its first-launch tests leave it alone.
++    tourScrollLocked.value = lockScroll;
+     await tester.pumpWidget(
+       UncontrolledProviderScope(
+         container: container,
+@@ -202,21 +217,85 @@ void main() {
+     }
+   });
+ 
+-  testWidgets('first launch auto-starts the first-launch tutorial on page one', (
++  testWidgets('first launch in the simple mode shows only the simple intro', (
+     tester,
+   ) async {
+     system.setAndroidForTesting(true);
+     setUpEnv(tutorialSeen: false, tutorialVersion: 1, tutorialStep: 0);
+-    await pumpHero(tester);
++    await pumpHero(tester, lockScroll: false);
+ 
+-    expect(tourIsShowing, isTrue);
+-    expect(find.byType(PortalTutorial), findsOneWidget);
+-    expect(find.text('Portal network'), findsOneWidget);
+-    expect(find.text('1 of 9'), findsOneWidget);
++    expect(tourIsShowing, isFalse);
++    expect(find.byType(PortalTutorial), findsNothing);
++    expect(find.byKey(simpleModeIntroKey), findsOneWidget);
++    // The simple portal's first run belongs to its own intro: the walk is neither
++    // opened over it nor given a mode to force.
++    expect(container.read(patchClashConfigProvider).mode, Mode.global);
++    expect(tourSimulatesSimple.value, isFalse);
++    expect(container.read(appSettingProvider).portalSimpleIntroSeen, isFalse);
+ 
+     await unmount(tester);
+   });
+ 
++  testWidgets(
++    'first launch in the network mode starts the walk on the first network lesson',
++    (tester) async {
++      system.setAndroidForTesting(true);
++      setUpEnv(
++        tutorialSeen: false,
++        tutorialVersion: 1,
++        tutorialStep: 0,
++        mode: Mode.rule,
++      );
++      await pumpHero(tester);
++
++      expect(tourIsShowing, isTrue);
++      expect(find.byType(PortalTutorial), findsOneWidget);
++      // The switch lesson is done by fact: the walk opens on the tile lesson and
++      // never forces the simple portal back just to teach the switch.
++      expect(find.text('Tap to enable a filter'), findsOneWidget);
++      expect(find.text('2 of 9'), findsOneWidget);
++      expect(find.text('Portal network'), findsNothing);
++      expect(find.byKey(simpleModeIntroKey), findsNothing);
++      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
++      expect(tourSimulatesSimple.value, isFalse);
++
++      await unmount(tester);
++    },
++  );
++
++  testWidgets(
++    'a seen simple intro does not suppress the walk when the network becomes active',
++    (tester) async {
++      system.setAndroidForTesting(true);
++      setUpEnv(
++        tutorialSeen: false,
++        tutorialVersion: 1,
++        tutorialStep: 0,
++        mode: Mode.global,
++        portalSimpleIntroSeen: true,
++      );
++      await pumpHero(tester);
++
++      expect(tourIsShowing, isFalse);
++      expect(find.byType(PortalTutorial), findsNothing);
++      expect(find.byKey(simpleModeIntroKey), findsNothing);
++
++      container
++          .read(patchClashConfigProvider.notifier)
++          .update((state) => state.copyWith(mode: Mode.rule));
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 300));
++
++      expect(tourIsShowing, isTrue);
++      expect(find.byType(PortalTutorial), findsOneWidget);
++      expect(find.text('Tap to enable a filter'), findsOneWidget);
++      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
++      expect(tourSimulatesSimple.value, isFalse);
++
++      await unmount(tester);
++    },
++  );
++
+   testWidgets('unfinished first-run tutorial resumes at its saved step', (
+     tester,
+   ) async {
+@@ -225,6 +304,7 @@ void main() {
+       tutorialSeen: false,
+       tutorialVersion: tutorialVersion,
+       tutorialStep: 2,
++      mode: Mode.rule,
+     );
+     await pumpHero(tester);
+ 
