@@ -74,3 +74,9 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 
 - Requirement: R-095-004. Product commit `f44fbefb`; patch SHA-256 `325d27638280f16831adbb5999419fd1bdf00fc6ae5d9138ab4b15db810df5da`, 439 bytes.
 - Source version is `0.7.96+2026122002`; release driver defaults are version `0.7.96`, patch `308`. Reproducible series and packaged version still require verification before delivery.
+
+## 78-auto-fastest-locales.patch
+
+- Requirement: R-095-009. Product commit `e2906747`; patch SHA-256 `4cfcec7465e7275d7267d03a41eb45e614324a1ff74fcbed683e508a0b28f28b`, 13919 bytes.
+- Reproduction: full Flutter suite after patch 76 added three failures: Spanish/French/Japanese/Korean message parity and the frozen view-tree closure. The other 16 failures were already in the 307 baseline.
+- Verification: all nine targeted localization and layering checks passed; `flutter analyze --no-pub` reported no issues. Installed release proof remains pending.

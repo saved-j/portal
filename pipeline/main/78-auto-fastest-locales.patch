@@ -1,0 +1,189 @@
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 87f5b2a5d28eefadeddb888371a7b920161cfb33..987f9eec5bc463903bff54a7dbc3e5ff8127e716 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -123,6 +123,10 @@
+   "themeColor": "Color del tema",
+   "preview": "Vista previa",
+   "auto": "Automático",
++  "portalAutoFastest": "Auto\nmás rápido",
++  "portalAutoExcludeHint": "Excluye servidores del concurso por el primer puesto. Por ejemplo, si tu suscripción incluye un servidor ruso, exclúyelo para que no se seleccione automáticamente aunque tenga la latencia más baja.",
++  "portalAutoExcludeOk": "OK",
++  "portalSimpleIntro": "0. Has cambiado al modo simple.\nUsa el núcleo X-Ray, que admite más protocolos para eludir bloqueos, pero no permite elegir por qué países pasan los distintos servicios.\n\n1. Mantén pulsado el botón del rayo para abrir los ajustes de medición automática de la latencia y elegir un método de medición.\n\n2. Mantén pulsado «Auto más rápido» para ajustar el filtro y excluir servidores del concurso.\n\nAbre estos ajustes para familiarizarte.",
+   "light": "Claro",
+   "dark": "Oscuro",
+   "importFromLink": "Importar desde enlace",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 8443b77a9817865d6ad70ab519ee3e85d941fefe..f1279ccf5423d09da87bf982921239a2fe8c910f 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -123,6 +123,10 @@
+   "themeColor": "Couleur du thème",
+   "preview": "Aperçu",
+   "auto": "Auto",
++  "portalAutoFastest": "Auto\nplus rapide",
++  "portalAutoExcludeHint": "Excluez des serveurs du concours pour la première place. Par exemple, si votre abonnement inclut un serveur russe, excluez-le pour qu’il ne soit pas sélectionné automatiquement, même s’il a la latence la plus faible.",
++  "portalAutoExcludeOk": "OK",
++  "portalSimpleIntro": "0. Vous avez basculé en mode simple.\nIl utilise le cœur X-Ray, qui prend en charge davantage de protocoles pour contourner les blocages, mais ne permet pas de choisir par quels pays passent les différents services.\n\n1. Maintenez le bouton éclair pour ouvrir les paramètres de mesure automatique de la latence et choisir une méthode de mesure.\n\n2. Maintenez « Auto plus rapide » pour régler le filtre et exclure des serveurs du concours.\n\nOuvrez ces paramètres pour les découvrir.",
+   "light": "Clair",
+   "dark": "Sombre",
+   "importFromLink": "Importer depuis un lien",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 0bca4bda7ca604a0c26e9ce4d557521aec6f5159..346950b329d11f7087cdbbde10bb3953e229dc77 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -123,6 +123,10 @@
+   "themeColor": "テーマカラー",
+   "preview": "プレビュー",
+   "auto": "自動",
++  "portalAutoFastest": "自動\n最速",
++  "portalAutoExcludeHint": "1位の座を競う対象からサーバーを除外します。たとえば、サブスクリプションにロシアのサーバーが含まれる場合は、遅延が最も低くても自動で選択されないよう除外してください。",
++  "portalAutoExcludeOk": "OK",
++  "portalSimpleIntro": "0. シンプルモードに切り替えました。\nX-Ray コアを使用し、ブロック回避に対応するプロトコルが増えますが、サービスごとに経由する国を選ぶことはできません。\n\n1. 稲妻ボタンを長押しすると、遅延の自動計測設定が開き、計測方法を選べます。\n\n2. 「自動最速」を長押しすると、フィルターを調整してサーバーを競争から除外できます。\n\nこれらの設定を開いて確認してください。",
+   "light": "ライト",
+   "dark": "ダーク",
+   "importFromLink": "リンクからインポート",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index efb8a3d2e1e28604428ee7cb99cc4b5956729310..cef418d856e1781e222b9833a8d76bed7a97b179 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -123,6 +123,10 @@
+   "themeColor": "테마 색상",
+   "preview": "미리보기",
+   "auto": "자동",
++  "portalAutoFastest": "자동\n최고 속도",
++  "portalAutoExcludeHint": "1위 경쟁에서 서버를 제외합니다. 예를 들어, 구독에 러시아 서버가 포함되어 있으면 지연이 가장 낮더라도 자동으로 선택되지 않도록 제외하세요.",
++  "portalAutoExcludeOk": "확인",
++  "portalSimpleIntro": "0. 간편 모드로 전환했습니다.\nX-Ray 코어를 사용하여 차단 우회를 위한 프로토콜을 더 많이 지원하지만, 서비스별로 어느 국가를 거칠지 선택할 수는 없습니다.\n\n1. 번개 버튼을 길게 누르면 자동 지연 측정 설정이 열리고 측정 방법을 선택할 수 있습니다.\n\n2. “자동 최고 속도”를 길게 누르면 필터를 조정하고 서버를 경쟁에서 제외할 수 있습니다.\n\n이 설정을 열어 살펴보세요.",
+   "light": "라이트",
+   "dark": "다크",
+   "importFromLink": "링크에서 가져오기",
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index e7160999988ed8b9e6aedffdec72f10279fe26cf..4196092e67de436627ca27f75f24b59cc452bc21 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -1594,6 +1594,13 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portHopping": MessageLookupByLibrary.simpleMessage("Salto de puertos"),
+     "portTip": m63,
+     "portValue": m64,
++    "portalAutoExcludeHint": MessageLookupByLibrary.simpleMessage(
++      "Excluye servidores del concurso por el primer puesto. Por ejemplo, si tu suscripción incluye un servidor ruso, exclúyelo para que no se seleccione automáticamente aunque tenga la latencia más baja.",
++    ),
++    "portalAutoExcludeOk": MessageLookupByLibrary.simpleMessage("OK"),
++    "portalAutoFastest": MessageLookupByLibrary.simpleMessage(
++      "Auto\nmás rápido",
++    ),
+     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
+       "Directo, sin pasar por el portal",
+     ),
+@@ -1622,6 +1629,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage(
+       "De vuelta al portal",
+     ),
++    "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
++      "0. Has cambiado al modo simple.\nUsa el núcleo X-Ray, que admite más protocolos para eludir bloqueos, pero no permite elegir por qué países pasan los distintos servicios.\n\n1. Mantén pulsado el botón del rayo para abrir los ajustes de medición automática de la latencia y elegir un método de medición.\n\n2. Mantén pulsado «Auto más rápido» para ajustar el filtro y excluir servidores del concurso.\n\nAbre estos ajustes para familiarizarte.",
++    ),
+     "portalStartFailed": m67,
+     "portalStrikes": m68,
+     "portalSwitchFailed": m69,
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index 8a1b960c800a654a445e86f147d05596b4e3533d..151379ad4983f4752fddc57478361704d903a8dd 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -1596,6 +1596,13 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portHopping": MessageLookupByLibrary.simpleMessage("Saut de port"),
+     "portTip": m63,
+     "portValue": m64,
++    "portalAutoExcludeHint": MessageLookupByLibrary.simpleMessage(
++      "Excluez des serveurs du concours pour la première place. Par exemple, si votre abonnement inclut un serveur russe, excluez-le pour qu’il ne soit pas sélectionné automatiquement, même s’il a la latence la plus faible.",
++    ),
++    "portalAutoExcludeOk": MessageLookupByLibrary.simpleMessage("OK"),
++    "portalAutoFastest": MessageLookupByLibrary.simpleMessage(
++      "Auto\nplus rapide",
++    ),
+     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
+       "Directement, sans passer par le portail",
+     ),
+@@ -1624,6 +1631,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage(
+       "De retour dans le portail",
+     ),
++    "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
++      "0. Vous avez basculé en mode simple.\nIl utilise le cœur X-Ray, qui prend en charge davantage de protocoles pour contourner les blocages, mais ne permet pas de choisir par quels pays passent les différents services.\n\n1. Maintenez le bouton éclair pour ouvrir les paramètres de mesure automatique de la latence et choisir une méthode de mesure.\n\n2. Maintenez « Auto plus rapide » pour régler le filtre et exclure des serveurs du concours.\n\nOuvrez ces paramètres pour les découvrir.",
++    ),
+     "portalStartFailed": m67,
+     "portalStrikes": m68,
+     "portalSwitchFailed": m69,
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index f455d066be603964c7f9e3d9f6d3a87197bb5888..a63aac95f983c60076b88ed1b0a93e1ea5ab1848 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -1280,6 +1280,11 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portHopping": MessageLookupByLibrary.simpleMessage("ポートホッピング"),
+     "portTip": m63,
+     "portValue": m64,
++    "portalAutoExcludeHint": MessageLookupByLibrary.simpleMessage(
++      "1位の座を競う対象からサーバーを除外します。たとえば、サブスクリプションにロシアのサーバーが含まれる場合は、遅延が最も低くても自動で選択されないよう除外してください。",
++    ),
++    "portalAutoExcludeOk": MessageLookupByLibrary.simpleMessage("OK"),
++    "portalAutoFastest": MessageLookupByLibrary.simpleMessage("自動\n最速"),
+     "portalBypassFilter": MessageLookupByLibrary.simpleMessage("ポータルを通さず直接接続"),
+     "portalCheckIp": MessageLookupByLibrary.simpleMessage("自分の IP を確認"),
+     "portalCheckIpDesc": MessageLookupByLibrary.simpleMessage(
+@@ -1304,6 +1309,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "portalOff": MessageLookupByLibrary.simpleMessage("ポータルはオフ"),
+     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("ポータル経由に戻す"),
++    "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
++      "0. シンプルモードに切り替えました。\nX-Ray コアを使用し、ブロック回避に対応するプロトコルが増えますが、サービスごとに経由する国を選ぶことはできません。\n\n1. 稲妻ボタンを長押しすると、遅延の自動計測設定が開き、計測方法を選べます。\n\n2. 「自動最速」を長押しすると、フィルターを調整してサーバーを競争から除外できます。\n\nこれらの設定を開いて確認してください。",
++    ),
+     "portalStartFailed": m67,
+     "portalStrikes": m68,
+     "portalSwitchFailed": m69,
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index 52e99a7bb65cb22d8ebe0c5a5097c1ed26313566..bbf31b9b998b70710be8f82d948e2a88cccc86c5 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -1257,6 +1257,11 @@ class MessageLookup extends MessageLookupByLibrary {
+     "portHopping": MessageLookupByLibrary.simpleMessage("포트 호핑"),
+     "portTip": m63,
+     "portValue": m64,
++    "portalAutoExcludeHint": MessageLookupByLibrary.simpleMessage(
++      "1위 경쟁에서 서버를 제외합니다. 예를 들어, 구독에 러시아 서버가 포함되어 있으면 지연이 가장 낮더라도 자동으로 선택되지 않도록 제외하세요.",
++    ),
++    "portalAutoExcludeOk": MessageLookupByLibrary.simpleMessage("확인"),
++    "portalAutoFastest": MessageLookupByLibrary.simpleMessage("자동\n최고 속도"),
+     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
+       "포털을 거치지 않고 직접 연결",
+     ),
+@@ -1283,6 +1288,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "portalOff": MessageLookupByLibrary.simpleMessage("포털 꺼짐"),
+     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("포털 경유로 복원"),
++    "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
++      "0. 간편 모드로 전환했습니다.\nX-Ray 코어를 사용하여 차단 우회를 위한 프로토콜을 더 많이 지원하지만, 서비스별로 어느 국가를 거칠지 선택할 수는 없습니다.\n\n1. 번개 버튼을 길게 누르면 자동 지연 측정 설정이 열리고 측정 방법을 선택할 수 있습니다.\n\n2. “자동 최고 속도”를 길게 누르면 필터를 조정하고 서버를 경쟁에서 제외할 수 있습니다.\n\n이 설정을 열어 살펴보세요.",
++    ),
+     "portalStartFailed": m67,
+     "portalStrikes": m68,
+     "portalSwitchFailed": m69,
+diff --git a/test/lint/platform_layering_test.dart b/test/lint/platform_layering_test.dart
+index 749ea6742d7808613d3f51880c7ff8271de074a0..e2de19568823ec177b8f1c01342d3682a86c0fa1 100644
+--- a/test/lint/platform_layering_test.dart
++++ b/test/lint/platform_layering_test.dart
+@@ -107,6 +107,8 @@ const _frozenViews = <String>[
+   'lib/views/dashboard/wide.dart',
+   'lib/views/dashboard/widget_registry.dart',
+   'lib/views/dashboard/widgets/announcement.dart',
++  'lib/views/dashboard/widgets/auto_exclusion_tutorial.dart',
++  'lib/views/dashboard/widgets/auto_fastest_button.dart',
+   'lib/views/dashboard/widgets/card.dart',
+   'lib/views/dashboard/widgets/connection_stats.dart',
+   'lib/views/dashboard/widgets/connections_table.dart',
+@@ -120,6 +122,7 @@ const _frozenViews = <String>[
+   'lib/views/dashboard/widgets/profiles.dart',
+   'lib/views/dashboard/widgets/proxy_groups.dart',
+   'lib/views/dashboard/widgets/service_status.dart',
++  'lib/views/dashboard/widgets/simple_mode_intro.dart',
+   'lib/views/dashboard/widgets/traffic.dart',
+   'lib/views/dashboard/widgets/widgets.dart',
+   'lib/views/developer.dart',
