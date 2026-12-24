@@ -98,3 +98,9 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-096-002. Product commit `5f49d654`; patch SHA-256 `abbf8bf400045df6393ab9f84121b7e15a2b8600113ba69940391dfb5f8e3493`, 6444 bytes.
 - Reproduction: while the AUTO exclusion editor was open, tapping the server row selected it manually instead of changing its checkbox; only a direct checkbox tap changed the draft.
 - Verification: 61 focused editor/dashboard/model tests passed and analyzer clean. The full Flutter suite has the same 16 failing test names as 310, zero newly failing. Installed 311 row/checkbox and manual-choice proof pending; 310 artifacts are superseded diagnostic outputs.
+
+## 82-tv-intro-protocol-badge.patch
+
+- Requirements: R-098-001, R-098-002. Product commit `57e436e6`; patch SHA-256 `54a8bc41655ad0653188a296a73e885a562b16d6cc9fa3d2aeb48ce325e97299`, 7781 bytes.
+- Reproduction: the Simple intro could open on TV through automatic entry or manual replay; the Xray balancer row showed `FASTEST MEMBER` where the protocol belongs. Both behavior tests failed before correction.
+- Verification: 40 focused dashboard/TV/tutorial tests passed; analyzer clean. Full suite has the same 16 failing names as the prior baseline, zero newly failing. Installed-device proof remains open.

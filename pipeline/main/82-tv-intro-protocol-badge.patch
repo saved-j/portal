@@ -1,0 +1,184 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index bef33bbcb1783d3c66f646c05873cda27af5838e..7ae356a15bdb6f34aa8c91bd854526b5937e8d27 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1370,7 +1370,10 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+ 
+   void _maybeShowSimpleIntro({bool force = false}) {
+     _introQueued = false;
+-    if (!mounted || _simpleIntroEntry != null) {
++    // TV has neither the general touch tour nor the Simple-mode touch intro.
++    // Keep this guard here as well as at the automatic entry: a replay request
++    // must not open it on a television either.
++    if (!mounted || system.isTV || _simpleIntroEntry != null) {
+       return;
+     }
+     if (!force && _introDismissedInSession) return;
+@@ -1589,6 +1592,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+             ));
+     if (modes.length < 2) return const SizedBox.shrink();
+     if (simple &&
++        !system.isTV &&
+         !ref.watch(appSettingProvider.select((s) => s.portalSimpleIntroSeen)) &&
+         !_introQueued &&
+         _simpleIntroEntry == null) {
+@@ -4371,10 +4375,6 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+     // The child dials the outbound in its document, so a balancer row remains
+     // measurable even though it has no single TCP endpoint.
+     final measurable = widget.xrayServer != null;
+-    final memberDelay =
+-        widget.xrayServer != null &&
+-        (xrayBalancerTag(widget.xrayServer!.config) != null ||
+-            xrayPanelReserveBalancerTag(widget.xrayServer!.config) != null);
+     // Two cores, two maps: a row's number is read from the map of the core that produced it,
+     // so a name present in both subscriptions can never show the other core's value.
+     // The trail of the last measurements, newest first, from the core that produced them.
+@@ -4576,12 +4576,11 @@ class _ServerRowState extends ConsumerState<_ServerRow>
+                 children: [
+                   // The transport above the number it belongs to: the protocol chain is the
+                   // row's second line on the right and the measurement sits under it, the same
+-                  // two-line shape the name and its note make on the left.
+-                  if (protocolLabel.trim().isNotEmpty || memberDelay) ...[
++                  // two-line shape the name and its note make on the left. A balancer row names
++                  // its transport too; its delay below already follows the fastest member.
++                  if (protocolLabel.trim().isNotEmpty) ...[
+                     Text(
+-                      memberDelay
+-                          ? 'FASTEST MEMBER'
+-                          : protocolLabel.toUpperCase(),
++                      protocolLabel.toUpperCase(),
+                       maxLines: 1,
+                       overflow: TextOverflow.ellipsis,
+                       style: theme.textTheme.labelSmall?.copyWith(
+diff --git a/test/views/dashboard/portal_mode_control_test.dart b/test/views/dashboard/portal_mode_control_test.dart
+index f707ccf400c3bb1bf25d467fb1c3a5a49c6268b3..6fd1c216b2bf87ad202fd53dd853164148cdb424 100644
+--- a/test/views/dashboard/portal_mode_control_test.dart
++++ b/test/views/dashboard/portal_mode_control_test.dart
+@@ -215,6 +215,31 @@ double _selectorContentWidth(WidgetTester tester, List<String> labels) {
+ }
+ 
+ void main() {
++  testWidgets('TV never opens the Simple intro automatically or by replay', (
++    tester,
++  ) async {
++    system.setTVForTesting(true);
++    addTearDown(() => system.setTVForTesting(false));
++    final container = _container(
++      mode: Mode.global,
++      engineAvailable: true,
++      xrayAvailable: true,
++    );
++    container.read(appSettingProvider.notifier).update(
++      (settings) => settings.copyWith(portalSimpleIntroSeen: false),
++    );
++    await _pump(tester, container);
++    await tester.pump();
++    expect(find.byKey(const ValueKey('portal-simple-intro')), findsNothing);
++    expect(container.read(appSettingProvider).portalSimpleIntroSeen, isFalse);
++
++    simpleIntroRequests.value++;
++    await tester.pump();
++    expect(find.byKey(const ValueKey('portal-simple-intro')), findsNothing);
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 1));
++  });
++
+   testWidgets('first Simple-mode entry shows its independent intro', (
+     tester,
+   ) async {
+@@ -1369,4 +1394,95 @@ void main() {
+       }
+     }
+   });
++
++  testWidgets(
++    'Simple X-Ray balancer row shows protocol instead of FASTEST MEMBER',
++    (tester) async {
++      const balancer = XrayServerConfig(
++        name: 'Auto balancer',
++        protocol: 'vless',
++        port: 443,
++        config: {
++          'outbounds': [
++            {'tag': 'node-a', 'protocol': 'vless', 'settings': {}},
++            {'tag': 'node-b', 'protocol': 'vless', 'settings': {}},
++            {'tag': 'direct', 'protocol': 'freedom'},
++          ],
++          'routing': {
++            'rules': [
++              {'type': 'field', 'balancerTag': 'bal'},
++            ],
++            'balancers': [
++              {
++                'tag': 'bal',
++                'selector': ['node-'],
++              },
++            ],
++          },
++        },
++      );
++      final container = _container(
++        mode: Mode.global,
++        engineAvailable: true,
++        xrayAvailable: true,
++        servers: const [balancer],
++        overrides: [
++          portalNoteIndexProvider.overrideWith(
++            (ref) async => const PortalNoteIndex.empty(),
++          ),
++        ],
++      );
++      await _pump(tester, container, showServers: true);
++      await tester.pump(const Duration(milliseconds: 350));
++      final row = find.widgetWithText(ListTile, 'Auto balancer');
++      expect(row, findsOneWidget);
++      expect(find.text('FASTEST MEMBER'), findsNothing);
++      final badge = find.descendant(of: row, matching: find.text('VLESS'));
++      expect(badge, findsOneWidget);
++      expect(
++        tester.getCenter(badge).dx,
++        greaterThan(tester.getCenter(row).dx),
++        reason: 'The protocol is the row\'s right-side label.',
++      );
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump(const Duration(milliseconds: 1));
++    },
++  );
++
++  testWidgets('Portal network row keeps its protocol label', (tester) async {
++    final container = _container(
++      mode: Mode.rule,
++      engineAvailable: true,
++      xrayAvailable: true,
++      overrides: [
++        portalNoteIndexProvider.overrideWith(
++          (ref) async => const PortalNoteIndex.empty(),
++        ),
++      ],
++    );
++    container.listen(groupsProvider, (_, _) {});
++    container.read(groupsProvider.notifier).value = [
++      const Group(
++        type: GroupType.Selector,
++        name: 'PORTAL',
++        hidden: false,
++        all: [Proxy(name: 'Network node', type: 'vless')],
++      ),
++    ];
++    container.read(runTimeProvider.notifier).value = 1;
++    await _pump(tester, container, showServers: true);
++    await tester.pump(const Duration(milliseconds: 350));
++    final row = find.widgetWithText(ListTile, 'Network node');
++    expect(row, findsOneWidget);
++    expect(find.text('FASTEST MEMBER'), findsNothing);
++    final badge = find.descendant(of: row, matching: find.text('VLESS'));
++    expect(badge, findsOneWidget);
++    expect(
++      tester.getCenter(badge).dx,
++      greaterThan(tester.getCenter(row).dx),
++      reason: 'The protocol is the row\'s right-side label.',
++    );
++    await tester.pumpWidget(const SizedBox.shrink());
++    await tester.pump(const Duration(milliseconds: 1));
++  });
+ }

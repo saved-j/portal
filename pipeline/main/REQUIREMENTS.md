@@ -108,3 +108,15 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Source: owner correction on 25 Dec: in the AUTO Fastest exclusion editor, tapping a server anywhere on its row should include/exclude it, not select it for connection. This does not change ordinary manual selection outside the editor.
 - Acceptance: tapping row text and tapping its checkbox each toggle the draft exactly once; neither editor tap changes the selected server or saved settings until OK/Save. After the editor closes, even an AUTO-excluded server is still manually selectable.
 - Status: product commit `5f49d654`, patch 81. 61 focused tests and analyzer pass; full suite has the same 16 pre-existing failing names and no new failures. Installed 311 proof pending.
+
+## R-098-001: Suppress Simple intro on TV
+
+- Source: owner correction, 25 Dec: tutorials must not launch on TV, including automatic and manual Simple intro.
+- Acceptance: TV first entry and replay show no overlay or seen-flag mutation, while phone Simple and Network tutorials still work; replay and installed Android TV behavior are separate gates.
+- Status: product commit `57e436e6`, patch 82; focused tests pass. Installed TV verification pending.
+
+## R-098-002: Show protocols in Simple Xray server-row badges
+
+- Source: owner correction, 25 Dec: the right-hand Simple/Xray badge shows `FASTEST MEMBER` instead of the protocol; Network mode already shows protocols. The owner included this fix in 0.7.98.
+- Acceptance: balancer and ordinary Xray rows show their real protocol without changing the fastest-member delay or routing; Network labels remain unchanged. Verify on installed UI.
+- Status: product commit `57e436e6`, patch 82; focused tests pass. Installed device verification pending.
