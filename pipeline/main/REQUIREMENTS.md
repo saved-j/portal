@@ -102,3 +102,9 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Requirement: automatic first entry and manual Settings replay select the tutorial of the currently active mode. Simple and Network retain independent completion flags; opening Network must not force Simple just to teach its switch. The Simple card clears its close and both controls, and enlarged text scrolls inside it.
 - Acceptance: RED/GREEN routing and persistence tests, exact RU/EN copy and all-locale parity, 400% layout and internal drag tests, replay proof and installed GUI checks.
 - Status: product commit `5495bbfe`, patch 80; 79 focused tests and analyzer pass. Full Flutter suite has 16 baseline failures and zero new failing names. Installed 310 checks pending.
+
+## R-096-002: Make an AUTO editor row a checkbox target
+
+- Source: owner correction on 25 Dec: in the AUTO Fastest exclusion editor, tapping a server anywhere on its row should include/exclude it, not select it for connection. This does not change ordinary manual selection outside the editor.
+- Acceptance: tapping row text and tapping its checkbox each toggle the draft exactly once; neither editor tap changes the selected server or saved settings until OK/Save. After the editor closes, even an AUTO-excluded server is still manually selectable.
+- Status: product commit `5f49d654`, patch 81. 61 focused tests and analyzer pass; full suite has the same 16 pre-existing failing names and no new failures. Installed 311 proof pending.

@@ -92,3 +92,9 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-096-001. Product commit `5495bbfe`; patch SHA-256 `653a8acff480a52bc3d03d0b2627eeb600d6bd559cfb02bbdee3b782dab09a57`, 77287 bytes.
 - Reproduction: the network tour auto-opened while Simple mode was active and forced a mode switch; the Simple intro used numbered copy and could overlap its close at large text scales. The owner approved the replacement RU/EN copy and translation into all seven locales.
 - Verification: 79 combined focused tests passed, including mode-dependent automatic/manual entry and 400% internal scrolling; Flutter analyzer reported no issues. Full Flutter suite has the same 16 failing names as the prior baseline, with zero new failures. Installed 310 proof remains pending; 309 is a superseded diagnostic candidate.
+
+## 81-auto-editor-row-toggle.patch
+
+- Requirement: R-096-002. Product commit `5f49d654`; patch SHA-256 `abbf8bf400045df6393ab9f84121b7e15a2b8600113ba69940391dfb5f8e3493`, 6444 bytes.
+- Reproduction: while the AUTO exclusion editor was open, tapping the server row selected it manually instead of changing its checkbox; only a direct checkbox tap changed the draft.
+- Verification: 61 focused editor/dashboard/model tests passed and analyzer clean. The full Flutter suite has the same 16 failing test names as 310, zero newly failing. Installed 311 row/checkbox and manual-choice proof pending; 310 artifacts are superseded diagnostic outputs.

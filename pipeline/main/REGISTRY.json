@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "fb2680c68e0dc27c31c7a6bea13ab8330a74bf0f",
+  "product_tree": "a5eb1be0e3920fe2c4de671d5b71408ffcb0ac2c",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -1664,6 +1664,18 @@
         "test/views/tutorial_first_launch_entry_test.dart"
       ],
       "requirement": "R-096-001: Simple mode shows its separate intro and Network mode shows its network walk; 400% text scrolls below close; owner-approved concise copy in all seven locales."
+    },
+    {
+      "file": "81-auto-editor-row-toggle.patch",
+      "title": "Toggle AUTO eligibility on a server-row tap while editing",
+      "id": "auto-editor-row-toggle",
+      "sha256": "abbf8bf400045df6393ab9f84121b7e15a2b8600113ba69940391dfb5f8e3493",
+      "bytes": 6444,
+      "paths": [
+        "lib/views/dashboard/portal_controls.dart",
+        "test/views/dashboard/portal_mode_control_test.dart"
+      ],
+      "requirement": "R-096-002: in the AUTO exclusion editor a row tap toggles inclusion without manual selection; outside the editor excluded nodes stay manually selectable."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
