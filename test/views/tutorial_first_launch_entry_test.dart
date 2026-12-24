@@ -13,6 +13,8 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/hero.dart';
 import 'package:fl_clash/views/dashboard/portal_controls.dart'
     show portalAvailabilityProvider;
+import 'package:fl_clash/views/dashboard/widgets/simple_mode_intro.dart'
+    show simpleModeIntroKey;
 import 'package:fl_clash/views/tutorial/portal_tutorial.dart';
 import 'package:fl_clash/views/tutorial/tutorial_bus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -94,6 +96,8 @@ void main() {
     required bool tutorialSeen,
     int? tutorialVersion,
     int tutorialStep = 0,
+    Mode mode = Mode.global,
+    bool portalSimpleIntroSeen = false,
   }) {
     _tutorialSeen = tutorialSeen;
     _tutorialVersion = tutorialVersion ?? 1;
@@ -138,6 +142,15 @@ void main() {
     container.read(currentProfileIdProvider.notifier).value = 1;
     container.listen(groupsProvider, (_, _) {});
     container.read(groupsProvider.notifier).value = indexGroupMembers([]);
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: mode));
+    container.read(portalProfileSlotsProvider.notifier).restore((
+      networkProfileId: 1,
+      simpleProfileId: 1,
+      simpleProfileFormat: SimplePortalFormat.xray,
+      simpleProfileVariantId: null,
+    ));
     container.read(appSettingProvider.notifier).update(
       (s) => s.copyWith(
         portalPingRulesEnabled: false,
@@ -145,18 +158,20 @@ void main() {
         tutorialSeen: _tutorialSeen!,
         tutorialVersion: _tutorialVersion,
         tutorialStep: _tutorialStep,
+        portalSimpleIntroSeen: portalSimpleIntroSeen,
       ),
     );
   }
 
-  Future<void> pumpHero(WidgetTester tester) async {
+  Future<void> pumpHero(WidgetTester tester, {bool lockScroll = true}) async {
     tester.view.physicalSize = const Size(450, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     // The tour locks scrolling in initState; starting locked avoids a debug-only
-    // setState-during-build assertion on the dashboard's lock listener.
-    tourScrollLocked.value = true;
+    // setState-during-build assertion on the dashboard's lock listener. The simple
+    // intro never touches the lock, so its first-launch tests leave it alone.
+    tourScrollLocked.value = lockScroll;
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -202,20 +217,84 @@ void main() {
     }
   });
 
-  testWidgets('first launch auto-starts the first-launch tutorial on page one', (
+  testWidgets('first launch in the simple mode shows only the simple intro', (
     tester,
   ) async {
     system.setAndroidForTesting(true);
     setUpEnv(tutorialSeen: false, tutorialVersion: 1, tutorialStep: 0);
-    await pumpHero(tester);
+    await pumpHero(tester, lockScroll: false);
 
-    expect(tourIsShowing, isTrue);
-    expect(find.byType(PortalTutorial), findsOneWidget);
-    expect(find.text('Portal network'), findsOneWidget);
-    expect(find.text('1 of 9'), findsOneWidget);
+    expect(tourIsShowing, isFalse);
+    expect(find.byType(PortalTutorial), findsNothing);
+    expect(find.byKey(simpleModeIntroKey), findsOneWidget);
+    // The simple portal's first run belongs to its own intro: the walk is neither
+    // opened over it nor given a mode to force.
+    expect(container.read(patchClashConfigProvider).mode, Mode.global);
+    expect(tourSimulatesSimple.value, isFalse);
+    expect(container.read(appSettingProvider).portalSimpleIntroSeen, isFalse);
 
     await unmount(tester);
   });
+
+  testWidgets(
+    'first launch in the network mode starts the walk on the first network lesson',
+    (tester) async {
+      system.setAndroidForTesting(true);
+      setUpEnv(
+        tutorialSeen: false,
+        tutorialVersion: 1,
+        tutorialStep: 0,
+        mode: Mode.rule,
+      );
+      await pumpHero(tester);
+
+      expect(tourIsShowing, isTrue);
+      expect(find.byType(PortalTutorial), findsOneWidget);
+      // The switch lesson is done by fact: the walk opens on the tile lesson and
+      // never forces the simple portal back just to teach the switch.
+      expect(find.text('Tap to enable a filter'), findsOneWidget);
+      expect(find.text('2 of 9'), findsOneWidget);
+      expect(find.text('Portal network'), findsNothing);
+      expect(find.byKey(simpleModeIntroKey), findsNothing);
+      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+      expect(tourSimulatesSimple.value, isFalse);
+
+      await unmount(tester);
+    },
+  );
+
+  testWidgets(
+    'a seen simple intro does not suppress the walk when the network becomes active',
+    (tester) async {
+      system.setAndroidForTesting(true);
+      setUpEnv(
+        tutorialSeen: false,
+        tutorialVersion: 1,
+        tutorialStep: 0,
+        mode: Mode.global,
+        portalSimpleIntroSeen: true,
+      );
+      await pumpHero(tester);
+
+      expect(tourIsShowing, isFalse);
+      expect(find.byType(PortalTutorial), findsNothing);
+      expect(find.byKey(simpleModeIntroKey), findsNothing);
+
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.rule));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(tourIsShowing, isTrue);
+      expect(find.byType(PortalTutorial), findsOneWidget);
+      expect(find.text('Tap to enable a filter'), findsOneWidget);
+      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+      expect(tourSimulatesSimple.value, isFalse);
+
+      await unmount(tester);
+    },
+  );
 
   testWidgets('unfinished first-run tutorial resumes at its saved step', (
     tester,
@@ -225,6 +304,7 @@ void main() {
       tutorialSeen: false,
       tutorialVersion: tutorialVersion,
       tutorialStep: 2,
+      mode: Mode.rule,
     );
     await pumpHero(tester);
 

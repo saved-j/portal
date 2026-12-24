@@ -35,6 +35,8 @@ class _IntroHarness extends StatelessWidget {
     required this.holdCount,
     required this.onClose,
     this.intro,
+    this.textScale = 1.0,
+    this.paddingTop = 0.0,
   });
 
   final Rect lightningRect;
@@ -45,6 +47,8 @@ class _IntroHarness extends StatelessWidget {
   final List<String> holdCount;
   final VoidCallback onClose;
   final Widget? intro;
+  final double textScale;
+  final double paddingTop;
 
   @override
   Widget build(BuildContext context) {
@@ -66,6 +70,20 @@ class _IntroHarness extends StatelessWidget {
       ),
     );
     return TestApp(
+      homeBuilder: (child) {
+        if (textScale == 1.0 && paddingTop == 0.0) {
+          return child;
+        }
+        return Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              padding: EdgeInsets.only(top: paddingTop),
+              textScaler: TextScaler.linear(textScale),
+            ),
+            child: child,
+          ),
+        );
+      },
       child: Stack(
         children: [
           Positioned.fill(
@@ -198,6 +216,8 @@ void main() {
     Rect lightning = lightningRect,
     Rect auto = autoRect,
     Widget? intro,
+    double textScale = 1.0,
+    double paddingTop = 0.0,
   }) async {
     tester.view.physicalSize = const Size(400, 700);
     tester.view.devicePixelRatio = 1;
@@ -212,6 +232,8 @@ void main() {
         holdCount: <String>[],
         onClose: () {},
         intro: intro,
+        textScale: textScale,
+        paddingTop: paddingTop,
       ),
     );
     await tester.pumpAndSettle();
@@ -237,7 +259,7 @@ void main() {
     expect(painter.dimColor, const Color(0xB8000000));
   });
 
-  testWidgets('the card stays at the top no matter where the targets sit', (
+  testWidgets('the card clears the close and stays above the targets', (
     tester,
   ) async {
     const placements = [
@@ -246,18 +268,25 @@ void main() {
     ];
     for (final (lightning, auto) in placements) {
       await pumpIntro(tester, lightning: lightning, auto: auto);
-      final card = tester.getRect(find.byKey(simpleModeIntroCardKey));
-      // 400x700 view: the card hugs the top edge in both placements.
-      expect(card.top, lessThan(40));
-      expect(card.bottom, lessThan(300));
+      final card = tester.getRect(
+        find.ancestor(
+          of: find.byKey(simpleModeIntroCardKey),
+          matching: find.byType(SingleChildScrollView),
+        ),
+      );
+      final close = tester.getRect(find.byKey(simpleModeIntroCloseKey));
+      // 400x700 view: the card starts under the corner cross, not behind it.
+      expect(card.top, greaterThanOrEqualTo(close.bottom + 6));
+      expect(card.top, closeTo(66, 0.5));
+      expect(card.bottom, lessThan(lightning.top));
+      expect(card.overlaps(lightning), isFalse);
+      expect(card.overlaps(auto), isFalse);
     }
   });
 
   testWidgets('an enlarged font scrolls inside the card, not past it', (
     tester,
   ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 3.0;
-    addTearDown(tester.platformDispatcher.clearAllTestValues);
     // The targets sit below the card's capped reach, so the overflowing
     // card may take its own scrolls instead of yielding to them.
     const lowLightning = Rect.fromLTWH(20, 560, 140, 44);
@@ -266,12 +295,19 @@ void main() {
       tester,
       lightning: lowLightning,
       auto: lowAuto,
+      textScale: 4.0,
       intro: SimpleModeIntro(
         body: introBody * 3,
         lightningRect: lowLightning,
         autoRect: lowAuto,
         onClose: () {},
       ),
+    );
+    expect(
+      MediaQuery.textScalerOf(
+        tester.element(find.byKey(simpleModeIntroKey)),
+      ).scale(1),
+      4.0,
     );
 
     final card = tester.getRect(
@@ -281,7 +317,7 @@ void main() {
       ),
     );
     // Two fifths of the 700-pixel screen is the hard cap; the long text at
-    // three times its size cannot push the card's viewport past it.
+    // four times its size cannot push the card's viewport past it.
     expect(card.height, closeTo(700 * 0.42, 0.5));
     final position = Scrollable.of(
       tester.element(find.byKey(simpleModeIntroCardKey)),
@@ -301,6 +337,97 @@ void main() {
     await tester.pumpAndSettle();
     expect(position.pixels, greaterThan(50));
     expect(position.pixels, lessThanOrEqualTo(position.maxScrollExtent));
+  });
+
+  testWidgets('at 400% on a phone the card clears close and targets and '
+      'its inner text scrolls by drag', (tester) async {
+    const phone = Size(360, 800);
+    const topInset = 24.0;
+    const phoneLightning = Rect.fromLTWH(16, 320, 140, 44);
+    const phoneAuto = Rect.fromLTWH(204, 320, 140, 44);
+    final taps = <String>[];
+    final holds = <String>[];
+    final lightningKey = GlobalKey();
+    final autoKey = GlobalKey();
+    var closed = 0;
+    tester.view.physicalSize = phone;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _IntroHarness(
+        lightningRect: phoneLightning,
+        autoRect: phoneAuto,
+        lightningKey: lightningKey,
+        autoKey: autoKey,
+        tapCount: taps,
+        holdCount: holds,
+        onClose: () {},
+        textScale: 4.0,
+        paddingTop: topInset,
+        intro: SimpleModeIntro(
+          body: introBody,
+          lightningRect: phoneLightning,
+          autoRect: phoneAuto,
+          onClose: () => closed++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final introContext = tester.element(find.byKey(simpleModeIntroKey));
+    expect(MediaQuery.textScalerOf(introContext).scale(1), 4.0);
+    expect(MediaQuery.paddingOf(introContext).top, topInset);
+
+    final closeRect = tester.getRect(find.byKey(simpleModeIntroCloseKey));
+    final scrollFinder = find.ancestor(
+      of: find.byKey(simpleModeIntroCardKey),
+      matching: find.byType(SingleChildScrollView),
+    );
+    final cardRect = tester.getRect(scrollFinder);
+    final lightningRectOnScreen = tester.getRect(find.byKey(lightningKey));
+    final autoRectOnScreen = tester.getRect(find.byKey(autoKey));
+
+    // Render geometry: the card begins under the X and is capped above the
+    // highest target, so none of the three rectangles overlap.
+    expect(cardRect.top, greaterThanOrEqualTo(closeRect.bottom + 6));
+    expect(cardRect.overlaps(closeRect), isFalse);
+    expect(cardRect.bottom, lessThanOrEqualTo(lightningRectOnScreen.top - 8));
+    expect(cardRect.bottom, lessThanOrEqualTo(autoRectOnScreen.top - 8));
+    expect(cardRect.overlaps(lightningRectOnScreen), isFalse);
+    expect(cardRect.overlaps(autoRectOnScreen), isFalse);
+    expect(cardRect.top, closeTo(topInset + 10 + 48 + 8, 0.5));
+    expect(cardRect.height, lessThanOrEqualTo(phone.height * 0.42));
+    expect(cardRect.height, closeTo(320 - 12 - cardRect.top, 0.5));
+
+    final position = Scrollable.of(
+      tester.element(find.byKey(simpleModeIntroCardKey)),
+    ).position;
+    expect(position.pixels, 0);
+    expect(position.maxScrollExtent, greaterThan(0));
+
+    // An actual drag on the card, not a synthetic scroll call, moves the
+    // body text upward inside the clipped viewport.
+    final bodyTopBefore = tester.getTopLeft(find.text(introBody)).dy;
+    await tester.drag(scrollFinder, const Offset(0, -120));
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(50));
+    expect(
+      tester.getTopLeft(find.text(introBody)).dy,
+      lessThan(bodyTopBefore - 40),
+    );
+    expect(tester.getRect(scrollFinder), cardRect);
+
+    // The close cross still receives a real tap at its centre.
+    await tester.tapAt(closeRect.center);
+    await tester.pump();
+    expect(closed, 1);
+
+    // The highlighted controls still receive taps and long presses.
+    await tester.tap(find.byKey(lightningKey));
+    await tester.longPress(find.byKey(autoKey));
+    await tester.pumpAndSettle();
+    expect(taps, ['lightning']);
+    expect(holds, ['auto']);
   });
 
   testWidgets('the dim darkens everything but the targets, arrows vertical', (
@@ -387,8 +514,6 @@ void main() {
   testWidgets('a card covering the targets still lets presses through', (
     tester,
   ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 3.0;
-    addTearDown(tester.platformDispatcher.clearAllTestValues);
     // Targets at the very top: the overflowing card would cover them, so
     // it must stay transparent to presses instead of taking its scrolls.
     const topLightning = Rect.fromLTWH(20, 60, 140, 44);
@@ -409,6 +534,7 @@ void main() {
         tapCount: taps,
         holdCount: holds,
         onClose: () {},
+        textScale: 4.0,
         intro: SimpleModeIntro(
           body: introBody * 3,
           lightningRect: topLightning,

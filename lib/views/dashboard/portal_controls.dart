@@ -1309,6 +1309,12 @@ double _widestModeLabel(
   return (width: width, labelSize: labelSize);
 }
 
+/// A manual request for the simple portal's intro: the Settings tutorial item
+/// in the simple mode, and any future replay entry. Bumped instead of flagged
+/// so two requests in a row still open it. The mode switch listens and shows
+/// the intro over the dashboard — the one place its targets live.
+final simpleIntroRequests = ValueNotifier<int>(0);
+
 /// Mode control with the two list controls beside it: sorting and the delay test.
 class PortalModeSwitch extends ConsumerStatefulWidget {
   const PortalModeSwitch({super.key});
@@ -1328,6 +1334,22 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
   bool _introQueued = false;
   bool _introDismissedInSession = false;
 
+  @override
+  void initState() {
+    super.initState();
+    simpleIntroRequests.addListener(_onSimpleIntroRequest);
+  }
+
+  /// A replay request arrived from a page the owner left for the dashboard
+  /// (Settings → Tutorial): show after the frame so the mode switch is laid
+  /// out and measurable.
+  void _onSimpleIntroRequest() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _maybeShowSimpleIntro(force: true);
+    });
+  }
+
   Rect? _introRect(GlobalKey key) {
     final box = key.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return null;
@@ -1346,23 +1368,21 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
         .update((settings) => settings.copyWith(portalSimpleIntroSeen: true));
   }
 
-  void _maybeShowSimpleIntro() {
+  void _maybeShowSimpleIntro({bool force = false}) {
     _introQueued = false;
-    if (!mounted || _introDismissedInSession || _simpleIntroEntry != null) {
+    if (!mounted || _simpleIntroEntry != null) {
       return;
     }
+    if (!force && _introDismissedInSession) return;
     final settings = ref.read(appSettingProvider);
     final mode = ref.read(patchClashConfigProvider).mode;
     final availability = ref.read(portalAvailabilityProvider);
     final slots = ref.read(portalProfileSlotsProvider);
-    if (settings.portalSimpleIntroSeen ||
+    if ((!force && settings.portalSimpleIntroSeen) ||
         mode != Mode.global ||
         slots.simpleProfileFormat != SimplePortalFormat.xray ||
         !availability.xray.available ||
         tourScrollLocked.value ||
-        (system.isMobile &&
-            !settings.tutorialSeen &&
-            availability.engine.available) ||
         portalModeSwitching.value) {
       return;
     }
@@ -1464,6 +1484,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
 
   @override
   void dispose() {
+    simpleIntroRequests.removeListener(_onSimpleIntroRequest);
     _dismissSimpleIntro(markSeen: false);
     // The provider container may already be unmounted here; only detach the
     // visual entry. The next editor open resets its working copy.

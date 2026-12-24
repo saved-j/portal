@@ -9,6 +9,15 @@ const simpleModeIntroCloseKey = ValueKey('portal-simple-intro-close');
 const simpleModeIntroArrowsKey = Key('simple-mode-intro-arrows');
 const simpleModeIntroCardKey = Key('simple-mode-intro-card');
 
+/// The corner cross's layout: its circular tap target, the inset around it
+/// and the gap the card keeps below it so the two never overlap.
+const _closeTapSize = 48.0;
+const _closeInset = 10.0;
+const _cardGapBelowClose = 8.0;
+
+/// Breathing room the card keeps above the highest control it points at.
+const _targetGap = 12.0;
+
 /// Paints the intro's markers: the screen dimmed except for rounded holes
 /// around the two targets, a green ring on each and a yellow arrow standing
 /// on it from above or below — whichever side has the room. Nothing catches
@@ -117,15 +126,17 @@ class SimpleModeIntroPainter extends CustomPainter {
 }
 
 /// The first-entry Simple-mode intro: the explanation card pinned across the
-/// top, the rest of the screen dimmed except the lightning (manual ping) and
-/// Auto Fastest controls, a yellow arrow standing beside each, and a close
-/// cross in the corner. An enlarged font scrolls inside the card instead of
-/// pushing it over the controls it explains. The painted markers let the
-/// press through, so the owner's first long press on a real control opens
-/// its menu, not a dead overlay; the card itself stays transparent to
-/// presses while its text fits, or whenever it would cover one of the two
-/// controls, and answers only its own scrolls once the text overflows the
-/// cap without touching them.
+/// top below the corner cross, the rest of the screen dimmed except the
+/// lightning (manual ping) and Auto Fastest controls, a yellow arrow standing
+/// beside each. An enlarged font scrolls inside the card instead of pushing
+/// it over the controls it explains, and the card's height is capped just
+/// above the highest target when there is room, so its own scrolls stay live
+/// without covering either control. The painted markers let the press
+/// through, so the owner's first long press on a real control opens its
+/// menu, not a dead overlay; the card itself stays transparent to presses
+/// while its text fits, or whenever the targets sit so high that the card
+/// cannot avoid covering them, and answers only its own scrolls once the
+/// text overflows the cap without touching them.
 ///
 /// The parent owns the lifecycle: it inserts the intro into the root overlay
 /// from [PortalModeSwitch], passes the two targets as screen-space rects it
@@ -237,11 +248,30 @@ class SimpleModeIntroState extends State<SimpleModeIntro> {
     // Move the close control to the opposite corner rather than covering the
     // very button this intro asks the owner to hold.
     final closeOnLeft =
-        widget.lightningRect.top < paddingTop + 72 &&
-        widget.lightningRect.right > screen.width - 90;
-    // The card never spans more than two fifths of the screen, so an
-    // enlarged font scrolls inside it rather than covering the controls.
-    final cardMaxHeight = screen.height * 0.42;
+        lightning.top < paddingTop + 72 && lightning.right > screen.width - 90;
+    // The card starts below the whole close control, so the cross never sits
+    // over its first line. Keep this in step with the Positioned close below:
+    // its SafeArea top inset, its surrounding padding and its square target.
+    final cardTop =
+        paddingTop + _closeInset + _closeTapSize + _cardGapBelowClose;
+    // The card never spans more than two fifths of the screen, and it also
+    // stops short of the highest target whenever there is room between the
+    // close and that control. Bounding it above the targets keeps both the
+    // markers clear and its own scrolls live at large font scales; only when
+    // a target sits inside the header band is the card allowed to overlap it
+    // (and then it stays transparent to presses below).
+    final targetTops = [
+      if (!lightning.isEmpty) lightning.top,
+      if (!auto.isEmpty) auto.top,
+    ];
+    final highestTargetTop = targetTops.isEmpty
+        ? double.infinity
+        : targetTops.reduce(math.min);
+    final roomAboveTargets = highestTargetTop - _targetGap - cardTop;
+    final screenCap = screen.height * 0.42;
+    final cardMaxHeight = roomAboveTargets > 0
+        ? math.min(screenCap, roomAboveTargets)
+        : screenCap;
     // Whether the text fits the capped card at its real width decides what
     // the card answers: while it fits, every press falls through to the
     // controls beneath, and only when it overflows does the card need its
@@ -258,13 +288,12 @@ class SimpleModeIntroState extends State<SimpleModeIntro> {
     final cardHeight = math.min(textPainter.height + 28, cardMaxHeight);
     final cardRect = Rect.fromLTRB(
       16,
-      paddingTop + 16,
+      cardTop,
       screen.width - 16,
-      paddingTop + 16 + cardHeight,
+      cardTop + cardHeight,
     );
     final coversTargets =
-        cardRect.overlaps(widget.lightningRect) ||
-        cardRect.overlaps(widget.autoRect);
+        cardRect.overlaps(lightning) || cardRect.overlaps(auto);
     textPainter.dispose();
     return Material(
       key: simpleModeIntroKey,
@@ -281,7 +310,7 @@ class SimpleModeIntroState extends State<SimpleModeIntro> {
           Positioned(
             left: 16,
             right: 16,
-            top: paddingTop + 16,
+            top: cardTop,
             child: IgnorePointer(
               ignoring: cardFits || coversTargets,
               child: ConstrainedBox(
@@ -307,12 +336,16 @@ class SimpleModeIntroState extends State<SimpleModeIntro> {
             right: closeOnLeft ? null : 0,
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(_closeInset),
                 child: Material(
                   color: Colors.black.withValues(alpha: 0.45),
                   shape: const CircleBorder(),
                   child: IconButton(
                     key: simpleModeIntroCloseKey,
+                    constraints: const BoxConstraints.tightFor(
+                      width: _closeTapSize,
+                      height: _closeTapSize,
+                    ),
                     tooltip:
                         widget.closeTooltip ??
                         MaterialLocalizations.of(context).closeButtonTooltip,

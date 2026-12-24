@@ -1186,7 +1186,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalOff": MessageLookupByLibrary.simpleMessage("门户已关闭"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("恢复经由门户"),
     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
-      "0. 你已切换到简易模式。\n它使用 X-Ray 内核，支持更多绕过封锁的协议，但无法指定不同服务经过哪些国家。\n\n1. 长按闪电按钮可打开自动延迟测量设置，并选择测量方法。\n\n2. 长按“自动最快”可设置筛选器，将不需要的服务器排除出最快选择。\n\n请打开这些设置了解一下。",
+      "🙋🏼‍♂️ 你好！你已切换到简单模式。\n\n这里使用 X-Ray：它支持更多绕过封锁的方式。不过，只有在“门户网络”中才能为不同服务分别选择国家。\n\n⚡️ 长按闪电按钮——设置检查延迟的频率和方式。\n✨ 长按“自动最快”——将服务器排除在自动选择之外。仍可手动选择。\n\n试试打开这两个菜单。",
     ),
     "portalStartFailed": m67,
     "portalStrikes": m68,

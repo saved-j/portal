@@ -2175,23 +2175,33 @@ Future<void> showPortalTutorial(BuildContext context, {int fromStep = 0}) async 
   // touch. A TV's remote walks focus under the mask instead, so the tour is not shown there.
   if (system.isTV) return;
   tourIsShowing = true;
-  tourSimulatesSimple.value = true;
+  final container = ProviderScope.containerOf(context, listen: false);
+  final mode = container.read(patchClashConfigProvider).mode;
+  // The walk teaches the network mode from the simple portal, so in the simple mode the switch
+  // must sit on it before the walk opens — whatever launched it — and the `tourSimulatesSimple`
+  // flag keeps a `noglobal` panel from pushing the rule mode back over the lesson mid-walk.
+  // In the network mode the switch lesson is already done by fact: the walk opens on the first
+  // network lesson, the active mode is left alone, and the flag stays off so the real switch
+  // keeps working under the walk.
+  final simulatesSimple = mode != Mode.rule;
+  tourSimulatesSimple.value = simulatesSimple;
   // A press made before the tour opened (the owner switched to the simple portal, or any
   // control fired an event) left `last` holding it. `ValueNotifier` only notifies on change,
   // so the tour's own switch press would then be a silent no-op. Forget it so that press is heard.
   TutorialBus.last.value = null;
-  // The tour teaches the network mode from the simple portal, so the switch must sit on the
-  // simple mode before the tour opens — whatever launched the tour (the first run or the
-  // settings item). Forced here, in the one shared entry point, and the `tourSimulatesSimple`
-  // flag keeps a `noglobal` panel from pushing the rule mode back over it mid-tour.
-  if (fromStep == 0) {
-    final container = ProviderScope.containerOf(context, listen: false);
-    container
-        .read(patchClashConfigProvider.notifier)
-        .update((state) => state.copyWith(mode: Mode.global));
-    container
-        .read(proxiesActionProvider.notifier)
-        .updateCurrentGroupName(GroupName.GLOBAL.name);
+  if (simulatesSimple) {
+    if (fromStep == 0) {
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.global));
+      container
+          .read(proxiesActionProvider.notifier)
+          .updateCurrentGroupName(GroupName.GLOBAL.name);
+    }
+  } else if (fromStep == 0) {
+    // The switch page keeps the first index so a stored resume step means the same page it
+    // always did; a fresh walk in the network mode starts past it, on the first network lesson.
+    fromStep = 1;
   }
   final overlay = Overlay.of(context, rootOverlay: true);
   late final OverlayEntry entry;

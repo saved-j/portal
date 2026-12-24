@@ -1105,10 +1105,10 @@ class AppLocalizations {
     return Intl.message('OK', name: 'portalAutoExcludeOk', desc: '', args: []);
   }
 
-  /// `0. You switched to Simple mode.\nIt uses the X-Ray core, which supports more protocols for bypassing blocks, but does not let you choose which countries different services use.\n\n1. Hold the lightning button to open the automatic latency measurement settings and choose a measurement method.\n\n2. Hold Auto Fastest to adjust the filter and exclude servers from the contest.\n\nOpen these settings to get acquainted.`
+  /// `🙋🏼‍♂️ Hello, you've switched to Simple Mode!\n\nX-Ray supports more protocols for bypassing blocks. To choose a different country for each service, use Portal Network.\n\n⚡️ Hold the lightning button to choose how often and how to measure latency.\n✨ Hold Auto Fastest to exclude servers from automatic selection. You can still select them manually.\n\nTry opening both menus.`
   String get portalSimpleIntro {
     return Intl.message(
-      '0. You switched to Simple mode.\nIt uses the X-Ray core, which supports more protocols for bypassing blocks, but does not let you choose which countries different services use.\n\n1. Hold the lightning button to open the automatic latency measurement settings and choose a measurement method.\n\n2. Hold Auto Fastest to adjust the filter and exclude servers from the contest.\n\nOpen these settings to get acquainted.',
+      '🙋🏼‍♂️ Hello, you\'ve switched to Simple Mode!\n\nX-Ray supports more protocols for bypassing blocks. To choose a different country for each service, use Portal Network.\n\n⚡️ Hold the lightning button to choose how often and how to measure latency.\n✨ Hold Auto Fastest to exclude servers from automatic selection. You can still select them manually.\n\nTry opening both menus.',
       name: 'portalSimpleIntro',
       desc: '',
       args: [],

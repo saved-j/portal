@@ -1630,7 +1630,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "De vuelta al portal",
     ),
     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
-      "0. Has cambiado al modo simple.\nUsa el núcleo X-Ray, que admite más protocolos para eludir bloqueos, pero no permite elegir por qué países pasan los distintos servicios.\n\n1. Mantén pulsado el botón del rayo para abrir los ajustes de medición automática de la latencia y elegir un método de medición.\n\n2. Mantén pulsado «Auto más rápido» para ajustar el filtro y excluir servidores del concurso.\n\nAbre estos ajustes para familiarizarte.",
+      "🙋🏼‍♂️ ¡Hola! Estás en el modo simple.\n\nAquí funciona X-Ray: admite más formas de eludir bloqueos. Pero solo puedes elegir un país distinto para cada servicio en la «Red de portales».\n\n⚡️ Mantén pulsado el botón del rayo — configura con qué frecuencia y cómo medir la latencia.\n✨ Mantén pulsado «Auto más rápido» — excluye servidores de la selección automática. Seguirán disponibles manualmente.\n\nPrueba a abrir ambos menús.",
     ),
     "portalStartFailed": m67,
     "portalStrikes": m68,

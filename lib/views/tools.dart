@@ -19,6 +19,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'config/advanced.dart';
 import 'config/custom_resources.dart';
+import 'dashboard/portal_controls.dart'
+    show portalAvailabilityProvider, simpleIntroRequests;
 import 'developer.dart';
 import 'disclaimer.dart';
 import 'theme.dart';
@@ -348,20 +350,26 @@ class _TutorialItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // The tour teaches split-tunnelling, which only a mihomo subscription has. Without one the
-    // item is greyed and explains itself instead of launching a tour with nothing to point at.
-    final hasMihomo = ref.watch(
-      availableModesProvider.select((modes) => modes.contains(Mode.rule)),
-    );
+    // Each mode owns its tutorial: the network walk for the network mode, the simple
+    // portal's intro for the simple mode. The item is greyed when the enabled mode has
+    // nothing to teach — a walk without a runnable engine, an intro without xray.
+    final mode = ref.watch(patchClashConfigProvider.select((c) => c.mode));
+    final availability = ref.watch(portalAvailabilityProvider);
+    final slots = ref.watch(portalProfileSlotsProvider);
+    final networkReady = mode == Mode.rule && availability.engine.available;
+    final simpleReady = mode == Mode.global &&
+        availability.xray.available &&
+        slots.simpleProfileFormat == SimplePortalFormat.xray;
+    final teachable = networkReady || simpleReady;
     final item = Opacity(
-      opacity: hasMihomo ? 1.0 : 0.5,
+      opacity: teachable ? 1.0 : 0.5,
       child: ListItem(
         leading: const GlyphIcon(AppGlyphs.sparkle),
         title: Text(context.appLocalizations.tutorialStart),
-        onTap: hasMihomo
+        onTap: teachable
             ? () {
-                // The tour runs over the working screen, framing its switch and tiles — not over
-                // this settings page. Leave it first so the controls the tour points at are the
+                // The tutorial runs over the working screen, framing its switch and tiles — not
+                // over this settings page. Leave it first so the controls it points at are the
                 // visible ones.
                 ref.read(currentPageLabelProvider.notifier).toPage(
                   PageLabel.dashboard,
@@ -374,17 +382,28 @@ class _TutorialItem extends ConsumerWidget {
                   final dashboardContext =
                       const GlobalObjectKey(PageLabel.dashboard).currentContext;
                   if (dashboardContext != null && dashboardContext.mounted) {
-                    unawaited(showPortalTutorial(dashboardContext));
+                    _startTutorialForActiveMode(dashboardContext, ref);
                   }
                 });
               }
             : null,
       ),
     );
-    if (hasMihomo) return item;
+    if (teachable) return item;
     return Tooltip(
       message: context.appLocalizations.tutorialUnavailableSplitTunnel,
       child: item,
     );
+  }
+
+  /// Opens the tutorial of the enabled mode: the network walk in the network
+  /// mode, the simple portal's intro in the simple mode.
+  void _startTutorialForActiveMode(BuildContext context, WidgetRef ref) {
+    final mode = ref.read(patchClashConfigProvider).mode;
+    if (mode == Mode.rule) {
+      unawaited(showPortalTutorial(context));
+    } else if (mode == Mode.global) {
+      simpleIntroRequests.value++;
+    }
   }
 }

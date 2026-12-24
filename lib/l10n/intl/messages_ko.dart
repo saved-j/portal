@@ -1289,7 +1289,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalOff": MessageLookupByLibrary.simpleMessage("포털 꺼짐"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("포털 경유로 복원"),
     "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
-      "0. 간편 모드로 전환했습니다.\nX-Ray 코어를 사용하여 차단 우회를 위한 프로토콜을 더 많이 지원하지만, 서비스별로 어느 국가를 거칠지 선택할 수는 없습니다.\n\n1. 번개 버튼을 길게 누르면 자동 지연 측정 설정이 열리고 측정 방법을 선택할 수 있습니다.\n\n2. “자동 최고 속도”를 길게 누르면 필터를 조정하고 서버를 경쟁에서 제외할 수 있습니다.\n\n이 설정을 열어 살펴보세요.",
+      "🙋🏼‍♂️ 안녕하세요! 간편 모드로 전환했습니다.\n\n여기에서는 X-Ray가 작동하며 차단 우회 방식을 더 많이 지원합니다. 하지만 서비스별로 다른 국가를 선택하는 것은 포털 네트워크에서만 가능합니다.\n\n⚡️ 번개 버튼을 길게 눌러 지연을 확인하는 빈도와 방법을 설정하세요.\n✨ “자동 최고 속도”를 길게 눌러 서버를 자동 선택에서 제외하세요. 수동으로는 계속 선택할 수 있습니다.\n\n두 메뉴를 모두 열어 보세요.",
     ),
     "portalStartFailed": m67,
     "portalStrikes": m68,

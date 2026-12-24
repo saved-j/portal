@@ -226,7 +226,7 @@ void main() {
     await _pump(tester, container, locale: const Locale('ru'));
     await tester.pump();
     expect(
-      find.textContaining('0. Вы переключились в "Простой режим".'),
+      find.textContaining('🙋🏼‍♂️ Привет! Ты в Простом режиме.'),
       findsOneWidget,
     );
     expect(

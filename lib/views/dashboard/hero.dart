@@ -73,10 +73,14 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
   }
 
   /// Shows the tour once a profile exists to point at, but only on the first
-  /// launch before the owner has completed it. Called on the first frame and
-  /// whenever the profile list changes — a subscription imported after launch
-  /// (the normal first run: install, then import) still starts the tour instead
-  /// of being missed by a one-shot check that ran before the list was populated.
+  /// launch before the owner has completed it, and only in the network mode:
+  /// the simple portal's first run belongs to its own intro. Called on the
+  /// first frame, whenever the profile list changes — a subscription imported
+  /// after launch (the normal first run: install, then import) still starts the
+  /// tour instead of being missed by a one-shot check that ran before the list
+  /// was populated — and whenever the mode changes, so a first run that began
+  /// in the simple portal still starts the walk the moment the owner switches
+  /// to the network himself.
   ///
   /// A completed tour is never auto-started again, neither on later startups
   /// nor after an upgrade; the Settings item remains the manual replay entry.
@@ -87,6 +91,10 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
     // A desktop never opens the first-run tour on its own; it stays manual in Settings.
     if (!system.isMobile) return;
     if (ref.read(profilesProvider).isEmpty) return;
+    // Each mode teaches itself: the simple portal's intro owns the simple mode's first run,
+    // and the walk owns the network mode's. In the simple mode the walk is not opened — it
+    // would force the simple portal back just to teach the switch.
+    if (ref.read(patchClashConfigProvider).mode != Mode.rule) return;
     // There is nothing to teach without a network subscription: the tour is about the mode
     // switch, the filter strip and the tile layout, and those are the engine's. A user who only
     // has an xray subscription keeps `tutorialSeen` false, so if a network subscription arrives
@@ -153,6 +161,17 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
     // ready yet and the tour would be turned away. When it becomes available, try again.
     ref.listen(
       portalAvailabilityProvider.select((state) => state.engine.available),
+      (_, _) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _maybeShowTutorial();
+        });
+      },
+    );
+    // The walk belongs to the network mode: a first run that began in the simple portal starts
+    // it the moment the owner switches to the network, instead of having been turned away once
+    // and never offered again.
+    ref.listen(
+      patchClashConfigProvider.select((config) => config.mode),
       (_, _) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _maybeShowTutorial();

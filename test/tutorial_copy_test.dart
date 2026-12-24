@@ -7,17 +7,75 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('Simple-mode intro preserves the approved Russian copy', () async {
-    final ru = await AppLocalizations.load(const Locale('ru'));
-    expect(
-      ru.portalSimpleIntro,
-      '0. Вы переключились в "Простой режим".\n'
-      'Он работает на ядре X-Ray, которое поддерживает больше протоколов для обхода средств блокировки, но при этом не позволяет выбирать, через какие страны пускать разные сервисы.\n\n'
-      '1. Удержание на молнии открывает меню настройки автозамера задержки и выбора метода замера.\n\n'
-      '2. Удержание на кнопке "авто быстрейший" позволяет настроить фильтр и исключить ненужные сервера из конкурса.\n\n'
-      'Откройте эти настройки для ознакомления.',
-    );
-  });
+  test(
+    'Simple-mode intro preserves the approved owner copy in Russian and English',
+    () async {
+      const greeting = '\u{1F64B}\u{1F3FC}\u200D\u2642\uFE0F';
+      final ru = await AppLocalizations.load(const Locale('ru'));
+      expect(
+        ru.portalSimpleIntro,
+        '$greeting Привет! Ты в Простом режиме.\n\n'
+        'Здесь работает X-Ray: он поддерживает больше способов обхода блокировок. Но выбирать отдельную страну для каждого сервиса можно только в «Сети порталов».\n\n'
+        '⚡\uFE0F Удержи молнию — настрой, как часто и каким способом проверять задержку.\n'
+        '✨ Удержи «Авто быстрейший» — исключи серверы из автоматического выбора. Вручную они останутся доступны.\n\n'
+        'Попробуй открыть оба меню.',
+      );
+
+      final en = await AppLocalizations.load(const Locale('en'));
+      expect(
+        en.portalSimpleIntro,
+        "$greeting Hello, you've switched to Simple Mode!\n\n"
+        'X-Ray supports more protocols for bypassing blocks. To choose a different country for each service, use Portal Network.\n\n'
+        '⚡\uFE0F Hold the lightning button to choose how often and how to measure latency.\n'
+        '✨ Hold Auto Fastest to exclude servers from automatic selection. You can still select them manually.\n\n'
+        'Try opening both menus.',
+      );
+    },
+  );
+
+  test(
+    'Simple-mode intro keeps the same unnumbered structure in all locales',
+    () async {
+      const greeting = '\u{1F64B}\u{1F3FC}\u200D\u2642\uFE0F';
+      const lightning = '⚡\uFE0F';
+      for (final locale in AppLocalizations.delegate.supportedLocales) {
+        final l10n = await AppLocalizations.load(locale);
+        final intro = l10n.portalSimpleIntro;
+        expect(
+          intro.startsWith(greeting),
+          isTrue,
+          reason: '$locale greeting emoji',
+        );
+        expect(
+          intro,
+          isNot(contains('0. ')),
+          reason: '$locale must drop the numbered intro',
+        );
+        expect(
+          intro,
+          contains('\n$lightning '),
+          reason: '$locale lightning hint',
+        );
+        expect(
+          intro,
+          contains('\n✨ '),
+          reason: '$locale sparkles hint',
+        );
+        expect(
+          intro,
+          isNot(contains(r'\n')),
+          reason: '$locale must not contain a literal backslash-n',
+        );
+        final paragraphs = intro.split('\n\n');
+        expect(paragraphs, hasLength(4), reason: '$locale paragraphs');
+        expect(
+          paragraphs[2].split('\n'),
+          hasLength(2),
+          reason: '$locale two hint lines',
+        );
+      }
+    },
+  );
 
   test(
     'step 1 explains both cores and subscription support in all locales',
