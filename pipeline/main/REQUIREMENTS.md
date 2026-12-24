@@ -76,6 +76,13 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Acceptance: JSON and live-state tests, UI controls, startup/interval measurements without selection, explicit AUTO selection, no child restart on AUTO-only toggles, all-platform build and installed-device checks.
 - Status: product commit `998a79f5` and patch 74; 129 focused tests passed with 2 skipped, targeted analyzer clean. The full Flutter suite still has 16 failures matching the previously observed failing categories. Build and device proof pending.
 
+## R-095-008: Windows private ACL script startup
+
+- Source: an owner-supplied Windows 11 Add Profile screenshot showing `ProcessException` at `process_win.cc:579`; candidate 306 still passed the multiline ACL script via `-Command`.
+- Requirement: pass the existing ACL script as UTF-16LE `-EncodedCommand` without changing the owner/SYSTEM rights, exit codes, or junction rejection.
+- Acceptance: host-independent exact-script and transport regression tests, Windows-native launch and profile-add verification, then a rebuilt all-platform candidate.
+- Status: product commit `de0df7c2`, patch 75 registered, six transport tests and focused Flutter tests passed on macOS; Windows-native installed behavior pending. The screenshot does not identify the customer's installed version.
+
 ## Boundaries
 
 - Earlier R-MAIN-016 through R-MAIN-018 and the frozen 0.7.84 requirements remain in force unless the 24 Dec owner instruction explicitly superseded a gate. For 0.7.95 the owner authorized autonomous release only after the specified checks.

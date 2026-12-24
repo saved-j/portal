@@ -57,3 +57,9 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-095-007. Product commit `998a79f5`.
 - Reproduction: fresh Simple configuration enabled periodic measurements while the AUTO button used the same flag for server switching. A widget RED test found AUTO lit with selection disabled; a timed-sweep RED test found the fastest node was selected despite AUTO being off; an additional RED test found that toggling AUTO restarted an already running child.
 - Verification: new independent setting round-trips and defaults off on phone, TV and desktop; 129 focused tests passed with 2 skipped, targeted Flutter analyzer clean. The full Flutter suite ended with 16 failures in the same known failing categories; compare exact test names before release. Product-tree replay and installed behavior still pending.
+
+## 75-windows-private-acl-encoded.patch
+
+- Requirement: R-095-008. Product commit `de0df7c2`.
+- Reproduction: the owner's Windows 11 screenshot shows CreateProcessW rejecting the PowerShell ACL launch; candidate 306 still shipped the raw multiline `-Command` call. The exact Win32 parameter rejected is not proven.
+- Verification: six encoded-command tests and the focused profile-private-path suite passed on macOS, with five Windows-only integration tests skipped. Dart analysis reported no issues. Main replay returned `DIFFERING_PATHS 0` and `MAIN REPLAY PASS`; Windows runtime and rebuilt package remain pending.
