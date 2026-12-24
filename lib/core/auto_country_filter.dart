@@ -99,16 +99,22 @@ XrayServerConfig? initialAutoServer(
   String remembered,
   Set<String> excluded, {
   bool manual = false,
+  Set<String> excludedNames = const {},
 }) {
   if (remembered.isNotEmpty) {
     for (final server in servers) {
       if (server.name == remembered &&
-          (manual || !excluded.contains(serverCountryCode(server)))) {
+          (manual ||
+              (!excluded.contains(serverCountryCode(server)) &&
+                  !excludedNames.contains(server.name)))) {
         return server;
       }
     }
   }
-  final eligible = eligibleAutoServers(servers, excluded);
+  final eligible = eligibleAutoServers(
+    servers,
+    excluded,
+  ).where((server) => !excludedNames.contains(server.name));
   return eligible.isEmpty ? null : eligible.first;
 }
 

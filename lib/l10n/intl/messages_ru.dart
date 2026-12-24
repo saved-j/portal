@@ -1550,6 +1550,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "portHopping": MessageLookupByLibrary.simpleMessage("Перескок портов"),
     "portTip": m63,
     "portValue": m64,
+    "portalAutoExcludeHint": MessageLookupByLibrary.simpleMessage(
+      "Исключите сервера из конкурса за первое место. Например, если в вашей подписке есть РФ-сервер, его стоит исключить, чтобы он не выбирался автоматически, даже если у него будет самая низкая задержка.",
+    ),
+    "portalAutoExcludeOk": MessageLookupByLibrary.simpleMessage("ОК"),
+    "portalAutoFastest": MessageLookupByLibrary.simpleMessage(
+      "Авто\nбыстрейший",
+    ),
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
       "Напрямую, мимо портала",
     ),
@@ -1577,6 +1584,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalOff": MessageLookupByLibrary.simpleMessage("Портал погашен"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage(
       "Вернуть в портал",
+    ),
+    "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
+      "0. Вы переключились в \"Простой режим\".\nОн работает на ядре X-Ray, которое поддерживает больше протоколов для обхода средств блокировки, но при этом не позволяет выбирать, через какие страны пускать разные сервисы.\n\n1. Удержание на молнии открывает меню настройки автозамера задержки и выбора метода замера.\n\n2. Удержание на кнопке \"авто быстрейший\" позволяет настроить фильтр и исключить ненужные сервера из конкурса.\n\nОткройте эти настройки для ознакомления.",
     ),
     "portalStartFailed": m67,
     "portalStrikes": m68,

@@ -12,6 +12,7 @@ import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/core/desktop/xray_child.dart';
 import 'package:fl_clash/core/auto_ping_interval.dart';
 import 'package:fl_clash/core/auto_country_filter.dart';
+import 'package:fl_clash/core/auto_node_exclusions.dart';
 import 'package:fl_clash/core/portal_document.dart';
 import 'package:fl_clash/core/xray_shade_catalog.dart';
 import 'package:fl_clash/core/profile_restore.dart';

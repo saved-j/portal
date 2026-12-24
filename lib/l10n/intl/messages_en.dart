@@ -1484,6 +1484,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "portHopping": MessageLookupByLibrary.simpleMessage("Port hopping"),
     "portTip": m63,
     "portValue": m64,
+    "portalAutoExcludeHint": MessageLookupByLibrary.simpleMessage(
+      "Exclude servers from the contest for first place. For example, if your subscription includes a Russian server, exclude it so it will not be selected automatically even if it has the lowest latency.",
+    ),
+    "portalAutoExcludeOk": MessageLookupByLibrary.simpleMessage("OK"),
+    "portalAutoFastest": MessageLookupByLibrary.simpleMessage("Auto\nFastest"),
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
       "Straight out, past the portal",
     ),
@@ -1513,6 +1518,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalOff": MessageLookupByLibrary.simpleMessage("Portal is off"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage(
       "Back into the portal",
+    ),
+    "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
+      "0. You switched to Simple mode.\nIt uses the X-Ray core, which supports more protocols for bypassing blocks, but does not let you choose which countries different services use.\n\n1. Hold the lightning button to open the automatic latency measurement settings and choose a measurement method.\n\n2. Hold Auto Fastest to adjust the filter and exclude servers from the contest.\n\nOpen these settings to get acquainted.",
     ),
     "portalStartFailed": m67,
     "portalStrikes": m68,

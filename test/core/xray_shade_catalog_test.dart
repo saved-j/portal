@@ -77,6 +77,27 @@ void main() {
       expect((catalog['documents'] as List), hasLength(1));
     },
   );
+  test(
+    'saved per-node exclusions override the initial country ban in the shade',
+    () {
+      final catalog =
+          jsonDecode(
+                xrayShadeCatalog(
+                  [excluded, panel],
+                  profileId: 42,
+                  probeInterval: null,
+                  probeUrl: 'https://example.invalid/204',
+                  pingAlgorithm: PingAlgorithm.native,
+                  excluded: const {},
+                  excludedNames: {panel.name},
+                ),
+              )
+              as Map;
+      expect(catalog['eligible'], [excluded.name]);
+      expect((catalog['documents'] as List), hasLength(2));
+    },
+  );
+
   final privateFixture = Platform.environment['PORTAL_PRIVATE_XRAY_FIXTURE'];
   test(
     'private panel catalog preserves every raw document and measures all fallback members',

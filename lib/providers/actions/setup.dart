@@ -687,10 +687,12 @@ class SetupAction extends _$SetupAction {
     final settings = ref.read(appSettingProvider);
     final servers = parseXraySubscription(body);
     final remembered = portalXrayPickFor(settings, profile.id);
+    final exclusions = portalAutoExclusion(settings, profile.id);
     final server = initialAutoServer(
       servers,
       remembered,
-      settings.portalAutoExcludedCountries.toSet(),
+      exclusions.countries,
+      excludedNames: exclusions.servers,
       manual:
           settings.portalXrayManualPicks[portalProfileKey(profile.id)] ==
           remembered,
@@ -715,7 +717,8 @@ class SetupAction extends _$SetupAction {
           probeInterval: interval,
           probeUrl: settings.testUrl,
           pingAlgorithm: settings.portalPingXrayAlgorithm,
-          excluded: settings.portalAutoExcludedCountries.toSet(),
+          excluded: exclusions.countries,
+          excludedNames: exclusions.servers,
         ),
       );
       if (!saved) {

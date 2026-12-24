@@ -1,7 +1,10 @@
 import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
+import 'package:fl_clash/core/xray_subscription.dart';
+import 'package:fl_clash/common/system.dart' show system;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/pages/home.dart' show HomeBackScopeContainer;
 import 'package:fl_clash/plugins/xray.dart' show PortalCoreResult;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -32,6 +35,21 @@ Group _group() => const Group(
   hidden: false,
   all: [Proxy(name: 'Server', type: 'ss')],
 );
+
+const _autoServers = <XrayServerConfig>[
+  XrayServerConfig(
+    name: '🇷🇺 Moscow',
+    protocol: 'vless',
+    port: 443,
+    config: {},
+  ),
+  XrayServerConfig(
+    name: '🇳🇱 Amsterdam',
+    protocol: 'vless',
+    port: 443,
+    config: {},
+  ),
+];
 
 /// Answers a mode switch the way the real setup action does, but without a core:
 /// the mode is the only thing this test needs to see move.
@@ -70,9 +88,12 @@ ProviderContainer _container({
   required Mode mode,
   required bool engineAvailable,
   required bool xrayAvailable,
+  List<XrayServerConfig>? servers,
 }) {
   final container = ProviderContainer(
     overrides: [
+      if (servers != null)
+        xrayServersProvider.overrideWith((ref) async => servers),
       profilesProvider.overrideWith(() => TestProfiles(const [_profile])),
       currentProfileIdProvider.overrideWithBuild((_, _) => 1),
       setupActionProvider.overrideWith(_RecordingSetupAction.new),
@@ -109,6 +130,7 @@ ProviderContainer _container({
         (state) => state.copyWith(
           portalPingRulesEnabled: false,
           portalPingXrayEnabled: false,
+          portalSimpleIntroSeen: true,
         ),
       );
   return container;
@@ -121,6 +143,7 @@ Future<void> _pump(
   double textScale = 1,
   EdgeInsets padding = EdgeInsets.zero,
   Locale locale = const Locale('en'),
+  bool showServers = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -136,7 +159,19 @@ Future<void> _pump(
               data: MediaQuery.of(
                 context,
               ).copyWith(textScaler: TextScaler.linear(textScale)),
-              child: Padding(padding: padding, child: const PortalModeSwitch()),
+              child: Padding(
+                padding: padding,
+                child: showServers
+                    ? const Column(
+                        children: [
+                          PortalModeSwitch(),
+                          Expanded(
+                            child: PortalServerList(showFilterStrip: false),
+                          ),
+                        ],
+                      )
+                    : const PortalModeSwitch(),
+              ),
             ),
           ),
         ),
@@ -177,6 +212,219 @@ double _selectorContentWidth(WidgetTester tester, List<String> labels) {
 }
 
 void main() {
+  testWidgets('first Simple-mode entry shows its independent intro', (
+    tester,
+  ) async {
+    final container = _container(
+      mode: Mode.global,
+      engineAvailable: true,
+      xrayAvailable: true,
+    );
+    container
+        .read(appSettingProvider.notifier)
+        .update((settings) => settings.copyWith(portalSimpleIntroSeen: false));
+    await _pump(tester, container, locale: const Locale('ru'));
+    await tester.pump();
+    expect(
+      find.textContaining('0. Вы переключились в "Простой режим".'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('portal-simple-intro-close')),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('closing the Simple intro persists only its own flag', (
+    tester,
+  ) async {
+    final container = _container(
+      mode: Mode.global,
+      engineAvailable: true,
+      xrayAvailable: true,
+    );
+    container
+        .read(appSettingProvider.notifier)
+        .update(
+          (settings) => settings.copyWith(
+            portalSimpleIntroSeen: false,
+            tutorialSeen: false,
+          ),
+        );
+    await _pump(tester, container, locale: const Locale('ru'));
+    await tester.tap(find.byKey(const ValueKey('portal-simple-intro-close')));
+    await tester.pump();
+    expect(container.read(appSettingProvider).portalSimpleIntroSeen, isTrue);
+    expect(container.read(appSettingProvider).tutorialSeen, isFalse);
+    expect(find.byKey(const ValueKey('portal-simple-intro')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pump(tester, container, locale: const Locale('ru'));
+    expect(find.byKey(const ValueKey('portal-simple-intro')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('opening lightning settings dismisses only the Simple intro', (
+    tester,
+  ) async {
+    final container = _container(
+      mode: Mode.global,
+      engineAvailable: true,
+      xrayAvailable: true,
+    );
+    container
+        .read(appSettingProvider.notifier)
+        .update((settings) => settings.copyWith(portalSimpleIntroSeen: false));
+    await _pump(tester, container, locale: const Locale('ru'));
+    await tester.longPress(find.byKey(tutorialKeys[TutorialTarget.autoPing]!));
+    await tester.pump();
+    expect(container.read(appSettingProvider).portalSimpleIntroSeen, isTrue);
+    expect(find.byKey(const ValueKey('portal-simple-intro')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('AUTO hold dismisses the intro and opens the exclusion editor', (
+    tester,
+  ) async {
+    final container = _container(
+      mode: Mode.global,
+      engineAvailable: true,
+      xrayAvailable: true,
+    );
+    container
+        .read(appSettingProvider.notifier)
+        .update((settings) => settings.copyWith(portalSimpleIntroSeen: false));
+    await _pump(tester, container, locale: const Locale('ru'));
+    await tester.longPress(
+      find.byKey(const ValueKey('portal-auto-exclusions-hold')),
+    );
+    await tester.pump();
+    expect(container.read(appSettingProvider).portalSimpleIntroSeen, isTrue);
+    expect(find.byKey(const ValueKey('portal-simple-intro')), findsNothing);
+    expect(find.byKey(const Key('auto-exclusion-tutorial-ok')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets(
+    'AUTO editor saves unchecked server without blocking manual row',
+    (tester) async {
+      final container = _container(
+        mode: Mode.global,
+        engineAvailable: true,
+        xrayAvailable: true,
+        servers: _autoServers,
+      );
+      await _pump(tester, container, showServers: true);
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.longPress(
+        find.byKey(const ValueKey('portal-auto-exclusions-hold')),
+      );
+      await tester.pump();
+      final ru = find.byKey(const ValueKey('portal-auto-checkbox-🇷🇺 Moscow'));
+      final nl = find.byKey(
+        const ValueKey('portal-auto-checkbox-🇳🇱 Amsterdam'),
+      );
+      expect(tester.widget<Checkbox>(ru).value, isFalse);
+      expect(tester.widget<Checkbox>(nl).value, isTrue);
+      await tester.tap(nl);
+      await tester.pump();
+      expect(tester.widget<Checkbox>(nl).value, isFalse);
+      expect(
+        container.read(appSettingProvider).portalAutoExcludedNodes,
+        isEmpty,
+      );
+      await tester.tap(find.byKey(const Key('auto-exclusion-tutorial-ok')));
+      await tester.pump();
+      expect(
+        container.read(appSettingProvider).portalAutoExcludedNodes['1'],
+        containsAll(['🇷🇺 Moscow', '🇳🇱 Amsterdam']),
+      );
+      expect(find.text('🇳🇱 Amsterdam'), findsOneWidget);
+      final row = tester.widget<ListTile>(
+        find.widgetWithText(ListTile, '🇳🇱 Amsterdam'),
+      );
+      expect(row.onTap, isNotNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets('Back discards draft only after No in the save question', (
+    tester,
+  ) async {
+    final container = _container(
+      mode: Mode.global,
+      engineAvailable: true,
+      xrayAvailable: true,
+      servers: _autoServers,
+    );
+    await _pump(tester, container, showServers: true);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.longPress(
+      find.byKey(const ValueKey('portal-auto-exclusions-hold')),
+    );
+    await tester.pump();
+    await tester.tap(
+      find.byKey(const ValueKey('portal-auto-checkbox-🇳🇱 Amsterdam')),
+    );
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Save the changes?'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const Key('auto-exclusion-tutorial-back-discard')),
+    );
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byKey(const Key('auto-exclusion-tutorial-ok')), findsNothing);
+    expect(container.read(appSettingProvider).portalAutoExcludedNodes, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets(
+    'Android dashboard Back asks about AUTO draft before minimizing',
+    (tester) async {
+      system.setAndroidForTesting(true);
+      addTearDown(() => system.setAndroidForTesting(null));
+      final container = _container(
+        mode: Mode.global,
+        engineAvailable: true,
+        xrayAvailable: true,
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(
+            child: HomeBackScopeContainer(
+              isTV: false,
+              child: Scaffold(body: PortalModeSwitch()),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.longPress(
+        find.byKey(const ValueKey('portal-auto-exclusions-hold')),
+      );
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('Save the changes?'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const Key('auto-exclusion-tutorial-back-discard')),
+      );
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byKey(const Key('auto-exclusion-tutorial-ok')), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('mode control is the access segmented control, not a switch', (
     tester,
   ) async {
@@ -507,15 +755,24 @@ void main() {
     container.read(runTimeProvider.notifier).value = 1;
     final setup =
         container.read(setupActionProvider.notifier) as _RecordingSetupAction;
-    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isFalse);
-    expect(tester.widget<Text>(find.text('AUTO')).style!.shadows, isEmpty);
+    expect(
+      container.read(appSettingProvider).portalXrayAutoSelectEnabled,
+      isFalse,
+    );
+    expect(tester.widget<Text>(find.text('Auto')).style!.shadows, isEmpty);
     await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
-    await tester.pumpAndSettle();
-    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isTrue);
+    await tester.pump();
+    expect(
+      container.read(appSettingProvider).portalXrayAutoSelectEnabled,
+      isTrue,
+    );
     expect(container.read(autoPingProvider).enabled, isTrue);
     await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
-    await tester.pumpAndSettle();
-    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isFalse);
+    await tester.pump();
+    expect(
+      container.read(appSettingProvider).portalXrayAutoSelectEnabled,
+      isFalse,
+    );
     expect(container.read(autoPingProvider).enabled, isTrue);
     expect(setup.autoPingReapplies, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -533,13 +790,16 @@ void main() {
     container.read(runTimeProvider.notifier).value = 1;
     final setup =
         container.read(setupActionProvider.notifier) as _RecordingSetupAction;
-    Text autoLabel() => tester.widget<Text>(find.text('AUTO'));
+    Text autoLabel() => tester.widget<Text>(find.text('Auto'));
     expect(autoLabel().style!.shadows, isEmpty);
     expect(container.read(portalSortProvider), PortalSort.subscription);
     await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
-    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isTrue);
+    expect(
+      container.read(appSettingProvider).portalXrayAutoSelectEnabled,
+      isTrue,
+    );
     expect(container.read(autoPingProvider).enabled, isTrue);
     expect(container.read(portalSortProvider), PortalSort.ping);
     expect(
@@ -547,18 +807,21 @@ void main() {
       PortalSort.ping.name,
     );
     expect(autoLabel().style!.color, const Color(0xFF00F5A0));
-    expect(autoLabel().style!.shadows, isNotEmpty);
+    expect(find.byKey(const Key('auto-fastest-shimmer')), findsOneWidget);
     expect(container.read(appSettingProvider).portalPingRulesEnabled, isFalse);
     expect(setup.autoPingReapplies, [true]);
 
     container.read(portalSortProvider.notifier).cycle();
     expect(container.read(portalSortProvider), PortalSort.alphabet);
     await tester.longPress(find.byKey(const ValueKey('portal-test-all')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
     tester.widget<Slider>(find.byType(Slider)).onChanged!(0);
     await tester.pumpAndSettle();
     expect(container.read(appSettingProvider).portalPingXrayEnabled, isFalse);
-    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isFalse);
+    expect(
+      container.read(appSettingProvider).portalXrayAutoSelectEnabled,
+      isFalse,
+    );
     expect(container.read(autoPingProvider).enabled, isFalse);
     expect(container.read(portalSortProvider), PortalSort.alphabet);
     expect(autoLabel().style!.shadows, isEmpty);
@@ -568,24 +831,33 @@ void main() {
 
     // Moving away from Off resumes measurements without re-enabling AUTO.
     await tester.longPress(find.byKey(const ValueKey('portal-test-all')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
     tester.widget<Slider>(find.byType(Slider)).onChanged!(4);
     await tester.pumpAndSettle();
     expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
-    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isFalse);
+    expect(
+      container.read(appSettingProvider).portalXrayAutoSelectEnabled,
+      isFalse,
+    );
     expect(container.read(portalSortProvider), PortalSort.alphabet);
     expect(autoLabel().style!.shadows, isEmpty);
     Navigator.of(tester.element(find.byType(AlertDialog))).pop();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
-    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isTrue);
+    expect(
+      container.read(appSettingProvider).portalXrayAutoSelectEnabled,
+      isTrue,
+    );
     expect(container.read(portalSortProvider), PortalSort.ping);
     await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
-    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isFalse);
+    expect(
+      container.read(appSettingProvider).portalXrayAutoSelectEnabled,
+      isFalse,
+    );
     expect(autoLabel().style!.shadows, isEmpty);
     expect(setup.autoPingReapplies, [true, false, true]);
     await tester.pumpWidget(const SizedBox.shrink());

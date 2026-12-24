@@ -65,6 +65,12 @@ _AppSettingProps _$AppSettingPropsFromJson(
           ?.map((e) => e as String)
           .toList() ??
       const ['RU', 'CN'],
+  portalAutoExcludedNodes:
+      (json['portalAutoExcludedNodes'] as Map<String, dynamic>?)?.map(
+        (k, e) =>
+            MapEntry(k, (e as List<dynamic>).map((e) => e as String).toList()),
+      ) ??
+      const {},
   portalGroupRules: json['portalGroupRules'] as String? ?? '',
   portalGroupXray: json['portalGroupXray'] as String? ?? '',
   portalGroupRulesProfile: json['portalGroupRulesProfile'] as String? ?? '',
@@ -129,6 +135,7 @@ _AppSettingProps _$AppSettingPropsFromJson(
   tutorialSeen: json['tutorialSeen'] as bool? ?? false,
   tutorialVersion: (json['tutorialVersion'] as num?)?.toInt() ?? 1,
   tutorialStep: (json['tutorialStep'] as num?)?.toInt() ?? 0,
+  portalSimpleIntroSeen: json['portalSimpleIntroSeen'] as bool? ?? false,
   sidebarExpanded:
       _readSidebarExpanded(json, 'sidebarExpanded') as bool? ?? true,
   acceptedDisclaimerVersion:
@@ -216,6 +223,7 @@ Map<String, dynamic> _$AppSettingPropsToJson(
   'portalFilterOrderRules': instance.portalFilterOrderRules,
   'portalFilterOrderXray': instance.portalFilterOrderXray,
   'portalAutoExcludedCountries': instance.portalAutoExcludedCountries,
+  'portalAutoExcludedNodes': instance.portalAutoExcludedNodes,
   'portalGroupRules': instance.portalGroupRules,
   'portalGroupXray': instance.portalGroupXray,
   'portalGroupRulesProfile': instance.portalGroupRulesProfile,
@@ -245,6 +253,7 @@ Map<String, dynamic> _$AppSettingPropsToJson(
   'tutorialSeen': instance.tutorialSeen,
   'tutorialVersion': instance.tutorialVersion,
   'tutorialStep': instance.tutorialStep,
+  'portalSimpleIntroSeen': instance.portalSimpleIntroSeen,
   'sidebarExpanded': instance.sidebarExpanded,
   'acceptedDisclaimerVersion': instance.acceptedDisclaimerVersion,
   'minimizeOnExit': instance.minimizeOnExit,

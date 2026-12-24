@@ -122,6 +122,32 @@ void main() {
     },
   );
 
+  test(
+    'saved per-node exclusion changes automatic first node but not a manual pick',
+    () {
+      final nodes = [server('🇪🇪 Estonia'), server('🇷🇺 Россия')];
+      expect(
+        initialAutoServer(
+          nodes,
+          '🇪🇪 Estonia',
+          const {},
+          excludedNames: {'🇪🇪 Estonia'},
+        )?.name,
+        '🇷🇺 Россия',
+      );
+      expect(
+        initialAutoServer(
+          nodes,
+          '🇪🇪 Estonia',
+          const {},
+          excludedNames: {'🇪🇪 Estonia'},
+          manual: true,
+        )?.name,
+        '🇪🇪 Estonia',
+      );
+    },
+  );
+
   test('the editor lists discovered country flags and RU/CN defaults', () {
     final names = availableAutoCountries([
       server('🇪🇪 Estonia'),

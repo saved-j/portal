@@ -87,6 +87,25 @@ void main() {
     },
   );
 
+  test(
+    'saved server exclusion removes the fastest from the AUTO winner',
+    () async {
+      mount();
+      container
+          .read(appSettingProvider.notifier)
+          .update(
+            (s) => s.copyWith(
+              portalAutoExcludedNodes: {
+                '1': ['Fastest'],
+              },
+            ),
+          );
+      measured.complete();
+      await container.read(xrayBestAfterPingProvider)();
+      expect(picks, ['Next']);
+    },
+  );
+
   test('a repeated press shares the pending ping', () async {
     mount();
     final action = container.read(xrayBestAfterPingProvider);

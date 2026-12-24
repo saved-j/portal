@@ -1160,6 +1160,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "portHopping": MessageLookupByLibrary.simpleMessage("端口跳跃"),
     "portTip": m63,
     "portValue": m64,
+    "portalAutoExcludeHint": MessageLookupByLibrary.simpleMessage(
+      "将服务器排除在最快选择之外。例如，若订阅中有俄罗斯服务器，可将其排除，这样即使它的延迟最低，也不会被自动选中。",
+    ),
+    "portalAutoExcludeOk": MessageLookupByLibrary.simpleMessage("确定"),
+    "portalAutoFastest": MessageLookupByLibrary.simpleMessage("自动\n最快"),
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage("直接连接，不经门户"),
     "portalCheckIp": MessageLookupByLibrary.simpleMessage("检查我的 IP"),
     "portalCheckIpDesc": MessageLookupByLibrary.simpleMessage(
@@ -1180,6 +1185,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalNoRules": MessageLookupByLibrary.simpleMessage("此订阅不包含门户网络的规则"),
     "portalOff": MessageLookupByLibrary.simpleMessage("门户已关闭"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("恢复经由门户"),
+    "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
+      "0. 你已切换到简易模式。\n它使用 X-Ray 内核，支持更多绕过封锁的协议，但无法指定不同服务经过哪些国家。\n\n1. 长按闪电按钮可打开自动延迟测量设置，并选择测量方法。\n\n2. 长按“自动最快”可设置筛选器，将不需要的服务器排除出最快选择。\n\n请打开这些设置了解一下。",
+    ),
     "portalStartFailed": m67,
     "portalStrikes": m68,
     "portalSwitchFailed": m69,

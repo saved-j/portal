@@ -326,7 +326,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard> {
       children: [
         _ConnectButton(key: tutorialKeys[TutorialTarget.start]),
         const SizedBox(height: 12),
-        const PortalPlanCard(),
+        PortalPlanCard(key: portalPlanCardKey),
         const SizedBox(height: _gap),
         const PortalModeSwitch(),
       ],

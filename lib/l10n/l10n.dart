@@ -1080,6 +1080,41 @@ class AppLocalizations {
     return Intl.message('Auto', name: 'auto', desc: '', args: []);
   }
 
+  /// `Auto\nFastest`
+  String get portalAutoFastest {
+    return Intl.message(
+      'Auto\nFastest',
+      name: 'portalAutoFastest',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Exclude servers from the contest for first place. For example, if your subscription includes a Russian server, exclude it so it will not be selected automatically even if it has the lowest latency.`
+  String get portalAutoExcludeHint {
+    return Intl.message(
+      'Exclude servers from the contest for first place. For example, if your subscription includes a Russian server, exclude it so it will not be selected automatically even if it has the lowest latency.',
+      name: 'portalAutoExcludeHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `OK`
+  String get portalAutoExcludeOk {
+    return Intl.message('OK', name: 'portalAutoExcludeOk', desc: '', args: []);
+  }
+
+  /// `0. You switched to Simple mode.\nIt uses the X-Ray core, which supports more protocols for bypassing blocks, but does not let you choose which countries different services use.\n\n1. Hold the lightning button to open the automatic latency measurement settings and choose a measurement method.\n\n2. Hold Auto Fastest to adjust the filter and exclude servers from the contest.\n\nOpen these settings to get acquainted.`
+  String get portalSimpleIntro {
+    return Intl.message(
+      '0. You switched to Simple mode.\nIt uses the X-Ray core, which supports more protocols for bypassing blocks, but does not let you choose which countries different services use.\n\n1. Hold the lightning button to open the automatic latency measurement settings and choose a measurement method.\n\n2. Hold Auto Fastest to adjust the filter and exclude servers from the contest.\n\nOpen these settings to get acquainted.',
+      name: 'portalSimpleIntro',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Light`
   String get light {
     return Intl.message('Light', name: 'light', desc: '', args: []);

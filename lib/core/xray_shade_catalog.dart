@@ -17,6 +17,7 @@ String xrayShadeCatalog(
   required String probeUrl,
   required PingAlgorithm pingAlgorithm,
   required Set<String> excluded,
+  Set<String> excludedNames = const {},
 }) {
   final measure = measureConfig(servers);
   final measurement = jsonDecode(measure.config) as Map<String, dynamic>;
@@ -43,7 +44,7 @@ String xrayShadeCatalog(
     ],
     'eligible': [
       for (final server in eligibleAutoServers(unique, excluded)) server.name,
-    ],
+    ].where((name) => !excludedNames.contains(name)).toList(),
     'documents': [
       for (final server in unique)
         {

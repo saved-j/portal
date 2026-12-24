@@ -281,6 +281,17 @@ abstract class AppSettingProps with _$AppSettingProps {
     /// A saved empty list means the owner deliberately allowed every country.
     @Default(['RU', 'CN']) List<String> portalAutoExcludedCountries,
 
+    /// Per-server AUTO choice exclusions, keyed by profile: a server name belongs to
+    /// the subscription it was delivered in, so an exclusion on one profile must never
+    /// hide a server on another. A saved list is the whole truth for that profile — the
+    /// automatic fastest choice skips its names, everything else (including a re-checked
+    /// RU/CN row) stays eligible, and manual picks are never blocked. No key for a
+    /// profile means the editor was never saved for it and the country ban
+    /// ([portalAutoExcludedCountries], RU/CN by default) still decides; a saved empty
+    /// list is a deliberate allow-everything decision. See `core/auto_node_exclusions.dart`
+    /// for the reads and writes.
+    @Default({}) Map<String, List<String>> portalAutoExcludedNodes,
+
     /// The filter chip the strip had open, per mode. Its own key for the same reason the
     /// order has one: the two lists are different builds of a subscription, and a group
     /// highlighted in one says nothing about the other.
@@ -394,6 +405,12 @@ abstract class AppSettingProps with _$AppSettingProps {
 
     /// The step the tour stopped on, so a tour interrupted by a restart resumes where it was.
     @Default(0) int tutorialStep,
+
+    /// The Simple portal's first-entry intro has been shown. Its own flag, apart from
+    /// [tutorialSeen] and [tutorialVersion]: completing the general tour must never
+    /// mark the simple intro seen, and vice versa. The dashboard owns showing and
+    /// marking it.
+    @Default(false) bool portalSimpleIntroSeen,
     @Default(true)
     @JsonKey(readValue: _readSidebarExpanded)
     bool sidebarExpanded,

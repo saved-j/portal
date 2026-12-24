@@ -7,6 +7,18 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('Simple-mode intro preserves the approved Russian copy', () async {
+    final ru = await AppLocalizations.load(const Locale('ru'));
+    expect(
+      ru.portalSimpleIntro,
+      '0. Вы переключились в "Простой режим".\n'
+      'Он работает на ядре X-Ray, которое поддерживает больше протоколов для обхода средств блокировки, но при этом не позволяет выбирать, через какие страны пускать разные сервисы.\n\n'
+      '1. Удержание на молнии открывает меню настройки автозамера задержки и выбора метода замера.\n\n'
+      '2. Удержание на кнопке "авто быстрейший" позволяет настроить фильтр и исключить ненужные сервера из конкурса.\n\n'
+      'Откройте эти настройки для ознакомления.',
+    );
+  });
+
   test(
     'step 1 explains both cores and subscription support in all locales',
     () async {

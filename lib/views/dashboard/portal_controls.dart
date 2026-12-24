@@ -22,6 +22,7 @@ import 'package:fl_clash/core/delay_trail.dart';
 import 'package:fl_clash/core/sweep_ledger.dart';
 import 'package:fl_clash/core/update_backoff.dart';
 import 'package:fl_clash/core/auto_country_filter.dart';
+import 'package:fl_clash/core/auto_node_exclusions.dart';
 import 'package:fl_clash/core/xray_measure.dart';
 import 'package:fl_clash/core/xray_shade_catalog.dart';
 import 'package:fl_clash/core/xray_ping.dart';
@@ -42,6 +43,10 @@ import 'dart:async';
 
 import '../../core/desktop/measure_process.dart';
 import 'dart:convert';
+import 'widgets/auto_exclusion_tutorial.dart';
+import 'widgets/auto_fastest_button.dart';
+import 'widgets/simple_mode_intro.dart';
+import 'hero.dart' show tourScrollLocked;
 
 extension PortalSortExt on PortalSort {
   String get label => switch (this) {
@@ -95,6 +100,60 @@ class PortalSortNotifier extends Notifier<PortalSort> {
 final portalSortProvider = NotifierProvider<PortalSortNotifier, PortalSort>(
   PortalSortNotifier.new,
 );
+
+/// A working copy while the AUTO exclusion editor is open. The saved setting is
+/// not changed until OK or a confirmed Save on Back.
+class AutoExclusionEditorNotifier
+    extends Notifier<({int? profileId, Set<String> excluded})?> {
+  @override
+  ({int? profileId, Set<String> excluded})? build() => null;
+
+  void open(List<XrayServerConfig> servers) {
+    final id = ref.read(currentProfileIdProvider);
+    state = (
+      profileId: id,
+      excluded: initialAutoExcludedNodes(
+        ref.read(appSettingProvider),
+        id,
+        servers,
+      ).toSet(),
+    );
+  }
+
+  void toggle(String name) {
+    final draft = state;
+    if (draft == null) return;
+    final next = {...draft.excluded};
+    if (!next.add(name)) next.remove(name);
+    state = (profileId: draft.profileId, excluded: next);
+  }
+
+  void discard() => state = null;
+
+  void save() {
+    final draft = state;
+    if (draft == null) return;
+    ref
+        .read(appSettingProvider.notifier)
+        .update(
+          (settings) => withPortalAutoExcludedNodes(
+            settings,
+            draft.profileId,
+            draft.excluded.toList()..sort(),
+          ),
+        );
+    state = null;
+  }
+}
+
+final autoExclusionEditorProvider =
+    NotifierProvider<
+      AutoExclusionEditorNotifier,
+      ({int? profileId, Set<String> excluded})?
+    >(AutoExclusionEditorNotifier.new);
+
+/// The real plan card, also the moving anchor of the AUTO editor hint.
+final portalPlanCardKey = GlobalKey();
 
 /// The server picked in each mode, kept apart and keyed by profile.
 ///
@@ -1259,6 +1318,159 @@ class PortalModeSwitch extends ConsumerStatefulWidget {
 }
 
 class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+  final GlobalKey _autoIntroKey = GlobalKey();
+  OverlayEntry? _simpleIntroEntry;
+  OverlayEntry? _autoEditorEntry;
+  final GlobalKey<AutoExclusionTutorialState> _autoEditorKey = GlobalKey();
+  LocalHistoryEntry? _editorHistory;
+  bool _closingEditor = false;
+  AutoExclusionEditorNotifier? _editorController;
+  bool _introQueued = false;
+  bool _introDismissedInSession = false;
+
+  Rect? _introRect(GlobalKey key) {
+    final box = key.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  void _dismissSimpleIntro({bool markSeen = true}) {
+    final entry = _simpleIntroEntry;
+    _simpleIntroEntry = null;
+    if (entry?.mounted ?? false) entry!.remove();
+    entry?.dispose();
+    if (!markSeen || !mounted || _introDismissedInSession) return;
+    _introDismissedInSession = true;
+    ref
+        .read(appSettingProvider.notifier)
+        .update((settings) => settings.copyWith(portalSimpleIntroSeen: true));
+  }
+
+  void _maybeShowSimpleIntro() {
+    _introQueued = false;
+    if (!mounted || _introDismissedInSession || _simpleIntroEntry != null) {
+      return;
+    }
+    final settings = ref.read(appSettingProvider);
+    final mode = ref.read(patchClashConfigProvider).mode;
+    final availability = ref.read(portalAvailabilityProvider);
+    final slots = ref.read(portalProfileSlotsProvider);
+    if (settings.portalSimpleIntroSeen ||
+        mode != Mode.global ||
+        slots.simpleProfileFormat != SimplePortalFormat.xray ||
+        !availability.xray.available ||
+        tourScrollLocked.value ||
+        (system.isMobile &&
+            !settings.tutorialSeen &&
+            availability.engine.available) ||
+        portalModeSwitching.value) {
+      return;
+    }
+    final lightning = _introRect(tutorialKeys[TutorialTarget.autoPing]!);
+    final auto = _introRect(_autoIntroKey);
+    if (lightning == null || auto == null) return;
+    final overlay = Overlay.of(context, rootOverlay: true);
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => SimpleModeIntro(
+        body: context.appLocalizations.portalSimpleIntro,
+        lightningRect:
+            _introRect(tutorialKeys[TutorialTarget.autoPing]!) ?? lightning,
+        autoRect: _introRect(_autoIntroKey) ?? auto,
+        onClose: _dismissSimpleIntro,
+      ),
+    );
+    _simpleIntroEntry = entry;
+    overlay.insert(entry);
+  }
+
+  void _closeAutoEditor({required bool save}) {
+    final entry = _autoEditorEntry;
+    _autoEditorEntry = null;
+    _closingEditor = true;
+    _editorHistory?.remove();
+    _editorHistory = null;
+    _closingEditor = false;
+    if (save) {
+      _editorController?.save();
+      final servers =
+          ref.read(xrayServersProvider).value ?? const <XrayServerConfig>[];
+      unawaited(_syncXrayShadeCatalog(ref.read, servers: servers));
+    } else {
+      _editorController?.discard();
+    }
+    _editorController = null;
+    if (entry?.mounted ?? false) entry!.remove();
+    entry?.dispose();
+  }
+
+  void _addEditorHistory() {
+    final route = ModalRoute.of(context);
+    if (route == null) return;
+    late final LocalHistoryEntry history;
+    history = LocalHistoryEntry(
+      onRemove: () {
+        if (identical(_editorHistory, history)) _editorHistory = null;
+        if (_closingEditor || !mounted || _autoEditorEntry == null) return;
+        // Navigator is locked while removing local history during Back. Ask
+        // only after that pop frame has finished.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || _autoEditorEntry == null) return;
+          final editor = _autoEditorKey.currentState;
+          if (editor == null) return;
+          unawaited(
+            editor.confirmExit().then((closed) {
+              if (!closed && mounted && _autoEditorEntry != null) {
+                _addEditorHistory();
+              }
+            }),
+          );
+        });
+      },
+    );
+    _editorHistory = history;
+    route.addLocalHistoryEntry(history);
+  }
+
+  void _openAutoEditor() {
+    if (_autoEditorEntry != null || !mounted) return;
+    final servers =
+        ref.read(xrayServersProvider).value ?? const <XrayServerConfig>[];
+    _editorController = ref.read(autoExclusionEditorProvider.notifier);
+    _editorController!.open(servers);
+    final overlay = Overlay.of(context, rootOverlay: true);
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => AutoExclusionTutorial(
+        key: _autoEditorKey,
+        hint: context.appLocalizations.portalAutoExcludeHint,
+        anchorKey: portalPlanCardKey,
+        okLabel: context.appLocalizations.portalAutoExcludeOk,
+        onSave: () => _closeAutoEditor(save: true),
+        onDiscard: () => _closeAutoEditor(save: false),
+      ),
+    );
+    _autoEditorEntry = entry;
+    overlay.insert(entry);
+    _addEditorHistory();
+  }
+
+  @override
+  void dispose() {
+    _dismissSimpleIntro(markSeen: false);
+    // The provider container may already be unmounted here; only detach the
+    // visual entry. The next editor open resets its working copy.
+    final editor = _autoEditorEntry;
+    _autoEditorEntry = null;
+    _closingEditor = true;
+    _editorHistory?.remove();
+    _editorHistory = null;
+    if (editor?.mounted ?? false) editor!.remove();
+    editor?.dispose();
+    _editorController = null;
+    super.dispose();
+  }
+
   /// The last engine group this control drew, kept across a switch.
   ///
   /// A state field, not a provider: the list is rebuilt many times a frame and the memory has
@@ -1348,6 +1560,19 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
               delayTestingGroupsProvider.select((s) => s.contains(group.name)),
             ));
     if (modes.length < 2) return const SizedBox.shrink();
+    if (simple &&
+        !ref.watch(appSettingProvider.select((s) => s.portalSimpleIntroSeen)) &&
+        !_introQueued &&
+        _simpleIntroEntry == null) {
+      _introQueued = true;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _maybeShowSimpleIntro(),
+      );
+    } else if (!simple && _simpleIntroEntry != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _dismissSimpleIntro(markSeen: false);
+      });
+    }
     // The two names the control shows, each broken after its first word: a phone
     // reads two short lines, and the measurement below lays out exactly these.
     final labels = [
@@ -1482,33 +1707,35 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
                   ),
                 ] else if (simple) ...[
                   const SizedBox(width: _modeActionGap),
-                  GestureDetector(
-                    key: const ValueKey('portal-auto-exclusions-hold'),
-                    behavior: HitTestBehavior.opaque,
-                    onLongPressStart: (details) {
-                      HapticFeedback.heavyImpact();
-                      unawaited(
-                        _showAutoExclusionsMenu(
-                          context,
-                          ref,
-                          details.globalPosition,
-                        ),
-                      );
-                    },
-                    child: Semantics(
-                      label: 'AUTO',
-                      toggled: ref.watch(
-                        appSettingProvider.select(
-                          (s) => s.portalXrayAutoSelectEnabled,
-                        ),
-                      ),
-                      child: IconButton(
+                  SizedBox(
+                    key: _autoIntroKey,
+                    child: KeyedSubtree(
+                      key: const ValueKey('portal-auto-exclusions-hold'),
+                      child: AutoFastestButton(
                         key: const ValueKey('portal-xray-auto'),
-                        tooltip: null,
-                        onPressed: () {
+                        width: 48,
+                        primaryLabel: context.appLocalizations.portalAutoFastest
+                            .split('\n')
+                            .first,
+                        secondaryLabel: context
+                            .appLocalizations
+                            .portalAutoFastest
+                            .split('\n')
+                            .last,
+                        semanticLabel: context
+                            .appLocalizations
+                            .portalAutoFastest
+                            .replaceAll('\n', ' '),
+                        enabled: ref.watch(
+                          appSettingProvider.select(
+                            (s) => s.portalXrayAutoSelectEnabled,
+                          ),
+                        ),
+                        onTap: () {
                           HapticFeedback.selectionClick();
                           final auto = ref.read(autoPingProvider.notifier);
-                          final active = ref.read(appSettingProvider)
+                          final active = ref
+                              .read(appSettingProvider)
                               .portalXrayAutoSelectEnabled;
                           final pingWasEnabled = auto.current.enabled;
                           auto.setAutoSelectEnabled(!active);
@@ -1516,37 +1743,11 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
                             _reapplyXrayAutoPing(ref);
                           }
                         },
-                        icon: SizedBox(
-                          width: 24,
-                          child: FittedBox(
-                            child: Text(
-                              'AUTO',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: ref.watch(
-                                  appSettingProvider.select(
-                                    (s) => s.portalXrayAutoSelectEnabled,
-                                  ),
-                                )
-                                    ? const Color(0xFF00F5A0)
-                                    : theme.colorScheme.onSurfaceVariant
-                                          .withValues(alpha: 0.4),
-                                shadows: ref.watch(
-                                  appSettingProvider.select(
-                                    (s) => s.portalXrayAutoSelectEnabled,
-                                  ),
-                                )
-                                    ? const [
-                                        Shadow(
-                                          color: Color(0x9900F5A0),
-                                          blurRadius: 8,
-                                        ),
-                                      ]
-                                    : const [],
-                              ),
-                            ),
-                          ),
-                        ),
+                        onLongPressStart: (_) {
+                          HapticFeedback.heavyImpact();
+                          _dismissSimpleIntro();
+                          _openAutoEditor();
+                        },
                       ),
                     ),
                   ),
@@ -1582,6 +1783,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
                       // portal it is the child document's observatory interval (and its on/off).
                       onLongPress: () {
                         HapticFeedback.heavyImpact();
+                        if (simple) _dismissSimpleIntro();
                         unawaited(_showAutoPingPeriod(context, ref));
                       },
                       // Long and short presses are both owned here; the button inside only paints.
@@ -2175,6 +2377,10 @@ Future<void> _syncXrayShadeCatalog(
   if (list.isEmpty) return;
   final settings = read(appSettingProvider);
   final auto = read(autoPingProvider);
+  final exclusions = portalAutoExclusion(
+    settings,
+    read(currentProfileIdProvider),
+  );
   await portalRuntime.setXrayCatalog(
     xrayShadeCatalog(
       list,
@@ -2182,7 +2388,8 @@ Future<void> _syncXrayShadeCatalog(
       probeInterval: auto.enabled ? auto.interval : null,
       probeUrl: settings.testUrl,
       pingAlgorithm: settings.portalPingXrayAlgorithm,
-      excluded: settings.portalAutoExcludedCountries.toSet(),
+      excluded: exclusions.countries,
+      excludedNames: exclusions.servers,
     ),
   );
 }
@@ -2292,7 +2499,10 @@ Future<void> _pickBestXray(
   Set<String>? candidates,
 }) async {
   final selected = read(portalSelectionProvider).xray;
-  final excluded = read(appSettingProvider).portalAutoExcludedCountries.toSet();
+  final excluded = portalAutoExclusion(
+    read(appSettingProvider),
+    read(currentProfileIdProvider),
+  );
   final delays = read(tcpDelayProvider);
   final notifier = read(tcpDelayProvider.notifier);
   XrayServerConfig? best;
@@ -2302,7 +2512,10 @@ Future<void> _pickBestXray(
     names.update(server.name, (count) => count + 1, ifAbsent: () => 1);
   }
   for (final server in servers) {
-    if (excluded.contains(serverCountryCode(server))) continue;
+    if (excluded.countries.contains(serverCountryCode(server)) ||
+        excluded.servers.contains(server.name)) {
+      continue;
+    }
     final ms = newestDelay(delays[server.name]);
     if (ms == null || ms <= 0) continue;
     if (candidates != null
@@ -3046,70 +3259,6 @@ Future<void> testDelayWithChild(
 /// battery is the price — so the choices are bounded, and the sentence under them says why the
 /// short ones are the expensive ones. Thirty seconds asks first on phones and in Simple/Xray
 /// on either platform, so the dialog gets the owner's answer before it writes anything.
-Future<void> _showAutoExclusionsMenu(
-  BuildContext context,
-  WidgetRef ref,
-  Offset globalPosition,
-) async {
-  final servers =
-      ref.read(xrayServersProvider).value ?? const <XrayServerConfig>[];
-  final countries = availableAutoCountries(servers);
-  final excluded = ref
-      .read(appSettingProvider)
-      .portalAutoExcludedCountries
-      .toSet();
-  final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-  final position = overlay.globalToLocal(globalPosition);
-  final selected = await showMenu<String>(
-    context: context,
-    position: RelativeRect.fromRect(
-      Rect.fromLTWH(position.dx, position.dy, 1, 1),
-      Offset.zero & overlay.size,
-    ),
-    constraints: const BoxConstraints(maxHeight: 360),
-    items: [
-      for (final code in countries)
-        PopupMenuItem<String>(
-          value: code,
-          child: Row(
-            children: [
-              Text(countryFlag(code)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(switch (code) {
-                  'RU' => context.appLocalizations.presetRegionRussia,
-                  'CN' => context.appLocalizations.presetRegionChina,
-                  _ => code,
-                }),
-              ),
-              if (excluded.contains(code))
-                const GlyphIcon(AppGlyphs.check, size: 18),
-            ],
-          ),
-        ),
-    ],
-  );
-  if (selected == null || !context.mounted) return;
-  if (!excluded.add(selected)) excluded.remove(selected);
-  ref
-      .read(appSettingProvider.notifier)
-      .update(
-        (settings) =>
-            settings.copyWith(portalAutoExcludedCountries: excluded.toList()),
-      );
-  await _syncXrayShadeCatalog(ref.read, servers: servers);
-  if (!context.mounted) return;
-  final currentName = ref.read(portalSelectionProvider).xray;
-  final currentServer = servers
-      .where((server) => server.name == currentName)
-      .firstOrNull;
-  if (ref.read(autoPingProvider).enabled &&
-      currentServer != null &&
-      excluded.contains(serverCountryCode(currentServer))) {
-    unawaited(ref.read(xrayBestAfterPingProvider)());
-  }
-}
-
 Future<void> _showAutoPingPeriod(BuildContext context, WidgetRef ref) async {
   final l10n = context.appLocalizations;
   final auto = ref.read(autoPingProvider.notifier);
@@ -4164,6 +4313,18 @@ class _ServerRowState extends ConsumerState<_ServerRow>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final profileId = ref.watch(currentProfileIdProvider);
+    final editor = ref.watch(autoExclusionEditorProvider);
+    final editing = widget.xrayServer != null && editor?.profileId == profileId;
+    final excluded =
+        widget.xrayServer != null &&
+        (editing
+            ? editor!.excluded.contains(widget.proxy.name)
+            : portalAutoServerExcluded(
+                ref.watch(appSettingProvider),
+                profileId,
+                widget.xrayServer!,
+              ));
     final allGroups = ref.watch(groupsProvider);
     final byName = {for (final item in allGroups) item.name: item};
     String? resolve(String? name, [int depth = 0]) {
@@ -4196,7 +4357,9 @@ class _ServerRowState extends ConsumerState<_ServerRow>
     final fallbackDelay = measurable
         ? null
         : ref.watch(delayProvider(proxyName: node ?? widget.proxy.name));
-    final color = widget.selected
+    final color = excluded
+        ? scheme.onSurfaceVariant.withValues(alpha: 0.48)
+        : widget.selected
         ? scheme.onPrimaryContainer
         : scheme.onSurfaceVariant;
     // The protocol the badge reads: the chain looked up by name in the Xray document — the
@@ -4274,7 +4437,17 @@ class _ServerRowState extends ConsumerState<_ServerRow>
               // The leading mark is one height for every row: 20, the globe's size. A picked server
               // shows the firm's own glyph — the quick-settings tile, tinted and lit — at that same
               // size, so nothing in the column grows or shrinks with the selection.
-              leading: widget.selected
+              leading: editing
+                  ? Checkbox(
+                      key: ValueKey(
+                        'portal-auto-checkbox-${widget.proxy.name}',
+                      ),
+                      value: !excluded,
+                      onChanged: (_) => ref
+                          .read(autoExclusionEditorProvider.notifier)
+                          .toggle(widget.proxy.name),
+                    )
+                  : widget.selected
                   ? DecoratedBox(
                       decoration: BoxDecoration(
                         boxShadow: [
@@ -4324,7 +4497,11 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                               error: (_, _) => '',
                             );
                   final base = theme.textTheme.bodyLarge?.copyWith(
-                    color: widget.selected ? scheme.onPrimaryContainer : null,
+                    color: excluded
+                        ? color
+                        : widget.selected
+                        ? scheme.onPrimaryContainer
+                        : null,
                     fontWeight: widget.selected ? FontWeight.w600 : null,
                   );
                   if (under.isEmpty) {
@@ -4351,7 +4528,9 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: widget.selected
+                          color: excluded
+                              ? color
+                              : widget.selected
                               ? scheme.onPrimaryContainer.withValues(
                                   alpha: 0.75,
                                 )
