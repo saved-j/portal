@@ -1280,6 +1280,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "portHopping": MessageLookupByLibrary.simpleMessage("ポートホッピング"),
     "portTip": m63,
     "portValue": m64,
+    "portalAutoExcludeHint": MessageLookupByLibrary.simpleMessage(
+      "1位の座を競う対象からサーバーを除外します。たとえば、サブスクリプションにロシアのサーバーが含まれる場合は、遅延が最も低くても自動で選択されないよう除外してください。",
+    ),
+    "portalAutoExcludeOk": MessageLookupByLibrary.simpleMessage("OK"),
+    "portalAutoFastest": MessageLookupByLibrary.simpleMessage("自動\n最速"),
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage("ポータルを通さず直接接続"),
     "portalCheckIp": MessageLookupByLibrary.simpleMessage("自分の IP を確認"),
     "portalCheckIpDesc": MessageLookupByLibrary.simpleMessage(
@@ -1304,6 +1309,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "portalOff": MessageLookupByLibrary.simpleMessage("ポータルはオフ"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("ポータル経由に戻す"),
+    "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
+      "0. シンプルモードに切り替えました。\nX-Ray コアを使用し、ブロック回避に対応するプロトコルが増えますが、サービスごとに経由する国を選ぶことはできません。\n\n1. 稲妻ボタンを長押しすると、遅延の自動計測設定が開き、計測方法を選べます。\n\n2. 「自動最速」を長押しすると、フィルターを調整してサーバーを競争から除外できます。\n\nこれらの設定を開いて確認してください。",
+    ),
     "portalStartFailed": m67,
     "portalStrikes": m68,
     "portalSwitchFailed": m69,

@@ -1596,6 +1596,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "portHopping": MessageLookupByLibrary.simpleMessage("Saut de port"),
     "portTip": m63,
     "portValue": m64,
+    "portalAutoExcludeHint": MessageLookupByLibrary.simpleMessage(
+      "Excluez des serveurs du concours pour la première place. Par exemple, si votre abonnement inclut un serveur russe, excluez-le pour qu’il ne soit pas sélectionné automatiquement, même s’il a la latence la plus faible.",
+    ),
+    "portalAutoExcludeOk": MessageLookupByLibrary.simpleMessage("OK"),
+    "portalAutoFastest": MessageLookupByLibrary.simpleMessage(
+      "Auto\nplus rapide",
+    ),
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
       "Directement, sans passer par le portail",
     ),
@@ -1623,6 +1630,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "portalOff": MessageLookupByLibrary.simpleMessage("Portail désactivé"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage(
       "De retour dans le portail",
+    ),
+    "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
+      "0. Vous avez basculé en mode simple.\nIl utilise le cœur X-Ray, qui prend en charge davantage de protocoles pour contourner les blocages, mais ne permet pas de choisir par quels pays passent les différents services.\n\n1. Maintenez le bouton éclair pour ouvrir les paramètres de mesure automatique de la latence et choisir une méthode de mesure.\n\n2. Maintenez « Auto plus rapide » pour régler le filtre et exclure des serveurs du concours.\n\nOuvrez ces paramètres pour les découvrir.",
     ),
     "portalStartFailed": m67,
     "portalStrikes": m68,

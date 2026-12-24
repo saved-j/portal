@@ -1257,6 +1257,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "portHopping": MessageLookupByLibrary.simpleMessage("포트 호핑"),
     "portTip": m63,
     "portValue": m64,
+    "portalAutoExcludeHint": MessageLookupByLibrary.simpleMessage(
+      "1위 경쟁에서 서버를 제외합니다. 예를 들어, 구독에 러시아 서버가 포함되어 있으면 지연이 가장 낮더라도 자동으로 선택되지 않도록 제외하세요.",
+    ),
+    "portalAutoExcludeOk": MessageLookupByLibrary.simpleMessage("확인"),
+    "portalAutoFastest": MessageLookupByLibrary.simpleMessage("자동\n최고 속도"),
     "portalBypassFilter": MessageLookupByLibrary.simpleMessage(
       "포털을 거치지 않고 직접 연결",
     ),
@@ -1283,6 +1288,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "portalOff": MessageLookupByLibrary.simpleMessage("포털 꺼짐"),
     "portalRestoreFilter": MessageLookupByLibrary.simpleMessage("포털 경유로 복원"),
+    "portalSimpleIntro": MessageLookupByLibrary.simpleMessage(
+      "0. 간편 모드로 전환했습니다.\nX-Ray 코어를 사용하여 차단 우회를 위한 프로토콜을 더 많이 지원하지만, 서비스별로 어느 국가를 거칠지 선택할 수는 없습니다.\n\n1. 번개 버튼을 길게 누르면 자동 지연 측정 설정이 열리고 측정 방법을 선택할 수 있습니다.\n\n2. “자동 최고 속도”를 길게 누르면 필터를 조정하고 서버를 경쟁에서 제외할 수 있습니다.\n\n이 설정을 열어 살펴보세요.",
+    ),
     "portalStartFailed": m67,
     "portalStrikes": m68,
     "portalSwitchFailed": m69,
