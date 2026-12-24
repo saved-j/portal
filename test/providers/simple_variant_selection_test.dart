@@ -223,5 +223,54 @@ void main() {
         isNull,
       );
     });
+
+    test('server rows use the same selected variant as the next start', () async {
+      final profile = Profile.normal(url: 'https://example.invalid/sub')
+          .copyWith(
+            id: 44,
+            subscriptionVariants: [
+              _variant(ProfileExtension.primaryXrayVariantId, 1),
+              _variant('xray-1', 2),
+            ],
+          );
+      final base = jsonDecode(
+        File('test/fixtures/xray_happ.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      final primary = {...base, 'remarks': 'Primary'};
+      final secondary = [
+        {...base, 'remarks': 'Second'},
+        {...base, 'remarks': 'Third'},
+      ];
+      final main = await appPath.getProfilePath(profile.id.toString());
+      await File(main).parent.create(recursive: true);
+      await File('$main.xray.txt').writeAsString(jsonEncode(primary));
+      final selectedBody = jsonEncode(secondary);
+      await File('$main.simple.xray-1.txt').writeAsString(selectedBody);
+
+      final container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+          setupActionProvider.overrideWith(SetupAction.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(portalProfileSlotsProvider.notifier).restore((
+        networkProfileId: null,
+        simpleProfileId: profile.id,
+        simpleProfileFormat: SimplePortalFormat.xray,
+        simpleProfileVariantId: 'xray-1',
+      ));
+
+      expect(
+        await container
+            .read(setupActionProvider.notifier)
+            .selectedSimpleBodyForTesting(),
+        selectedBody,
+      );
+      final rows = await container.read(xrayServersProvider.future);
+      expect(rows.map((server) => server.name), ['Second', 'Third']);
+      expect(rows.first.config, secondary.first);
+    });
   });
 }

@@ -446,7 +446,16 @@ final xrayServersProvider = FutureProvider.autoDispose<List<XrayServerConfig>>((
 ) async {
   final profile = ref.watch(currentProfileProvider);
   if (profile == null) return const [];
-  final body = await profile.readXrayFormat();
+  final variantId = ref.watch(portalProfileSlotsProvider).simpleProfileVariantId;
+  final variant = profile.simpleVariantFor(variantId);
+  final String? body;
+  if (variant != null) {
+    body = await profile.readVariantFormat(variant);
+  } else if (variantId == null && profile.subscriptionVariants.isEmpty) {
+    body = await profile.readXrayFormat();
+  } else {
+    body = null;
+  }
   if (body == null) return const [];
   final parsed = parseXraySubscriptionResult(body);
   final servers = parsed.servers;
