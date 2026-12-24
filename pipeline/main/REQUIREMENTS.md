@@ -53,6 +53,22 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Acceptance: complete artifact manifests/hashes and installation receipts, working tunnel/notification/AUTO on named hosts, measured comparison with min/median/max and tails; any unverified named platform blocks the full release rather than being represented as green.
 - Status: pending.
 
+## R-095-005: Keep the subscription's IP rules in Android Xray
+
+- Source: owner correction, 24 Dec: restore the panel's reserve behavior and do not rewrite its policy; Samsung comparison showed Portal 17/25 HTTPS against Happ 25/25 and Incy 24/25.
+- Reproduction: Android `prepareObservatory` treated any IP-only rule without inbound/domain as its own DNS exception. The preserved 26-document panel fixture has three such original rules per document, including the tier1 balancer route: 78 original rules were discarded at the tunnel adapter boundary.
+- Requirement: replace only an exact Portal-generated DNS-address exception; keep all original panel IP, direct and balancer rules and their order. Leave the reserve balancers, observer and timer untouched.
+- Acceptance: RED/GREEN regression; compiled native predicate, packaged APK, installed Samsung route and HTTPS checks. Compare with Incy/Happ without claiming a passing source test proves traffic.
+- Status: source regression and native predicate passed, release Kotlin compiled; new APK/device proof pending.
+
+## R-095-006: List the nodes of the chosen Simple variant
+
+- Source: owner report that the available nodes disagree with comparator clients; trace of the list and launch paths.
+- Reproduction: launch reads `simpleProfileVariantId`, while `xrayServersProvider` always read the primary Xray sibling. A two-variant test showed the list displaying `Primary` while the next start used `Second`/`Third`.
+- Requirement: the list reads the exact selected variant of its current profile, or the legacy sibling only when no variants exist; a missing explicit variant must not borrow the primary body.
+- Acceptance: RED/GREEN list-to-start test and installed UI comparison. Samsung's existing 26-vs-26 inventory does not by itself reproduce this variant mismatch.
+- Status: source test passed; new APK/device proof pending.
+
 ## Boundaries
 
 - Earlier R-MAIN-016 through R-MAIN-018 and the frozen 0.7.84 requirements remain in force unless the 24 Dec owner instruction explicitly superseded a gate. For 0.7.95 the owner authorized autonomous release only after the specified checks.

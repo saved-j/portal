@@ -37,5 +37,17 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## 095-release-and-comparison (planned)
 
 - Requirement: R-095-004.
-- State: source/replay complete, Android and macOS final artifacts plus Windows/Linux native-host artifacts, installed device checks and three two-hour competitor windows outstanding. Earlier 0.7.95-303 artifacts are stale; final driver patch is 304.
+- State: candidate 304 is superseded by the panel-routing and variant-list fixes. Candidate 305 still needs a built Android artifact and installed-device checks; the remaining platform and comparator gates stay open.
 - Owner override: for this release only, autonomous publication after thorough machine checks was explicitly authorized on 24 Dec; any missing named verification remains a release blocker.
+
+## 72-android-preserve-panel-ip-routes.patch
+
+- Requirement: R-095-005. Product commit `c41c9dc4`.
+- Reproduction: the original predicate drops three panel IP rules per document (78 across the private 26-document fixture), including a tier1 balancer route. RED source regression confirmed the broad predicate; Kotlin unit test is present but its debug dependencies were unavailable offline.
+- Verification: release Kotlin compilation passed offline; the compiled native predicate passed four direct JVM assertions; Flutter focused panel/variant tests passed. Installed Android behavior remains pending.
+
+## 73-xray-selected-variant-list.patch
+
+- Requirement: R-095-006. Product commit `b7fefe47`.
+- Reproduction: the selected variant starts with `Second`/`Third` but the old list reported `Primary` (RED).
+- Verification: GREEN list-to-start test plus existing Simple variant and panel preservation suites; Android installed-list proof remains pending.

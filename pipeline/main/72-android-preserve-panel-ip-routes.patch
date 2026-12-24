@@ -1,0 +1,138 @@
+diff --git a/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt b/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt
+index adf7761c21db843d035ea6034cfed90b84d99e57..2c9e816950ff2964222b9487d29353f4969ecbd4 100644
+--- a/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt
++++ b/android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt
+@@ -55,6 +55,19 @@ import kotlinx.coroutines.launch
+  * and an app uid is denied that read (`netlinkrib: permission denied`). The exclusion is by
+  * uid, exactly like `VpnService.protect`, and it needs no interface name at all.
+  */
++/** An exact replay of our DNS exception is replaceable; panel IP rules are not. */
++internal fun isGeneratedDirectDnsRule(
++    fields: Set<String>,
++    type: String,
++    outboundTag: String,
++    addresses: List<String>,
++    directTag: String,
++    dnsAddresses: List<String>,
++): Boolean = fields == setOf("type", "ip", "outboundTag") &&
++    type.equals("field", ignoreCase = true) &&
++    outboundTag == directTag &&
++    addresses == dnsAddresses
++
+ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGateway {
+     init {
+         // Nothing: the shared instance is created by [obtain] and adopted by the engine.
+@@ -723,7 +736,7 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
+         )
+         for (index in 0 until existing.length()) {
+             val item = existing.optJSONObject(index) ?: continue
+-            if (isDirectDnsRule(item)) continue
++            if (isDirectDnsRule(item, addresses, directTag ?: DIRECT_OUTBOUND_TAG)) continue
+             rules.put(item)
+         }
+         routing.put("rules", rules)
+@@ -751,12 +764,17 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
+         return found
+     }
+ 
+-    /// The direct rule this class writes for the resolver's own addresses.
+-    private fun isDirectDnsRule(rule: JSONObject): Boolean {
+-        if (!rule.optString("type").equals("field", ignoreCase = true)) return false
+-        if (rule.optJSONArray("ip") == null) return false
+-        return rule.optString("outboundTag") == DIRECT_OUTBOUND_TAG ||
+-            rule.optJSONArray("inboundTag") == null && rule.optJSONArray("domain") == null
++    /// Only the exact rule this class writes for these resolver addresses is replaceable.
++    private fun isDirectDnsRule(rule: JSONObject, addresses: List<String>, directTag: String): Boolean {
++        val ip = rule.optJSONArray("ip") ?: return false
++        return isGeneratedDirectDnsRule(
++            fields = rule.keys().asSequence().toSet(),
++            type = rule.optString("type"),
++            outboundTag = rule.optString("outboundTag"),
++            addresses = (0 until ip.length()).map { ip.optString(it) },
++            directTag = directTag,
++            dnsAddresses = addresses,
++        )
+     }
+ 
+     /// The rule this class writes, whichever tag an older version gave it.
+diff --git a/android/tests/app/XrayPanelRoutePreservationTest.kt b/android/tests/app/XrayPanelRoutePreservationTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..8f559dd6a00c1e6a21a11fb791bfe7808f23245c
+--- /dev/null
++++ b/android/tests/app/XrayPanelRoutePreservationTest.kt
+@@ -0,0 +1,50 @@
++package com.follow.clashx.plugins
++
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class XrayPanelRoutePreservationTest {
++    private val dnsAddresses = listOf("8.8.8.8", "1.1.1.1")
++
++    @Test fun `panel balancer IP rule is not mistaken for Portal DNS rule`() {
++        assertFalse(isGeneratedDirectDnsRule(
++            fields = setOf("type", "ip", "balancerTag"),
++            type = "field",
++            outboundTag = "",
++            addresses = listOf("geoip:private"),
++            directTag = "direct",
++            dnsAddresses = dnsAddresses,
++        ))
++    }
++
++    @Test fun `panel direct IP exclusions remain in the routing table`() {
++        assertFalse(isGeneratedDirectDnsRule(
++            fields = setOf("type", "ip", "outboundTag"),
++            type = "field",
++            outboundTag = "direct",
++            addresses = listOf("geoip:cn", "geoip:ru"),
++            directTag = "direct",
++            dnsAddresses = dnsAddresses,
++        ))
++    }
++
++    @Test fun `only Portal's exact DNS rule is replaceable`() {
++        assertTrue(isGeneratedDirectDnsRule(
++            fields = setOf("type", "ip", "outboundTag"),
++            type = "field",
++            outboundTag = "direct",
++            addresses = dnsAddresses,
++            directTag = "direct",
++            dnsAddresses = dnsAddresses,
++        ))
++        assertFalse(isGeneratedDirectDnsRule(
++            fields = setOf("type", "ip", "outboundTag", "network"),
++            type = "field",
++            outboundTag = "direct",
++            addresses = dnsAddresses,
++            directTag = "direct",
++            dnsAddresses = dnsAddresses,
++        ))
++    }
++}
+diff --git a/test/core/xray_panel_preservation_test.dart b/test/core/xray_panel_preservation_test.dart
+index 3a486aa260585af64df754158e719284c3929a04..2f7bf9bf0c93eb4368feeeff1dbdcd381625d7da 100644
+--- a/test/core/xray_panel_preservation_test.dart
++++ b/test/core/xray_panel_preservation_test.dart
+@@ -73,6 +73,20 @@ void main() {
+     },
+   );
+ 
++  test('Android tunnel adapter keeps panel-owned IP routes', () {
++    final source = File(
++      'android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt',
++    ).readAsStringSync();
++    final detector = source.split('private fun isDirectDnsRule(').last
++        .split('private fun isTunnelDnsRule(').first;
++    // A broad IP-only shortcut erased tier1 balancer routing and direct geo-IP
++    // exclusions in every panel document. Only Portal's exact DNS rule may go.
++    expect(
++      detector,
++      isNot(contains('rule.optJSONArray("inboundTag") == null &&')),
++    );
++  });
++
+   final privateFixture = Platform.environment['PORTAL_PRIVATE_XRAY_FIXTURE'];
+   test(
+     'all private Happ documents keep their own fallback and native clock',

@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "80666f59ca208712c1d29732e59d230bc049188a",
+  "product_tree": "e7ce9cef3c3c06ac68fbb44cc6413bd970060638",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -1488,6 +1488,31 @@
         "test/views/dashboard/xray_best_after_ping_test.dart"
       ],
       "requirement": "R-095-001..003: preserve panel-owned reserve and timer while the notification and dashboard share the full member measurement and the AUTO exclusion policy."
+    },
+    {
+      "file": "72-android-preserve-panel-ip-routes.patch",
+      "title": "Preserve panel IP and balancer rules in Android Xray tunnel",
+      "id": "android-preserve-panel-ip-routes",
+      "sha256": "ab398b75af7e10638799b9094b9e2f693e697733dd9bed50fd267d23a7ed1b21",
+      "bytes": 6163,
+      "paths": [
+        "android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt",
+        "android/tests/app/XrayPanelRoutePreservationTest.kt",
+        "test/core/xray_panel_preservation_test.dart"
+      ],
+      "requirement": "R-095-005: replace only Portal's exact DNS exception; never discard panel IP, direct or tier1 balancer routes."
+    },
+    {
+      "file": "73-xray-selected-variant-list.patch",
+      "title": "Show Xray nodes from selected Simple variant",
+      "id": "xray-selected-variant-list",
+      "sha256": "120522bce3a24047a4b46c69d7c069d91465db4e5504c619ebf35f81bfa136cf",
+      "bytes": 3421,
+      "paths": [
+        "lib/providers/state/portal_rows.dart",
+        "test/providers/simple_variant_selection_test.dart"
+      ],
+      "requirement": "R-095-006: the Simple server list and the child start use the same explicitly selected Xray variant without borrowing a missing variant."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
