@@ -80,3 +80,9 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-095-009. Product commit `e2906747`; patch SHA-256 `4cfcec7465e7275d7267d03a41eb45e614324a1ff74fcbed683e508a0b28f28b`, 13919 bytes.
 - Reproduction: full Flutter suite after patch 76 added three failures: Spanish/French/Japanese/Korean message parity and the frozen view-tree closure. The other 16 failures were already in the 307 baseline.
 - Verification: all nine targeted localization and layering checks passed; `flutter analyze --no-pub` reported no issues. Installed release proof remains pending.
+
+## 79-simple-overlay-geometry.patch
+
+- Requirement: R-095-009. Product commit `9cb8ea80`; patch SHA-256 `2f9102ebf1144288b117e46e1126757539505f37725b16893f7cde31fde7ebec`, 55813 bytes.
+- Reproduction: installed Android 308 put the first Simple intro below the controls with horizontal arrows that did not follow scroll; AUTO editor framed the plan card and floated its hint outside rather than over it.
+- Verification: 54 combined focused widget/layer tests passed, `flutter analyze --no-pub` reported no issues. A new 309 build and installed-UI proof are required; 308 artifacts are superseded diagnostic outputs.

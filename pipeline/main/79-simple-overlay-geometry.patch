@@ -1,0 +1,1406 @@
+diff --git a/lib/views/dashboard/portal_controls.dart b/lib/views/dashboard/portal_controls.dart
+index b2dbf2dfc608d2b13978a4c8eae2681f72b0f042..f0ba8891458d1869929c9bd40881dd98cfd8562a 100644
+--- a/lib/views/dashboard/portal_controls.dart
++++ b/lib/views/dashboard/portal_controls.dart
+@@ -1377,6 +1377,12 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+         lightningRect:
+             _introRect(tutorialKeys[TutorialTarget.autoPing]!) ?? lightning,
+         autoRect: _introRect(_autoIntroKey) ?? auto,
++        // The dashboard is one scrollable page; the intro re-measures on
++        // every scroll so its markers stay on the real controls.
++        scrollListenable: Scrollable.maybeOf(context)?.position,
++        onScrollChanged: () {
++          if (entry.mounted) entry.markNeedsBuild();
++        },
+         onClose: _dismissSimpleIntro,
+       ),
+     );
+@@ -1445,6 +1451,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
+         key: _autoEditorKey,
+         hint: context.appLocalizations.portalAutoExcludeHint,
+         anchorKey: portalPlanCardKey,
++        serverListKey: tutorialKeys[TutorialTarget.autoPingColumn],
+         okLabel: context.appLocalizations.portalAutoExcludeOk,
+         onSave: () => _closeAutoEditor(save: true),
+         onDiscard: () => _closeAutoEditor(save: false),
+diff --git a/lib/views/dashboard/widgets/auto_exclusion_tutorial.dart b/lib/views/dashboard/widgets/auto_exclusion_tutorial.dart
+index 512025d95557232333f609c09a3c3d10f7bc7b89..79540d33c39ba092eed99df2c80379dd64c61719 100644
+--- a/lib/views/dashboard/widgets/auto_exclusion_tutorial.dart
++++ b/lib/views/dashboard/widgets/auto_exclusion_tutorial.dart
+@@ -19,15 +19,12 @@ const autoExclusionTutorialBackDiscardKey = Key(
+   'auto-exclusion-tutorial-back-discard',
+ );
+ 
+-/// How the owner answered the Back question.
+ enum AutoExclusionBackChoice { save, discard, stay }
+ 
+-/// The gap between the subscription card and the explanation floating above
+-/// it, and the screen margin both respect.
+-const autoExclusionGap = 12.0;
++/// The screen margin the hint panel and the pinned OK button respect.
+ const autoExclusionMargin = 16.0;
+ 
+-/// A hole smaller than this is no place for the hint; it stays hidden.
++/// Without this much readable height the hint stays hidden.
+ const autoExclusionMinHintRoom = 60.0;
+ 
+ /// The Back question itself, in the app's own dialog language: the last
+@@ -65,10 +62,10 @@ Future<AutoExclusionBackChoice> autoExclusionAskSaveOrDiscard(
+ }
+ 
+ /// The AUTO exclusion mini-tutorial: a dimmed screen with a cutout over the
+-/// subscription info card, the explanation floating above the card and
+-/// following it as the server list scrolls, and a Material OK button pinned
+-/// to the screen's bottom-right corner, liquid glass while transparency is
+-/// on.
++/// server list and a green frame around it, the explanation as an upper
++/// overlay panel over the subscription info card and following it as the
++/// list scrolls, and a Material OK button pinned to the screen's bottom-right
++/// corner, liquid glass while transparency is on.
+ ///
+ /// It is drawn over the dashboard rather than inside it, so the layout under
+ /// the dim is the real one; the checkboxes the parent adds to the server rows
+@@ -78,10 +75,14 @@ Future<AutoExclusionBackChoice> autoExclusionAskSaveOrDiscard(
+ /// The host supplies every word — [hint] and the labels — from its own
+ /// translations; when a label is omitted the app's current localization is
+ /// used. The card is located by [anchorKey] (a key on the card) or by
+-/// [anchorLink] (the link of a [CompositedTransformTarget] on the card), and
+-/// [scrollable] is the list the card lives in so the hint can follow its
+-/// scrolls. [onSave] and [onDiscard] are the owner's two confirmed answers;
+-/// each also tells the host to close the overlay.
++/// [anchorLink] (the link of a [CompositedTransformTarget] on the card), so
++/// the hint can cover and follow it. The green spotlight frames
++/// [serverListKey] (a key on the server list), falling back to the card only
++/// when no list key is supplied. [scrollable] is the list the anchors live in
++/// so the hint and spotlight follow its scrolls; when omitted, the scrollable
++/// of the first mounted anchor is used. [onSave] and [onDiscard] are the
++/// owner's two confirmed answers; each also tells the host to close the
++/// overlay.
+ class AutoExclusionTutorial extends StatefulWidget {
+   const AutoExclusionTutorial({
+     super.key,
+@@ -90,6 +91,7 @@ class AutoExclusionTutorial extends StatefulWidget {
+     required this.onDiscard,
+     this.anchorKey,
+     this.anchorLink,
++    this.serverListKey,
+     this.scrollable,
+     this.okLabel,
+     this.backTitle,
+@@ -98,7 +100,7 @@ class AutoExclusionTutorial extends StatefulWidget {
+     this.dimColor = const Color(0xB8000000),
+   });
+ 
+-  /// The explanation the parent localized, floated above the card.
++  /// The explanation the parent localized, shown over the subscription card.
+   final String hint;
+ 
+   /// The owner confirmed saving: the parent persists the exclusions and
+@@ -116,8 +118,14 @@ class AutoExclusionTutorial extends StatefulWidget {
+   /// The link of the subscription info card's [CompositedTransformTarget].
+   final LayerLink? anchorLink;
+ 
+-  /// The scrollable the card lives in; the hint re-measures on its scrolls.
+-  /// When omitted, the scrollable of [anchorKey]'s context is used.
++  /// A key on the server list the green highlight frames. Only the part of
++  /// the measured list visible on screen is framed, so tall scroll content
++  /// never stretches the spotlight off screen. When omitted, the card anchor
++  /// is framed instead.
++  final GlobalKey? serverListKey;
++
++  /// The scrollable the anchors live in; the overlay re-measures on its scrolls.
++  /// When omitted, the scrollable of the first mounted anchor is used.
+   final ScrollableState? scrollable;
+ 
+   final String? okLabel;
+@@ -155,7 +163,8 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
+   void didUpdateWidget(AutoExclusionTutorial oldWidget) {
+     super.didUpdateWidget(oldWidget);
+     if (oldWidget.scrollable != widget.scrollable ||
+-        oldWidget.anchorKey != widget.anchorKey) {
++        oldWidget.anchorKey != widget.anchorKey ||
++        oldWidget.serverListKey != widget.serverListKey) {
+       _syncScrollListener();
+     }
+   }
+@@ -177,11 +186,17 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
+   }
+ 
+   ScrollPosition? _positionFromAnchor() {
+-    final context = widget.anchorKey?.currentContext;
+-    if (context == null) {
+-      return null;
++    for (final key in [widget.anchorKey, widget.serverListKey]) {
++      final context = key?.currentContext;
++      if (context == null) {
++        continue;
++      }
++      final position = Scrollable.maybeOf(context)?.position;
++      if (position != null) {
++        return position;
++      }
+     }
+-    return Scrollable.maybeOf(context)?.position;
++    return null;
+   }
+ 
+   void _onScroll() {
+@@ -219,14 +234,19 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
+     return box;
+   }
+ 
++  /// A keyed box in screen coordinates, or null until it is laid out.
++  Rect? _keyGlobalRect(GlobalKey? key) {
++    final box = _renderBoxOf(key);
++    if (box == null) {
++      return null;
++    }
++    return box.localToGlobal(Offset.zero) & box.size;
++  }
++
+   /// The card in screen coordinates, by key or by its layer link.
+   Rect? _anchorGlobalRect() {
+     if (widget.anchorKey != null) {
+-      final box = _renderBoxOf(widget.anchorKey);
+-      if (box == null) {
+-        return null;
+-      }
+-      return box.localToGlobal(Offset.zero) & box.size;
++      return _keyGlobalRect(widget.anchorKey);
+     }
+     final leader = widget.anchorLink?.leader;
+     final size = widget.anchorLink?.leaderSize;
+@@ -240,6 +260,17 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
+     return rect.isEmpty ? null : rect;
+   }
+ 
++  /// The server-list rect in overlay coordinates, clipped to the part that
++  /// is visible on screen. Tall scroll content otherwise stretches the
++  /// spotlight far below the viewport.
++  Rect? _visibleListRect(Rect? list, Rect viewport) {
++    if (list == null) {
++      return null;
++    }
++    final clipped = list.intersect(viewport);
++    return clipped.isEmpty ? null : clipped;
++  }
++
+   /// Where the overlay itself lies, to draw the cutout in its coordinates.
+   Offset _overlayOrigin() {
+     RenderObject? box;
+@@ -287,34 +318,37 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
+   Widget build(BuildContext context) {
+     final screen = MediaQuery.sizeOf(context);
+     final padding = MediaQuery.paddingOf(context);
+-    final globalRect = _anchorGlobalRect();
+-    final card = globalRect?.shift(-_overlayOrigin());
+-    // The cutout is a little wider than the card so its ring reads as a
+-    // frame; the hint is laid out against the card itself.
+-    final hole = card?.inflate(6);
++    final origin = _overlayOrigin();
++    final cardGlobal = _anchorGlobalRect();
++    final card = cardGlobal?.shift(-origin);
++    final listGlobal = widget.serverListKey != null
++        ? _keyGlobalRect(widget.serverListKey)
++        : cardGlobal;
++    final safeViewport = Rect.fromLTRB(
++      0,
++      padding.top,
++      screen.width,
++      screen.height - padding.bottom,
++    ).deflate(autoExclusionMargin);
++    final list = _visibleListRect(listGlobal?.shift(-origin), safeViewport);
++    // The cutout frames the visible server list rather than the card; the
++    // hint is an upper layer panel over the card itself.
++    final hole = list?.inflate(6);
+     final safeTop = padding.top + autoExclusionMargin;
+     final safeBottom = screen.height - padding.bottom - autoExclusionMargin;
+-    double? aboveRoom;
+-    double? belowRoom;
+-    if (card != null) {
+-      aboveRoom = (card.top - autoExclusionGap - safeTop).clamp(
+-        0.0,
+-        double.infinity,
+-      );
+-      belowRoom = (safeBottom - autoExclusionGap - card.bottom).clamp(
+-        0.0,
+-        double.infinity,
+-      );
+-    }
+-    // The explanation floats above the card when a readable page fits there;
+-    // a card near the top edge gets it below instead, and a card with no
+-    // room on either side gets no hint rather than one over the list.
+-    final above = card != null && (aboveRoom! >= 96 || aboveRoom >= belowRoom!);
+-    final room = card == null ? null : (above ? aboveRoom : belowRoom);
+-    final showHint = room != null && room >= autoExclusionMinHintRoom;
+-    final hintMaxHeight = showHint
+-        ? room.clamp(0.0, screen.height * 0.42)
+-        : 0.0;
++    final safeHeight = (safeBottom - safeTop).clamp(0.0, double.infinity);
++    final hintMaxHeight = (screen.height * 0.42).clamp(0.0, safeHeight);
++    final cardOnScreen =
++        card != null &&
++        card.overlaps(
++          Rect.fromLTRB(
++            0,
++            padding.top,
++            screen.width,
++            screen.height - padding.bottom,
++          ),
++        );
++    final showHint = cardOnScreen && hintMaxHeight >= autoExclusionMinHintRoom;
+     return PopScope(
+       canPop: false,
+       onPopInvokedWithResult: (didPop, _) {
+@@ -332,17 +366,25 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
+               child: IgnorePointer(
+                 child: CustomPaint(
+                   key: autoExclusionTutorialDimKey,
+-                  painter: _DimPainter(hole: hole, color: widget.dimColor),
++                  painter: AutoExclusionDimPainter(
++                    hole: hole,
++                    color: widget.dimColor,
++                  ),
+                 ),
+               ),
+             ),
+             if (showHint)
+-              _hintCard(
+-                context,
+-                hole: card!,
+-                above: above,
+-                maxHeight: hintMaxHeight,
+-                screenHeight: screen.height,
++              Positioned.fill(
++                child: CustomSingleChildLayout(
++                  delegate: _HintLayoutDelegate(
++                    anchorCenterY: card.center.dy,
++                    margin: autoExclusionMargin,
++                    safeTop: safeTop,
++                    safeBottom: safeBottom,
++                    maxHeight: hintMaxHeight,
++                  ),
++                  child: _hintCard(context),
++                ),
+               ),
+             Positioned(
+               right: autoExclusionMargin,
+@@ -355,42 +397,27 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
+     );
+   }
+ 
+-  Widget _hintCard(
+-    BuildContext context, {
+-    required Rect hole,
+-    required bool above,
+-    required double maxHeight,
+-    required double screenHeight,
+-  }) {
++  Widget _hintCard(BuildContext context) {
+     final theme = Theme.of(context);
+-    return Positioned(
+-      left: autoExclusionMargin,
+-      right: autoExclusionMargin,
+-      top: above ? null : hole.bottom + autoExclusionGap,
+-      bottom: above ? screenHeight - (hole.top - autoExclusionGap) : null,
+-      child: ConstrainedBox(
+-        constraints: BoxConstraints(maxHeight: maxHeight),
+-        child: Material(
+-          key: autoExclusionTutorialHintKey,
+-          color: theme.colorScheme.surfaceContainerHigh,
+-          borderRadius: BorderRadius.circular(20),
+-          elevation: 8,
+-          child: Padding(
+-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+-            child: Column(
+-              mainAxisSize: MainAxisSize.min,
+-              children: [
+-                Flexible(
+-                  child: SingleChildScrollView(
+-                    child: Text(
+-                      widget.hint,
+-                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+-                    ),
+-                  ),
++    return Material(
++      key: autoExclusionTutorialHintKey,
++      color: theme.colorScheme.surfaceContainerHigh,
++      borderRadius: BorderRadius.circular(20),
++      elevation: 8,
++      child: Padding(
++        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
++        child: Column(
++          mainAxisSize: MainAxisSize.min,
++          children: [
++            Flexible(
++              child: SingleChildScrollView(
++                child: Text(
++                  widget.hint,
++                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+                 ),
+-              ],
++              ),
+             ),
+-          ),
++          ],
+         ),
+       ),
+     );
+@@ -420,11 +447,60 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
+   }
+ }
+ 
+-/// The dimmed screen with a rounded cutout over the card and a green ring on
+-/// it, the tour's own spotlight: the dim is painted but never touched, so the
+-/// server list under it keeps scrolling and the checkboxes stay reachable.
+-class _DimPainter extends CustomPainter {
+-  _DimPainter({required this.hole, required this.color});
++/// Lays the hint panel over the card: centered on the anchor and clamped to
++/// the safe vertical bounds, so it follows scrolls without leaving the screen.
++class _HintLayoutDelegate extends SingleChildLayoutDelegate {
++  const _HintLayoutDelegate({
++    required this.anchorCenterY,
++    required this.margin,
++    required this.safeTop,
++    required this.safeBottom,
++    required this.maxHeight,
++  });
++
++  final double anchorCenterY;
++  final double margin;
++  final double safeTop;
++  final double safeBottom;
++  final double maxHeight;
++
++  @override
++  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
++    final width = (constraints.maxWidth - margin * 2).clamp(
++      0.0,
++      double.infinity,
++    );
++    return BoxConstraints(
++      minWidth: width,
++      maxWidth: width,
++      maxHeight: maxHeight,
++    );
++  }
++
++  @override
++  Offset getPositionForChild(Size size, Size childSize) {
++    final centered = anchorCenterY - childSize.height / 2;
++    final lowestTop = safeBottom - childSize.height;
++    final top = lowestTop <= safeTop
++        ? safeTop
++        : centered.clamp(safeTop, lowestTop);
++    return Offset(margin, top);
++  }
++
++  @override
++  bool shouldRelayout(_HintLayoutDelegate oldDelegate) =>
++      oldDelegate.anchorCenterY != anchorCenterY ||
++      oldDelegate.margin != margin ||
++      oldDelegate.safeTop != safeTop ||
++      oldDelegate.safeBottom != safeBottom ||
++      oldDelegate.maxHeight != maxHeight;
++}
++
++/// The dimmed screen with a rounded cutout over the server list and a green
++/// ring on it, the tour's own spotlight: the dim is painted but never touched,
++/// so the list under it keeps scrolling and the checkboxes stay reachable.
++class AutoExclusionDimPainter extends CustomPainter {
++  AutoExclusionDimPainter({required this.hole, required this.color});
+ 
+   final Rect? hole;
+   final Color color;
+@@ -487,6 +563,6 @@ class _DimPainter extends CustomPainter {
+   }
+ 
+   @override
+-  bool shouldRepaint(_DimPainter oldDelegate) =>
++  bool shouldRepaint(AutoExclusionDimPainter oldDelegate) =>
+       oldDelegate.hole != hole || oldDelegate.color != color;
+ }
+diff --git a/lib/views/dashboard/widgets/simple_mode_intro.dart b/lib/views/dashboard/widgets/simple_mode_intro.dart
+index 0140b46732e9ff0490ea3ce8663a3bf1a4ec6b48..1b14f926015bc46b62852ac8d59429d9d61ef7e6 100644
+--- a/lib/views/dashboard/widgets/simple_mode_intro.dart
++++ b/lib/views/dashboard/widgets/simple_mode_intro.dart
+@@ -1,3 +1,5 @@
++import 'dart:math' as math;
++
+ import 'package:material_ui/material_ui.dart';
+ 
+ /// The intro's own keys, distinct from the first-run tour's and the AUTO
+@@ -7,28 +9,56 @@ const simpleModeIntroCloseKey = ValueKey('portal-simple-intro-close');
+ const simpleModeIntroArrowsKey = Key('simple-mode-intro-arrows');
+ const simpleModeIntroCardKey = Key('simple-mode-intro-card');
+ 
+-/// Paints the intro's arrow markers: a green ring around each target and a
+-/// yellow arrow pointing at it from whichever side has room. Nothing is
+-/// dimmed and nothing catches a pointer, so the controls under the intro
+-/// stay live — a long press on AUTO still opens its menu.
++/// Paints the intro's markers: the screen dimmed except for rounded holes
++/// around the two targets, a green ring on each and a yellow arrow standing
++/// on it from above or below — whichever side has the room. Nothing catches
++/// a pointer, so the controls under the intro stay live — a long press on
++/// AUTO still opens its menu.
+ class SimpleModeIntroPainter extends CustomPainter {
+-  SimpleModeIntroPainter({required this.lightning, required this.auto});
++  SimpleModeIntroPainter({
++    required this.lightning,
++    required this.auto,
++    this.dimColor = const Color(0xB8000000),
++  });
+ 
+   /// The two targets, in the intro's own coordinates.
+   final Rect lightning;
+   final Rect auto;
+ 
++  /// The shade the rest of the screen takes under the intro.
++  final Color dimColor;
++
+   /// How many arrows the latest paint actually drew; a target with no room
+-  /// beside it on a narrow screen gets its ring alone.
++  /// beside it on a cramped screen gets its ring alone.
+   int paintedArrows = 0;
+ 
+   @override
+   void paint(Canvas canvas, Size size) {
+     paintedArrows = 0;
++    _dim(canvas, size);
+     _target(canvas, size, lightning);
+     _target(canvas, size, auto);
+   }
+ 
++  /// The dimmed screen with the two target holes cut out of it, so the
++  /// controls the intro points at stay bright while everything else fades.
++  void _dim(Canvas canvas, Size size) {
++    final outer = Path()..addRect(Offset.zero & size);
++    final holes = Path();
++    for (final rect in [lightning, auto]) {
++      if (rect.isEmpty) {
++        continue;
++      }
++      holes.addRRect(
++        RRect.fromRectAndRadius(rect.inflate(6), const Radius.circular(18)),
++      );
++    }
++    canvas.drawPath(
++      Path.combine(PathOperation.difference, outer, holes),
++      Paint()..color = dimColor,
++    );
++  }
++
+   void _target(Canvas canvas, Size size, Rect rect) {
+     if (rect.isEmpty) {
+       return;
+@@ -43,32 +73,33 @@ class SimpleModeIntroPainter extends CustomPainter {
+     _arrow(canvas, size, rect);
+   }
+ 
+-  /// The pointer, as the tour draws it: a ten-pixel shaft into a thirty-pixel
+-  /// head, from the side of the target that has the room.
++  /// The pointer, standing this time: a ten-pixel shaft into a thirty-pixel
++  /// head, drawn vertically from the side of the target that has the room,
++  /// so it never competes with the card across the top.
+   void _arrow(Canvas canvas, Size size, Rect rect) {
+     const yellow = Color(0xFFFFD400);
+     const half = 16.0;
+     const shaft = 9.0;
+-    final cy = rect.center.dy;
+-    final spaceRight = size.width - (rect.right + 18);
+-    final spaceLeft = rect.left - 18;
+-    final right = spaceRight >= spaceLeft;
+-    final len = ((right ? spaceRight : spaceLeft) - 8).clamp(0.0, 92.0);
++    final cx = rect.center.dx;
++    final spaceAbove = rect.top - 18;
++    final spaceBelow = size.height - (rect.bottom + 18);
++    final below = spaceBelow >= spaceAbove;
++    final len = ((below ? spaceBelow : spaceAbove) - 8).clamp(0.0, 92.0);
+     if (len < 24) {
+       return;
+     }
+     final headLen = (len * 0.45).clamp(14.0, 26.0);
+-    final tipX = right ? rect.right + 18 : rect.left - 18;
+-    final dirX = right ? -1.0 : 1.0;
+-    final tailX = tipX - dirX * len;
++    final tipY = below ? rect.bottom + 18 : rect.top - 18;
++    final dirY = below ? -1.0 : 1.0;
++    final tailY = tipY - dirY * len;
+     final head = Path()
+-      ..moveTo(tipX, cy)
+-      ..lineTo(tipX - dirX * headLen, cy - half)
+-      ..lineTo(tipX - dirX * headLen, cy + half)
++      ..moveTo(cx, tipY)
++      ..lineTo(cx - half, tipY - dirY * headLen)
++      ..lineTo(cx + half, tipY - dirY * headLen)
+       ..close();
+     canvas.drawLine(
+-      Offset(tailX, cy),
+-      Offset(tipX - dirX * (headLen - 2), cy),
++      Offset(cx, tailY),
++      Offset(cx, tipY - dirY * (headLen - 2)),
+       Paint()
+         ..color = yellow
+         ..strokeWidth = shaft
+@@ -80,21 +111,32 @@ class SimpleModeIntroPainter extends CustomPainter {
+ 
+   @override
+   bool shouldRepaint(SimpleModeIntroPainter oldDelegate) =>
+-      oldDelegate.lightning != lightning || oldDelegate.auto != auto;
++      oldDelegate.lightning != lightning ||
++      oldDelegate.auto != auto ||
++      oldDelegate.dimColor != dimColor;
+ }
+ 
+-/// The first-entry Simple-mode intro: an arrow marker over the lightning
+-/// (manual ping) and one over Auto Fastest, the words under them, and a close
+-/// cross in the corner. The only thing that answers a pointer is the cross;
+-/// everything else is painted and lets the press through, so the owner's
+-/// first long press on a real control opens its menu, not a dead overlay.
++/// The first-entry Simple-mode intro: the explanation card pinned across the
++/// top, the rest of the screen dimmed except the lightning (manual ping) and
++/// Auto Fastest controls, a yellow arrow standing beside each, and a close
++/// cross in the corner. An enlarged font scrolls inside the card instead of
++/// pushing it over the controls it explains. The painted markers let the
++/// press through, so the owner's first long press on a real control opens
++/// its menu, not a dead overlay; the card itself stays transparent to
++/// presses while its text fits, or whenever it would cover one of the two
++/// controls, and answers only its own scrolls once the text overflows the
++/// cap without touching them.
+ ///
+ /// The parent owns the lifecycle: it inserts the intro into the root overlay
+ /// from [PortalModeSwitch], passes the two targets as screen-space rects it
+-/// re-measures itself, and removes the entry — the explicit dismissal — when
+-/// any menu opens or the cross is pressed. [body] is the parent's own
++/// re-measures on every rebuild, and removes the entry — the explicit
++/// dismissal — when any menu opens or the cross is pressed. While the intro
++/// lives, the parent also passes the dashboard's scroll position as
++/// [scrollListenable]; after every scroll settles the intro calls
++/// [onScrollChanged], and the parent rebuilds the entry there so the markers
++/// land on the controls' settled positions. [body] is the parent's own
+ /// localized text.
+-class SimpleModeIntro extends StatelessWidget {
++class SimpleModeIntro extends StatefulWidget {
+   const SimpleModeIntro({
+     super.key,
+     required this.body,
+@@ -102,6 +144,8 @@ class SimpleModeIntro extends StatelessWidget {
+     required this.autoRect,
+     required this.onClose,
+     this.closeTooltip,
++    this.scrollListenable,
++    this.onScrollChanged,
+   });
+ 
+   /// The parent-localized explanation.
+@@ -118,6 +162,62 @@ class SimpleModeIntro extends StatelessWidget {
+ 
+   final String? closeTooltip;
+ 
++  /// The dashboard list's scroll position; the intro asks the parent to
++  /// re-measure the targets on every change so the markers follow the real
++  /// controls while the page scrolls.
++  final Listenable? scrollListenable;
++
++  /// Fired once per scroll, after the frame settles; the parent re-measures
++  /// the targets and rebuilds its overlay entry here.
++  final VoidCallback? onScrollChanged;
++
++  @override
++  SimpleModeIntroState createState() => SimpleModeIntroState();
++}
++
++class SimpleModeIntroState extends State<SimpleModeIntro> {
++  Listenable? _scrollListenable;
++
++  @override
++  void initState() {
++    super.initState();
++    _syncScrollListener();
++  }
++
++  @override
++  void didUpdateWidget(SimpleModeIntro oldWidget) {
++    super.didUpdateWidget(oldWidget);
++    if (oldWidget.scrollListenable != widget.scrollListenable) {
++      _syncScrollListener();
++    }
++  }
++
++  @override
++  void dispose() {
++    _scrollListenable?.removeListener(_onScroll);
++    super.dispose();
++  }
++
++  void _syncScrollListener() {
++    if (identical(widget.scrollListenable, _scrollListenable)) {
++      return;
++    }
++    _scrollListenable?.removeListener(_onScroll);
++    _scrollListenable = widget.scrollListenable;
++    _scrollListenable?.addListener(_onScroll);
++  }
++
++  void _onScroll() {
++    // The parent re-measures after the frame, not during it: a scroll jump
++    // re-lays out the page in the same frame, and markers measured before
++    // the layout would paint a frame behind the controls.
++    WidgetsBinding.instance.addPostFrameCallback((_) {
++      if (mounted) {
++        widget.onScrollChanged?.call();
++      }
++    });
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     final theme = Theme.of(context);
+@@ -130,21 +230,42 @@ class SimpleModeIntro extends StatelessWidget {
+     if (box is RenderBox) {
+       origin = box.localToGlobal(Offset.zero);
+     }
+-    final lightning = lightningRect.shift(-origin);
+-    final auto = autoRect.shift(-origin);
+-    // The words sit under the targets when both are high, above them when
+-    // either sits low, and never span more than two fifths of the screen.
+-    final targetsLow =
+-        lightning.bottom > screen.height * 0.6 ||
+-        auto.bottom > screen.height * 0.6;
++    final lightning = widget.lightningRect.shift(-origin);
++    final auto = widget.autoRect.shift(-origin);
+     final paddingTop = MediaQuery.paddingOf(context).top;
+     // In a compact header the lightning can occupy the top-right corner.
+     // Move the close control to the opposite corner rather than covering the
+     // very button this intro asks the owner to hold.
+     final closeOnLeft =
+-        lightningRect.top < paddingTop + 72 &&
+-        lightningRect.right > screen.width - 90;
++        widget.lightningRect.top < paddingTop + 72 &&
++        widget.lightningRect.right > screen.width - 90;
++    // The card never spans more than two fifths of the screen, so an
++    // enlarged font scrolls inside it rather than covering the controls.
+     final cardMaxHeight = screen.height * 0.42;
++    // Whether the text fits the capped card at its real width decides what
++    // the card answers: while it fits, every press falls through to the
++    // controls beneath, and only when it overflows does the card need its
++    // own scrolls. A card that would cover one of the very controls it
++    // explains stays out of their way as well, scrolls or no.
++    final textStyle = theme.textTheme.bodyMedium?.copyWith(height: 1.35);
++    final cardTextWidth = (screen.width - 68).clamp(0.0, double.infinity);
++    final textPainter = TextPainter(
++      text: TextSpan(text: widget.body, style: textStyle),
++      textDirection: Directionality.of(context),
++      textScaler: MediaQuery.textScalerOf(context),
++    )..layout(maxWidth: cardTextWidth);
++    final cardFits = textPainter.height + 28 <= cardMaxHeight;
++    final cardHeight = math.min(textPainter.height + 28, cardMaxHeight);
++    final cardRect = Rect.fromLTRB(
++      16,
++      paddingTop + 16,
++      screen.width - 16,
++      paddingTop + 16 + cardHeight,
++    );
++    final coversTargets =
++        cardRect.overlaps(widget.lightningRect) ||
++        cardRect.overlaps(widget.autoRect);
++    textPainter.dispose();
+     return Material(
+       key: simpleModeIntroKey,
+       type: MaterialType.transparency,
+@@ -160,30 +281,20 @@ class SimpleModeIntro extends StatelessWidget {
+           Positioned(
+             left: 16,
+             right: 16,
+-            top: targetsLow ? paddingTop + 16 : null,
+-            bottom: targetsLow ? null : 16,
++            top: paddingTop + 16,
+             child: IgnorePointer(
++              ignoring: cardFits || coversTargets,
+               child: ConstrainedBox(
+                 constraints: BoxConstraints(maxHeight: cardMaxHeight),
+-                child: Align(
+-                  alignment: targetsLow
+-                      ? Alignment.topCenter
+-                      : Alignment.bottomCenter,
+-                  child: SingleChildScrollView(
+-                    child: Material(
+-                      key: simpleModeIntroCardKey,
+-                      color: theme.colorScheme.surfaceContainerHigh,
+-                      borderRadius: BorderRadius.circular(20),
+-                      elevation: 8,
+-                      child: Padding(
+-                        padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+-                        child: Text(
+-                          body,
+-                          style: theme.textTheme.bodyMedium?.copyWith(
+-                            height: 1.35,
+-                          ),
+-                        ),
+-                      ),
++                child: SingleChildScrollView(
++                  child: Material(
++                    key: simpleModeIntroCardKey,
++                    color: theme.colorScheme.surfaceContainerHigh,
++                    borderRadius: BorderRadius.circular(20),
++                    elevation: 8,
++                    child: Padding(
++                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
++                      child: Text(widget.body, style: textStyle),
+                     ),
+                   ),
+                 ),
+@@ -203,14 +314,14 @@ class SimpleModeIntro extends StatelessWidget {
+                   child: IconButton(
+                     key: simpleModeIntroCloseKey,
+                     tooltip:
+-                        closeTooltip ??
++                        widget.closeTooltip ??
+                         MaterialLocalizations.of(context).closeButtonTooltip,
+                     icon: const Icon(
+                       Icons.close,
+                       color: Colors.white,
+                       size: 18,
+                     ),
+-                    onPressed: onClose,
++                    onPressed: widget.onClose,
+                   ),
+                 ),
+               ),
+diff --git a/test/views/dashboard/auto_exclusion_tutorial_test.dart b/test/views/dashboard/auto_exclusion_tutorial_test.dart
+index 392a1ba96d33550e6d8c445a3c02f2685c9768f4..a7c2d2179522a26f1787d18bdcf231237a83a405 100644
+--- a/test/views/dashboard/auto_exclusion_tutorial_test.dart
++++ b/test/views/dashboard/auto_exclusion_tutorial_test.dart
+@@ -13,27 +13,31 @@ const hint =
+     'автоматически, даже если у него будет самая низкая задержка.';
+ 
+ /// A page hosting the tutorial over a scrollable list with a subscription
+-/// info card, as the dashboard will.
++/// info card and a server list, as the dashboard will.
+ class _TutorialHarness extends StatelessWidget {
+   const _TutorialHarness({
+     required this.anchorKey,
+     this.anchorLink,
++    required this.serverListKey,
+     required this.saved,
+     required this.discarded,
+     required this.stateKey,
+     this.glass = false,
+     this.controller,
+     this.topSpacer = 300,
++    this.checkbox,
+   });
+ 
+   final GlobalKey? anchorKey;
+   final LayerLink? anchorLink;
++  final GlobalKey? serverListKey;
+   final List<String> saved;
+   final List<String> discarded;
+   final GlobalKey<AutoExclusionTutorialState> stateKey;
+   final bool glass;
+   final ScrollController? controller;
+   final double topSpacer;
++  final ValueNotifier<bool>? checkbox;
+ 
+   @override
+   Widget build(BuildContext context) {
+@@ -49,11 +53,38 @@ class _TutorialHarness extends StatelessWidget {
+     final anchorCard = anchorLink == null
+         ? card()
+         : CompositedTransformTarget(link: anchorLink!, child: card());
++    Widget serverRow(int index) {
++      final checked = checkbox;
++      if (index == 2 && checked != null) {
++        return SizedBox(
++          height: 80,
++          child: Row(
++            children: [
++              ValueListenableBuilder<bool>(
++                valueListenable: checked,
++                builder: (context, value, _) => Material(
++                  type: MaterialType.transparency,
++                  child: Checkbox(
++                    key: const ValueKey('harness-server-checkbox'),
++                    value: value,
++                    onChanged: (next) => checked.value = next ?? false,
++                  ),
++                ),
++              ),
++              Expanded(child: Text('server row $index')),
++            ],
++          ),
++        );
++      }
++      return SizedBox(height: 80, child: Text('server row $index'));
++    }
++
+     final tutorial = AutoExclusionTutorial(
+       key: stateKey,
+       hint: hint,
+       anchorKey: anchorKey,
+       anchorLink: anchorLink,
++      serverListKey: serverListKey,
+       onSave: () => saved.add('saved'),
+       onDiscard: () => discarded.add('discarded'),
+     );
+@@ -79,8 +110,11 @@ class _TutorialHarness extends StatelessWidget {
+                   )
+                 else
+                   anchorCard,
+-                for (var i = 0; i < 12; i++)
+-                  SizedBox(height: 80, child: Text('server row $i')),
++                Column(
++                  key: serverListKey,
++                  crossAxisAlignment: CrossAxisAlignment.stretch,
++                  children: [for (var i = 0; i < 12; i++) serverRow(i)],
++                ),
+               ],
+             ),
+           ),
+@@ -94,17 +128,30 @@ class _TutorialHarness extends StatelessWidget {
+   }
+ }
+ 
++AutoExclusionDimPainter _dimPainter(WidgetTester tester) =>
++    tester.widget<CustomPaint>(find.byKey(autoExclusionTutorialDimKey)).painter!
++        as AutoExclusionDimPainter;
++
++void _expectRect(Rect actual, Rect expected, {double epsilon = 0.5}) {
++  expect(actual.left, moreOrLessEquals(expected.left, epsilon: epsilon));
++  expect(actual.top, moreOrLessEquals(expected.top, epsilon: epsilon));
++  expect(actual.right, moreOrLessEquals(expected.right, epsilon: epsilon));
++  expect(actual.bottom, moreOrLessEquals(expected.bottom, epsilon: epsilon));
++}
++
+ void main() {
+   Future<void> pumpHarness(
+     WidgetTester tester, {
+     GlobalKey? anchorKey,
+     LayerLink? anchorLink,
++    GlobalKey? serverListKey,
+     List<String>? saved,
+     List<String>? discarded,
+     GlobalKey<AutoExclusionTutorialState>? stateKey,
+     bool glass = false,
+     ScrollController? controller,
+     double topSpacer = 300,
++    ValueNotifier<bool>? checkbox,
+   }) async {
+     tester.view.physicalSize = const Size(400, 700);
+     tester.view.devicePixelRatio = 1;
+@@ -113,33 +160,66 @@ void main() {
+       _TutorialHarness(
+         anchorKey: anchorKey,
+         anchorLink: anchorLink,
++        serverListKey: serverListKey ?? GlobalKey(),
+         saved: saved ?? <String>[],
+         discarded: discarded ?? <String>[],
+         stateKey: stateKey ?? GlobalKey<AutoExclusionTutorialState>(),
+         glass: glass,
+         controller: controller,
+         topSpacer: topSpacer,
++        checkbox: checkbox,
+       ),
+     );
+     await tester.pumpAndSettle();
+   }
+ 
+-  testWidgets('dims the screen and floats the hint above the card', (
++  testWidgets(
++    'dims the screen and frames the visible server list, not the card',
++    (tester) async {
++      final anchorKey = GlobalKey();
++      final serverListKey = GlobalKey();
++      await pumpHarness(
++        tester,
++        anchorKey: anchorKey,
++        serverListKey: serverListKey,
++      );
++
++      expect(find.byKey(autoExclusionTutorialDimKey), findsOneWidget);
++      expect(find.byKey(autoExclusionTutorialHintKey), findsOneWidget);
++      expect(find.text(hint), findsOneWidget);
++
++      final dimRect = tester.getRect(find.byKey(autoExclusionTutorialDimKey));
++      _expectRect(dimRect, const Rect.fromLTWH(0, 0, 400, 700));
++
++      final card = tester.getRect(find.byKey(anchorKey));
++      final list = tester.getRect(find.byKey(serverListKey));
++      const viewport = Rect.fromLTRB(16, 16, 384, 684);
++      final expectedHole = list.intersect(viewport).inflate(6);
++      final hole = _dimPainter(tester).hole;
++      expect(hole, isNotNull);
++      _expectRect(hole!, expectedHole);
++      // The frame follows the visible list, not the subscription card or the
++      // unbounded height of the scroll content.
++      expect(hole.contains(card.center), isFalse);
++      expect(hole.height, lessThan(list.height));
++      expect(hole.bottom, lessThanOrEqualTo(700));
++    },
++  );
++
++  testWidgets('hint panel overlaps and occludes the subscription card', (
+     tester,
+   ) async {
+     final anchorKey = GlobalKey();
+     await pumpHarness(tester, anchorKey: anchorKey);
+ 
+-    expect(find.byKey(autoExclusionTutorialDimKey), findsOneWidget);
+-    expect(find.byKey(autoExclusionTutorialHintKey), findsOneWidget);
+-    expect(find.text(hint), findsOneWidget);
+-
+     final card = tester.getRect(find.byKey(anchorKey));
+     final hintRect = tester.getRect(find.byKey(autoExclusionTutorialHintKey));
+-    // The explanation floats above the card and never covers it.
+-    expect(hintRect.bottom, moreOrLessEquals(card.top - 12, epsilon: 0.5));
+-    expect(hintRect.top, lessThan(card.top));
+-    expect(hintRect.overlaps(card), isFalse);
++    expect(hintRect.overlaps(card), isTrue);
++    expect(hintRect.contains(card.center), isTrue);
++    expect(
++      hintRect.intersect(card).height,
++      greaterThanOrEqualTo(card.height * 0.5),
++    );
+   });
+ 
+   testWidgets('pins the OK button to the screen bottom-right', (tester) async {
+@@ -151,34 +231,57 @@ void main() {
+     expect(ok.bottom, moreOrLessEquals(700 - 16, epsilon: 0.5));
+   });
+ 
+-  testWidgets('the hint moves with the card when the list scrolls', (
++  testWidgets('hint and spotlight follow the scroll while OK stays fixed', (
+     tester,
+   ) async {
+     final anchorKey = GlobalKey();
++    final serverListKey = GlobalKey();
+     final controller = ScrollController();
+     addTearDown(controller.dispose);
+-    await pumpHarness(tester, anchorKey: anchorKey, controller: controller);
++    await pumpHarness(
++      tester,
++      anchorKey: anchorKey,
++      serverListKey: serverListKey,
++      controller: controller,
++    );
+ 
++    const viewport = Rect.fromLTRB(16, 16, 384, 684);
+     final cardBefore = tester.getRect(find.byKey(anchorKey));
++    final listBefore = tester.getRect(find.byKey(serverListKey));
+     final hintBefore = tester.getRect(find.byKey(autoExclusionTutorialHintKey));
++    final okBefore = tester.getRect(find.byKey(autoExclusionTutorialOkKey));
++    final holeBefore = _dimPainter(tester).hole!;
++    _expectRect(holeBefore, listBefore.intersect(viewport).inflate(6));
+ 
+-    await tester.drag(find.byType(ListView), const Offset(0, -120));
++    // Start the drag on a visible server row, away from the overlaid hint.
++    await tester.dragFrom(const Offset(200, 620), const Offset(0, -120));
+     await tester.pumpAndSettle();
+ 
+     final cardAfter = tester.getRect(find.byKey(anchorKey));
++    final listAfter = tester.getRect(find.byKey(serverListKey));
+     final hintAfter = tester.getRect(find.byKey(autoExclusionTutorialHintKey));
+-    expect(cardAfter.top, lessThan(cardBefore.top));
+-    // The hint's bottom edge tracks the card's top by the same amount the
+-    // list scrolled (its height may change as the room above shrinks).
++    final okAfter = tester.getRect(find.byKey(autoExclusionTutorialOkKey));
++    final holeAfter = _dimPainter(tester).hole!;
++    final scrolled = cardBefore.top - cardAfter.top;
++    expect(scrolled, greaterThan(20));
++    expect(listBefore.top - listAfter.top, moreOrLessEquals(scrolled));
++    // The hint moves with the card (its height may not change) and still
++    // covers it.
+     expect(
+-      cardBefore.top - cardAfter.top,
+-      moreOrLessEquals(hintBefore.bottom - hintAfter.bottom, epsilon: 0.1),
++      hintBefore.top - hintAfter.top,
++      moreOrLessEquals(scrolled, epsilon: 0.1),
+     );
+-    expect(hintAfter.bottom, lessThanOrEqualTo(cardAfter.top - 12 + 0.5));
+-    expect(hintAfter.overlaps(cardAfter), isFalse);
++    expect(hintAfter.height, moreOrLessEquals(hintBefore.height, epsilon: 0.1));
++    expect(hintAfter.overlaps(cardAfter), isTrue);
++    expect(hintAfter.contains(cardAfter.center), isTrue);
++    // The spotlight follows the visible list, not offscreen content.
++    _expectRect(holeAfter, listAfter.intersect(viewport).inflate(6));
++    expect(holeAfter.top, lessThan(holeBefore.top));
++    // OK does not move with the list.
++    _expectRect(okAfter, okBefore);
+   });
+ 
+-  testWidgets('measures the card through a LayerLink and falls back below', (
++  testWidgets('measures the card through a LayerLink and overlaps it at top', (
+     tester,
+   ) async {
+     final link = LayerLink();
+@@ -186,9 +289,35 @@ void main() {
+ 
+     final card = tester.getRect(find.byType(CompositedTransformTarget));
+     final hintRect = tester.getRect(find.byKey(autoExclusionTutorialHintKey));
+-    // No room above a card at the very top: the hint sits below it instead.
+-    expect(hintRect.top, moreOrLessEquals(card.bottom + 12, epsilon: 0.5));
+-    expect(hintRect.overlaps(card), isFalse);
++    expect(hintRect.top, greaterThanOrEqualTo(16 - 0.5));
++    expect(hintRect.top, lessThan(card.center.dy));
++    expect(hintRect.overlaps(card), isTrue);
++    expect(hintRect.contains(card.center), isTrue);
++  });
++
++  testWidgets('server checkboxes stay interactive under the overlay', (
++    tester,
++  ) async {
++    final anchorKey = GlobalKey();
++    final serverListKey = GlobalKey();
++    final checkbox = ValueNotifier<bool>(true);
++    addTearDown(checkbox.dispose);
++    await pumpHarness(
++      tester,
++      anchorKey: anchorKey,
++      serverListKey: serverListKey,
++      checkbox: checkbox,
++    );
++
++    final finder = find.byKey(const ValueKey('harness-server-checkbox'));
++    expect(tester.widget<Checkbox>(finder).value, isTrue);
++    await tester.tap(finder);
++    await tester.pump();
++    expect(checkbox.value, isFalse);
++    await tester.tap(finder);
++    await tester.pump();
++    expect(checkbox.value, isTrue);
++    expect(find.byKey(autoExclusionTutorialDimKey), findsOneWidget);
+   });
+ 
+   testWidgets('OK saves and exits without any prompt', (tester) async {
+diff --git a/test/views/dashboard/simple_mode_intro_test.dart b/test/views/dashboard/simple_mode_intro_test.dart
+index e12aeab5cea8bf37a9ac307d556750355df7ff0c..f87b4e3a98719eb53f9d0d4a016196925dca155a 100644
+--- a/test/views/dashboard/simple_mode_intro_test.dart
++++ b/test/views/dashboard/simple_mode_intro_test.dart
+@@ -1,3 +1,5 @@
++import 'dart:ui' as ui;
++
+ import 'package:fl_clash/views/dashboard/widgets/simple_mode_intro.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:material_ui/material_ui.dart';
+@@ -8,6 +10,19 @@ const introBody =
+     'Это молния — проверка задержки серверов вручную, а это Auto Fastest — '
+     'автоматический выбор самого быстрого сервера.';
+ 
++/// The two targets mid-screen, where the real dashboard keeps them: the card
++/// pinned across the top must never cover them, and both have room for the
++/// arrow below.
++const lightningRect = Rect.fromLTWH(20, 300, 140, 44);
++const autoRect = Rect.fromLTWH(240, 300, 140, 44);
++
++void expectRectNear(Rect actual, Rect expected) {
++  expect(actual.left, closeTo(expected.left, 0.5));
++  expect(actual.top, closeTo(expected.top, 0.5));
++  expect(actual.right, closeTo(expected.right, 0.5));
++  expect(actual.bottom, closeTo(expected.bottom, 0.5));
++}
++
+ /// Two real controls the intro points at, each counting its own taps, and the
+ /// intro laid over them as the parent would lay its root overlay entry.
+ class _IntroHarness extends StatelessWidget {
+@@ -84,10 +99,100 @@ class _IntroHarness extends StatelessWidget {
+   }
+ }
+ 
+-void main() {
+-  const lightningRect = Rect.fromLTWH(20, 60, 140, 44);
+-  const autoRect = Rect.fromLTWH(240, 60, 140, 44);
++/// A scrollable page with the two controls in it, laid under the intro as
++/// the parent would lay its root overlay entry; every scroll re-measures the
++/// controls the way the parent's entry rebuild does.
++class _ScrollFollowHarness extends StatefulWidget {
++  _ScrollFollowHarness();
++
++  final GlobalKey lightningKey = GlobalKey();
++  final GlobalKey autoKey = GlobalKey();
+ 
++  @override
++  State<_ScrollFollowHarness> createState() => _ScrollFollowHarnessState();
++}
++
++class _ScrollFollowHarnessState extends State<_ScrollFollowHarness> {
++  static const pageKey = Key('scroll-follow-page');
++
++  final ScrollController _controller = ScrollController();
++
++  @override
++  void initState() {
++    super.initState();
++    // Like the parent: the controls are measured only after the first
++    // layout, so one rebuild after the first frame puts the markers on them.
++    WidgetsBinding.instance.addPostFrameCallback((_) {
++      if (mounted) {
++        setState(() {});
++      }
++    });
++  }
++
++  @override
++  void dispose() {
++    _controller.dispose();
++    super.dispose();
++  }
++
++  Rect? _rect(GlobalKey key) {
++    final box = key.currentContext?.findRenderObject();
++    if (box is! RenderBox || !box.hasSize) {
++      return null;
++    }
++    return box.localToGlobal(Offset.zero) & box.size;
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final lightning = _rect(widget.lightningKey);
++    final auto = _rect(widget.autoKey);
++    return TestApp(
++      child: Stack(
++        children: [
++          Positioned.fill(
++            child: SingleChildScrollView(
++              key: pageKey,
++              controller: _controller,
++              child: SizedBox(
++                height: 1000,
++                child: Stack(
++                  children: [
++                    Positioned(
++                      left: 20,
++                      top: 260,
++                      width: 140,
++                      height: 44,
++                      child: SizedBox(key: widget.lightningKey),
++                    ),
++                    Positioned(
++                      left: 240,
++                      top: 260,
++                      width: 140,
++                      height: 44,
++                      child: SizedBox(key: widget.autoKey),
++                    ),
++                  ],
++                ),
++              ),
++            ),
++          ),
++          if (lightning != null && auto != null)
++            SimpleModeIntro(
++              body: introBody,
++              lightningRect: lightning,
++              autoRect: auto,
++              onClose: () {},
++              scrollListenable: _controller,
++              onScrollChanged: () => setState(() {}),
++            ),
++        ],
++      ),
++    );
++  }
++}
++
++void main() {
+   Future<void> pumpIntro(
+     WidgetTester tester, {
+     Rect lightning = lightningRect,
+@@ -129,6 +234,197 @@ void main() {
+     expect(painter.paintedArrows, 2);
+     expect(painter.lightning, lightningRect);
+     expect(painter.auto, autoRect);
++    expect(painter.dimColor, const Color(0xB8000000));
++  });
++
++  testWidgets('the card stays at the top no matter where the targets sit', (
++    tester,
++  ) async {
++    const placements = [
++      (lightningRect, autoRect),
++      (Rect.fromLTWH(20, 560, 140, 44), Rect.fromLTWH(240, 560, 140, 44)),
++    ];
++    for (final (lightning, auto) in placements) {
++      await pumpIntro(tester, lightning: lightning, auto: auto);
++      final card = tester.getRect(find.byKey(simpleModeIntroCardKey));
++      // 400x700 view: the card hugs the top edge in both placements.
++      expect(card.top, lessThan(40));
++      expect(card.bottom, lessThan(300));
++    }
++  });
++
++  testWidgets('an enlarged font scrolls inside the card, not past it', (
++    tester,
++  ) async {
++    tester.platformDispatcher.textScaleFactorTestValue = 3.0;
++    addTearDown(tester.platformDispatcher.clearAllTestValues);
++    // The targets sit below the card's capped reach, so the overflowing
++    // card may take its own scrolls instead of yielding to them.
++    const lowLightning = Rect.fromLTWH(20, 560, 140, 44);
++    const lowAuto = Rect.fromLTWH(240, 560, 140, 44);
++    await pumpIntro(
++      tester,
++      lightning: lowLightning,
++      auto: lowAuto,
++      intro: SimpleModeIntro(
++        body: introBody * 3,
++        lightningRect: lowLightning,
++        autoRect: lowAuto,
++        onClose: () {},
++      ),
++    );
++
++    final card = tester.getRect(
++      find.ancestor(
++        of: find.byKey(simpleModeIntroCardKey),
++        matching: find.byType(SingleChildScrollView),
++      ),
++    );
++    // Two fifths of the 700-pixel screen is the hard cap; the long text at
++    // three times its size cannot push the card's viewport past it.
++    expect(card.height, closeTo(700 * 0.42, 0.5));
++    final position = Scrollable.of(
++      tester.element(find.byKey(simpleModeIntroCardKey)),
++    ).position;
++    expect(position.pixels, 0);
++    expect(position.maxScrollExtent, greaterThan(0));
++
++    // The card answers its own scrolls: dragging it scrolls the text
++    // inside, still within the cap.
++    await tester.drag(
++      find.ancestor(
++        of: find.byKey(simpleModeIntroCardKey),
++        matching: find.byType(SingleChildScrollView),
++      ),
++      const Offset(0, -100),
++    );
++    await tester.pumpAndSettle();
++    expect(position.pixels, greaterThan(50));
++    expect(position.pixels, lessThanOrEqualTo(position.maxScrollExtent));
++  });
++
++  testWidgets('the dim darkens everything but the targets, arrows vertical', (
++    tester,
++  ) async {
++    await pumpIntro(tester);
++    final paint = tester.widget<CustomPaint>(
++      find.byKey(simpleModeIntroArrowsKey),
++    );
++    final painter = paint.painter! as SimpleModeIntroPainter;
++
++    final pixels = (await tester.runAsync(() async {
++      final recorder = ui.PictureRecorder();
++      final canvas = Canvas(recorder);
++      painter.paint(canvas, const Size(400, 700));
++      final image = await recorder.endRecording().toImage(400, 700);
++      final data = (await image.toByteData())!;
++      final bytes = data.buffer.asUint8List();
++      Color at(int x, int y) {
++        final i = (y * 400 + x) * 4;
++        return Color.fromARGB(
++          bytes[i + 3],
++          bytes[i],
++          bytes[i + 1],
++          bytes[i + 2],
++        );
++      }
++
++      return <String, Color>{
++        'corner': at(5, 690),
++        'lightningHole': at(90, 322),
++        'autoHole': at(310, 322),
++        'lightningShaft': at(90, 420),
++        'autoShaft': at(310, 420),
++        'besideLightning': at(200, 322),
++      };
++    }))!;
++
++    // A far corner is dimmed.
++    expect(pixels['corner'], const Color(0xB8000000));
++    // The holes leave the real controls undimmed.
++    expect(pixels['lightningHole'], const Color(0x00000000));
++    expect(pixels['autoHole'], const Color(0x00000000));
++    // The yellow pointers stand below the targets, not beside them: their
++    // shafts are solid yellow, and the gap between the two holes is dim.
++    expect(pixels['lightningShaft'], const Color(0xFFFFD400));
++    expect(pixels['autoShaft'], const Color(0xFFFFD400));
++    expect(pixels['besideLightning'], const Color(0xB8000000));
++    expect(painter.paintedArrows, 2);
++  });
++
++  testWidgets('markers follow the controls while the dashboard scrolls', (
++    tester,
++  ) async {
++    tester.view.physicalSize = const Size(400, 700);
++    tester.view.devicePixelRatio = 1;
++    addTearDown(tester.view.reset);
++    final harness = _ScrollFollowHarness();
++    await tester.pumpWidget(harness);
++    await tester.pumpAndSettle();
++
++    SimpleModeIntroPainter painterOf() =>
++        tester
++                .widget<CustomPaint>(find.byKey(simpleModeIntroArrowsKey))
++                .painter!
++            as SimpleModeIntroPainter;
++
++    final lightningBefore = tester.getRect(find.byKey(harness.lightningKey));
++    expectRectNear(painterOf().lightning, lightningBefore);
++
++    await tester.drag(
++      find.byKey(_ScrollFollowHarnessState.pageKey),
++      const Offset(0, -120),
++    );
++    await tester.pumpAndSettle();
++
++    final lightningAfter = tester.getRect(find.byKey(harness.lightningKey));
++    final autoAfter = tester.getRect(find.byKey(harness.autoKey));
++    expect(lightningBefore.top - lightningAfter.top, closeTo(120, 24));
++    expectRectNear(painterOf().lightning, lightningAfter);
++    expectRectNear(painterOf().auto, autoAfter);
++  });
++
++  testWidgets('a card covering the targets still lets presses through', (
++    tester,
++  ) async {
++    tester.platformDispatcher.textScaleFactorTestValue = 3.0;
++    addTearDown(tester.platformDispatcher.clearAllTestValues);
++    // Targets at the very top: the overflowing card would cover them, so
++    // it must stay transparent to presses instead of taking its scrolls.
++    const topLightning = Rect.fromLTWH(20, 60, 140, 44);
++    const topAuto = Rect.fromLTWH(240, 60, 140, 44);
++    final taps = <String>[];
++    final holds = <String>[];
++    final lightningKey = GlobalKey();
++    final autoKey = GlobalKey();
++    tester.view.physicalSize = const Size(400, 700);
++    tester.view.devicePixelRatio = 1;
++    addTearDown(tester.view.reset);
++    await tester.pumpWidget(
++      _IntroHarness(
++        lightningRect: topLightning,
++        autoRect: topAuto,
++        lightningKey: lightningKey,
++        autoKey: autoKey,
++        tapCount: taps,
++        holdCount: holds,
++        onClose: () {},
++        intro: SimpleModeIntro(
++          body: introBody * 3,
++          lightningRect: topLightning,
++          autoRect: topAuto,
++          onClose: () {},
++        ),
++      ),
++    );
++    await tester.pumpAndSettle();
++
++    await tester.tap(find.byKey(lightningKey));
++    await tester.longPress(find.byKey(autoKey));
++    await tester.pumpAndSettle();
++
++    expect(taps, ['lightning']);
++    expect(holds, ['auto']);
+   });
+ 
+   testWidgets('only the close button intercepts; it calls onClose', (
