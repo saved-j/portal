@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "1475b8e8fc39778503958672936c22fe93705f8c",
+  "product_tree": "29196cd5d11ce25fdc067b0a952dcab483cd9b44",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -1694,6 +1694,15 @@
       "bytes": 439,
       "paths": ["pubspec.yaml"],
       "requirement": "R-098-003: all-platform release metadata carries 0.7.98 with monotonic Android build and patch 312."
+    },
+    {
+      "file": "84-versioncode-0.7.98.patch",
+      "title": "Correct Android versionCode base for Portal 0.7.98",
+      "id": "versioncode-0.7.98",
+      "sha256": "2e74037da5b21b5e659e5cecfb44d7bf9f089a3ad8a581501713f92fd5dfd35c",
+      "bytes": 439,
+      "paths": ["pubspec.yaml"],
+      "requirement": "R-098-003: correct pubspec build base so Android versionCode's last three digits equal patch 313 and exceed patch 311."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

@@ -109,3 +109,8 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 
 - Requirement: R-098-003. Product commit `1865f1bf`; patch SHA-256 `6070cd2cd336d190e33704c9e84591b18f042763bb6318c1f87e5e8d03522b57`, 439 bytes.
 - Product version `0.7.98+2026122501`; release driver defaults version `0.7.98`, patch `312`. Build receipts and installed version are separate checks.
+
+## 84-versioncode-0.7.98.patch
+
+- Requirement: R-098-003. Product commit `9c9a022a`; patch SHA-256 `2e74037da5b21b5e659e5cecfb44d7bf9f089a3ad8a581501713f92fd5dfd35c`, 439 bytes.
+- Android 312 failed the driver's receipt gate: versionCode `2026127812` ended in `812`, not patch `312`. The corrected build base `2026122003` with patch `313` calculates versionCode `2026127313` (suffix 313), greater than installed 311. Candidate 312 is diagnostic only; final artifacts must come from the new clean commit.

@@ -124,5 +124,5 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-098-003: Assemble the 0.7.98 release from one versioned product tree
 
 - Source: owner correction, 25 Dec: the TV and right-hand protocol-label fixes belong to 0.7.98 rather than the previous candidate.
-- Acceptance: main replay has zero differing paths; Android, macOS, Windows and Linux artifacts all carry 0.7.98 and patch 312, with matching receipts/hashes and installed checks on the named devices. Public release follows the authorization and verification gates in R-095-004.
-- Status: product version commit `1865f1bf`, patch 83; packaging and installed verification pending.
+- Acceptance: main replay has zero differing paths; Android, macOS, Windows and Linux artifacts all carry 0.7.98 and patch 313, with matching receipts/hashes and installed checks on the named devices. The owner authorized immediate installation and upload on 25 Dec; unverified runtime behavior must not be described as tested.
+- Status: original version commit `1865f1bf`, patch 83, produced an Android 312 candidate rejected by the versionCode suffix guard (`812 != 312`). Corrected build commit `9c9a022a`, patch 84, uses `0.7.98+2026122003` and driver patch 313; final packaging pending.
