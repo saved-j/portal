@@ -1370,7 +1370,10 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
 
   void _maybeShowSimpleIntro({bool force = false}) {
     _introQueued = false;
-    if (!mounted || _simpleIntroEntry != null) {
+    // TV has neither the general touch tour nor the Simple-mode touch intro.
+    // Keep this guard here as well as at the automatic entry: a replay request
+    // must not open it on a television either.
+    if (!mounted || system.isTV || _simpleIntroEntry != null) {
       return;
     }
     if (!force && _introDismissedInSession) return;
@@ -1589,6 +1592,7 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
             ));
     if (modes.length < 2) return const SizedBox.shrink();
     if (simple &&
+        !system.isTV &&
         !ref.watch(appSettingProvider.select((s) => s.portalSimpleIntroSeen)) &&
         !_introQueued &&
         _simpleIntroEntry == null) {
@@ -4371,10 +4375,6 @@ class _ServerRowState extends ConsumerState<_ServerRow>
     // The child dials the outbound in its document, so a balancer row remains
     // measurable even though it has no single TCP endpoint.
     final measurable = widget.xrayServer != null;
-    final memberDelay =
-        widget.xrayServer != null &&
-        (xrayBalancerTag(widget.xrayServer!.config) != null ||
-            xrayPanelReserveBalancerTag(widget.xrayServer!.config) != null);
     // Two cores, two maps: a row's number is read from the map of the core that produced it,
     // so a name present in both subscriptions can never show the other core's value.
     // The trail of the last measurements, newest first, from the core that produced them.
@@ -4576,12 +4576,11 @@ class _ServerRowState extends ConsumerState<_ServerRow>
                 children: [
                   // The transport above the number it belongs to: the protocol chain is the
                   // row's second line on the right and the measurement sits under it, the same
-                  // two-line shape the name and its note make on the left.
-                  if (protocolLabel.trim().isNotEmpty || memberDelay) ...[
+                  // two-line shape the name and its note make on the left. A balancer row names
+                  // its transport too; its delay below already follows the fastest member.
+                  if (protocolLabel.trim().isNotEmpty) ...[
                     Text(
-                      memberDelay
-                          ? 'FASTEST MEMBER'
-                          : protocolLabel.toUpperCase(),
+                      protocolLabel.toUpperCase(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(

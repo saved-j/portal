@@ -215,6 +215,31 @@ double _selectorContentWidth(WidgetTester tester, List<String> labels) {
 }
 
 void main() {
+  testWidgets('TV never opens the Simple intro automatically or by replay', (
+    tester,
+  ) async {
+    system.setTVForTesting(true);
+    addTearDown(() => system.setTVForTesting(false));
+    final container = _container(
+      mode: Mode.global,
+      engineAvailable: true,
+      xrayAvailable: true,
+    );
+    container.read(appSettingProvider.notifier).update(
+      (settings) => settings.copyWith(portalSimpleIntroSeen: false),
+    );
+    await _pump(tester, container);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('portal-simple-intro')), findsNothing);
+    expect(container.read(appSettingProvider).portalSimpleIntroSeen, isFalse);
+
+    simpleIntroRequests.value++;
+    await tester.pump();
+    expect(find.byKey(const ValueKey('portal-simple-intro')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
   testWidgets('first Simple-mode entry shows its independent intro', (
     tester,
   ) async {
@@ -1368,5 +1393,96 @@ void main() {
         await tester.pump(const Duration(milliseconds: 1));
       }
     }
+  });
+
+  testWidgets(
+    'Simple X-Ray balancer row shows protocol instead of FASTEST MEMBER',
+    (tester) async {
+      const balancer = XrayServerConfig(
+        name: 'Auto balancer',
+        protocol: 'vless',
+        port: 443,
+        config: {
+          'outbounds': [
+            {'tag': 'node-a', 'protocol': 'vless', 'settings': {}},
+            {'tag': 'node-b', 'protocol': 'vless', 'settings': {}},
+            {'tag': 'direct', 'protocol': 'freedom'},
+          ],
+          'routing': {
+            'rules': [
+              {'type': 'field', 'balancerTag': 'bal'},
+            ],
+            'balancers': [
+              {
+                'tag': 'bal',
+                'selector': ['node-'],
+              },
+            ],
+          },
+        },
+      );
+      final container = _container(
+        mode: Mode.global,
+        engineAvailable: true,
+        xrayAvailable: true,
+        servers: const [balancer],
+        overrides: [
+          portalNoteIndexProvider.overrideWith(
+            (ref) async => const PortalNoteIndex.empty(),
+          ),
+        ],
+      );
+      await _pump(tester, container, showServers: true);
+      await tester.pump(const Duration(milliseconds: 350));
+      final row = find.widgetWithText(ListTile, 'Auto balancer');
+      expect(row, findsOneWidget);
+      expect(find.text('FASTEST MEMBER'), findsNothing);
+      final badge = find.descendant(of: row, matching: find.text('VLESS'));
+      expect(badge, findsOneWidget);
+      expect(
+        tester.getCenter(badge).dx,
+        greaterThan(tester.getCenter(row).dx),
+        reason: 'The protocol is the row\'s right-side label.',
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets('Portal network row keeps its protocol label', (tester) async {
+    final container = _container(
+      mode: Mode.rule,
+      engineAvailable: true,
+      xrayAvailable: true,
+      overrides: [
+        portalNoteIndexProvider.overrideWith(
+          (ref) async => const PortalNoteIndex.empty(),
+        ),
+      ],
+    );
+    container.listen(groupsProvider, (_, _) {});
+    container.read(groupsProvider.notifier).value = [
+      const Group(
+        type: GroupType.Selector,
+        name: 'PORTAL',
+        hidden: false,
+        all: [Proxy(name: 'Network node', type: 'vless')],
+      ),
+    ];
+    container.read(runTimeProvider.notifier).value = 1;
+    await _pump(tester, container, showServers: true);
+    await tester.pump(const Duration(milliseconds: 350));
+    final row = find.widgetWithText(ListTile, 'Network node');
+    expect(row, findsOneWidget);
+    expect(find.text('FASTEST MEMBER'), findsNothing);
+    final badge = find.descendant(of: row, matching: find.text('VLESS'));
+    expect(badge, findsOneWidget);
+    expect(
+      tester.getCenter(badge).dx,
+      greaterThan(tester.getCenter(row).dx),
+      reason: 'The protocol is the row\'s right-side label.',
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
   });
 }
