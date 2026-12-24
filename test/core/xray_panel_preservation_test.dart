@@ -73,6 +73,20 @@ void main() {
     },
   );
 
+  test('Android tunnel adapter keeps panel-owned IP routes', () {
+    final source = File(
+      'android/app/src/main/kotlin/com/follow/clashx/plugins/XrayPlugin.kt',
+    ).readAsStringSync();
+    final detector = source.split('private fun isDirectDnsRule(').last
+        .split('private fun isTunnelDnsRule(').first;
+    // A broad IP-only shortcut erased tier1 balancer routing and direct geo-IP
+    // exclusions in every panel document. Only Portal's exact DNS rule may go.
+    expect(
+      detector,
+      isNot(contains('rule.optJSONArray("inboundTag") == null &&')),
+    );
+  });
+
   final privateFixture = Platform.environment['PORTAL_PRIVATE_XRAY_FIXTURE'];
   test(
     'all private Happ documents keep their own fallback and native clock',

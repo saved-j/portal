@@ -55,6 +55,19 @@ import kotlinx.coroutines.launch
  * and an app uid is denied that read (`netlinkrib: permission denied`). The exclusion is by
  * uid, exactly like `VpnService.protect`, and it needs no interface name at all.
  */
+/** An exact replay of our DNS exception is replaceable; panel IP rules are not. */
+internal fun isGeneratedDirectDnsRule(
+    fields: Set<String>,
+    type: String,
+    outboundTag: String,
+    addresses: List<String>,
+    directTag: String,
+    dnsAddresses: List<String>,
+): Boolean = fields == setOf("type", "ip", "outboundTag") &&
+    type.equals("field", ignoreCase = true) &&
+    outboundTag == directTag &&
+    addresses == dnsAddresses
+
 class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGateway {
     init {
         // Nothing: the shared instance is created by [obtain] and adopted by the engine.
@@ -723,7 +736,7 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
         )
         for (index in 0 until existing.length()) {
             val item = existing.optJSONObject(index) ?: continue
-            if (isDirectDnsRule(item)) continue
+            if (isDirectDnsRule(item, addresses, directTag ?: DIRECT_OUTBOUND_TAG)) continue
             rules.put(item)
         }
         routing.put("rules", rules)
@@ -751,12 +764,17 @@ class XrayPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, PortalChildGa
         return found
     }
 
-    /// The direct rule this class writes for the resolver's own addresses.
-    private fun isDirectDnsRule(rule: JSONObject): Boolean {
-        if (!rule.optString("type").equals("field", ignoreCase = true)) return false
-        if (rule.optJSONArray("ip") == null) return false
-        return rule.optString("outboundTag") == DIRECT_OUTBOUND_TAG ||
-            rule.optJSONArray("inboundTag") == null && rule.optJSONArray("domain") == null
+    /// Only the exact rule this class writes for these resolver addresses is replaceable.
+    private fun isDirectDnsRule(rule: JSONObject, addresses: List<String>, directTag: String): Boolean {
+        val ip = rule.optJSONArray("ip") ?: return false
+        return isGeneratedDirectDnsRule(
+            fields = rule.keys().asSequence().toSet(),
+            type = rule.optString("type"),
+            outboundTag = rule.optString("outboundTag"),
+            addresses = (0 until ip.length()).map { ip.optString(it) },
+            directTag = directTag,
+            dnsAddresses = addresses,
+        )
     }
 
     /// The rule this class writes, whichever tag an older version gave it.
