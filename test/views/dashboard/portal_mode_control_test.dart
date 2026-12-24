@@ -494,7 +494,34 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('AUTO glows green and shares the interval dialog Off setting', (
+  testWidgets('AUTO toggle leaves an enabled ping schedule running', (
+    tester,
+  ) async {
+    final container = _container(
+      mode: Mode.global,
+      engineAvailable: true,
+      xrayAvailable: true,
+    );
+    container.read(autoPingProvider.notifier).setEnabled(true);
+    await _pump(tester, container);
+    container.read(runTimeProvider.notifier).value = 1;
+    final setup =
+        container.read(setupActionProvider.notifier) as _RecordingSetupAction;
+    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isFalse);
+    expect(tester.widget<Text>(find.text('AUTO')).style!.shadows, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
+    await tester.pumpAndSettle();
+    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isTrue);
+    expect(container.read(autoPingProvider).enabled, isTrue);
+    await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
+    await tester.pumpAndSettle();
+    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isFalse);
+    expect(container.read(autoPingProvider).enabled, isTrue);
+    expect(setup.autoPingReapplies, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('AUTO and the ping period are independent controls', (
     tester,
   ) async {
     final container = _container(
@@ -512,6 +539,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
     await tester.pumpAndSettle();
     expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
+    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isTrue);
     expect(container.read(autoPingProvider).enabled, isTrue);
     expect(container.read(portalSortProvider), PortalSort.ping);
     expect(
@@ -530,6 +558,7 @@ void main() {
     tester.widget<Slider>(find.byType(Slider)).onChanged!(0);
     await tester.pumpAndSettle();
     expect(container.read(appSettingProvider).portalPingXrayEnabled, isFalse);
+    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isFalse);
     expect(container.read(autoPingProvider).enabled, isFalse);
     expect(container.read(portalSortProvider), PortalSort.alphabet);
     expect(autoLabel().style!.shadows, isEmpty);
@@ -537,24 +566,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(setup.autoPingReapplies, [true, false]);
 
-    // Moving away from Off enables the same AUTO control immediately.
+    // Moving away from Off resumes measurements without re-enabling AUTO.
     await tester.longPress(find.byKey(const ValueKey('portal-test-all')));
     await tester.pumpAndSettle();
     tester.widget<Slider>(find.byType(Slider)).onChanged!(4);
     await tester.pumpAndSettle();
     expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
-    expect(container.read(portalSortProvider), PortalSort.ping);
-    expect(autoLabel().style!.color, const Color(0xFF00F5A0));
-    Navigator.of(tester.element(find.byType(AlertDialog))).pop();
-    await tester.pumpAndSettle();
-    container.read(portalSortProvider.notifier).cycle();
-    expect(container.read(portalSortProvider), PortalSort.alphabet);
-    await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
-    await tester.pumpAndSettle();
-    expect(container.read(appSettingProvider).portalPingXrayEnabled, isFalse);
+    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isFalse);
     expect(container.read(portalSortProvider), PortalSort.alphabet);
     expect(autoLabel().style!.shadows, isEmpty);
-    expect(setup.autoPingReapplies, [true, false, true, false]);
+    Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
+    await tester.pumpAndSettle();
+    expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
+    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isTrue);
+    expect(container.read(portalSortProvider), PortalSort.ping);
+    await tester.tap(find.byKey(const ValueKey('portal-xray-auto')));
+    await tester.pumpAndSettle();
+    expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
+    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isFalse);
+    expect(autoLabel().style!.shadows, isEmpty);
+    expect(setup.autoPingReapplies, [true, false, true]);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

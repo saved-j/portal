@@ -33,10 +33,11 @@ void main() {
       container
           .read(appSettingProvider.notifier)
           .update((s) => s.copyWith(portalSortXray: sort));
-      container.read(autoPingProvider.notifier).setEnabled(true);
+      container.read(autoPingProvider.notifier).setAutoSelectEnabled(true);
 
       final settings = container.read(appSettingProvider);
       expect(settings.portalPingXrayEnabled, isTrue);
+      expect(settings.portalXrayAutoSelectEnabled, isTrue);
       expect(settings.portalSortXray, PortalSort.ping.name);
       expect(settings.portalSortRules, PortalSort.subscription.name);
       expect(container.read(portalSortProvider), PortalSort.ping);
@@ -49,21 +50,21 @@ void main() {
     'a manual sort survives period changes and AUTO off until enabled again',
     () {
       final auto = container.read(autoPingProvider.notifier);
-      auto.setEnabled(true);
+      auto.setAutoSelectEnabled(true);
       container.read(portalSortProvider.notifier).cycle();
       expect(container.read(portalSortProvider), PortalSort.alphabet);
 
-      auto.setEnabled(true);
+      auto.setAutoSelectEnabled(true);
       auto.apply(enabled: true, interval: const Duration(seconds: 90));
       expect(container.read(portalSortProvider), PortalSort.alphabet);
-      auto.setEnabled(false);
+      auto.setAutoSelectEnabled(false);
       expect(container.read(portalSortProvider), PortalSort.alphabet);
       expect(
         container.read(appSettingProvider).portalSortXray,
         PortalSort.alphabet.name,
       );
 
-      auto.apply(enabled: true, interval: const Duration(seconds: 120));
+      auto.setAutoSelectEnabled(true);
       expect(container.read(portalSortProvider), PortalSort.ping);
       expect(
         container.read(appSettingProvider).portalSortRules,
@@ -106,4 +107,39 @@ void main() {
       expect(container.read(portalSortProvider), PortalSort.alphabet);
     },
   );
+
+  test('periodic ping stays on while automatic selection is off', () {
+    container
+        .read(appSettingProvider.notifier)
+        .update(
+          (s) => s.copyWith(
+            portalPingXrayEnabled: true,
+            portalXrayAutoSelectEnabled: false,
+          ),
+        );
+    final auto = container.read(autoPingProvider);
+    expect(auto.enabled, isTrue);
+    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isFalse);
+    expect(container.read(portalSortProvider), PortalSort.alphabet);
+  });
+
+  test('enabling AUTO preserves periodic ping and selects ping sort', () {
+    container.read(autoPingProvider.notifier).setAutoSelectEnabled(true);
+    final settings = container.read(appSettingProvider);
+    expect(settings.portalPingXrayEnabled, isTrue);
+    expect(settings.portalXrayAutoSelectEnabled, isTrue);
+    expect(settings.portalSortXray, PortalSort.ping.name);
+    container.read(autoPingProvider.notifier).setAutoSelectEnabled(false);
+    expect(container.read(appSettingProvider).portalPingXrayEnabled, isTrue);
+    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isFalse);
+  });
+
+  test('turning off ping disables automatic selection but keeps the sort', () {
+    container.read(autoPingProvider.notifier).setAutoSelectEnabled(true);
+    container.read(autoPingProvider.notifier).setEnabled(false);
+    final settings = container.read(appSettingProvider);
+    expect(settings.portalPingXrayEnabled, isFalse);
+    expect(settings.portalXrayAutoSelectEnabled, isFalse);
+    expect(settings.portalSortXray, PortalSort.ping.name);
+  });
 }

@@ -316,6 +316,9 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default(120) int portalPingRulesInterval,
     @Default(false) bool portalPingRulesAsInSubscription,
     @Default(true) bool portalPingXrayEnabled,
+    /// Whether Portal automatically changes the Xray server after periodic pings.
+    /// This does not control measurements or the panel's own reserve policy.
+    @Default(false) bool portalXrayAutoSelectEnabled,
     @Default(120) int portalPingXrayInterval,
 
     /// Which default policy this settings file has already been migrated to.

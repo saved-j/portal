@@ -35,6 +35,8 @@ void main() {
       expect(fresh.portalPingRulesInterval, row.seconds);
       expect(fresh.portalPingRulesAsInSubscription, isFalse);
       expect(fresh.portalPingXrayEnabled, isTrue);
+      expect(fresh.portalXrayAutoSelectEnabled, isFalse);
+      expect(fresh.toJson()['portalXrayAutoSelectEnabled'], isFalse);
       expect(fresh.portalPingXrayInterval, row.seconds);
       expect(fresh.toJson()['portalAutoPingPolicyVersion'], 1);
     });
@@ -104,4 +106,32 @@ void main() {
       expect(marked.portalPingXrayInterval, 120);
     });
   }
+
+  test('legacy combined AUTO retains ping but disables automatic selection', () {
+    final settings = AppSettingProps.fromJson({
+      'portalPingXrayEnabled': true,
+      'portalAutoPingPolicyVersion': 1,
+    });
+    expect(settings.portalPingXrayEnabled, isTrue);
+    expect(settings.portalXrayAutoSelectEnabled, isFalse);
+    final encoded = Map<String, Object?>.from(settings.toJson())
+      ..['filters'] = <Object>[];
+    expect(
+      AppSettingProps.fromJson(encoded).portalXrayAutoSelectEnabled,
+      isFalse,
+    );
+  });
+
+  test('explicit automatic selection survives JSON round-trip', () {
+    final settings = AppSettingProps.fromJson(const {}).copyWith(
+      portalPingXrayEnabled: true,
+      portalXrayAutoSelectEnabled: true,
+    );
+    final encoded = Map<String, Object?>.from(settings.toJson())
+      ..['filters'] = <Object>[];
+    expect(
+      AppSettingProps.fromJson(encoded).portalXrayAutoSelectEnabled,
+      isTrue,
+    );
+  });
 }

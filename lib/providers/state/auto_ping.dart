@@ -120,6 +120,21 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
     apply(enabled: value);
   }
 
+  /// Toggles server replacement without stopping the independent ping schedule.
+  /// An explicit AUTO request also turns pings on so a winner can be measured.
+  void setAutoSelectEnabled(bool value) {
+    if (!_simple) return;
+    ref.read(appSettingProvider.notifier).update(
+      (s) => s.copyWith(
+        portalXrayAutoSelectEnabled: value,
+        portalPingXrayEnabled: value || s.portalPingXrayEnabled,
+        portalSortXray: value && !s.portalXrayAutoSelectEnabled
+            ? PortalSort.ping.name
+            : s.portalSortXray,
+      ),
+    );
+  }
+
   /// The provider's own value stands; nothing is overridden. Network mode only.
   void setAsInSubscription({VoidCallback? tick}) {
     apply(enabled: true, asInSubscription: true);
@@ -137,11 +152,10 @@ class AutoPingNotifier extends Notifier<AutoPingState> {
         (s) => s.copyWith(
           portalPingXrayEnabled: value.enabled,
           portalPingXrayInterval: value.interval.inSeconds,
-          // Only enabling AUTO changes the order; later period edits and Off
-          // preserve any sort the user picked while AUTO was running.
-          portalSortXray: !s.portalPingXrayEnabled && value.enabled
-              ? PortalSort.ping.name
-              : s.portalSortXray,
+          // Enabling measurements alone never changes the chosen list order.
+          // Only the explicit AUTO action selects ping order.
+          portalXrayAutoSelectEnabled:
+              value.enabled && s.portalXrayAutoSelectEnabled,
         ),
       );
       return;

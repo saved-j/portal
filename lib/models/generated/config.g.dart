@@ -83,6 +83,8 @@ _AppSettingProps _$AppSettingPropsFromJson(
   portalPingRulesAsInSubscription:
       json['portalPingRulesAsInSubscription'] as bool? ?? false,
   portalPingXrayEnabled: json['portalPingXrayEnabled'] as bool? ?? true,
+  portalXrayAutoSelectEnabled:
+      json['portalXrayAutoSelectEnabled'] as bool? ?? false,
   portalPingXrayInterval:
       (json['portalPingXrayInterval'] as num?)?.toInt() ?? 120,
   portalAutoPingPolicyVersion:
@@ -225,6 +227,7 @@ Map<String, dynamic> _$AppSettingPropsToJson(
   'portalPingRulesInterval': instance.portalPingRulesInterval,
   'portalPingRulesAsInSubscription': instance.portalPingRulesAsInSubscription,
   'portalPingXrayEnabled': instance.portalPingXrayEnabled,
+  'portalXrayAutoSelectEnabled': instance.portalXrayAutoSelectEnabled,
   'portalPingXrayInterval': instance.portalPingXrayInterval,
   'portalAutoPingPolicyVersion': instance.portalAutoPingPolicyVersion,
   'portalXrayPicks': instance.portalXrayPicks,

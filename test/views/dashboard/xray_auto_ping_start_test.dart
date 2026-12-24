@@ -87,6 +87,7 @@ void main() {
     required Future<List<XrayServerConfig>> servers,
     required Future<void> Function(List<XrayServerConfig>) sweep,
     bool enabled = true,
+    bool autoSelect = false,
     Mode mode = Mode.global,
     _RecordingSetup? setup,
     Future<void> Function(List<XrayServerConfig>)? intervalSweep,
@@ -134,6 +135,9 @@ void main() {
     container
         .read(patchClashConfigProvider.notifier)
         .update((s) => s.copyWith(mode: mode));
+    if (autoSelect) {
+      container.read(autoPingProvider.notifier).setAutoSelectEnabled(true);
+    }
     if (!enabled) {
       container
           .read(appSettingProvider.notifier)
@@ -215,11 +219,13 @@ void main() {
     container.read(autoPingProvider.notifier).setEnabled(true);
     await tester.pumpAndSettle();
     expect(calls, 1);
-    expect(container.read(portalSortProvider), PortalSort.ping);
+    expect(container.read(portalSortProvider), PortalSort.subscription);
     expect(
-      tester.getTopLeft(find.byKey(const ValueKey('xray:Other'))).dy,
-      lessThan(tester.getTopLeft(find.byKey(const ValueKey('xray:Node'))).dy),
+      tester.getTopLeft(find.byKey(const ValueKey('xray:Node'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('xray:Other'))).dy),
     );
+    expect(container.read(portalSelectionProvider).xray, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('Mihomo never starts the Xray sweep', (tester) async {
@@ -279,6 +285,30 @@ void main() {
     },
   );
 
+  testWidgets('ping without AUTO records readings but does not change server', (
+    tester,
+  ) async {
+    var sweeps = 0;
+    final container = await mount(
+      tester,
+      servers: Future.value(_servers),
+      sweep: (_) async {
+        sweeps++;
+        globalState.container.read(tcpDelayProvider.notifier).record('Node', 80);
+        globalState.container.read(tcpDelayProvider.notifier).record('Other', 20);
+      },
+    );
+    expect(container.read(appSettingProvider).portalXrayAutoSelectEnabled, isFalse);
+    expect(sweeps, 1);
+    expect(container.read(tcpDelayProvider)['Other']?.first, 20);
+    expect(container.read(portalSelectionProvider).xray, isNot('Other'));
+    await tester.pump(const Duration(seconds: 600));
+    await tester.pumpAndSettle();
+    expect(sweeps, greaterThan(1));
+    expect(container.read(portalSelectionProvider).xray, isNot('Other'));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('AUTO picks the fastest live child again every interval', (
     tester,
   ) async {
@@ -290,6 +320,7 @@ void main() {
     final container = await mount(
       tester,
       servers: Future.value(_servers),
+      autoSelect: true,
       setup: setup,
       observation: () async => (
         ok: true,
@@ -355,6 +386,7 @@ void main() {
       container = await mount(
         tester,
         servers: Future.value(_servers),
+        autoSelect: true,
         sweep: (_) async {},
         intervalSweep: (_) async {
           calls++;
@@ -440,6 +472,7 @@ void main() {
     container = await mount(
       tester,
       servers: Future.value(_servers),
+      autoSelect: true,
       setup: setup,
       sweep: (_) async {},
       intervalSweep: (_) async {
@@ -467,6 +500,7 @@ void main() {
       container = await mount(
         tester,
         servers: Future.value(_servers),
+        autoSelect: true,
         setup: setup,
         sweep: (_) async {},
         intervalSweep: (_) async {

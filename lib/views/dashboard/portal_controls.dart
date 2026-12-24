@@ -1497,15 +1497,24 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
                     },
                     child: Semantics(
                       label: 'AUTO',
-                      toggled: autoPing.enabled,
+                      toggled: ref.watch(
+                        appSettingProvider.select(
+                          (s) => s.portalXrayAutoSelectEnabled,
+                        ),
+                      ),
                       child: IconButton(
                         key: const ValueKey('portal-xray-auto'),
                         tooltip: null,
                         onPressed: () {
                           HapticFeedback.selectionClick();
                           final auto = ref.read(autoPingProvider.notifier);
-                          auto.setEnabled(!auto.current.enabled);
-                          _reapplyXrayAutoPing(ref);
+                          final active = ref.read(appSettingProvider)
+                              .portalXrayAutoSelectEnabled;
+                          final pingWasEnabled = auto.current.enabled;
+                          auto.setAutoSelectEnabled(!active);
+                          if (!pingWasEnabled && !active) {
+                            _reapplyXrayAutoPing(ref);
+                          }
                         },
                         icon: SizedBox(
                           width: 24,
@@ -1514,11 +1523,19 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch> {
                               'AUTO',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
-                                color: autoPing.enabled
+                                color: ref.watch(
+                                  appSettingProvider.select(
+                                    (s) => s.portalXrayAutoSelectEnabled,
+                                  ),
+                                )
                                     ? const Color(0xFF00F5A0)
                                     : theme.colorScheme.onSurfaceVariant
                                           .withValues(alpha: 0.4),
-                                shadows: autoPing.enabled
+                                shadows: ref.watch(
+                                  appSettingProvider.select(
+                                    (s) => s.portalXrayAutoSelectEnabled,
+                                  ),
+                                )
                                     ? const [
                                         Shadow(
                                           color: Color(0x9900F5A0),
@@ -2477,6 +2494,7 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
     }
     if (!current()) return;
     final after = ref.read(tcpDelayProvider);
+    if (!ref.read(appSettingProvider).portalXrayAutoSelectEnabled) return;
     await _pickBest(
       candidates: interval
           ? {
@@ -2611,8 +2629,11 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
     final cached = !interval && !ledger.shouldStart(Mode.global, key);
     _started = true;
     _starting = true;
+    final select = ref.read(appSettingProvider).portalXrayAutoSelectEnabled;
     unawaited(
-      (cached ? _pickBest() : _readOrSweep(interval: interval))
+      (cached
+              ? (select ? _pickBest() : Future<void>.value())
+              : _readOrSweep(interval: interval))
           .catchError((Object error, StackTrace stack) {
             commonPrint.log(
               'portal AUTO failed: $error',
