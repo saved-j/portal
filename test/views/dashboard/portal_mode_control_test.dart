@@ -17,6 +17,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
@@ -89,9 +90,11 @@ ProviderContainer _container({
   required bool engineAvailable,
   required bool xrayAvailable,
   List<XrayServerConfig>? servers,
+  List<Override> overrides = const [],
 }) {
   final container = ProviderContainer(
     overrides: [
+      ...overrides,
       if (servers != null)
         xrayServersProvider.overrideWith((ref) async => servers),
       profilesProvider.overrideWith(() => TestProfiles(const [_profile])),
@@ -348,6 +351,115 @@ void main() {
         find.widgetWithText(ListTile, '🇳🇱 Amsterdam'),
       );
       expect(row.onTap, isNotNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets(
+    'AUTO editor row tap toggles checkbox without selecting the server',
+    (tester) async {
+      final selections = <String>[];
+      final container = _container(
+        mode: Mode.global,
+        engineAvailable: true,
+        xrayAvailable: true,
+        servers: _autoServers,
+        overrides: [
+          xrayServerSelectionProvider.overrideWithValue((server) async {
+            selections.add(server.name);
+          }),
+        ],
+      );
+      await _pump(tester, container, showServers: true);
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.longPress(
+        find.byKey(const ValueKey('portal-auto-exclusions-hold')),
+      );
+      await tester.pump();
+      final ru = find.byKey(const ValueKey('portal-auto-checkbox-🇷🇺 Moscow'));
+      final nl = find.byKey(
+        const ValueKey('portal-auto-checkbox-🇳🇱 Amsterdam'),
+      );
+      expect(tester.widget<Checkbox>(ru).value, isFalse);
+      expect(tester.widget<Checkbox>(nl).value, isTrue);
+      final selectionBefore = container.read(portalSelectionProvider);
+      final savedBefore = container
+          .read(appSettingProvider)
+          .portalAutoExcludedNodes;
+
+      await tester.tap(find.widgetWithText(ListTile, '🇳🇱 Amsterdam'));
+      await tester.pump();
+      expect(tester.widget<Checkbox>(nl).value, isFalse);
+      expect(
+        container.read(autoExclusionEditorProvider)!.excluded,
+        containsAll(<String>['🇷🇺 Moscow', '🇳🇱 Amsterdam']),
+      );
+      expect(selections, isEmpty);
+      expect(container.read(portalSelectionProvider), selectionBefore);
+      expect(
+        container.read(appSettingProvider).portalAutoExcludedNodes,
+        savedBefore,
+      );
+
+      await tester.tap(find.widgetWithText(ListTile, '🇷🇺 Moscow'));
+      await tester.pump();
+      expect(tester.widget<Checkbox>(ru).value, isTrue);
+      expect(
+        container.read(autoExclusionEditorProvider)!.excluded,
+        isNot(contains('🇷🇺 Moscow')),
+      );
+
+      await tester.tap(nl);
+      await tester.pump();
+      expect(tester.widget<Checkbox>(nl).value, isTrue);
+      expect(container.read(autoExclusionEditorProvider)!.excluded, isEmpty);
+
+      await tester.tap(find.widgetWithText(ListTile, '🇷🇺 Moscow'));
+      await tester.pump();
+      expect(tester.widget<Checkbox>(ru).value, isFalse);
+      expect(selections, isEmpty);
+      await tester.tap(find.byKey(const Key('auto-exclusion-tutorial-ok')));
+      await tester.pump();
+      expect(container.read(appSettingProvider).portalAutoExcludedNodes['1'], [
+        '🇷🇺 Moscow',
+      ]);
+      expect(container.read(autoExclusionEditorProvider), isNull);
+
+      await tester.tap(find.widgetWithText(ListTile, '🇷🇺 Moscow'));
+      await tester.pump();
+      expect(selections, ['🇷🇺 Moscow']);
+      expect(ru, findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets(
+    'AUTO-excluded server still selects manually after editor closes',
+    (tester) async {
+      final container = _container(
+        mode: Mode.global,
+        engineAvailable: true,
+        xrayAvailable: true,
+        servers: _autoServers,
+      );
+      await _pump(tester, container, showServers: true);
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.longPress(
+        find.byKey(const ValueKey('portal-auto-exclusions-hold')),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('auto-exclusion-tutorial-ok')));
+      await tester.pump();
+      expect(container.read(appSettingProvider).portalAutoExcludedNodes['1'], [
+        '🇷🇺 Moscow',
+      ]);
+      expect(find.byKey(const Key('auto-exclusion-tutorial-ok')), findsNothing);
+
+      await tester.tap(find.widgetWithText(ListTile, '🇷🇺 Moscow'));
+      await tester.pump();
+      expect(container.read(portalSelectionProvider).xray, '🇷🇺 Moscow');
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 1));
     },

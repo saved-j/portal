@@ -4672,6 +4672,12 @@ class _ServerRowState extends ConsumerState<_ServerRow>
               ),
               onTap: () {
                 HapticFeedback.selectionClick();
+                if (editing) {
+                  ref
+                      .read(autoExclusionEditorProvider.notifier)
+                      .toggle(widget.proxy.name);
+                  return;
+                }
                 final server = widget.xrayServer;
                 if (server != null) {
                   // The simple portal's list is the child's, and a tap there is the child's
