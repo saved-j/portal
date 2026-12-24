@@ -63,3 +63,9 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-095-008. Product commit `de0df7c2`.
 - Reproduction: the owner's Windows 11 screenshot shows CreateProcessW rejecting the PowerShell ACL launch; candidate 306 still shipped the raw multiline `-Command` call. The exact Win32 parameter rejected is not proven.
 - Verification: six encoded-command tests and the focused profile-private-path suite passed on macOS, with five Windows-only integration tests skipped. Dart analysis reported no issues. Main replay returned `DIFFERING_PATHS 0` and `MAIN REPLAY PASS`; Windows runtime and rebuilt package remain pending.
+
+## 76-auto-fastest-intro.patch
+
+- Requirement: R-095-009. Product commit `2bd52d77` (30 product paths); patch SHA-256 `737381df0fb4d8a97337d44b1f33b9cb27bf32536314952e1bb2c5cf673ae7c0`, 284938 bytes.
+- Reproduction: the Simple AUTO label was an unexplained static `AUTO`; the first-entry intro and per-server checkboxes did not exist. RED tests failed for missing localized copy, first-entry display, per-server UI/chooser/shade exclusion, and Android Back save arbitration.
+- Source verification: the focused AUTO, intro, Back, ping and catalog suites passed; Flutter analyzer reported no issues. Full-series replay returned `DIFFERING_PATHS 0`, `MAIN REPLAY PASS`, `REVERSE PASS`. Installed candidate checks follow before release.

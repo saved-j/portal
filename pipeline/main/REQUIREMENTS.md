@@ -42,16 +42,16 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-095-003: Discreet AUTO exclusion editor
 
 - Source: owner order, 23–24 Dec.
-- Requirement: long-press AUTO opens a dropdown list of excluded countries, initially Russia and China; match flag and bounded multilingual country names. Exclude from initial automatic fallback and periodic/manual all-node winner without blocking explicit manual server choice. Do not edit the subscription's own Mihomo URLTest membership or Xray reserve route: those are panel-owned and may choose an excluded country independently of Portal's AUTO. Lightning long-press remains its own period control.
+- Original requirement: long-press AUTO opened a country dropdown, initially excluding Russia and China by flag and bounded multilingual names. The owner superseded the dropdown on 24 Dec with per-server checkboxes in the actual Simple server list (R-095-009). Preserve the RU/CN initial seed, automatic exclusion and explicit manual choice; do not edit the panel-owned Mihomo URLTest membership or Xray reserve route. Lightning long-press remains its own period control.
 - Acceptance: aliases, persistence, fresh profile, all-excluded set and every Portal-owned AUTO selection path have tests; UI long-press is exercised on installed devices.
-- Status: commit `a6da86c2` and registered patch 71, Dart classifier/winner/menu tests pass; device proof pending.
+- Status: original country policy is in patch 71; the new per-server editor is in patch 76. Device proof pending.
 
 ## R-095-004: Reproducible all-platform release and energy comparison
 
 - Source: owner order, 24 Dec; autonomous publication authorized after thorough checks while owner sleeps.
 - Requirement: freeze every product edit in the main patch registry, prove 1:1 replay, build Android/macOS on Mac and Windows/Linux on their native savedesktop/WSL hosts, return artifacts to the approved integration workspace, verify installed Portal on M1 Pro/Motorola/Samsung/Windows, then publish only verified platform artifacts. Incy, Happ and FlClashX each run a sequential two-hour UI-connect/Home window using the same subscription, with VPN/traffic, PID-filtered logcat, all-process CPU and thermal samples.
 - Acceptance: complete artifact manifests/hashes and installation receipts, working tunnel/notification/AUTO on named hosts, measured comparison with min/median/max and tails; any unverified named platform blocks the full release rather than being represented as green.
-- Status: pending.
+- Status: candidate 307 builds exist for Android, macOS, Windows and Linux but predate patch 76. Installed UI and all named-device gates remain pending; comparator logcat and CPU attribution is being audited separately.
 
 ## R-095-005: Keep the subscription's IP rules in Android Xray
 
@@ -83,8 +83,15 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Acceptance: host-independent exact-script and transport regression tests, Windows-native launch and profile-add verification, then a rebuilt all-platform candidate.
 - Status: product commit `de0df7c2`, patch 75 registered, six transport tests and focused Flutter tests passed on macOS; Windows-native installed behavior pending. The screenshot does not identify the customer's installed version.
 
+## R-095-009: Auto Fastest control, exclusion editor and separate Simple intro
+
+- Source: owner orders at 23:19 and 23:26 on 24 Dec, with separate flag/test explicitly confirmed at 23:30. This supersedes the country dropdown UI in R-095-003 but keeps its initial RU/CN AUTO exclusions.
+- Requirement: a two-line localized Auto Fastest label shimmers while enabled. Long-press opens a dimmed per-server editor on the real list: unchecked names are grey and excluded from Portal-owned AUTO but remain manually selectable. The localized hint floats above the subscription card and follows its scroll; a fixed lower-right Material OK saves without a prompt, using liquid glass when transparency is on. Back asks whether to save, discard or stay. A separate first-entry Simple intro uses the owner's exact Russian copy, points at lightning and Auto Fastest, has a close cross, and dismisses on entering either menu. Its stored flag is independent of the general tour.
+- Acceptance: RED/GREEN copy, model, chooser, headless catalog, widget, Back and persistence tests; no subscription reserve rewrite; main replay proof; installed narrow-screen Vivo and M4 Max GUI, followed by the previously named platform gates.
+- Status: product commit `2bd52d77`, patch 76 registered; targeted tests and analyzer pass, `apply.sh main verify` reports exact replay and reverse PASS. Installed candidate proof still pending.
+
 ## Boundaries
 
 - Earlier R-MAIN-016 through R-MAIN-018 and the frozen 0.7.84 requirements remain in force unless the 24 Dec owner instruction explicitly superseded a gate. For 0.7.95 the owner authorized autonomous release only after the specified checks.
-- No Vivo operations, unrelated UI redesign, profile stripping, or relaxation of real-node checks. Never alter the reserve mechanism in the subscription.
+- Vivo is now an explicitly authorized test device for this UI batch. No unrelated UI redesign, profile stripping or relaxation of real-node checks. Never alter the reserve mechanism in the subscription.
 - Device proof is required; source tests alone are not acceptance.

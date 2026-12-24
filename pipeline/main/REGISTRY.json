@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "0653aba45e737b4c9aea81c179802bd19c8999c2",
+  "product_tree": "5d156ff7c527f7804802e0c66bac2f379b104b12",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -1546,6 +1546,46 @@
         "test/core/windows_private_acl_command_test.dart"
       ],
       "requirement": "R-095-008: launch Windows ACL protection without passing multiline script text through CreateProcessW; preserve policy and exit status."
+    },
+    {
+      "file": "76-auto-fastest-intro.patch",
+      "title": "Two-line Auto Fastest, editable per-server exclusions and independent Simple intro",
+      "id": "auto-fastest-intro",
+      "sha256": "737381df0fb4d8a97337d44b1f33b9cb27bf32536314952e1bb2c5cf673ae7c0",
+      "bytes": 284938,
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/core/auto_country_filter.dart",
+        "lib/core/auto_node_exclusions.dart",
+        "lib/core/xray_shade_catalog.dart",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/models/config.dart",
+        "lib/models/generated/config.freezed.dart",
+        "lib/models/generated/config.g.dart",
+        "lib/providers/action.dart",
+        "lib/providers/actions/setup.dart",
+        "lib/views/dashboard/hero.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "lib/views/dashboard/widgets/auto_exclusion_tutorial.dart",
+        "lib/views/dashboard/widgets/auto_fastest_button.dart",
+        "lib/views/dashboard/widgets/simple_mode_intro.dart",
+        "test/core/auto_country_filter_test.dart",
+        "test/core/auto_node_exclusions_test.dart",
+        "test/core/xray_shade_catalog_test.dart",
+        "test/tutorial_copy_test.dart",
+        "test/views/dashboard/auto_exclusion_tutorial_test.dart",
+        "test/views/dashboard/auto_fastest_button_test.dart",
+        "test/views/dashboard/auto_ping_period_test.dart",
+        "test/views/dashboard/portal_mode_control_test.dart",
+        "test/views/dashboard/simple_mode_intro_test.dart",
+        "test/views/dashboard/xray_best_after_ping_test.dart"
+      ],
+      "requirement": "R-095-009: localized two-line shimmering Auto Fastest, persisted per-server exclusions without blocking manual selection, and a separately tracked first-entry Simple tutorial."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."
