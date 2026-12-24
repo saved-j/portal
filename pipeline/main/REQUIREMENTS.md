@@ -51,7 +51,7 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Source: owner order, 24 Dec; autonomous publication authorized after thorough checks while owner sleeps.
 - Requirement: freeze every product edit in the main patch registry, prove 1:1 replay, build Android/macOS on Mac and Windows/Linux on their native savedesktop/WSL hosts, return artifacts to the approved integration workspace, verify installed Portal on M1 Pro/Motorola/Samsung/Windows, then publish only verified platform artifacts. Incy, Happ and FlClashX each run a sequential two-hour UI-connect/Home window using the same subscription, with VPN/traffic, PID-filtered logcat, all-process CPU and thermal samples.
 - Acceptance: complete artifact manifests/hashes and installation receipts, working tunnel/notification/AUTO on named hosts, measured comparison with min/median/max and tails; any unverified named platform blocks the full release rather than being represented as green.
-- Status: candidate 307 builds exist for Android, macOS, Windows and Linux but predate patch 76. Installed UI and all named-device gates remain pending; comparator logcat and CPU attribution is being audited separately.
+- Status: candidate 307 builds exist for Android, macOS, Windows and Linux but predate patches 76–77. The owner named `/Users/saved/.work/portal-0.7.96` for the new version. Installed UI and all named-device gates remain pending; comparator logcat and CPU attribution is being audited separately.
 
 ## R-095-005: Keep the subscription's IP rules in Android Xray
 

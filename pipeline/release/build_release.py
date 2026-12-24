@@ -53,8 +53,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = '0.7.95'
-PATCH = 307
+VERSION = '0.7.96'
+PATCH = 308
 ANDROID_ABIS = ('arm64-v8a', 'armeabi-v7a', 'x86_64')
 ANDROID_TRIPLE = {
     'arm64-v8a': ('arm64', 'aarch64-linux-android'),

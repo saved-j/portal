@@ -69,3 +69,8 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-095-009. Product commit `2bd52d77` (30 product paths); patch SHA-256 `737381df0fb4d8a97337d44b1f33b9cb27bf32536314952e1bb2c5cf673ae7c0`, 284938 bytes.
 - Reproduction: the Simple AUTO label was an unexplained static `AUTO`; the first-entry intro and per-server checkboxes did not exist. RED tests failed for missing localized copy, first-entry display, per-server UI/chooser/shade exclusion, and Android Back save arbitration.
 - Source verification: the focused AUTO, intro, Back, ping and catalog suites passed; Flutter analyzer reported no issues. Full-series replay returned `DIFFERING_PATHS 0`, `MAIN REPLAY PASS`, `REVERSE PASS`. Installed candidate checks follow before release.
+
+## 77-version-0.7.96.patch
+
+- Requirement: R-095-004. Product commit `f44fbefb`; patch SHA-256 `325d27638280f16831adbb5999419fd1bdf00fc6ae5d9138ab4b15db810df5da`, 439 bytes.
+- Source version is `0.7.96+2026122002`; release driver defaults are version `0.7.96`, patch `308`. Reproducible series and packaged version still require verification before delivery.
