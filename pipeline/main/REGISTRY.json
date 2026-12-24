@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "e7ce9cef3c3c06ac68fbb44cc6413bd970060638",
+  "product_tree": "09b803fd4c3ebd79a74f0729ddeaf9ef01e4a198",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -1513,6 +1513,25 @@
         "test/providers/simple_variant_selection_test.dart"
       ],
       "requirement": "R-095-006: the Simple server list and the child start use the same explicitly selected Xray variant without borrowing a missing variant."
+    },
+    {
+      "file": "74-xray-autoping-separate-auto.patch",
+      "title": "Separate Simple Xray periodic ping from automatic server selection",
+      "id": "xray-autoping-separate-auto",
+      "sha256": "e4114be65a6bd3fff52349cb01248ef7c1f4f839c68a07e5a27d3fd0951ee508",
+      "bytes": 150477,
+      "paths": [
+        "lib/models/config.dart",
+        "lib/models/generated/config.freezed.dart",
+        "lib/models/generated/config.g.dart",
+        "lib/providers/state/auto_ping.dart",
+        "lib/views/dashboard/portal_controls.dart",
+        "test/core/auto_ping_platform_defaults_test.dart",
+        "test/providers/auto_ping_sort_test.dart",
+        "test/views/dashboard/portal_mode_control_test.dart",
+        "test/views/dashboard/xray_auto_ping_start_test.dart"
+      ],
+      "requirement": "R-095-007: periodic Xray measurement defaults on, Portal-owned automatic server selection defaults off and is controlled independently."
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

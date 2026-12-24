@@ -51,3 +51,9 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-095-006. Product commit `b7fefe47`.
 - Reproduction: the selected variant starts with `Second`/`Third` but the old list reported `Primary` (RED).
 - Verification: GREEN list-to-start test plus existing Simple variant and panel preservation suites; Android installed-list proof remains pending.
+
+## 74-xray-autoping-separate-auto.patch
+
+- Requirement: R-095-007. Product commit `998a79f5`.
+- Reproduction: fresh Simple configuration enabled periodic measurements while the AUTO button used the same flag for server switching. A widget RED test found AUTO lit with selection disabled; a timed-sweep RED test found the fastest node was selected despite AUTO being off; an additional RED test found that toggling AUTO restarted an already running child.
+- Verification: new independent setting round-trips and defaults off on phone, TV and desktop; 129 focused tests passed with 2 skipped, targeted Flutter analyzer clean. The full Flutter suite ended with 16 failures in the same known failing categories; compare exact test names before release. Product-tree replay and installed behavior still pending.

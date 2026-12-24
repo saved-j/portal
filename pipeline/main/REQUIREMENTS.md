@@ -69,6 +69,13 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 - Acceptance: RED/GREEN list-to-start test and installed UI comparison. Samsung's existing 26-vs-26 inventory does not by itself reproduce this variant mismatch.
 - Status: source test passed; new APK/device proof pending.
 
+## R-095-007: Separate Simple Xray pings from Portal automatic selection
+
+- Source: owner correction, 24 Dec: on every platform Simple mode periodically pings by default but does not automatically pick the fastest server by default.
+- Requirement: keep `portalPingXrayEnabled` for measurements and store a separate `portalXrayAutoSelectEnabled` defaulting false. AUTO toggles only Portal-owned selection; turning it on may enable ping, turning it off must not stop ping. Off in the period dialog stops both. The subscription's own reserve routing, balancer and observer remain untouched. Manual lightning still measures and selects on request.
+- Acceptance: JSON and live-state tests, UI controls, startup/interval measurements without selection, explicit AUTO selection, no child restart on AUTO-only toggles, all-platform build and installed-device checks.
+- Status: product commit `998a79f5` and patch 74; 129 focused tests passed with 2 skipped, targeted analyzer clean. The full Flutter suite still has 16 failures matching the previously observed failing categories. Build and device proof pending.
+
 ## Boundaries
 
 - Earlier R-MAIN-016 through R-MAIN-018 and the frozen 0.7.84 requirements remain in force unless the 24 Dec owner instruction explicitly superseded a gate. For 0.7.95 the owner authorized autonomous release only after the specified checks.
