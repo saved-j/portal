@@ -1182,7 +1182,7 @@ void main() {
   );
 
   testWidgets(
-    'step 10 wide layout keeps the pinned Access button visible without scrolling servers',
+    'step 10 resets the wide dashboard scroll before framing the pinned Access button',
     (tester) async {
       system.setAndroidForTesting(false);
       final servers = [for (var i = 0; i < 30; i++) 'Wide Node $i'];
@@ -1232,8 +1232,7 @@ void main() {
       expect(heroScroll.hasClients, isTrue);
       heroScroll.jumpTo(heroScroll.position.maxScrollExtent);
       await tester.pump(const Duration(milliseconds: 50));
-      final scrolledOffset = heroScroll.position.pixels;
-      expect(scrolledOffset, greaterThan(0));
+      expect(heroScroll.position.pixels, greaterThan(0));
       final targetBefore = _rectOfKey(
         tester,
         tutorialKeys[TutorialTarget.accessControl]!,
@@ -1266,8 +1265,8 @@ void main() {
       expect(find.byKey(tutorialCardKey), findsOneWidget);
       expect(
         heroScroll.position.pixels,
-        closeTo(scrolledOffset, 0.5),
-        reason: 'wide layout only scrolls servers; the pinned header reveals nothing',
+        closeTo(0, 0.5),
+        reason: 'entering exceptions resets the dashboard even when the header is pinned',
       );
       final target = _rectOfKey(
         tester,
@@ -1298,6 +1297,84 @@ void main() {
       TutorialBus.last.value = null;
       system.setAndroidForTesting(null);
       await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets(
+    'step 10 resets a partly clipped mobile Access button only on entry',
+    (tester) async {
+      system.setAndroidForTesting(true);
+      final portal = _group('Portal', [
+        for (var i = 0; i < 30; i++) 'Node $i',
+      ]);
+      const size = Size(450, 900);
+      final container = _accessShellContainer(
+        portal: portal,
+        size: size,
+        viewMode: ViewMode.mobile,
+      );
+      addTearDown(container.dispose);
+      final settingsSub = container.listen(appSettingProvider, (_, _) {});
+      addTearDown(settingsSub.close);
+      final vpnSub = container.listen(vpnSettingProvider, (_, _) {});
+      addTearDown(vpnSub.close);
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tourIsShowing = true;
+      tourScrollLocked.value = true;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(
+            locale: Locale('en'),
+            child: Stack(children: [_LessonShell()]),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(heroScroll.hasClients, isTrue);
+      final key = tutorialKeys[TutorialTarget.accessControl]!;
+      final initial = _rectOfKey(tester, key);
+      heroScroll.jumpTo(initial.bottom - 12);
+      await tester.pump();
+      final clipped = _rectOfKey(tester, key);
+      expect(clipped.top, lessThan(0));
+      expect(clipped.bottom, greaterThan(0));
+
+      final exceptionsIndex = tutorialStepsFor(
+        isAndroid: true,
+        engineAvailable: true,
+      ).indexWhere((step) => step.number == tutorialExceptionsStep);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            locale: const Locale('en'),
+            child: Stack(children: [
+              const _LessonShell(),
+              PortalTutorial(fromStep: exceptionsIndex, onDone: () {}),
+            ]),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byKey(tutorialCardKey), findsNothing,
+          reason: 'measure only after the post-frame scroll');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(heroScroll.position.pixels, closeTo(0, 0.5));
+      expect(find.byKey(tutorialCardKey), findsOneWidget);
+      final target = _rectOfKey(tester, key);
+      expect(target.top, greaterThanOrEqualTo(0));
+      expect(target.bottom, lessThanOrEqualTo(size.height));
+      expect(_rectInsideHole(target, _spotlightHole(tester)), isTrue);
+
+      heroScroll.jumpTo(32);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(heroScroll.position.pixels, closeTo(32, 0.5),
+          reason: 'scrolling after the reveal is not overridden');
+      expect(tester.takeException(), isNull);
+      await _disposeSpotlight(tester, container);
     },
   );
 
@@ -1648,6 +1725,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 50));
       expect(tester.takeException(), isNull);
+      expect(heroScroll.position.pixels, closeTo(0, 0.5),
+          reason: 'transitioning from the ping lesson resets the dashboard');
       expect(find.byKey(tutorialCardKey), findsOneWidget);
       final target = _rectOfKey(
         tester,

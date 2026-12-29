@@ -963,6 +963,22 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
       setState(() => _accessRevealDone = true);
       return;
     }
+    // On entry (including a resumed tour), reset the real dashboard before
+    // measuring the button. In wide mode its header is pinned outside the
+    // server scrollable, so merely ensuring the button is visible does nothing.
+    // Do this once, after layout: later owner scrolling must remain untouched.
+    // The target may still be waiting for layout in this frame, but its
+    // ancestor already identifies the correct dashboard scroll position.
+    if (_accessRevealChecks == 1 &&
+        targetContext.findAncestorWidgetOfExactType<HeroDashboard>() != null &&
+        heroScroll.positions.length == 1) {
+      final position = heroScroll.position;
+      if (position.pixels > position.minScrollExtent + 0.5) {
+        position.jumpTo(position.minScrollExtent);
+        setState(() {});
+        return;
+      }
+    }
     final box = _tutorialRenderBox(
       tutorialKeys[TutorialTarget.accessControl],
     );
@@ -1530,8 +1546,6 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
           tutorialKeys[TutorialTarget.accessControl]?.currentContext;
       if (targetContext == null || !targetContext.mounted) {
         // Nothing to reveal: fall back to the existing safe card placement.
-        _accessRevealDone = true;
-      } else if (!_accessRevealScrolling && _accessTargetVisible()) {
         _accessRevealDone = true;
       } else {
         _scheduleAccessRevealCheck();
