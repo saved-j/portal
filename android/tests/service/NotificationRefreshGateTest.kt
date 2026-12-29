@@ -1,14 +1,112 @@
 package com.follow.clashx.service
 
 import com.follow.clashx.service.models.NotificationParams
+import com.follow.clashx.service.modules.NotificationRefreshEvent
 import com.follow.clashx.service.modules.NotificationRefreshGate
 import com.follow.clashx.service.modules.NotificationUpdateKind
 import com.follow.clashx.service.modules.notificationUpdateKind
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class NotificationRefreshGateTest {
+    @Test
+    fun `network counters alone never re-enter startForeground`() {
+        val first = NotificationParams(filter = "group", server = "A", stats = "1 KB")
+        assertEquals(NotificationUpdateKind.CONTENT, notificationUpdateKind(first, first.copy(stats = "2 KB")))
+        assertEquals(NotificationUpdateKind.FULL, notificationUpdateKind(first, first.copy(showStopAction = false)))
+    }
+
+    @Test
+    fun `keyguard recovery reposts once per wake not once per duplicate broadcast`() {
+        val initial = NotificationParams(stats = "1 KB")
+        val gate = NotificationRefreshGate(initial, interactive = false)
+        assertNull(gate.onScreenChanged(true))
+        assertEquals(initial, gate.onUnlock())
+        assertNull(gate.onUnlock())
+        assertNull(gate.onScreenChanged(false))
+        assertNull(gate.onScreenChanged(true))
+        assertEquals(initial, gate.onUnlock())
+    }
+
+    @Test
+    fun `streaming cannot starve the trailing post or replay it after screen off or stop`() = runTest {
+        val first = NotificationParams(stats = "0 B", startedAtMillis = 123L)
+        val gate = NotificationRefreshGate(first, interactive = true) { testScheduler.currentTime }
+        val events = MutableSharedFlow<NotificationRefreshEvent>()
+        val posts = mutableListOf<NotificationParams>()
+        var current = first
+        val collector = backgroundScope.launch {
+            events.collectLatest { event ->
+                gate.refresh(event) { current }?.let(posts::add)
+            }
+        }
+        runCurrent()
+        suspend fun update(params: NotificationParams) {
+            current = params
+            events.emit(NotificationRefreshEvent.Params)
+            runCurrent()
+        }
+        for (i in 1..9) {
+            advanceTimeBy(1_000)
+            update(first.copy(stats = "$i KB"))
+        }
+        assertEquals(0, posts.size)
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(listOf(current), posts)
+        update(first.copy(stats = "10 KB"))
+        val test = current.copy(pingInFlight = true)
+        update(test)
+        assertEquals(test, posts.last())
+        update(test.copy(stats = "11 KB"))
+        events.emit(NotificationRefreshEvent.Screen(false))
+        advanceTimeBy(60_000)
+        assertEquals(2, posts.size)
+        events.emit(NotificationRefreshEvent.Screen(true))
+        runCurrent()
+        assertEquals(current, posts.last())
+        update(current.copy(stats = "12 KB"))
+        collector.cancel()
+        advanceTimeBy(60_000)
+        assertEquals(3, posts.size)
+    }
+
+    @Test
+    fun `actions bypass the deadline and include the latest burst counters`() {
+        val first = NotificationParams(stats = "0 B", startedAtMillis = 123L)
+        val gate = NotificationRefreshGate(first, interactive = true)
+        val burst = (1..6).map { first.copy(stats = "$it KB") }
+        assertEquals(emptyList<NotificationParams>(), burst.mapNotNull(gate::onParams))
+        val test = burst.last().copy(pingInFlight = true)
+        assertEquals(test, gate.onParams(test))
+        assertNull(gate.onParams(test))
+    }
+
+    @Test
+    fun `traffic never wakes the dark screen and Stop is not batched with traffic`() {
+        val first = NotificationParams(stats = "0 B", startedAtMillis = 123L)
+        val gate = NotificationRefreshGate(first, interactive = false)
+        val burst = (1..6).map { first.copy(stats = "$it KB") }
+        assertEquals(emptyList<NotificationParams>(), burst.mapNotNull(gate::onParams))
+        val action = burst.last().copy(showStopAction = false)
+        assertEquals(first.copy(showStopAction = false), gate.onParams(action))
+        assertEquals(action, gate.onScreenChanged(true))
+        assertNull(gate.onParams(action))
+        assertNull(gate.onScreenChanged(false))
+        val stopped = first.copy(startedAtMillis = 0L)
+        assertEquals(stopped, gate.onParams(stopped))
+        assertNull(gate.onScreenChanged(true))
+    }
+
     @Test
     fun `off screen latency changes coalesce and screen on posts only the newest measurement`() {
         val first = NotificationParams(server = "route A", latency = "10 ms")

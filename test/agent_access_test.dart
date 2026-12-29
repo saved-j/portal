@@ -192,6 +192,63 @@ void main() {
     }
   });
 
+  for (final disableWhilePaused in [false, true]) {
+    testWidgets(
+      'Android defers expired unpaired card until resume (disable: $disableWhilePaused)',
+      (tester) async {
+        system.setAndroidForTesting(true);
+        addTearDown(() => system.setAndroidForTesting(null));
+        final old = TestAgentProcess();
+        final renewed = TestAgentProcess();
+        final container = ProviderContainer();
+        final settings = container.read(appSettingProvider.notifier);
+        settings.update((s) => s.copyWith(agentAccessEnabled: true));
+        var starts = 0;
+        try {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: AgentAccessHost(
+                start: () async => starts++ == 0 ? old : renewed,
+                child: const SizedBox.shrink(),
+              ),
+            ),
+          );
+          await tester.pump();
+          old.emit({'event': 'card', 'card': <String, dynamic>{}});
+          await tester.pump();
+          final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+          lifecycle(AppLifecycleState.inactive);
+          lifecycle(AppLifecycleState.hidden);
+          lifecycle(AppLifecycleState.paused);
+          expect(old.killed, isFalse);
+          await old.output.close();
+          await tester.pump(const Duration(minutes: 12));
+          expect(starts, 1);
+          if (disableWhilePaused) {
+            settings.update((s) => s.copyWith(agentAccessEnabled: false));
+          }
+          lifecycle(AppLifecycleState.hidden);
+          lifecycle(AppLifecycleState.inactive);
+          expect(starts, 1);
+          lifecycle(AppLifecycleState.resumed);
+          await tester.pump();
+          expect(starts, disableWhilePaused ? 1 : 2);
+          expect(renewed.output.hasListener, !disableWhilePaused);
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          container.dispose();
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+        }
+      },
+    );
+  }
+
   testWidgets('unpaired PIN expiry rotates the gateway while enabled', (
     tester,
   ) async {

@@ -1,5 +1,6 @@
 import 'dart:ui' show Locale;
 
+import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
@@ -57,6 +58,27 @@ void main() {
   });
 
   String latency() => container.read(sharedStateProvider).latency;
+
+  test('Android Xray traffic ticks do not resync the whole shade state', () {
+    system.setAndroidForTesting(true);
+    addTearDown(() => system.setAndroidForTesting(null));
+    final mode = container.read(patchClashConfigProvider.notifier);
+    mode.update((state) => state.copyWith(mode: Mode.global));
+    final initial = container.read(sharedStateProvider);
+    final traffic = container.read(totalTrafficProvider.notifier);
+    for (var i = 1; i <= 6; i++) {
+      traffic.value = Traffic(down: 1024 * i, up: 0);
+      expect(container.read(sharedStateProvider), same(initial));
+    }
+    container
+        .read(appSettingProvider.notifier)
+        .update((state) => state.copyWith(showNotificationStopAction: false));
+    expect(container.read(sharedStateProvider).showStopAction, isFalse);
+    mode.update((state) => state.copyWith(mode: Mode.rule));
+    final network = container.read(sharedStateProvider);
+    traffic.value = const Traffic(down: 8192, up: 0);
+    expect(container.read(sharedStateProvider).stats, isNot(network.stats));
+  });
 
   test('Xray shows the lightning and Mihomo keeps its test label', () {
     final network = container.read(sharedStateProvider);

@@ -78,16 +78,25 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     private var xrayStatsEpoch = 0L
     private var xrayStats: String? = null
 
-    /** The native sampler keeps the shade fresh without a resumed Flutter Activity. */
+    private var lastUp = 0L
+    private var lastDown = 0L
+
+    /** The UI and a headless snapshot may return out of order. Counters are cumulative per TUN. */
     @Synchronized
     fun reportXrayTraffic(generation: Long, fdEpoch: Long, up: Long, down: Long) {
         val current = PortalRuntimeState.current()
         if (current !is PortalRuntime.Active || current.owner != PortalOwner.Xray ||
             current.generation != generation || current.fdEpoch != fdEpoch ||
             up < 0 || down < 0) return
+        val sameTunnel = xrayStatsEpoch == fdEpoch && xrayStats != null
+        if (sameTunnel && (up < lastUp || down < lastDown || (up == lastUp && down == lastDown))) return
+        lastUp = up
+        lastDown = down
+        val stats = "↓ ${trafficText(down)} · ↑ ${trafficText(up)}"
+        if (sameTunnel && xrayStats == stats) return
         xrayStatsEpoch = fdEpoch
-        xrayStats = "↓ ${trafficText(down)} · ↑ ${trafficText(up)}"
-        applySharedState()
+        xrayStats = stats
+        publishNotification()
     }
 
     private fun trafficText(bytes: Long): String {
@@ -567,6 +576,11 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     @Synchronized
     private fun applySharedState() {
         host.updateNativeSubscription(sharedState)
+        publishNotification()
+    }
+
+    // Called under the machine lock. A traffic sample never changes the native subscription.
+    private fun publishNotification() {
         val runtime = PortalRuntimeState.current()
         val nativeStats = if (runtime is PortalRuntime.Active && runtime.owner == PortalOwner.Xray &&
             xrayStatsEpoch == runtime.fdEpoch) xrayStats else null

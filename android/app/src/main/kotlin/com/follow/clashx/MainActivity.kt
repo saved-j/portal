@@ -1,6 +1,12 @@
 package com.follow.clashx
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
+import android.os.PowerManager
+import com.follow.clashx.common.registerReceiverCompat
 import com.follow.clashx.plugins.AppPlugin
 import com.follow.clashx.plugins.BatteryPlugin
 import com.follow.clashx.plugins.PortalRuntimePlugin
@@ -13,6 +19,15 @@ import io.flutter.embedding.engine.FlutterEngine
 class MainActivity : FlutterActivity() {
     private val spaceTilt by lazy { SpaceTilt(this) }
     private val highRefreshRate by lazy { HighRefreshRate(this) }
+    private val refresh = ActivityRefreshGate { visible ->
+        if (visible) {
+            spaceTilt.resume()
+            highRefreshRate.pin()
+        } else {
+            spaceTilt.pause()
+            highRefreshRate.release()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -22,15 +37,35 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private var resumed = false
+    private val screen = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = syncRefresh()
+    }
+
+    private fun syncRefresh(focused: Boolean = hasWindowFocus()) {
+        val interactive = resumed && (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
+        refresh.update(resumed, focused, interactive)
+    }
+
     override fun onResume() {
         super.onResume()
-        spaceTilt.resume()
-        highRefreshRate.pin()
+        resumed = true
+        registerReceiverCompat(screen, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        })
+        syncRefresh()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        syncRefresh(hasFocus)
     }
 
     override fun onPause() {
-        spaceTilt.pause()
-        highRefreshRate.release()
+        resumed = false
+        syncRefresh()
+        unregisterReceiver(screen)
         super.onPause()
     }
 
@@ -59,6 +94,17 @@ class MainActivity : FlutterActivity() {
         flutterEngine?.removeEngineLifecycleListener(stopVibrationOnRestart)
         flutterEngine?.let(ServiceState::detachFlutterEngine)
         super.onDestroy()
+    }
+}
+
+internal class ActivityRefreshGate(private val change: (Boolean) -> Unit) {
+    private var active = false
+
+    fun update(resumed: Boolean, focused: Boolean, interactive: Boolean) {
+        val next = resumed && focused && interactive
+        if (next == active) return
+        active = next
+        change(active)
     }
 }
 

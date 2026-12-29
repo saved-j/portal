@@ -300,7 +300,11 @@ SharedState sharedState(Ref ref) {
   // The stats row: data actually transferred through the tunnel. The elapsed
   // time is drawn by the native Android notification's own Chronometer so the
   // Dart side does not need a background one-second tick to keep it fresh.
-  final sessionTraffic = ref.watch(totalTrafficProvider);
+  // Android Xray feeds the same sample directly to the native notification.
+  // Include a snapshot on a real state change, not a JSON sync + save per tick.
+  final sessionTraffic = system.isAndroid && mode == Mode.global
+      ? ref.read(totalTrafficProvider)
+      : ref.watch(totalTrafficProvider);
   final downText = sessionTraffic.down.traffic.show;
   final upText = sessionTraffic.up.traffic.show;
   final stats = '↓ $downText · ↑ $upText';

@@ -67,6 +67,7 @@ class AgentGateway extends ChangeNotifier {
   BuildContext? _dialogContext;
   BuildContext? _hostContext;
   void Function()? _dismissApproval;
+  AppLifecycleListener? _pendingRotation;
   bool _disposed = false;
   int _epoch = 0;
 
@@ -99,6 +100,8 @@ class AgentGateway extends ChangeNotifier {
 
   void stop() {
     _epoch++;
+    _pendingRotation?.dispose();
+    _pendingRotation = null;
     _dismissApproval?.call();
     _dismissApproval = null;
     _api?.dispose();
@@ -236,6 +239,8 @@ class AgentGateway extends ChangeNotifier {
 
   Future<void> start() async {
     if (_disposed || !enabled || starting || running) return;
+    _pendingRotation?.dispose();
+    _pendingRotation = null;
     final epoch = _epoch;
     starting = true;
     failed = false;
@@ -305,8 +310,22 @@ class AgentGateway extends ChangeNotifier {
     if (cleanExit && current != null && _process == current && enabled) {
       // An unpaired PIN timeout rotates to a fresh card. An approved grant
       // stays alive until the setting is turned off or this app exits.
+      // Never interrupt a running gateway or revoke a grant on Home. Once an
+      // unused card has expired, nobody can see its replacement until resume.
+      final waitForResume =
+          system.isAndroid &&
+          card != null &&
+          !approved &&
+          pending == null &&
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
       stop();
-      unawaited(start());
+      if (waitForResume) {
+        _pendingRotation = AppLifecycleListener(
+          onResume: () => unawaited(start()),
+        );
+      } else {
+        unawaited(start());
+      }
     } else {
       _failed();
     }

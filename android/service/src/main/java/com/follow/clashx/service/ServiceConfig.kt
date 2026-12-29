@@ -15,6 +15,14 @@ object ServiceConfig {
 
     val notificationParams = mutableNotificationParams.asStateFlow()
 
+    // Owned by the notification module, including a cold Quick Settings start.
+    private val interactive = MutableStateFlow(false)
+    val notificationInteractive = interactive.asStateFlow()
+
+    internal fun setNotificationInteractive(value: Boolean) {
+        interactive.value = value
+    }
+
     fun updateVpnOptions(options: VpnOptions) {
         currentVpnOptions = options
     }

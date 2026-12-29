@@ -6,13 +6,32 @@ import com.follow.clashx.common.PortalOwner
 import com.follow.clashx.common.PortalRuntime
 import com.follow.clashx.common.PortalRuntimeState
 import com.follow.clashx.models.SharedState
+import com.follow.clashx.service.ServiceConfig
+import com.follow.clashx.service.models.NotificationParams
 import io.flutter.embedding.engine.FlutterEngine
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+// The visible dashboard already samples Xray. With no Activity, refresh on start, wake,
+// a new route or a Test result, never on a timer or in response to our own counters.
+internal suspend fun collectShadeTraffic(
+    interactive: StateFlow<Boolean>,
+    params: StateFlow<NotificationParams>,
+    sample: suspend () -> Unit,
+) {
+    combine(interactive, params) { awake, card ->
+        if (awake && !card.pingInFlight) card.server to card.latency else null
+    }.distinctUntilChanged().collectLatest { route ->
+        if (route != null) sample()
+    }
+}
 
 object ServiceState {
     private val machine = ServiceStateMachine(AndroidServiceStateHost)
@@ -20,32 +39,36 @@ object ServiceState {
     private var trafficJob: Job? = null
 
     init {
-        // The notification remains alive while the Activity is paused or absent.
-        // Follow the native owner, not the last mode Flutter wrote, so the shade
-        // keeps sampling Xray without waking the dashboard's one-second ticker.
-        PortalRuntimeState.addObserver { _, next, _ -> followTraffic(next) }
+        PortalRuntimeState.addObserver { before, next, _ ->
+            if (before != next) followTraffic(next)
+        }
         followTraffic(PortalRuntimeState.current())
     }
 
     private fun followTraffic(runtime: PortalRuntime) = synchronized(trafficLock) {
+        if (runtime != PortalRuntimeState.current()) return@synchronized
         trafficJob?.cancel()
         trafficJob = null
         if (runtime !is PortalRuntime.Active || runtime.owner != PortalOwner.Xray) return@synchronized
         trafficJob = GlobalState.launch {
-            while (PortalRuntimeState.current() == runtime) {
+            collectShadeTraffic(ServiceConfig.notificationInteractive, ServiceConfig.notificationParams) {
+                if (PortalRuntimeState.current() != runtime) return@collectShadeTraffic
                 val answer = withContext(Dispatchers.IO) {
                     runCatching { PortalMeasureBridge.traffic?.invoke() }.getOrNull()
                 }
-                val up = (answer?.get("up") as? Number)?.toLong()
-                val down = (answer?.get("down") as? Number)?.toLong()
-                if (answer?.get("ok") == true && up != null && down != null &&
-                    answer?.get("generation") == runtime.generation &&
-                    answer["fdEpoch"] == runtime.fdEpoch) {
-                    machine.reportXrayTraffic(runtime.generation, runtime.fdEpoch, up, down)
-                }
-                delay(3_000L)
+                if (answer != null && PortalRuntimeState.current() == runtime) reportXrayTraffic(answer)
             }
         }
+    }
+
+    internal fun reportXrayTraffic(answer: Map<String, Any>) {
+        if (answer["ok"] != true) return
+        machine.reportXrayTraffic(
+            generation = answer["generation"] as? Long ?: return,
+            fdEpoch = answer["fdEpoch"] as? Long ?: return,
+            up = (answer["up"] as? Number)?.toLong() ?: return,
+            down = (answer["down"] as? Number)?.toLong() ?: return,
+        )
     }
 
     val runState = machine.runState

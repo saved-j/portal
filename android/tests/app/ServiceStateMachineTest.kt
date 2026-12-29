@@ -230,6 +230,30 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ServiceStateMachineTest {
+    @Test
+    fun `overlapping shade and dashboard snapshots cannot roll counters back or cross runs`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        val run = PortalRuntime.Active(PortalRuntimeState.nextGeneration(), PortalOwner.Xray, 7L)
+        PortalRuntimeState.publish(run)
+        try {
+            machine.syncSharedState(configuredState().copy(nextAction = true))
+            machine.reportXrayTraffic(run.generation, run.fdEpoch, up = 10, down = 1024)
+            assertEquals("↓ 1KB · ↑ 10B", host.notificationParams.last().stats)
+            val posts = host.notificationParams.size
+            machine.reportXrayTraffic(run.generation, run.fdEpoch, up = 10, down = 1024)
+            machine.reportXrayTraffic(run.generation, run.fdEpoch, up = 9, down = 900)
+            machine.reportXrayTraffic(run.generation - 1, run.fdEpoch, up = 20, down = 2048)
+            machine.reportXrayTraffic(run.generation, run.fdEpoch - 1, up = 20, down = 2048)
+            assertEquals(posts, host.notificationParams.size)
+            PortalRuntimeState.publish(PortalRuntime.Off(PortalRuntimeState.nextGeneration()))
+            machine.reportXrayTraffic(run.generation, run.fdEpoch, up = 30, down = 3072)
+            assertEquals(posts, host.notificationParams.size)
+        } finally {
+            PortalRuntimeState.publish(PortalRuntime.Off(PortalRuntimeState.nextGeneration()))
+        }
+    }
+
 
     @Test
     fun `initParams spells the keys the Go wrapper expects`() {

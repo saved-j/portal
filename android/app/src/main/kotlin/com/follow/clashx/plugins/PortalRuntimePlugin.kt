@@ -170,6 +170,8 @@ class PortalRuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                         runCatching { result.success(answer) }
                     }
+                    // Share the UI's generation-fenced sample instead of polling the core twice.
+                    ServiceState.reportXrayTraffic(answer)
                 }.start()
             }
             "status" -> result.success(PortalRuntimeCoordinator.status())
