@@ -34,22 +34,31 @@ Future<void> revealPortalSpaceUnlock120() async {
 }
 
 DateTime? _unlockTapLast;
+DateTime? _unlockStreakStart;
 int _unlockTaps = 0;
 
 /// Five quick taps on the Theme row (the first opens the Theme page; the
-/// rest land on it) reveal the 120 fps option.
+/// rest land on it) reveal the 120 fps option. A streak forgives a pause of
+/// up to two seconds between taps (the page transition) and must finish
+/// within six seconds.
 void noteThemeUnlockTap() {
   final now = DateTime.now();
   final last = _unlockTapLast;
+  final start = _unlockStreakStart;
   _unlockTapLast = now;
   if (last == null ||
-      now.difference(last) > const Duration(milliseconds: 1200)) {
+      start == null ||
+      now.difference(last) > const Duration(milliseconds: 2000) ||
+      now.difference(start) > const Duration(seconds: 6)) {
+    _unlockStreakStart = now;
     _unlockTaps = 1;
   } else {
     _unlockTaps += 1;
   }
   if (_unlockTaps >= 5) {
     _unlockTaps = 0;
+    _unlockTapLast = null;
+    _unlockStreakStart = null;
     unawaited(revealPortalSpaceUnlock120());
   }
 }
