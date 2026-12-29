@@ -1,5 +1,19 @@
 part of 'portal_stage.dart';
 
+const _saverKey = 'portal.space.saver.v1';
+final _saver = ValueNotifier(false);
+ValueListenable<bool> get portalSpaceSaver => _saver;
+
+Future<void> setPortalSpaceSaver(bool value) async {
+  await loadPortalParallax();
+  _saver.value = value;
+  try {
+    await (await SharedPreferences.getInstance()).setBool(_saverKey, value);
+  } catch (_) {
+    debugPrint('Space: could not persist energy preference');
+  }
+}
+
 const _pref = 'portal.space.interactive.v1';
 final _enabled = ValueNotifier(false);
 ValueListenable<bool> get portalParallax => _enabled;
@@ -7,8 +21,9 @@ Future<void>? _loaded;
 Future<void> loadPortalParallax() => _loaded ??= _readInputSetting();
 Future<void> _readInputSetting() async {
   try {
-    _enabled.value =
-        (await SharedPreferences.getInstance()).getBool(_pref) ?? true;
+    final prefs = await SharedPreferences.getInstance();
+    _enabled.value = prefs.getBool(_pref) ?? true;
+    _saver.value = prefs.getBool(_saverKey) ?? false;
   } catch (_) {
     _enabled.value = true;
   }

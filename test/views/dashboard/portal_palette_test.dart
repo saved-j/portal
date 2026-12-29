@@ -120,7 +120,9 @@ void main() {
             expect(space[4].$1, 'Space · interactive parallax');
             expect(space[5].$1, 'Android tilt or mouse movement');
             expect(space.last, classic.last); // fixed app bar title
-            final remaining = space.skip(6).take(space.length - 7).toList();
+            expect(space[6].$1, 'Space · energy saver');
+            expect(space[7].$1, 'Up to 24 fps with all effects');
+            final remaining = space.skip(8).take(space.length - 9).toList();
             expect(
               remaining.map((row) => row.$1),
               classic.skip(4).take(remaining.length).map((row) => row.$1),
@@ -129,7 +131,7 @@ void main() {
               expect(remaining[index].$2.dx, classic[index + 4].$2.dx);
               expect(
                 remaining[index].$2.dy - classic[index + 4].$2.dy,
-                closeTo(78, .1),
+                closeTo(140, .1),
               );
             }
           } else {

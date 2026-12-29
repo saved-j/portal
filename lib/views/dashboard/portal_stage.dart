@@ -111,6 +111,7 @@ class _PortalStageState extends State<PortalStage>
   late final _ticker = Ticker(_tick, debugLabel: 'Portal Space');
   ValueListenable<bool>? _active;
   Timer? _standby;
+  Timer? _economy;
   ui.FragmentShader? _shader;
   bool _requested = false;
   bool _reducedMotion = false;
@@ -120,6 +121,7 @@ class _PortalStageState extends State<PortalStage>
   void initState() {
     super.initState();
     portalParallax.addListener(_sync);
+    portalSpaceSaver.addListener(_sync);
     unawaited(loadPortalParallax());
   }
 
@@ -194,7 +196,7 @@ class _PortalStageState extends State<PortalStage>
     if (_power == _goal) return;
     final t = (_clock.value - _since).inMicroseconds / _duration.inMicroseconds;
     setState(() => _power = t >= 1 ? _goal : _from + (_goal - _from) * t);
-    if (_power == 0 && !widget.powered) _sync();
+    if (_power == _goal) _sync();
   }
 
   void _sync() {
@@ -214,6 +216,21 @@ class _PortalStageState extends State<PortalStage>
       _standby?.cancel();
       _standby = null;
     }
+    // Keep transitions on vsync. At steady power stop the display-rate
+    // ticker entirely and advance all effects by actual elapsed time.
+    if (animate && widget.powered && _power == _goal && portalSpaceSaver.value) {
+      _ticker.stop();
+      if (_economy == null) {
+        final watch = Stopwatch()..start();
+        _epoch = _clock.value;
+        _economy = Timer.periodic(const Duration(milliseconds: 42), (_) {
+          _tick(watch.elapsed);
+        });
+      }
+      return;
+    }
+    _economy?.cancel();
+    _economy = null;
     if (animate && !idle) {
       if (!_ticker.isActive) {
         _epoch = _clock.value;
@@ -234,6 +251,8 @@ class _PortalStageState extends State<PortalStage>
   @override
   void dispose() {
     portalParallax.removeListener(_sync);
+    portalSpaceSaver.removeListener(_sync);
+    _economy?.cancel();
     _input.sync(false);
     _active?.removeListener(_sync);
     _standby?.cancel();

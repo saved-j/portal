@@ -55,6 +55,24 @@ class _PortalTiltItemState extends State<_PortalTiltItem> {
   }
 }
 
+class _SpaceSaverItem extends StatelessWidget {
+  const _SpaceSaverItem();
+
+  @override
+  Widget build(BuildContext context) {
+    final ru = Localizations.localeOf(context).languageCode == 'ru';
+    return ValueListenableBuilder<bool>(
+      valueListenable: portalSpaceSaver,
+      builder: (context, value, child) => ListItem.toggle(
+        title: Text(ru ? 'Космос · энергосбережение' : 'Space · energy saver'),
+        subtitle: Text(ru ? 'До 24 кадров/с со всеми эффектами' : 'Up to 24 fps with all effects'),
+        value: value,
+        onChanged: (v) => unawaited(setPortalSpaceSaver(v)),
+      ),
+    );
+  }
+}
+
 class ThemeView extends StatelessWidget {
   const ThemeView({super.key});
 
@@ -177,6 +195,7 @@ class _ThemeStyleItem extends ConsumerWidget {
         if (style == ThemeStyle.space) ...const [
           SizedBox(height: 8),
           _PortalTiltItem(),
+          _SpaceSaverItem(),
           SizedBox(height: 8),
         ],
         Padding(

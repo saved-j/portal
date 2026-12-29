@@ -119,6 +119,13 @@ void main() {
         await tester.pumpWidget(host(on: true));
         await tester.pump();
         expect(calls, ['listen']);
+        await setPortalSpaceSaver(true);
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pump();
+        expect(tester.binding.transientCallbackCount, 0);
+        await setPortalSpaceSaver(false);
+        await tester.pump();
+        expect(tester.binding.transientCallbackCount, greaterThan(0));
         await tester.pumpWidget(host(on: true, reduced: true));
         await tester.pump();
         expect(calls, ['listen', 'cancel']);
