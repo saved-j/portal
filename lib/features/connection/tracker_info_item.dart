@@ -207,6 +207,22 @@ class _TrackerInfoBody extends StatelessWidget {
   }
 }
 
+String routeExitLabel(List<String> chains, {required bool ru}) {
+  final exit = chains.firstOrNull?.trim() ?? '';
+  if (exit.isEmpty) return ru ? 'Маршрут неизвестен' : 'Unknown route';
+  switch (exit.toUpperCase()) {
+    case 'DIRECT':
+      return ru ? 'Напрямую' : 'Direct';
+    case 'REJECT':
+    case 'REJECT-DROP':
+      return ru ? 'Заблокировано' : 'Blocked';
+  }
+  final country = exit.flagCountryCode;
+  return country == null
+      ? (ru ? '$exit · страна неизвестна' : '$exit · country unknown')
+      : (ru ? '$exit · $country по метке узла' : '$exit · $country from node label');
+}
+
 class TrackerInfoDetailView extends StatelessWidget {
   final TrackerInfo trackerInfo;
 
@@ -246,6 +262,13 @@ class TrackerInfoDetailView extends StatelessWidget {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final metadata = trackerInfo.metadata;
+    final ru = Localizations.localeOf(context).languageCode == 'ru';
+    final rule = _ruleText(trackerInfo);
+    final reason = switch (trackerInfo.rule.toUpperCase()) {
+      'MATCH' || 'FINAL' => ru ? 'Правило по умолчанию' : 'Default rule',
+      '' => ru ? 'Ядро не сообщило правило' : 'No rule reported',
+      _ => rule,
+    };
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
         bottom: 20 + context.bottomInset,
@@ -253,12 +276,14 @@ class TrackerInfoDetailView extends StatelessWidget {
       ),
       children: [
         generateSection(
-          title: appLocalizations.basicInfo,
+          title: ru ? 'Как идёт трафик' : 'Traffic route',
           items: _buildRows([
+            (ru ? 'Запрос' : 'Request', trackerInfo.title),
+            (ru ? 'Выход' : 'Exit', routeExitLabel(trackerInfo.chains, ru: ru)),
+            (ru ? 'Почему' : 'Why', reason),
             (appLocalizations.creationTime, trackerInfo.start.showFull),
             (appLocalizations.networkType, metadata.network),
             (appLocalizations.process, trackerInfo.progressText),
-            (appLocalizations.rule, _ruleText(trackerInfo)),
             (appLocalizations.upload, trackerInfo.upload.traffic.show),
             (appLocalizations.download, trackerInfo.download.traffic.show),
           ]),
@@ -266,7 +291,6 @@ class TrackerInfoDetailView extends StatelessWidget {
         generateSection(
           title: appLocalizations.address,
           items: _buildRows([
-            (appLocalizations.host, metadata.host),
             (
               appLocalizations.source,
               _endpointText(metadata.sourceIP, metadata.sourcePort),
