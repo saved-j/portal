@@ -781,6 +781,7 @@ class CommonScaffoldState extends State<CommonScaffold>
     );
     // Under a sheet the bar drops its actions, so none reads as the sheet's.
     final uncovered = ReverseAnimation(sheetCoverOf(context));
+    final narrowBar = MediaQuery.sizeOf(context).width < 420;
     return PreferredSize(
       preferredSize: Size.fromHeight(
         isCompact ? sheetToolbarHeight : pageToolbarHeight,
@@ -860,7 +861,7 @@ class CommonScaffoldState extends State<CommonScaffold>
                       FadeTransition(
                         opacity: uncovered,
                         child: underSearch(
-                          action,
+                          narrowBar ? _narrowAction(action) : action,
                           action.key == _searchButtonKey
                               ? _leadUnderSearch
                               : _actionsUnderSearch,
@@ -2027,6 +2028,21 @@ class _FocusClearOfBarState extends State<_FocusClearOfBar> {
 
 const _maxBarButtons = 3;
 const _maxGroupedActions = 2;
+
+/// Keeps the bar's trailing buttons inside a very narrow window: 40 px
+/// buttons instead of the 48–56 px touch ones, so three trailing controls
+/// never overflow the 160 px the AppBar keeps for them at 380 px width.
+Widget _narrowAction(Widget action) => IconButtonTheme(
+  data: const IconButtonThemeData(
+    style: ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(Size(40, 40)),
+      maximumSize: WidgetStatePropertyAll(Size(40, 40)),
+      padding: WidgetStatePropertyAll(EdgeInsets.zero),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+  ),
+  child: action,
+);
 
 Widget _barButton(IconButtonData data, {Widget? icon}) => ElasticPress(
   enabled: !data.isLoading && data.onPressed != null,
