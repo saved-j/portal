@@ -217,9 +217,16 @@ func (o *Observer) PortalPingAlgorithm() string {
     }''')
         instrument_measure(work / 'main/pmeasure.go')
         (work / 'main/portal_measure_test.go').write_text((HERE / 'integration/measure_test.go').read_text().replace('//go:build portal_xray_embed', ''))
-        command = (HERE / 'desktop/observatory.go').read_text().replace('//go:build portal_xray_embed', '')
-        (work / 'main/portal_observatory.go').write_text(command)
-        replace(work / 'main/main.go', 'func main() {', 'func main() {\n if len(os.Args)>1 && os.Args[1]=="portal-observatory" { runPortalObservatory(os.Args[2:]); return }')
+        for name in ['observatory', 'measure_serve']:
+            command = (HERE / f'desktop/{name}.go').read_text().replace('//go:build portal_xray_embed', '')
+            (work / f'main/portal_{name}.go').write_text(command)
+        replace(work / 'main/main.go', 'func main() {', '''func main() {
+    if len(os.Args) > 1 {
+        switch os.Args[1] {
+        case "portal-observatory": runPortalObservatory(os.Args[2:]); return
+        case "measure-serve": runMeasureServe(); return
+        }
+    }''')
     else:
         lib = work / 'cmd/libxray'
         lib.mkdir(parents=True, exist_ok=True)

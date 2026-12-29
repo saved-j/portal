@@ -3446,7 +3446,7 @@ Future<XraySweepOutcome> testDelayWithChild(
     // answer it has seen in the whole sweep, not the last one.
     final tally = <String, int?>{};
     var failure = '';
-    // One desktop process gets one four-dial round. Four processes run concurrently, so a
+    // One desktop worker handles one four-dial batch at a time. Four run concurrently, so a
     // stalled round cannot erase completed batches and 26 rows take roughly two rounds.
     // A host can only be one platform: the Android override used by tests must not leave
     // the desktop branch live beside it, or real child-process futures pollute the sweep.
@@ -3529,7 +3529,7 @@ Future<XraySweepOutcome> testDelayWithChild(
           }
         }
         // The same sweep, asked of whichever core owns it: the phone runs it inside the app,
-        // a desktop runs it in the child's own binary under the `measure` subcommand. One
+        // a desktop uses the same binary via `measure-serve` or one-shot `measure`. One
         // implementation, one set of numbers.
         // The native call is bounded here as well: a measurement that never answers must not leave
         // the rows spinning for ever — the owner has to see either a number or a reason.
@@ -3601,8 +3601,8 @@ Future<XraySweepOutcome> testDelayWithChild(
       }
     } finally {
       deadline.cancel();
-      // A cancellation can happen with other desktop rounds already running. Their owned
-      // processes finish or are killed by measure's deadline before the sweep is released.
+      // A cancellation can happen with other desktop rounds already running. Settle every
+      // request before releasing the sweep; healthy workers can serve the next one.
       await Future.wait(desktopAnswers.values);
       // Always: a spinner that outlives the run is a lie about work in progress.
       read(
@@ -4126,9 +4126,9 @@ const _delayFreshness = Duration(minutes: 2);
 /// Tags per Android call. Six tags on four workers can require two rounds.
 const _sweepChunk = 6;
 
-/// A process handles exactly one round of four forced outbound dials.
+/// A desktop request is one round of four forced outbound dials.
 const _sweepChunkDesktop = 4;
-const _sweepDesktopProcesses = 4;
+const _sweepDesktopProcesses = measureWorkerLimit;
 
 /// Full-proxy probes at a time inside one call: Incy's own default, and the pool above which
 /// a handshake measures contention rather than the node.

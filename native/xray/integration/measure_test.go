@@ -21,6 +21,54 @@ import (
 
 const portalTestConfig = `{"outbounds":[{"tag":"node","protocol":"freedom"}]}`
 
+func TestPortalMeasureServe(t *testing.T) {
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(10 * time.Millisecond)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer origin.Close()
+	var input, output strings.Builder
+	// The second document removes the first outbound; no old core or cached result may survive.
+	for i, config := range []string{portalTestConfig, strings.Replace(portalTestConfig, "node", "other", 1)} {
+		fmt.Fprintf(&input, `{"id":%d,"config":%q,"tags":["node","other"],"url":%q,"timeoutMs":500}`+"\n",
+			i+1, "\n"+config+"\n", origin.URL)
+	}
+	serveMeasure(strings.NewReader(input.String()), &output)
+	lines := strings.Split(strings.TrimSuffix(output.String(), "\n"), "\n")
+	if len(lines) != 3 || lines[0] != "portal-measure-v1" {
+		t.Fatalf("bad framing: %q", output.String())
+	}
+	for i, line := range lines[1:] {
+		var reply struct {
+			ID     int           `json:"id"`
+			Result measureResult `json:"result"`
+		}
+		if err := json.Unmarshal([]byte(line), &reply); err != nil {
+			t.Fatal(err)
+		}
+		rows := reply.Result.Rows
+		if reply.ID != i+1 || len(rows) != 2 || rows[i].Delay < 10 || rows[1-i].Error != "unknown outbound tag" {
+			t.Fatalf("wrong reply: %s", line)
+		}
+	}
+}
+
+func TestPortalMeasureServeRejectsBadFrames(t *testing.T) {
+	for name, frame := range map[string]string{
+		"malformed":     `{"config":"private"`,
+		"too many tags": `{"id":1,"tags":[` + strings.Repeat(`"a",`, 32) + `"b"]}`,
+		"oversized":     `{"id":1,"config":"` + strings.Repeat("a", 8<<20) + `"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var output strings.Builder
+			serveMeasure(strings.NewReader(frame+"\n{\"id\":2}\n"), &output)
+			if output.String() != "portal-measure-v1\n" {
+				t.Fatal("bad frame did not terminate the session")
+			}
+		})
+	}
+}
+
 func TestPortalNativeAndAlternativeHTTPing(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodHead {

@@ -43,7 +43,7 @@ class DesktopXrayChild {
   /// One measurement sweep, run by the core itself.
   ///
   /// The sweep is the phone's: the same Go code that answers `XrayMeasure` inside libxray is
-  /// built into this binary as the `measure` subcommand, so a desktop row and a phone row are
+  /// built into `measure-serve` and `measure`, so a desktop row and a phone row are
   /// produced by one implementation — the core dials each outbound with its own tag and says
   /// how long the request took. Nothing listens on loopback, and the tunnel's own instance is
   /// untouched, which is what lets a sweep run while the portal is up.
@@ -63,15 +63,38 @@ class DesktopXrayChild {
     }
     try {
       // Config bytes travel in a private pipe, never via argv, disk or Trash.
+      final watch = Stopwatch()..start();
+      final environment = _assetEnvironment(binary);
+      final rows = await tryMeasureWorker(
+        binary,
+        environment: environment,
+        config: config,
+        tags: tags,
+        url: url,
+        timeoutMs: timeoutMs,
+        deadline: processDeadline,
+        generation: generation,
+      );
+      if (generation != measureProcessGeneration) {
+        return (ok: false, message: 'cancelled', rows: '');
+      }
+      if (rows != null) return (ok: true, message: '', rows: rows);
+      final remaining = processDeadline - watch.elapsed;
+      if (remaining <= Duration.zero) {
+        return (ok: false, message: 'measure process timed out', rows: '');
+      }
       final result = await runMeasureProcess(
         binary.path,
         ['measure', '-', url, '$timeoutMs', jsonEncode(tags)],
         input: config,
         workingDirectory: binary.parent.path,
-        environment: _assetEnvironment(binary),
-        deadline: processDeadline,
+        environment: environment,
+        deadline: remaining,
         generation: generation,
       );
+      if (generation != measureProcessGeneration) {
+        return (ok: false, message: 'cancelled', rows: '');
+      }
       final out = result.stdout.trim();
       if (result.timedOut) {
         return (ok: false, message: 'measure process timed out', rows: '');
