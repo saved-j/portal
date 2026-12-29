@@ -46,6 +46,33 @@ class System {
 
   bool get isLinux => Platform.isLinux;
 
+  /// Reads Windows taskbar theme (`SystemUsesLightTheme`): `0` (or missing) means
+  /// a dark taskbar requiring light/bright tray icons, `1` means a light taskbar.
+  bool isWindowsTaskbarDark({int? Function()? readSystemUsesLightTheme}) {
+    if (!isWindows && readSystemUsesLightTheme == null) {
+      return true;
+    }
+    try {
+      final value = readSystemUsesLightTheme != null
+          ? readSystemUsesLightTheme()
+          : _readWindowsSystemUsesLightTheme();
+      return value != 1;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static int? _readWindowsSystemUsesLightTheme() {
+    final key = CURRENT_USER.open(
+      r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize',
+    );
+    try {
+      return key.getInt('SystemUsesLightTheme');
+    } finally {
+      key.close();
+    }
+  }
+
   bool get isTV => _isTV;
 
   @visibleForTesting
@@ -515,9 +542,9 @@ Future<AuthorizeCode> registerHelperService(
 }
 
 Future<bool> _waitForHelperService({
-  Duration timeout = const Duration(seconds: 6),
+  Duration timeout = const Duration(seconds: 15),
 }) async {
-  const interval = Duration(seconds: 1);
+  const interval = Duration(milliseconds: 400);
   final stopwatch = Stopwatch()..start();
   while (true) {
     final remaining = timeout - stopwatch.elapsed;

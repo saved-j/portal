@@ -1,3 +1,4 @@
+import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/common/tray.dart';
 import 'package:test/test.dart';
 
@@ -130,6 +131,18 @@ void main() {
           'assets/images/tray/macos/status_1.png',
         );
       }
+    });
+
+    test('Windows taskbar theme follows SystemUsesLightTheme', () {
+      expect(system.isWindowsTaskbarDark(readSystemUsesLightTheme: () => 0), isTrue);
+      expect(system.isWindowsTaskbarDark(readSystemUsesLightTheme: () => null), isTrue);
+      expect(system.isWindowsTaskbarDark(readSystemUsesLightTheme: () => 1), isFalse);
+      expect(
+        system.isWindowsTaskbarDark(
+          readSystemUsesLightTheme: () => throw StateError('registry unavailable'),
+        ),
+        isTrue,
+      );
     });
   });
 }
