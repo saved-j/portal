@@ -14,6 +14,35 @@ Future<void> setPortalSpaceSaver(bool value) async {
   }
 }
 
+// Hidden opt-in (revealed by five quick taps on the Theme row): lift the Space
+// frame cap to the display refresh rate, up to 120 fps inclusive.
+const _unlockKey = 'portal.space.unlock120.v1';
+const _unlockRevealedKey = 'portal.space.unlock120.revealed.v1';
+final _unlock120 = ValueNotifier(false);
+final _unlockRevealed = ValueNotifier(false);
+ValueListenable<bool> get portalSpaceUnlock120 => _unlock120;
+ValueListenable<bool> get portalSpaceUnlock120Revealed => _unlockRevealed;
+
+Future<void> revealPortalSpaceUnlock120() async {
+  await loadPortalParallax();
+  _unlockRevealed.value = true;
+  try {
+    await (await SharedPreferences.getInstance()).setBool(_unlockRevealedKey, true);
+  } catch (_) {
+    debugPrint('Space: could not persist unlock reveal');
+  }
+}
+
+Future<void> setPortalSpaceUnlock120(bool value) async {
+  await loadPortalParallax();
+  _unlock120.value = value;
+  try {
+    await (await SharedPreferences.getInstance()).setBool(_unlockKey, value);
+  } catch (_) {
+    debugPrint('Space: could not persist 120 fps preference');
+  }
+}
+
 const _pref = 'portal.space.interactive.v1';
 final _enabled = ValueNotifier(false);
 ValueListenable<bool> get portalParallax => _enabled;
@@ -24,6 +53,8 @@ Future<void> _readInputSetting() async {
     final prefs = await SharedPreferences.getInstance();
     _enabled.value = prefs.getBool(_pref) ?? true;
     _saver.value = prefs.getBool(_saverKey) ?? false;
+    _unlock120.value = prefs.getBool(_unlockKey) ?? false;
+    _unlockRevealed.value = prefs.getBool(_unlockRevealedKey) ?? false;
   } catch (_) {
     _enabled.value = true;
   }

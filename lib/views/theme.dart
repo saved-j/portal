@@ -73,6 +73,38 @@ class _SpaceSaverItem extends StatelessWidget {
   }
 }
 
+class _SpaceUnlock120Item extends StatelessWidget {
+  const _SpaceUnlock120Item();
+
+  @override
+  Widget build(BuildContext context) {
+    final ru = Localizations.localeOf(context).languageCode == 'ru';
+    return ValueListenableBuilder<bool>(
+      valueListenable: portalSpaceUnlock120Revealed,
+      builder: (context, revealed, child) {
+        if (!revealed) return const SizedBox.shrink();
+        return ValueListenableBuilder<bool>(
+          valueListenable: portalSpaceUnlock120,
+          builder: (context, value, child) => ListItem.toggle(
+            title: Text(
+              ru
+                  ? 'Анимации до 120 fps'
+                  : 'Animations up to 120 fps',
+            ),
+            subtitle: Text(
+              ru
+                  ? 'Плавность до 120 Гц включительно; выше не поднимается'
+                  : 'Smoothness up to 120 Hz inclusive; never higher',
+            ),
+            value: value,
+            onChanged: (v) => unawaited(setPortalSpaceUnlock120(v)),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class ThemeView extends StatelessWidget {
   const ThemeView({super.key});
 
@@ -196,6 +228,7 @@ class _ThemeStyleItem extends ConsumerWidget {
           SizedBox(height: 8),
           _PortalTiltItem(),
           _SpaceSaverItem(),
+          _SpaceUnlock120Item(),
           SizedBox(height: 8),
         ],
         Padding(

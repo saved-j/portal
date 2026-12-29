@@ -120,6 +120,9 @@ class _PortalStageState extends State<PortalStage>
   // period so a 60 Hz or 120 Hz vsync sequence still lands every 2nd/4th frame.
   static const _frameMinPeriod = Duration(milliseconds: 31);
   static const _saverMinPeriod = Duration(milliseconds: 62);
+  // Unlocked cap: follows vsync up to 120 fps inclusive (>120 Hz displays land
+  // on a lower even rate rather than exceeding 120).
+  static const _unlockedMinPeriod = Duration(microseconds: 8000);
   Duration? _paintedAt;
   bool _stageOnScreen = true;
   ui.FragmentShader? _shader;
@@ -247,7 +250,9 @@ class _PortalStageState extends State<PortalStage>
   final _travel = PortalTravel();
   String? _lastRegion;
   void _tick(Duration elapsed) {
-    final budget = portalPowerSaver.value ? _saverMinPeriod : _frameMinPeriod;
+    final budget = portalPowerSaver.value
+        ? _saverMinPeriod
+        : (portalSpaceUnlock120.value ? _unlockedMinPeriod : _frameMinPeriod);
     final lastPaint = _paintedAt;
     if (lastPaint != null && elapsed - lastPaint < budget) return;
     _paintedAt = elapsed;
