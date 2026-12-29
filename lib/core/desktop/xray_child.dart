@@ -233,12 +233,11 @@ class DesktopXrayChild {
     if (apiPort == null) return null;
     final binary = await _binaryPath();
     if (binary == null) return null;
-    final uplink = await _queryStat(binary, apiPort, 'uplink');
-    final downlink = await _queryStat(binary, apiPort, 'downlink');
-    if (incarnation != _incarnation || apiPort != _apiPort ||
-        uplink == null || downlink == null) {
+    final counters = await _queryTraffic(binary, apiPort);
+    if (incarnation != _incarnation || apiPort != _apiPort || counters == null) {
       return null;
     }
+    final (uplink, downlink) = counters;
     _sampledAt = DateTime.now().toUtc();
     if (!_hasBaseline) {
       _lastUp = uplink;
@@ -266,33 +265,32 @@ class DesktopXrayChild {
   /// The child's total bytes since it started.
   static Traffic totalTraffic() => Traffic(up: _lastUp, down: _lastDown);
 
-  static Future<num?> _queryStat(
-    File binary,
-    int port,
-    String direction,
-  ) async {
+  static const _inlet = 'inbound>>>portal-inlet>>>traffic>>>';
+
+  static (int, int)? decodeCounters(Object? response) {
+    if (response is! Map) return null;
+    final rows = response['stat'];
+    if (rows is! List) return null;
+    int? up, down;
+    for (final row in rows) {
+      if (row is! Map) continue;
+      final value = int.tryParse('${row['value'] ?? 0}');
+      if (value == null || value < 0) return null;
+      if (row['name'] == '${_inlet}uplink') up = value;
+      if (row['name'] == '${_inlet}downlink') down = value;
+    }
+    return up == null || down == null ? null : (up, down);
+  }
+
+  static Future<(int, int)?> _queryTraffic(File binary, int port) async {
     try {
       final result = await Process.run(binary.path, [
-        'api',
-        'stats',
-        '--server=127.0.0.1:$port',
-        '-name',
-        'inbound>>>portal-inlet>>>traffic>>>$direction',
+        'api', 'statsquery', '--server=127.0.0.1:$port', '-pattern', _inlet,
       ], workingDirectory: binary.parent.path);
       final out = '${result.stdout}'.trim();
-      final jsonStart = out.indexOf('{');
-      if (result.exitCode != 0 || jsonStart < 0) return null;
-      final Object? decoded;
-      try {
-        decoded = jsonDecode(out.substring(jsonStart));
-      } catch (_) {
-        return null;
-      }
-      if (decoded is! Map<String, Object?>) return null;
-      final stat = decoded['stat'];
-      if (stat is! Map<String, Object?>) return null;
-      final value = stat['value'];
-      return value is num ? value : 0;
+      final start = out.indexOf('{');
+      if (result.exitCode != 0 || start < 0) return null;
+      return decodeCounters(jsonDecode(out.substring(start)));
     } catch (_) {
       return null;
     }

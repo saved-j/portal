@@ -53,10 +53,20 @@ class CommonAction extends _$CommonAction {
     });
   }
 
+  final _trafficAge = Stopwatch();
+
   Future<void> updateTraffic() async {
+    if (system.isDesktop && !ref.read(appSettingProvider).showTrayTitle &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.hidden &&
+        _trafficAge.isRunning && _trafficAge.elapsed < const Duration(seconds: 5)) {
+      return;
+    }
     if (_isUpdatingTraffic) {
       return;
     }
+    _trafficAge
+      ..reset()
+      ..start();
     _isUpdatingTraffic = true;
     try {
       if (system.isAndroid) {
