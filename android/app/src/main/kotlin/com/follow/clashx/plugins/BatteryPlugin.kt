@@ -35,6 +35,8 @@ class BatteryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
 
     private lateinit var eventChannel: EventChannel
 
+    private lateinit var powerSaveChannel: MethodChannel
+
     private var activityBinding: ActivityPluginBinding? = null
 
     private val pendingRequest = PendingCallback<Unit>()
@@ -73,11 +75,22 @@ class BatteryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
             "${Components.PACKAGE_NAME}/battery/optimization",
         )
         eventChannel.setStreamHandler(this)
+        powerSaveChannel = MethodChannel(
+            binding.binaryMessenger,
+            "${Components.PACKAGE_NAME}/power_save",
+        )
+        powerSaveChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isPowerSaveMode" -> result.success(isPowerSaveMode())
+                else -> result.notImplemented()
+            }
+        }
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         methodChannel.setMethodCallHandler(null)
         eventChannel.setStreamHandler(null)
+        powerSaveChannel.setMethodCallHandler(null)
         onCancel(null)
         resolve()
     }
@@ -180,6 +193,9 @@ class BatteryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
     // On Xiaomi the battery saver is what counts: "No restrictions" also allowlists the
     // app, the allowlist alone does not stop PowerKeeper freezing it, and PowerKeeper
     // drops a running VPN from the allowlist while the list follows the user's policy.
+    private fun isPowerSaveMode(): Boolean =
+        context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+
     private fun isIgnoringOptimizations(): Boolean {
         if (isXiaomi) {
             return context.packageName in noRestrictionApps()

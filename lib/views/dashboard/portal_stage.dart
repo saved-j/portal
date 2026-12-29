@@ -3,9 +3,10 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart'
-    show ValueListenable, defaultTargetPlatform, TargetPlatform, kIsWeb;
-import 'package:flutter/services.dart' show EventChannel;
+    show ValueListenable, defaultTargetPlatform, TargetPlatform, kIsWeb, visibleForTesting;
+import 'package:flutter/services.dart' show EventChannel, MethodChannel;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -15,6 +16,7 @@ import '../../ui/portal_palette.dart';
 part 'portal_scenery.dart';
 part 'portal_landmarks.dart';
 part 'portal_parallax.dart';
+part 'portal_power_save.dart';
 
 /// Only descendants of the Space hero use its dark palette. Dialogs and other
 /// routes keep the app's selected brightness and ordinary controls.
@@ -112,6 +114,15 @@ class _PortalStageState extends State<PortalStage>
   ValueListenable<bool>? _active;
   Timer? _standby;
   Timer? _economy;
+  ScrollPosition? _scrollPosition;
+
+  // Frame budgets: never above 60 fps on a fast display, and 24 fps while the
+  // operating system is saving battery. The thresholds sit a little under the
+  // nominal period so a 120 Hz vsync pair still lands every second frame.
+  static const _frameMinPeriod = Duration(microseconds: 15500);
+  static const _saverMinPeriod = Duration(microseconds: 40000);
+  Duration? _paintedAt;
+  bool _stageOnScreen = true;
   ui.FragmentShader? _shader;
   bool _requested = false;
   bool _reducedMotion = false;
@@ -122,7 +133,47 @@ class _PortalStageState extends State<PortalStage>
     super.initState();
     portalParallax.addListener(_sync);
     portalSpaceSaver.addListener(_sync);
+    portalPowerSaver.addListener(_onPowerSaverChanged);
+    unawaited(watchPortalPowerSaver());
     unawaited(loadPortalParallax());
+  }
+
+  void _onPowerSaverChanged() {
+    _paintedAt = null;
+    _sync();
+  }
+
+  /// The stage stops animating when the page scrolls it off the screen.
+  void _bindStageScroll() {
+    final position = Scrollable.maybeOf(context)?.position;
+    if (identical(position, _scrollPosition)) {
+      _checkStageOnScreen();
+      return;
+    }
+    _scrollPosition?.removeListener(_checkStageOnScreen);
+    _scrollPosition = position;
+    _scrollPosition?.addListener(_checkStageOnScreen);
+    _checkStageOnScreen();
+  }
+
+  bool _stageIsOnScreen() {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return true;
+    final ancestor = RenderAbstractViewport.maybeOf(box);
+    if (ancestor is! RenderBox) return true;
+    final viewport = ancestor as RenderBox;
+    if (!viewport.hasSize || !viewport.attached) return true;
+    final rect = box.localToGlobal(Offset.zero, ancestor: viewport) & box.size;
+    final overlap = rect.intersect(Offset.zero & viewport.size);
+    return overlap.width > 4 && overlap.height > 4;
+  }
+
+  void _checkStageOnScreen() {
+    if (!mounted) return;
+    final visible = _stageIsOnScreen();
+    if (visible == _stageOnScreen) return;
+    _stageOnScreen = visible;
+    _sync();
   }
 
   bool _wasVisible = false;
@@ -168,6 +219,7 @@ class _PortalStageState extends State<PortalStage>
     if (portalGateOpen && !_wasVisible) _power = _goal;
     _wasVisible = portalGateOpen;
     if (!_requested && portalGateOpen && _active != null) unawaited(_load());
+    _bindStageScroll();
     _sync();
   }
 
@@ -189,6 +241,10 @@ class _PortalStageState extends State<PortalStage>
   final _travel = PortalTravel();
   String? _lastRegion;
   void _tick(Duration elapsed) {
+    final budget = portalPowerSaver.value ? _saverMinPeriod : _frameMinPeriod;
+    final lastPaint = _paintedAt;
+    if (lastPaint != null && elapsed - lastPaint < budget) return;
+    _paintedAt = elapsed;
     final dt = (_epoch + elapsed - _clock.value).inMicroseconds / 1e6;
     _travel.look = _input.advance(dt);
     if (widget.flight) _travel.advance(dt, widget.bytesPerSecond);
@@ -202,7 +258,10 @@ class _PortalStageState extends State<PortalStage>
   void _sync() {
     // Stop both clocks synchronously, even when there is no next frame.
     final animate =
-        (_active?.value ?? false) && _tickerEnabled && !widget.suspended;
+        (_active?.value ?? false) &&
+        _tickerEnabled &&
+        !widget.suspended &&
+        _stageOnScreen;
     _input.sync(
       animate && widget.powered && !_reducedMotion && portalParallax.value,
     );
@@ -223,6 +282,7 @@ class _PortalStageState extends State<PortalStage>
       if (_economy == null) {
         final watch = Stopwatch()..start();
         _epoch = _clock.value;
+        _paintedAt = null;
         _economy = Timer.periodic(const Duration(milliseconds: 42), (_) {
           _tick(watch.elapsed);
         });
@@ -234,6 +294,7 @@ class _PortalStageState extends State<PortalStage>
     if (animate && !idle) {
       if (!_ticker.isActive) {
         _epoch = _clock.value;
+        _paintedAt = null;
         _ticker.start();
       }
     } else {
@@ -253,6 +314,8 @@ class _PortalStageState extends State<PortalStage>
     portalParallax.removeListener(_sync);
     portalSpaceSaver.removeListener(_sync);
     _economy?.cancel();
+    portalPowerSaver.removeListener(_onPowerSaverChanged);
+    _scrollPosition?.removeListener(_checkStageOnScreen);
     _input.sync(false);
     _active?.removeListener(_sync);
     _standby?.cancel();

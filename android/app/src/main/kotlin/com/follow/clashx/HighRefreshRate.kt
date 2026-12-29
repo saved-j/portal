@@ -1,12 +1,20 @@
 package com.follow.clashx
 
 import android.app.Activity
+import android.content.Context
 import android.os.Build
+import android.os.PowerManager
 import android.view.Display
 
 /** Keeps the window on the fastest display mode while the activity is in front. */
 class HighRefreshRate(private val activity: Activity) {
     fun pin() {
+        // A battery saver already pays for the display; do not force its
+        // fastest mode on top.
+        if (isPowerSaveMode()) {
+            release()
+            return
+        }
         val display = currentDisplay() ?: return
         val info = { mode: Display.Mode ->
             DisplayModeInfo(mode.modeId, mode.physicalWidth, mode.physicalHeight, mode.refreshRate)
@@ -18,6 +26,10 @@ class HighRefreshRate(private val activity: Activity) {
     }
 
     fun release() = apply(0)
+
+    private fun isPowerSaveMode(): Boolean =
+        (activity.getSystemService(Context.POWER_SERVICE) as? PowerManager)
+            ?.isPowerSaveMode == true
 
     private fun currentDisplay(): Display? {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

@@ -27,6 +27,8 @@ class MainFlutterWindow: NSWindow {
             }
         }
         
+        registerPowerSave(flutterViewController.engine.binaryMessenger)
+
         registerDesktopIcons(flutterViewController.engine.binaryMessenger)
         RegisterGeneratedPlugins(registry: flutterViewController)
         super.awakeFromNib()
@@ -35,6 +37,21 @@ class MainFlutterWindow: NSWindow {
         super.order(place, relativeTo: otherWin)
         hiddenWindowAtLaunch()
     }
+}
+
+private func registerPowerSave(_ messenger: FlutterBinaryMessenger) {
+    FlutterMethodChannel(name: "io.portal.xfc/power_save", binaryMessenger: messenger)
+        .setMethodCallHandler { call, result in
+            if call.method == "isPowerSaveMode" {
+                if #available(macOS 12.0, *) {
+                    result(ProcessInfo.processInfo.isLowPowerModeEnabled)
+                } else {
+                    result(false)
+                }
+                return
+            }
+            result(FlutterMethodNotImplemented)
+        }
 }
 
 private func registerDesktopIcons(_ messenger: FlutterBinaryMessenger) {

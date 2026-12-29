@@ -354,6 +354,87 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('Space caps painting at 60 fps and at 24 fps in power saver', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(() => setPortalPowerSaver(false));
+    setPortalPowerSaver(false);
+    await tester.pumpWidget(host(on: true));
+    await tester.pump();
+    final t0 = frame(tester).time;
+    await tester.pump(const Duration(milliseconds: 8));
+    expect(
+      frame(tester).time,
+      t0,
+      reason: 'the second half of a 120 Hz vsync pair is not painted',
+    );
+    await tester.pump(const Duration(milliseconds: 9));
+    expect(frame(tester).time, greaterThan(t0));
+    setPortalPowerSaver(true);
+    await tester.pump(const Duration(milliseconds: 1));
+    final saved = frame(tester).time;
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(frame(tester).time, saved, reason: '24 fps budget skips 20 ms');
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(frame(tester).time, greaterThan(saved));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Space pauses while the dashboard scrolls it off screen', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: const MediaQueryData(),
+            child: PageActivityScope(
+              isActive: true,
+              child: PortalVisualFocusScope(
+                child: SingleChildScrollView(
+                  controller: controller,
+                  child: const Column(
+                    children: [
+                      SizedBox(
+                        height: 200,
+                        child: PortalStage(
+                          gateSize: Size(168, 168),
+                          powered: true,
+                          suspended: false,
+                          child: SizedBox.expand(),
+                        ),
+                      ),
+                      SizedBox(height: 2000),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    final before = frame(tester).time;
+    controller.jumpTo(600);
+    await tester.pump();
+    expect(tester.binding.transientCallbackCount, 0);
+    await tester.pump(const Duration(seconds: 2));
+    expect(frame(tester).time, before, reason: 'no frames off screen');
+    controller.jumpTo(0);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(frame(tester).time, greaterThan(before));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Space v3 gates standby, transitions and powered frames', (
     tester,
   ) async {
