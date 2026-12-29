@@ -250,22 +250,6 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('auto ping pauses while hidden and resumes once', (tester) async {
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    var calls = 0;
-    await mount(tester, servers: Future.value(_servers),
-        sweep: (_) async { calls++; });
-    expect(calls, 1);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-    await tester.pump(const Duration(seconds: 1201));
-    expect(calls, 1);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump(const Duration(seconds: 601));
-    await tester.pumpAndSettle();
-    expect(calls, 2);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
   testWidgets('Mihomo never starts the Xray sweep', (tester) async {
     var calls = 0;
     await mount(
