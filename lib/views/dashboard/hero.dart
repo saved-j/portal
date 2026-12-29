@@ -702,20 +702,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                           const SizedBox(height: 8),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: _heroSide),
-                            child: Stack(
-                              children: [
-                                panel,
-                                if (widget.space)
-                                  const Positioned(
-                                    right: 12,
-                                    top: 0,
-                                    bottom: 0,
-                                    child: Center(
-                                      child: _SpaceFpsOnDashboard(),
-                                    ),
-                                  ),
-                              ],
-                            ),
+                            child: panel,
                           ),
                           const SizedBox(height: 4),
                           // Match the narrow strip's full-bleed width. Reparenting
@@ -1575,32 +1562,6 @@ class _DirectHubButtonState extends ConsumerState<_DirectHubButton> {
             color: space ? Colors.white : null,
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Temporary on-dashboard frame-rate switch for the Space scene (60/48/30/24).
-class _SpaceFpsOnDashboard extends StatelessWidget {
-  const _SpaceFpsOnDashboard();
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<int?>(
-      valueListenable: portalSpaceFpsOverride,
-      builder: (context, value, child) => Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 6,
-        children: [
-          for (final fps in const <int?>[null, 60, 48, 30, 24])
-            ChoiceChip(
-              label: Text(fps == null ? 'Auto' : '$fps'),
-              selected: value == fps,
-              showCheckmark: false,
-              visualDensity: VisualDensity.compact,
-              onSelected: (_) => portalSpaceFpsOverride.value = fps,
-            ),
-        ],
       ),
     );
   }
