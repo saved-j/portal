@@ -988,3 +988,17 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 369 (pipeline-only)
 
 - Requirement: R-MAIN-195. PATCH 368 -> 369; VERSION 0.8.04.
+
+## 208-energy-benchmarks-369.patch
+
+- Requirement: R-MAIN-196 — profiling evidence for 0.8.04.
+- Title: Benchmark docs: Portal 0.8.04 energy profiling (Motorola, Samsung, M1/M4) and pinned sampler.
+
+## 209-tutorial-exceptions-scroll.patch
+
+- Requirement: R-MAIN-197 — owner 29 Dec 14:52.
+- Title: Tutorial step 10 (exceptions): force-scroll the dashboard to the top before the spotlight is laid out.
+
+## Release driver patch 371 (pipeline-only)
+
+- Requirement: R-MAIN-198. PATCH 369 -> 371; VERSION 0.8.04.
