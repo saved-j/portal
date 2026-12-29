@@ -250,9 +250,15 @@ class _PortalStageState extends State<PortalStage>
   final _travel = PortalTravel();
   String? _lastRegion;
   void _tick(Duration elapsed) {
+    // The 120 fps unlock is a phone-only option: desktop stays locked at 30.
+    final unlockMobile = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
     final budget = portalPowerSaver.value
         ? _saverMinPeriod
-        : (portalSpaceUnlock120.value ? _unlockedMinPeriod : _frameMinPeriod);
+        : (unlockMobile && portalSpaceUnlock120.value
+            ? _unlockedMinPeriod
+            : _frameMinPeriod);
     final lastPaint = _paintedAt;
     if (lastPaint != null && elapsed - lastPaint < budget) return;
     _paintedAt = elapsed;

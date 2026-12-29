@@ -12,6 +12,8 @@ import 'package:fl_clash/views/font_family.dart';
 import 'package:fl_clash/views/theme_preview.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class _PortalTiltItem extends StatefulWidget {
@@ -78,6 +80,11 @@ class _SpaceUnlock120Item extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Phone-only option: desktop stays locked at 30 fps.
+    final mobile = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    if (!mobile) return const SizedBox.shrink();
     final ru = Localizations.localeOf(context).languageCode == 'ru';
     return ValueListenableBuilder<bool>(
       valueListenable: portalSpaceUnlock120Revealed,
