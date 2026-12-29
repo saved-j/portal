@@ -364,6 +364,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
   bool _holdingBolt = false;
   bool _boltMenuOpen = false;
   bool _stepStarted = false;
+  bool _sawStepTarget = false;
   bool _stage5Prepared = false;
 
   /// The switch page has moved its focus onto the chip strip, asking the owner to sweep the
@@ -1354,6 +1355,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     _holdingBolt = false;
     _boltMenuOpen = false;
     _stepStarted = false;
+    _sawStepTarget = false;
     _stage5Prepared = false;
     _cardHidden = false;
     _noMask = false;
@@ -1566,6 +1568,10 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     final screen = size;
     final padding = MediaQuery.paddingOf(context);
     final rect = _targetRect(step.target);
+    if (step.target != null && rect != null) {
+      _sawStepTarget = true;
+    }
+    final targetLost = step.target != null && rect == null && _sawStepTarget;
     // The card fills the larger free gap beside the thing it points at, and never leaves the
     // screen: the gap is the card's height limit, and the page scrolls inside it when the text is
     // larger than the gap.
@@ -1709,7 +1715,7 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
           // the tour asks the owner to press it, so it must be pressable.
           // While the mask is lifted the whole screen is left bare: the owner watches the chips
           // arrive, and nothing dims or swallows a tap over them.
-          if (!_noMask) ...[
+          if (!_noMask && !targetLost) ...[
             Positioned.fill(
               child: IgnorePointer(
                 child: CustomPaint(
@@ -1772,8 +1778,9 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
             ),
             ),
           ),
-          // Each stage offers an exit only before the owner begins its practice.
-          if (!_stepStarted && !_noMask && !_cardHidden)
+          // Each stage offers an exit before practice begins, or if the
+          // spotlighted target disappears after being shown.
+          if ((!_stepStarted || targetLost) && !_noMask && !_cardHidden)
             Positioned(
               top: closeAtBottom ? null : 0,
               bottom: closeAtBottom ? 0 : null,

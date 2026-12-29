@@ -214,6 +214,97 @@ void main() {
       tester.view.reset();
     }
   });
+
+  testWidgets(
+    'step 7 hold-bolt never softlocks when target disappears off screen',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 700);
+      tester.view.devicePixelRatio = 1;
+      TutorialBus.last.value = null;
+      final container = ProviderContainer(
+        overrides: [
+          portalAvailabilityProvider.overrideWith(
+            (ref) => (
+              engine: (
+                available: true,
+                strikes: const FeedStrikes(),
+                reason: '',
+              ),
+              xray: (
+                available: true,
+                strikes: const FeedStrikes(),
+                reason: '',
+              ),
+            ),
+          ),
+        ],
+      );
+      globalState.container = container;
+      var showBolt = true;
+      late StateSetter rebuild;
+      var doneCount = 0;
+      try {
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: TestApp(
+              locale: const Locale('en'),
+              child: StatefulBuilder(
+                builder: (context, setState) {
+                  rebuild = setState;
+                  return Stack(
+                    children: [
+                      if (showBolt)
+                        Positioned(
+                          top: 20,
+                          right: 20,
+                          child: SizedBox(
+                            key: tutorialKeys[TutorialTarget.autoPing],
+                            width: 48,
+                            height: 48,
+                          ),
+                        ),
+                      PortalTutorial(
+                        fromStep: 6,
+                        onDone: () => doneCount++,
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        // User taps the bolt, then holds two rows -> _stepStarted becomes true.
+        TutorialBus.fire(TutorialEvent.pingAllStarted);
+        await tester.pump(const Duration(milliseconds: 100));
+        TutorialBus.fire(TutorialEvent.pingRowHeld);
+        await tester.pump();
+        TutorialBus.fire(TutorialEvent.pingRowHeld);
+        await tester.pump();
+        // Tap OK to enter _holdingBolt stage.
+        await tester.tap(find.text('OK'));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // Simulate user landing on another screen (e.g. Portals) where autoPing is absent.
+        rebuild(() => showBolt = false);
+        await tester.pump(const Duration(milliseconds: 100));
+
+        // User must have a way to close or skip without being softlocked behind a full-screen mask.
+        final closeFinder = find.byKey(tutorialCloseKey);
+        expect(closeFinder, findsOneWidget);
+        await tester.tap(closeFinder);
+        await tester.pump();
+        expect(doneCount, 1);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+        TutorialBus.last.value = null;
+        tester.view.reset();
+      }
+    },
+  );
 }
 
 void _noop() {}
