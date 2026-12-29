@@ -1,6 +1,7 @@
 package core
 
 import (
+	"runtime"
 	"runtime/debug"
 	"testing"
 )
@@ -16,5 +17,17 @@ func TestTheCollectorRunsOnlyAgainstTheMemoryLimit(t *testing.T) {
 	}
 	if gcMemoryLimit() < 64<<20 {
 		t.Errorf("limit %d leaves the core no room for geodata", gcMemoryLimit())
+	}
+}
+
+func TestDesktopHeapBudget(t *testing.T) {
+	if runtime.GOOS == "android" || runtime.GOOS == "ios" {
+		t.Skip("desktop only")
+	}
+	for value, want := range map[string]int64{"": 256, "bad": 256, "512": 512} {
+		t.Setenv("PORTAL_DESKTOP_HEAP_MIB", value)
+		if got := gcMemoryLimit(); got != want<<20 {
+			t.Fatalf("%s: %d", value, got)
+		}
 	}
 }
