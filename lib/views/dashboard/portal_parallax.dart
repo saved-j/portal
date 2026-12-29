@@ -42,12 +42,12 @@ void noteThemeUnlockTap() {
   final now = DateTime.now();
   final last = _unlockTapLast;
   _unlockTapLast = now;
-  if (last == null || now.difference(last) > const Duration(milliseconds: 600)) {
+  if (last == null ||
+      now.difference(last) > const Duration(milliseconds: 1200)) {
     _unlockTaps = 1;
   } else {
     _unlockTaps += 1;
   }
-  debugPrint('Space: unlock tap $_unlockTaps');
   if (_unlockTaps >= 5) {
     _unlockTaps = 0;
     unawaited(revealPortalSpaceUnlock120());
