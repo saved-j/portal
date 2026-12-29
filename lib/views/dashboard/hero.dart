@@ -6,7 +6,7 @@ import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart' show routedOutbound;
 import 'package:fl_clash/enum/enum.dart'
-    show Mode, PageLabel, SimplePortalFormat;
+    show MessageLevel, Mode, PageLabel, SimplePortalFormat;
 import 'package:fl_clash/manager/theme_manager.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
@@ -184,8 +184,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     showPortalTutorial(context, fromStep: resume);
   }
 
-  /// A subscription whose engine file reads as corrupt is updated once; a failed update
-  /// removes the profile, which drops the owner on the add-subscription screen.
+  /// A read failure is not evidence that the user wants to unsubscribe.
   void _recoverBrokenProfile() {
     final profile = ref.read(currentProfileProvider);
     if (profile == null || !_recoveredBroken.add(profile.id)) return;
@@ -193,9 +192,12 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
       try {
         await ref.read(profilesActionProvider.notifier).updateProfile(profile);
       } catch (_) {
-        await ref
-            .read(profilesActionProvider.notifier)
-            .deleteProfile(profile.id);
+        if (!mounted || ref.read(currentProfileProvider) != profile) return;
+        await ref.read(subscriptionRefreshFailuresProvider.notifier)
+            .markFailed(profile.id);
+        if (!mounted || ref.read(currentProfileProvider) != profile) return;
+        dialogs.showNotifier(currentAppLocalizations.subscriptionUpdateFailed,
+            level: MessageLevel.error);
       }
     }());
   }
@@ -287,9 +289,6 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
         if (mounted) _maybeShowTutorial();
       });
     });
-    // A subscription whose engine file reads as corrupt (a half-written download, or a panel
-    // that answered an error page) is not shown a dead switch: it is updated once, and if the
-    // update fails the profile is removed — which drops the owner on the add-subscription screen.
     ref.listen(engineFormatStatusProvider, (previous, next) {
       if (!portalGateOpen) return;
       if (next.value?.status != EngineFormatStatus.parseFailed) return;
