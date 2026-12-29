@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/panel_api.dart';
+import 'package:fl_clash/core/subscription_formats.dart';
 import 'package:fl_clash/core/subscription_health.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -287,6 +288,108 @@ void main() {
     expect(updated.bestSimpleVariant()?.userAgent, 'Incy/3.9.9');
   });
 
+  test('a warm probe keeps discovery order and variant IDs', () async {
+    final source = profile().copyWith(url: '$_url/warm');
+    const winner = 'Happ/2.9.1';
+    final links = _vless('a.example', 'A');
+    final routed = File('test/fixtures/xray_happ.json').readAsStringSync();
+    final panel = _Fetcher(simple: {'Incy/3.9.9': links, winner: routed});
+    final saved = await source.update(validate: _ok, fetch: panel.call);
+    expect(panel.requestedAgents, xrayUserAgentCandidates);
+    expect(saved.bestSimpleVariant()?.userAgent, winner);
+
+    // Probe the same link without pinned metadata, as on a fresh import.
+    panel.requestedAgents.clear();
+    final again = await source.update(validate: _ok, fetch: panel.call);
+    expect(panel.requestedAgents, [
+      winner,
+      ...xrayUserAgentCandidates.where((agent) => agent != winner),
+    ]);
+    expect(again.subscriptionVariants, saved.subscriptionVariants);
+    expect(await again.readXrayFormat(), links);
+    expect(
+      await again.readVariantFormat(again.subscriptionVariants.last),
+      routed,
+    );
+
+    final retry = _Fetcher(simple: {'Incy/3.9.9': links});
+    final refreshed = await saved.update(validate: _ok, fetch: retry.call);
+    expect(retry.requestedAgents, [winner, 'Incy/3.9.9']);
+    expect(refreshed.subscriptionVariants, saved.subscriptionVariants);
+    expect(
+      await refreshed.readVariantFormat(saved.subscriptionVariants.last),
+      routed,
+    );
+    retry.requestedAgents.clear();
+    await refreshed.update(validate: _ok, fetch: retry.call);
+    expect(retry.requestedAgents, ['Incy/3.9.9', winner]);
+  });
+
+  test('a superseded probe makes no further requests', () async {
+    final source = profile().copyWith(url: '$_url/cancel');
+    final fetch = _Fetcher(simple: {});
+    await expectLater(
+      source.update(
+        validate: _ok,
+        fetch: fetch.call,
+        isCurrent: () => fetch.requestedAgents.isEmpty,
+      ),
+      throwsA(isA<ProfileUpdateSupersededException>()),
+    );
+    expect(fetch.requestedAgents, [xrayUserAgentCandidates.first]);
+    expect(await source.isMissingFile, isTrue);
+  });
+
+  test('a panel limit stops probing and leaves pinned bodies intact', () async {
+    final fetch = _Fetcher(
+      simple: {
+        'Incy/3.9.9': _vless('a.example', 'A'),
+        'Happ/2.9.1': _vless('b.example', 'B'),
+      },
+    );
+    final saved = await profile()
+        .copyWith(url: '$_url/limit')
+        .update(validate: _ok, fetch: fetch.call);
+    for (final limited in [
+      _status(429),
+      _status(403)..headers.set('x-hwid-max-devices-reached', 'true'),
+      _answer(_vless('blocked.example', 'Blocked'))
+        ..headers.set('x-hwid-max-devices-reached', 'true'),
+    ]) {
+      final attempts = <String>[];
+      final result = await saved.update(
+        validate: _ok,
+        fetch: fetch.call,
+        probeFetch:
+            (
+              url, {
+              timeout = downloadTimeoutDuration,
+              headers = const {},
+            }) async {
+              attempts.add(headers['User-Agent']!);
+              if (limited.statusCode == 403) {
+                throw DioException.badResponse(
+                  statusCode: 403,
+                  requestOptions: limited.requestOptions,
+                  response: limited,
+                );
+              }
+              return limited;
+            },
+      );
+      expect(attempts, ['Happ/2.9.1']);
+      expect(result.subscriptionVariants, saved.subscriptionVariants);
+      expect(result.lastUpdateDate, saved.lastUpdateDate);
+      expect(result.headers.deviceLimitReached, limited.statusCode != 429);
+      for (final variant in result.subscriptionVariants) {
+        expect(
+          await result.readVariantFormat(variant),
+          fetch.simple[variant.userAgent],
+        );
+      }
+    }
+  });
+
   test('legacy refresh prefers routing over the first raw list', () async {
     final legacy = profile().copyWith(lastUpdateDate: DateTime.now());
     final body = File('test/fixtures/xray_happ.json').readAsStringSync();
@@ -545,8 +648,11 @@ void main() {
     },
   );
 
-  test('a saved pre-080 profile refreshes Xray by its old flow', () async {
-    final legacy = profile().copyWith(lastUpdateDate: DateTime.now());
+  test('a saved pre-080 profile remembers even a plain link response', () async {
+    final legacy = profile().copyWith(
+      url: '$_url/legacy',
+      lastUpdateDate: DateTime.now(),
+    );
     final path = await appPath.getProfilePath(legacy.id.toString());
     await File(path).parent.create(recursive: true);
     await File(path).writeAsString(_clashBody());
@@ -566,6 +672,15 @@ void main() {
     expect(fetch.requestedAgents, contains('Happ/2.9.1'));
     expect(await updated.readXrayFormat(), _vless('a.example', 'A'));
     expect(updated.subscriptionVariants, isEmpty);
+
+    final retry = _Fetcher(simple: {'v2rayNG/1.8.5': _vless('b.example', 'B')});
+    final result = await updated.update(validate: _ok, fetch: retry.call);
+    expect(retry.requestedAgents, [
+      'Happ/2.9.1',
+      ...xrayUserAgentCandidates.where((agent) => agent != 'Happ/2.9.1'),
+    ]);
+    expect(result.subscriptionVariants, isEmpty);
+    expect(await result.readXrayFormat(), _vless('b.example', 'B'));
   });
 
   test(

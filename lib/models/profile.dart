@@ -69,6 +69,19 @@ class _SubscriptionMetadata {
     }
   }
 
+  // Record explicit refusal flags, but never read a device-gate placeholder
+  // as a usable variant. Ordinary UA-specific errors can still fall through.
+  bool readProbeLimit(Response<dynamic> response) {
+    final flags = ProviderHeaders(providerHeadersOf(response.headers.map));
+    if (flags.deviceLimitReached) {
+      provider['x-hwid-max-devices-reached'] = 'true';
+    }
+    if (flags.deviceIdUnsupported) provider['x-hwid-not-supported'] = 'true';
+    return flags.deviceLimitReached ||
+        flags.deviceIdUnsupported ||
+        response.statusCode == HttpStatus.tooManyRequests;
+  }
+
   void read(Headers headers, Uint8List body) {
     _userInfo(headers['subscription-userinfo']?.join(';'));
     for (final name in _ticketHeaderNames) {
@@ -510,6 +523,8 @@ extension ProfileExtension on Profile {
     /// The same link, asked without any conversion on the way: the second core's probe has
     /// to see the body the panel sent, not the body the engine was handed.
     SubscriptionFetch? probeFetch,
+    // Request order only: never changes pin ownership or storage order.
+    String? preferredVariantId,
     DeviceHeaders? deviceHeaders,
     bool? fetchPanelInfo,
     bool Function()? isCurrent,
@@ -521,6 +536,10 @@ extension ProfileExtension on Profile {
     final sent = sendDeviceHeaders
         ? await (deviceHeaders ?? deviceIdentity.headers)()
         : const <String, String>{};
+    final selectedAgent = subscriptionVariants
+        .where((variant) => variant.id == preferredVariantId)
+        .firstOrNull
+        ?.userAgent;
     final Object firstError;
     final StackTrace firstTrace;
     try {
@@ -533,6 +552,7 @@ extension ProfileExtension on Profile {
         isCurrent,
         probeFetch ?? fetch,
         usePanel,
+        selectedAgent,
       );
     } on ProfileUpdateSupersededException {
       rethrow;
@@ -554,6 +574,7 @@ extension ProfileExtension on Profile {
           isCurrent,
           probeFetch ?? fetch,
           usePanel,
+          selectedAgent,
         );
       } on ProfileUpdateSupersededException {
         rethrow;
@@ -584,6 +605,7 @@ extension ProfileExtension on Profile {
           isCurrent,
           probeFetch ?? fetch,
           usePanel,
+          selectedAgent,
         );
         commonPrint.log(
           'subscription served by ${fallback.host}'
@@ -613,6 +635,7 @@ extension ProfileExtension on Profile {
     bool Function()? isCurrent,
     SubscriptionFetch probeFetch,
     bool usePanel,
+    String? selectedAgent,
   ) async {
     final Response<Uint8List> response;
     try {
@@ -640,25 +663,60 @@ extension ProfileExtension on Profile {
     // that produced it; neither invent an agent nor disable its Xray refresh.
     var mainBody = await decompressDownload(response.data ?? Uint8List(0));
     final metadata = _SubscriptionMetadata(response.headers, mainBody);
-    final panel = usePanel ? _accountInfo(url, headers) : null;
+    void checkCurrent() {
+      if (isCurrent?.call() == false) {
+        throw const ProfileUpdateSupersededException();
+      }
+    }
+
+    checkCurrent();
+    // A limit stops further requests, not processing of existing pins.
+    var stopped = metadata.readProbeLimit(response);
+    final panel = usePanel && !stopped ? _accountInfo(url, headers) : null;
     final legacy = lastUpdateDate != null && subscriptionVariants.isEmpty;
+    final key = url.toMd5();
+    final working = _workingAgents[key];
+    // Prefer the selected pin unless it failed the last successful pass.
+    // On cold start the saved variants themselves are the success record.
+    final preferred =
+        selectedAgent != null && (working?.contains(selectedAgent) ?? true)
+        ? selectedAgent
+        : working?.first ?? bestSimpleVariant()?.userAgent;
+
+    Future<Response<Uint8List>?> probe(String agent) async {
+      checkCurrent();
+      if (stopped) return null;
+      Response<Uint8List>? answer;
+      try {
+        answer = await probeFetch(
+          url,
+          timeout: timeout,
+          headers: {...headers, 'User-Agent': agent},
+        );
+      } on ProfileUpdateSupersededException {
+        rethrow;
+      } catch (error) {
+        if (error is DioException) {
+          if (CancelToken.isCancel(error)) {
+            throw const ProfileUpdateSupersededException();
+          }
+          if (error.response case final refused?) {
+            stopped = metadata.readProbeLimit(refused);
+          }
+        }
+        commonPrint.log('simple probe [$agent]: ${compactError(error)}');
+      }
+      checkCurrent();
+      if (answer == null) return null;
+      stopped = metadata.readProbeLimit(answer);
+      return stopped ? null : answer;
+    }
+
     final variants = legacy
         ? const <_SimpleVariantBody>[]
-        : await _fetchSimpleVariants(
-            url,
-            probeFetch,
-            timeout,
-            headers,
-            metadata,
-          );
+        : await _fetchSimpleVariants(preferred, probe, metadata);
     final legacyXray = legacy
-        ? await _fetchLegacyXrayBody(
-            url,
-            probeFetch,
-            timeout,
-            headers,
-            metadata,
-          )
+        ? await _fetchLegacyXrayBody(preferred, probe, metadata)
         : null;
     final disposition = response.headers.value('content-disposition');
     metadata.panel(await panel);
@@ -707,10 +765,28 @@ extension ProfileExtension on Profile {
                 ? (_, _) async => ''
                 : _guardEmptyBody(validate),
             isCurrent: isCurrent,
-            xrayBody: legacy ? legacyXray : _primaryXrayBody(variants),
+            xrayBody: legacyXray?.body ?? _primaryXrayBody(variants),
             variants: [for (final item in variants) (item.variant, item.body)],
             requireNodes: !xrayOnly || retainedMihomo,
           );
+      // Failed pins keep their files, but cannot win the next probe.
+      final answered = {
+        ?legacyXray?.agent,
+        for (final item in variants)
+          if (item.body != null) item.variant.userAgent,
+      };
+      if (answered.isNotEmpty) {
+        final best = saved.bestSimpleVariant()?.userAgent;
+        _workingAgents[key] = {
+          if (selectedAgent != null && answered.contains(selectedAgent))
+            selectedAgent,
+          if (best != null && answered.contains(best)) best,
+          ...answered,
+        };
+        if (_workingAgents.length > 64) {
+          _workingAgents.remove(_workingAgents.keys.first);
+        }
+      }
       // A Simple-only success is not a successful Network fetch.
       portalFeeds.note(
         PortalFeed.engine,
@@ -1145,62 +1221,55 @@ extension ProfileExtension on Profile {
   /// sweep. A failed, empty or malformed answer preserves the variant and its
   /// live body.
   Future<List<_SimpleVariantBody>> _fetchSimpleVariants(
-    String url,
-    SubscriptionFetch fetch,
-    Duration timeout,
-    Map<String, String> deviceHeaders,
+    String? preferred,
+    _ProbeAgent probe,
     _SubscriptionMetadata metadata,
   ) async {
-    if (subscriptionVariants.isNotEmpty) {
-      final results = await _refreshSavedVariants(
-        url,
-        fetch,
-        timeout,
-        deviceHeaders,
-        metadata,
-      );
-      _noteXray(results);
-      return results;
+    final agents = subscriptionVariants.isEmpty
+        ? xrayUserAgentCandidates
+        : subscriptionVariants.map((v) => v.userAgent);
+    // Fetch the preferred UA early, but consume its answer in the original
+    // order: that order owns metadata precedence, deduplication and file IDs.
+    final first = agents.contains(preferred) ? preferred : null;
+    final early = first != null ? await probe(first) : null;
+    Future<_ParsedSimpleBody?> answerFor(String agent) async {
+      final response = agent == first ? early : await probe(agent);
+      if (response == null) return null;
+      return _parseSimpleAnswer(response, metadata, agent);
     }
-    final results = await _discoverVariants(
-      url,
-      fetch,
-      timeout,
-      deviceHeaders,
-      metadata,
-    );
+
+    final results = subscriptionVariants.isEmpty
+        ? await _discoverVariants(answerFor)
+        : await _refreshSavedVariants(answerFor);
     _noteXray(results);
     return results;
   }
 
+  // Session-only hints per link. Do not retain credential-bearing URLs.
+  static final _workingAgents = <String, Set<String>>{};
+
   // Only pre-080 subscriptions use this historical flow. Their chosen UA was
   // never persisted, so preserve the old retry/notes behavior on refresh and
   // leave subscriptionVariants empty; new imports use pinned variants above.
-  static final _legacyNotesAgents = <String, String>{};
-
-  Future<Uint8List?> _fetchLegacyXrayBody(
-    String url,
-    SubscriptionFetch fetch,
-    Duration timeout,
-    Map<String, String> deviceHeaders,
+  Future<({String agent, Uint8List body})?> _fetchLegacyXrayBody(
+    String? preferred,
+    _ProbeAgent probe,
     _SubscriptionMetadata metadata,
   ) async {
     var note = 'no client name was answered';
-    Uint8List? fallback;
-    String? notesAgent;
-    final host = Uri.tryParse(url)?.host ?? '';
-    final remembered = _legacyNotesAgents[host];
+    ({String agent, Uint8List body})? fallback;
+    var hasNotes = false;
+    final remembered = xrayUserAgentCandidates.contains(preferred)
+        ? preferred
+        : null;
     final agents = [
       ?remembered,
       ...xrayUserAgentCandidates.where((agent) => agent != remembered),
     ];
     for (final agent in agents) {
+      final response = await probe(agent);
+      if (response == null) continue;
       try {
-        final response = await fetch(
-          url,
-          timeout: timeout,
-          headers: {...deviceHeaders, 'User-Agent': agent},
-        );
         final status = response.statusCode ?? 0;
         if (status < 200 || status >= 300) {
           note = 'http $status';
@@ -1230,16 +1299,15 @@ extension ProfileExtension on Profile {
           metadata.read(response.headers, body);
           final configs = parseXraySubscription(text);
           if (configs.any(_hasPanelRouting)) {
-            _legacyNotesAgents[host] = agent;
             portalFeeds.note(PortalFeed.xray, ok: true);
-            return body;
+            return (agent: agent, body: body);
           }
           // Descriptions are useful, but never at the cost of a panel route.
-          if (notesAgent == null && configs.any((server) => server.described)) {
-            notesAgent = agent;
-            fallback = body;
+          if (!hasNotes && configs.any((server) => server.described)) {
+            hasNotes = true;
+            fallback = (agent: agent, body: body);
           }
-          fallback ??= body;
+          fallback ??= (agent: agent, body: body);
         }
       } catch (error) {
         note = _attemptReason(error);
@@ -1247,7 +1315,6 @@ extension ProfileExtension on Profile {
       }
     }
     if (fallback != null) {
-      if (notesAgent != null) _legacyNotesAgents[host] = notesAgent;
       portalFeeds.note(PortalFeed.xray, ok: true);
       return fallback;
     }
@@ -1274,22 +1341,11 @@ extension ProfileExtension on Profile {
   /// count — while any difference in credentials, transport or options keeps the
   /// answers apart, so nothing runnable is ever folded into another config.
   Future<List<_SimpleVariantBody>> _discoverVariants(
-    String url,
-    SubscriptionFetch fetch,
-    Duration timeout,
-    Map<String, String> deviceHeaders,
-    _SubscriptionMetadata metadata,
+    Future<_ParsedSimpleBody?> Function(String) answerFor,
   ) async {
     final byBody = <String, _SimpleVariantBody>{};
     for (final agent in xrayUserAgentCandidates) {
-      final answer = await _trySimpleAnswer(
-        url,
-        fetch,
-        timeout,
-        deviceHeaders,
-        metadata,
-        agent,
-      );
+      final answer = await answerFor(agent);
       if (answer == null) continue;
       final key = _variantKey(answer.format, answer.body);
       final found = _SimpleVariantBody(
@@ -1328,22 +1384,11 @@ extension ProfileExtension on Profile {
   /// Refreshes each saved variant with only its pinned agent. A variant the
   /// panel no longer answers is kept, with its saved body untouched.
   Future<List<_SimpleVariantBody>> _refreshSavedVariants(
-    String url,
-    SubscriptionFetch fetch,
-    Duration timeout,
-    Map<String, String> deviceHeaders,
-    _SubscriptionMetadata metadata,
+    Future<_ParsedSimpleBody?> Function(String) answerFor,
   ) async {
     final refreshed = <_SimpleVariantBody>[];
     for (final variant in subscriptionVariants) {
-      final answer = await _trySimpleAnswer(
-        url,
-        fetch,
-        timeout,
-        deviceHeaders,
-        metadata,
-        variant.userAgent,
-      );
+      final answer = await answerFor(variant.userAgent);
       refreshed.add(
         answer == null || answer.format != variant.format
             ? _SimpleVariantBody(variant: variant)
@@ -1361,20 +1406,12 @@ extension ProfileExtension on Profile {
 
   /// One download for [agent], accepted only as a runnable Simple document.
   /// WireGuard INI is converted to the core's existing YAML representation.
-  Future<_ParsedSimpleBody?> _trySimpleAnswer(
-    String url,
-    SubscriptionFetch fetch,
-    Duration timeout,
-    Map<String, String> deviceHeaders,
+  static _ParsedSimpleBody? _parseSimpleAnswer(
+    Response<Uint8List> response,
     _SubscriptionMetadata metadata,
     String agent,
-  ) async {
+  ) {
     try {
-      final response = await fetch(
-        url,
-        timeout: timeout,
-        headers: {...deviceHeaders, 'User-Agent': agent},
-      );
       final status = response.statusCode ?? 0;
       if (status < 200 || status >= 300) {
         commonPrint.log('simple probe [$agent]: http $status');
@@ -1637,6 +1674,8 @@ class _StagedVariant {
   final File live;
   final File staged;
 }
+
+typedef _ProbeAgent = Future<Response<Uint8List>?> Function(String agent);
 
 typedef SubscriptionFetch =
     Future<Response<Uint8List>> Function(

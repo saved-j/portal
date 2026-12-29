@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../helpers/scratch_temp.dart';
 
@@ -7,6 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
+import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/manager/status_manager.dart';
@@ -23,6 +26,7 @@ import 'package:fl_clash/views/profiles/add.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:yaml/yaml.dart';
 
@@ -875,6 +879,82 @@ void main() {
       expect(container.read(profilesProvider), isEmpty);
       verifyNever(() => core.validateConfig(any()));
     });
+  });
+
+  test('background refresh tries the selected pin before others', () async {
+    globalState.packageInfo = PackageInfo(
+      appName: 'Portal',
+      packageName: 'io.portal.xfc',
+      version: '1.0',
+      buildNumber: '1',
+    );
+    const primary = 'Happ/2.9.1';
+    const chosen = 'v2rayNG/1.8.5';
+    const yaml =
+        'proxies:\n  - {name: A, type: ss, server: a.example, port: 443}\n';
+    final agents = <String>[];
+    Future<Response<Uint8List>> fetch(
+      String url, {
+      Duration timeout = downloadTimeoutDuration,
+      Map<String, String> headers = const {},
+    }) async {
+      final agent = headers['User-Agent'];
+      if (agent != null) agents.add(agent);
+      return Response(
+        requestOptions: RequestOptions(path: url),
+        statusCode: 200,
+        data: utf8.encode(switch (agent) {
+          primary => _XrayLinksImportAction.links,
+          chosen => _XrayLinksImportAction.links.replaceFirst('node.', 'alt.'),
+          _ => yaml,
+        }),
+      );
+    }
+
+    final saved = await Profile.normal(
+      url: 'https://sub.example.com/order',
+      sendDeviceHeaders: false,
+    ).update(validate: (_, _) async => '', fetch: fetch);
+    final due = saved.copyWith(lastUpdateDate: DateTime(2020));
+    container.read(profilesProvider.notifier).put(due);
+    container
+        .read(portalProfileSlotsProvider.notifier)
+        .selectSimple(due.id, SimplePortalFormat.xray, variantId: 'xray-1');
+    final action = container.read(profilesActionProvider.notifier)
+      ..fetch = fetch;
+    when(
+      () => core.fetchSubscription(
+        any(),
+        userAgent: any(named: 'userAgent'),
+        headers: any(named: 'headers'),
+        onHeaders: any(named: 'onHeaders'),
+      ),
+    ).thenAnswer((_) async => null);
+    agents.clear();
+    expect(await action.autoUpdateProfiles(), {due.id});
+    expect(agents, [chosen, primary]);
+
+    when(
+      () => core.fetchSubscription(
+        any(),
+        userAgent: chosen,
+        headers: any(named: 'headers'),
+        onHeaders: any(named: 'onHeaders'),
+      ),
+    ).thenThrow(
+      const CoreMethodException(code: 'core_error', message: 'http 429'),
+    );
+    agents.clear();
+    expect(await action.autoUpdateProfiles(), {due.id});
+    expect(
+      agents,
+      isEmpty,
+      reason: 'no HTTP fallback or further probes after 429',
+    );
+    expect(
+      container.read(profilesProvider).single.subscriptionVariants,
+      saved.subscriptionVariants,
+    );
   });
 
   group('refresh after start', () {

@@ -1041,7 +1041,11 @@ class ProfilesAction extends _$ProfilesAction {
 
   @protected
   Future<Profile> download(Profile profile, {bool Function()? isCurrent}) {
+    final slots = ref.read(portalProfileSlotsProvider);
     return profile.update(
+      preferredVariantId: slots.simpleProfileId == profile.id
+          ? slots.simpleProfileVariantId
+          : null,
       validate: (path, key) => _core.validateProfile(path, key),
       fetch:
           (
@@ -1105,6 +1109,17 @@ class ProfilesAction extends _$ProfilesAction {
         }),
       );
     } catch (error) {
+      // Go reports non-2xx as "http <status>"; newer reply envelopes may
+      // expose the status directly. Never retry a rate limit via the app.
+      if (error
+          case CoreMethodException(message: 'http 429') ||
+              CoreMethodException(details: {'statusCode': 429}) ||
+              FormatException(message: 'Subscription HTTP 429')) {
+        return Response<Uint8List>(
+          requestOptions: RequestOptions(path: url),
+          statusCode: HttpStatus.tooManyRequests,
+        );
+      }
       commonPrint.log(
         'core fetch failed, asking from the app: ${compactError(error)}',
         logLevel: LogLevel.warning,
