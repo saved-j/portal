@@ -2801,7 +2801,25 @@ class _TcpDelaySweep extends ConsumerStatefulWidget {
   ConsumerState<_TcpDelaySweep> createState() => _TcpDelaySweepState();
 }
 
-class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
+class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep>
+    with WidgetsBindingObserver {
+  bool _background = false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final hidden = state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached;
+    if (_background == hidden) return;
+    _background = hidden;
+    if (hidden && _starting) {
+      _generation++;
+      _started = false;
+    }
+    _scheduleAuto();
+    if (!hidden) _queueStart();
+  }
+
   /// What the last read said, so the log carries changes instead of a pulse.
   String _lastObservatoryNote = '';
   DateTime? _lastObservatoryRead;
@@ -2820,6 +2838,9 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   void initState() {
     super.initState();
     portalModeSwitching.addListener(_modeSwitchChanged);
+    WidgetsBinding.instance.addObserver(this);
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null) didChangeAppLifecycleState(state);
     _scheduleAuto();
     unawaited(_scheduleStoredManualCompletion());
     _queueStart();
@@ -2847,6 +2868,7 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   void _scheduleAuto({Duration? delay}) {
     _autoTimer?.cancel();
     _autoTimer = null;
+    if (_background) return;
     final auto = ref.read(autoPingProvider);
     if (!auto.enabled || _manualInFlight) return;
     _autoTimer = Timer(delay ?? auto.interval, _onAutoDue);
@@ -2884,6 +2906,7 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _autoTimer?.cancel();
     portalModeSwitching.removeListener(_modeSwitchChanged);
     super.dispose();
@@ -3062,7 +3085,7 @@ class _TcpDelaySweepState extends ConsumerState<_TcpDelaySweep> {
   }
 
   void _start({bool interval = false}) {
-    if (_starting ||
+    if (_background || _starting ||
         (!interval && _started) ||
         portalModeSwitching.value ||
         !ref.read(autoPingProvider).enabled ||
