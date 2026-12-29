@@ -610,6 +610,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                     final live =
                         running &&
                         !suspended &&
+                        (wide || !_showScrollToggle) &&
                         PortalVisualFocusScope.dataVisibleOf(context);
                     final rate = live && mode == Mode.rule
                         ? scope.watch(
@@ -661,7 +662,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                       wallInset: _heroSide,
                       flight: mode == Mode.rule,
                       powered: running,
-                      suspended: suspended,
+                      suspended: suspended || (!wide && _showScrollToggle),
                       child: child!,
                     );
                   },
