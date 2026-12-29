@@ -1553,12 +1553,12 @@ class _PortalModeSwitchState extends ConsumerState<PortalModeSwitch>
       });
     }
     final profile = ref.read(currentProfileIdProvider);
-    if (profile == _seenProfileId) return;
-    _seenProfileId = profile;
-    setState(() {
+    if (profile != _seenProfileId) {
+      _seenProfileId = profile;
       _heldEngine = null;
       _heldChild = null;
-    });
+    }
+    setState(() {});
   }
 
   @override

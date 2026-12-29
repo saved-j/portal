@@ -1749,4 +1749,86 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
   });
+
+  testWidgets(
+    'PortalModeSwitch rehydrates availability when visual gate resumes on the same profile',
+    (tester) async {
+      final available = ValueNotifier<bool>(false);
+      addTearDown(available.dispose);
+      final container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles(const [_profile])),
+          currentProfileIdProvider.overrideWithBuild((_, _) => 1),
+          setupActionProvider.overrideWith(_RecordingSetupAction.new),
+          portalAvailabilityProvider.overrideWith((ref) {
+            final ok = available.value;
+            return (
+              engine: (
+                available: ok,
+                strikes: const FeedStrikes(),
+                reason: ok ? '' : 'portal-format-pending',
+              ),
+              xray: (
+                available: ok,
+                strikes: const FeedStrikes(),
+                reason: ok ? '' : 'portal-format-pending',
+              ),
+            );
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+      globalState.container = container;
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.rule));
+      container.read(portalProfileSlotsProvider.notifier).restore((
+        networkProfileId: 1,
+        simpleProfileId: 1,
+        simpleProfileFormat: SimplePortalFormat.xray,
+        simpleProfileVariantId: null,
+      ));
+      container
+          .read(appSettingProvider.notifier)
+          .update(
+            (state) => state.copyWith(
+              portalPingRulesEnabled: false,
+              portalPingXrayEnabled: false,
+              portalSimpleIntroSeen: true,
+            ),
+          );
+
+      await _pump(tester, container, locale: const Locale('en'));
+      await tester.pump(const Duration(milliseconds: 50));
+      final tooltipBefore = tester
+          .widgetList<Tooltip>(find.byType(Tooltip))
+          .map((t) => t.message ?? '')
+          .join('\n');
+      expect(tooltipBefore, contains('portal-format-pending'));
+
+      // Pause the visual gate (TickerMode(false)) and flip availability while paused.
+      final pause = PortalOverlayPause.instance.acquire();
+      await tester.pump();
+      available.value = true;
+      container.invalidate(portalAvailabilityProvider);
+      await tester.pump();
+
+      // Resume the visual gate without changing currentProfileIdProvider.
+      pause.release();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final tooltipAfter = tester
+          .widgetList<Tooltip>(find.byType(Tooltip))
+          .map((t) => t.message ?? '')
+          .join('\n');
+      expect(tooltipAfter, isNot(contains('portal-format-pending')));
+      await tester.tap(find.text('Simple\nmode'));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(container.read(patchClashConfigProvider).mode, Mode.global);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    },
+  );
 }
