@@ -113,6 +113,7 @@ class _PortalStageState extends State<PortalStage>
   ValueListenable<bool>? _active;
   Timer? _standby;
   Timer? _economy;
+  Duration? _economyPeriod;
   ScrollPosition? _scrollPosition;
 
   // Frame budgets: 30 fps on a fast display, 15 fps while the operating
@@ -249,7 +250,7 @@ class _PortalStageState extends State<PortalStage>
 
   final _travel = PortalTravel();
   String? _lastRegion;
-  void _tick(Duration elapsed) {
+  void _tick(Duration elapsed, {bool fromTimer = false}) {
     // The 120 fps unlock is a phone-only option: desktop stays locked at 30.
     final unlockMobile = !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
@@ -260,7 +261,9 @@ class _PortalStageState extends State<PortalStage>
             ? _unlockedMinPeriod
             : _frameMinPeriod);
     final lastPaint = _paintedAt;
-    if (lastPaint != null && elapsed - lastPaint < budget) return;
+    if (!fromTimer && lastPaint != null && elapsed - lastPaint < budget) {
+      return;
+    }
     _paintedAt = elapsed;
     final dt = (_epoch + elapsed - _clock.value).inMicroseconds / 1e6;
     _travel.look = _input.advance(dt);
@@ -292,22 +295,37 @@ class _PortalStageState extends State<PortalStage>
       _standby?.cancel();
       _standby = null;
     }
-    // Keep transitions on vsync. At steady power stop the display-rate
-    // ticker entirely and advance all effects by actual elapsed time.
-    if (animate && widget.powered && _power == _goal && portalSpaceSaver.value) {
+    // Keep transitions on vsync. At steady power run the scene from a timer
+    // (30 fps, or 15 fps in energy saver) and stop the display-rate ticker
+    // entirely, so the engine does not keep presenting 120 Hz frames; only the
+    // phone-only 120 fps unlock goes back to every vsync.
+    final unlockMobile = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    final unlocked = unlockMobile && portalSpaceUnlock120.value;
+    final saverOn = portalSpaceSaver.value || portalPowerSaver.value;
+    final steady = animate && widget.powered && _power == _goal;
+    if (steady && !(unlocked && !saverOn)) {
       _ticker.stop();
-      if (_economy == null) {
+      final period = saverOn
+          ? const Duration(milliseconds: 66)
+          : const Duration(milliseconds: 33);
+      if (_economy == null || _economyPeriod != period) {
+        _economy?.cancel();
         final watch = Stopwatch()..start();
         _epoch = _clock.value;
         _paintedAt = null;
-        _economy = Timer.periodic(const Duration(milliseconds: 66), (_) {
-          _tick(watch.elapsed);
+        _economyPeriod = period;
+        _economy = Timer.periodic(period, (_) {
+          // The timer period is the frame budget; advance by real elapsed.
+          _tick(watch.elapsed, fromTimer: true);
         });
       }
       return;
     }
     _economy?.cancel();
     _economy = null;
+    _economyPeriod = null;
     if (animate && !idle) {
       if (!_ticker.isActive) {
         _epoch = _clock.value;

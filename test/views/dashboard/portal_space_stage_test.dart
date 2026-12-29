@@ -125,7 +125,9 @@ void main() {
         expect(tester.binding.transientCallbackCount, 0);
         await setPortalSpaceSaver(false);
         await tester.pump();
-        expect(tester.binding.transientCallbackCount, greaterThan(0));
+        final resumed = frame(tester).time;
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(frame(tester).time, greaterThan(resumed));
         await tester.pumpWidget(host(on: true, reduced: true));
         await tester.pump();
         expect(calls, ['listen', 'cancel']);
@@ -362,22 +364,23 @@ void main() {
     setPortalPowerSaver(false);
     await tester.pumpWidget(host(on: true));
     await tester.pump();
+    // Let the switch-on transition finish; steady power runs from the timer.
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump();
+    expect(tester.binding.transientCallbackCount, 0, reason: 'timer, not vsync');
     final t0 = frame(tester).time;
     await tester.pump(const Duration(milliseconds: 16));
-    expect(
-      frame(tester).time,
-      t0,
-      reason: 'the 30 fps budget skips a 16 ms vsync step',
-    );
-    await tester.pump(const Duration(milliseconds: 16));
+    expect(frame(tester).time, t0, reason: 'no frame before the 33 ms tick');
+    await tester.pump(const Duration(milliseconds: 20));
     expect(frame(tester).time, greaterThan(t0));
+    final t1 = frame(tester).time;
     setPortalPowerSaver(true);
     await tester.pump(const Duration(milliseconds: 1));
     final saved = frame(tester).time;
-    await tester.pump(const Duration(milliseconds: 32));
-    expect(frame(tester).time, saved, reason: '15 fps budget skips 32 ms');
-    await tester.pump(const Duration(milliseconds: 32));
-    expect(frame(tester).time, greaterThan(saved));
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(frame(tester).time, saved, reason: '15 fps skips a 40 ms pause');
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(frame(tester).time, greaterThan(t1));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -421,7 +424,8 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 40));
     final before = frame(tester).time;
     controller.jumpTo(600);
     await tester.pump();
@@ -469,7 +473,9 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(frame(tester).power, 1);
-    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    final shown = frame(tester).time;
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(frame(tester).time, greaterThan(shown));
     await tester.pumpWidget(host(on: true, active: false));
     final paused = frame(tester).time;
     await tester.pump(const Duration(seconds: 5));
