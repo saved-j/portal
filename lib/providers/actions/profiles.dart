@@ -417,6 +417,34 @@ class ProfilesAction extends _$ProfilesAction {
   }
 
   final _updates = <int, Object>{};
+  final _recovering = <int>{};
+
+  /// Never infer damage from latency, an unavailable provider or missing rules.
+  Future<bool> recoverInvalidDocument(Profile profile) async {
+    final id = profile.id;
+    if (profile.url.isEmpty || _updates.containsKey(id) ||
+        !_recovering.add(id)) {
+      return false;
+    }
+    try {
+      final file = await profile.file;
+      final bytes = await file.readAsBytes();
+      try {
+        final doc = loadYaml(utf8.decode(bytes));
+        if (doc is Map && (doc.containsKey('proxies') ||
+            doc.containsKey('proxy-providers'))) {
+          return false;
+        }
+      } on YamlException {
+        // Malformed YAML can be replaced by a certified snapshot.
+      }
+      return await rollbackProfile(id, damagedDocument: sha256.convert(bytes));
+    } catch (_) {
+      return false;
+    } finally {
+      _recovering.remove(id);
+    }
+  }
 
   @visibleForTesting
   SubscriptionFetch? fetch;
@@ -448,6 +476,9 @@ class ProfilesAction extends _$ProfilesAction {
     required bool showLoading,
     required bool apply,
   }) async {
+    if (_recovering.contains(profile.id)) {
+      throw StateError('Profile recovery in progress');
+    }
     final operation = showLoading
         ? ref.read(updatingKeysProvider.notifier).start(profile.updatingKey)
         : null;
@@ -1212,7 +1243,11 @@ class ProfilesAction extends _$ProfilesAction {
   /// failure (absent snapshot, corrupt snapshot, failed file publish, failed
   /// metadata commit) returns false and never touches the live route: the
   /// profile keeps running whatever it ran before the attempt.
-  Future<bool> rollbackProfile(int id, {String? expectedSnapshotSha256}) async {
+  Future<bool> rollbackProfile(int id, {
+    String? expectedSnapshotSha256,
+    Digest? damagedDocument,
+  }) async {
+    if (damagedDocument == null && _recovering.contains(id)) return false;
     if (_updates.containsKey(id)) return false;
     final profile = ref.read(profilesProvider).getProfile(id);
     if (profile == null) return false;
@@ -1265,6 +1300,16 @@ class ProfilesAction extends _$ProfilesAction {
     );
     final bool restored;
     try {
+      if (damagedDocument != null) {
+        if (snapshot.meta.url != profile.url ||
+            snapshot.meta.ageSecretKey != profile.ageSecretKey ||
+            sha256.convert(await File(profilePath).readAsBytes()) != damagedDocument ||
+            ref.read(currentProfileIdProvider) != id ||
+            ref.read(profilesProvider).getProfile(id) != profile ||
+            _updates.containsKey(id)) {
+          return false;
+        }
+      }
       restored = await restoreProfileRollbackAtomic(
         profilePath,
         snapshot,

@@ -129,6 +129,28 @@ ProviderContainer _container(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('auto recovery verifies origin and leaves valid YAML alone', () async {
+    final root = scratchTempDir('auto_restore_');
+    addTearDown(() => trashDir(root));
+    await useAppPaths(root);
+    final prepared = await _prepare(
+      root: root, snapshotLabel: 'Working',
+      snapshotUrl: 'https://sub.example.invalid/broken',
+    );
+    final testDb = await _seedDatabase(prepared.live);
+    addTearDown(testDb.close);
+    final setup = _RecordingRollbackSetupAction();
+    final container = _container(prepared.live, prepared.id, setup,
+        _DbProfiles([prepared.live]));
+    addTearDown(container.dispose);
+    final action = container.read(profilesActionProvider.notifier);
+    expect(await action.recoverInvalidDocument(prepared.live), isFalse);
+    await File(prepared.path).writeAsString('proxies: [');
+    expect(await action.recoverInvalidDocument(prepared.live), isTrue);
+    expect(await File(prepared.path).readAsString(), _yamlV1);
+    expect(setup.reapplyCount, 1);
+  });
+
   test('rollbackProfile returns false when there is no snapshot', () async {
     final root = scratchTempDir('rollback_action_none_');
     addTearDown(() => trashDir(root));

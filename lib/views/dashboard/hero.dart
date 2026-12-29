@@ -189,6 +189,19 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
     final profile = ref.read(currentProfileProvider);
     if (profile == null || !_recoveredBroken.add(profile.id)) return;
     unawaited(() async {
+      final recovered = await ref.read(profilesActionProvider.notifier)
+          .recoverInvalidDocument(profile);
+      if (!mounted) return;
+      if (recovered) {
+        ref.invalidate(engineFormatStatusProvider);
+        if (ref.read(currentProfileIdProvider) == profile.id) {
+          dialogs.showNotifier(Localizations.localeOf(context).languageCode == 'ru'
+              ? 'Восстановлена последняя рабочая конфигурация'
+              : 'Restored last working configuration');
+        }
+        return;
+      }
+      if (ref.read(currentProfileProvider) != profile) return;
       try {
         await ref.read(profilesActionProvider.notifier).updateProfile(profile);
       } catch (_) {
