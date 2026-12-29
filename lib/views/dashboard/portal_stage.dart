@@ -16,7 +16,6 @@ import '../../ui/portal_palette.dart';
 part 'portal_scenery.dart';
 part 'portal_landmarks.dart';
 part 'portal_parallax.dart';
-part 'portal_power_save.dart';
 
 /// Only descendants of the Space hero use its dark palette. Dialogs and other
 /// routes keep the app's selected brightness and ordinary controls.
