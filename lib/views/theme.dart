@@ -73,40 +73,6 @@ class _SpaceSaverItem extends StatelessWidget {
   }
 }
 
-class _SpaceFpsItem extends StatelessWidget {
-  const _SpaceFpsItem();
-
-  @override
-  Widget build(BuildContext context) {
-    final ru = Localizations.localeOf(context).languageCode == 'ru';
-    return ValueListenableBuilder<int?>(
-      valueListenable: portalSpaceFpsOverride,
-      builder: (context, value, child) => Padding(
-        padding: const EdgeInsets.fromLTRB(32, 8, 32, 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(ru ? 'Космос · частота кадров (тест)' : 'Space · frame rate (test)'),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final fps in const <int?>[null, 60, 48, 30, 24])
-                  ChoiceChip(
-                    label: Text(fps == null ? (ru ? 'Авто' : 'Auto') : '$fps'),
-                    selected: value == fps,
-                    showCheckmark: false,
-                    onSelected: (_) => portalSpaceFpsOverride.value = fps,
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class ThemeView extends StatelessWidget {
   const ThemeView({super.key});
 
@@ -230,7 +196,6 @@ class _ThemeStyleItem extends ConsumerWidget {
           SizedBox(height: 8),
           _PortalTiltItem(),
           _SpaceSaverItem(),
-          _SpaceFpsItem(),
           SizedBox(height: 8),
         ],
         Padding(

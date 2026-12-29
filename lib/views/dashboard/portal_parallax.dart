@@ -96,8 +96,6 @@ class _PortalInput {
 /// window regains focus — no periodic polling. Platforms without a saver
 /// channel (and tests) leave it false.
 final ValueNotifier<bool> portalPowerSaver = ValueNotifier(false);
-// Temporary manual frame-rate override for on-device comparison (null = auto).
-final ValueNotifier<int?> portalSpaceFpsOverride = ValueNotifier(null);
 
 /// Visible for tests that exercise the lower frame budget.
 @visibleForTesting

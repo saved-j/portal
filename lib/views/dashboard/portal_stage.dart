@@ -113,7 +113,6 @@ class _PortalStageState extends State<PortalStage>
   ValueListenable<bool>? _active;
   Timer? _standby;
   Timer? _economy;
-  Duration? _economyPeriod;
   ScrollPosition? _scrollPosition;
 
   // Frame budgets: 30 fps on a fast display, 15 fps while the operating
@@ -133,7 +132,6 @@ class _PortalStageState extends State<PortalStage>
     super.initState();
     portalParallax.addListener(_sync);
     portalSpaceSaver.addListener(_sync);
-    portalSpaceFpsOverride.addListener(_sync);
     portalPowerSaver.addListener(_onPowerSaverChanged);
     unawaited(watchPortalPowerSaver());
     unawaited(loadPortalParallax());
@@ -249,10 +247,7 @@ class _PortalStageState extends State<PortalStage>
   final _travel = PortalTravel();
   String? _lastRegion;
   void _tick(Duration elapsed) {
-    final fps = portalSpaceFpsOverride.value;
-    final budget = fps == null
-        ? (portalPowerSaver.value ? _saverMinPeriod : _frameMinPeriod)
-        : Duration(microseconds: (1000000 / fps * 0.93).round());
+    final budget = portalPowerSaver.value ? _saverMinPeriod : _frameMinPeriod;
     final lastPaint = _paintedAt;
     if (lastPaint != null && elapsed - lastPaint < budget) return;
     _paintedAt = elapsed;
@@ -288,23 +283,13 @@ class _PortalStageState extends State<PortalStage>
     }
     // Keep transitions on vsync. At steady power stop the display-rate
     // ticker entirely and advance all effects by actual elapsed time.
-    final fpsOverride = portalSpaceFpsOverride.value;
-    final steady = animate && widget.powered && _power == _goal;
-    final throttled = fpsOverride != null
-        ? (fpsOverride < 60)
-        : portalSpaceSaver.value;
-    if (steady && throttled) {
+    if (animate && widget.powered && _power == _goal && portalSpaceSaver.value) {
       _ticker.stop();
-      final period = fpsOverride != null
-          ? Duration(microseconds: (1000000 / fpsOverride).round())
-          : const Duration(milliseconds: 66);
-      if (_economy == null || _economyPeriod != period) {
-        _economy?.cancel();
+      if (_economy == null) {
         final watch = Stopwatch()..start();
         _epoch = _clock.value;
         _paintedAt = null;
-        _economyPeriod = period;
-        _economy = Timer.periodic(period, (_) {
+        _economy = Timer.periodic(const Duration(milliseconds: 66), (_) {
           _tick(watch.elapsed);
         });
       }
@@ -312,7 +297,6 @@ class _PortalStageState extends State<PortalStage>
     }
     _economy?.cancel();
     _economy = null;
-    _economyPeriod = null;
     if (animate && !idle) {
       if (!_ticker.isActive) {
         _epoch = _clock.value;
@@ -335,7 +319,6 @@ class _PortalStageState extends State<PortalStage>
   void dispose() {
     portalParallax.removeListener(_sync);
     portalSpaceSaver.removeListener(_sync);
-    portalSpaceFpsOverride.removeListener(_sync);
     _economy?.cancel();
     portalPowerSaver.removeListener(_onPowerSaverChanged);
     _scrollPosition?.removeListener(_checkStageOnScreen);
