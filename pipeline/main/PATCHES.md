@@ -988,3 +988,12 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 369 (pipeline-only)
 
 - Requirement: R-MAIN-195. PATCH 368 -> 369; VERSION 0.8.04.
+
+## 208-tutorial-exceptions-scroll.patch
+
+- Requirement: R-MAIN-196 — owner 29 Dec 14:52.
+- Title: Tutorial step 10 (exceptions): force-scroll the dashboard to the top before the spotlight is laid out so the access-control button is fully visible.
+
+## Release driver patch 370 (pipeline-only)
+
+- Requirement: R-MAIN-197. PATCH 369 -> 370; VERSION 0.8.04.

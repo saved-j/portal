@@ -1,6 +1,6 @@
 {
  "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
- "product_tree": "09faa6348898402a15d52cab8b45f2fd4af1f3f5",
+ "product_tree": "57815689aec614fa84548a72043bc6ef8fe74529",
  "patches": [
   {
    "file": "01-xray-packaging.patch",
@@ -4501,6 +4501,18 @@
    ],
    "sha256": "77c100541a6cbdb7306b3b06ecccc49280c97e456ef9d527cc8363e3ca258f72",
    "bytes": 375
+  },
+  {
+   "id": "tutorial-exceptions-scroll",
+   "file": "208-tutorial-exceptions-scroll.patch",
+   "title": "Tutorial step 10 (exceptions): force-scroll the dashboard to the top before the spotlight is laid out so the access-control button is fully visible",
+   "requirement": "R-MAIN-196: owner 29 Dec 14:52 — on the last tutorial step (adding exceptions) force-scroll the app to the top so the button is fully visible.",
+   "paths": [
+    "lib/views/tutorial/portal_tutorial.dart",
+    "test/views/tutorial_spotlight_access_scroll_test.dart"
+   ],
+   "sha256": "b8fb5b9a7c2001402724ce3120218dcd0b176e13b10afd2d1a08bbf195b09ce6",
+   "bytes": 7029
   }
  ],
  "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

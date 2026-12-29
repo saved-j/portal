@@ -1020,3 +1020,12 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-195: Advance the release driver to patch 369
 
 - Status: pipeline-only; VERSION 0.8.04.
+
+## R-MAIN-196: Tutorial step 10 exception button scroll
+
+- Source: owner 29 Dec 14:52 — on the last tutorial step (adding exceptions) force-scroll the app to the top so the button is fully visible.
+- Status: patch 208; merge 66bbaeac.
+
+## R-MAIN-197: Advance the release driver to patch 370
+
+- Status: pipeline-only; VERSION 0.8.04.
