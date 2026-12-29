@@ -24,7 +24,7 @@ func TestDesktopHeapBudget(t *testing.T) {
 	if runtime.GOOS == "android" || runtime.GOOS == "ios" {
 		t.Skip("desktop only")
 	}
-	for value, want := range map[string]int64{"": 256, "bad": 256, "512": 512} {
+	for value, want := range map[string]int64{"": 512, "bad": 512, "256": 256, "1024": 1024} {
 		t.Setenv("PORTAL_DESKTOP_HEAP_MIB", value)
 		if got := gcMemoryLimit(); got != want<<20 {
 			t.Fatalf("%s: %d", value, got)
