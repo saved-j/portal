@@ -24,7 +24,7 @@ enum SubscriptionFormat {
 /// usable rather than trusting the request.
 const subscriptionUserAgents = <SubscriptionFormat, String>{
   SubscriptionFormat.mihomo: 'mihomo/1.19.34',
-  SubscriptionFormat.xray: 'Happ/2.9.1',
+  SubscriptionFormat.xray: 'Happ/4.13.0',
 };
 
 /// Clients to imitate, in the order they are tried.
@@ -35,6 +35,9 @@ const subscriptionUserAgents = <SubscriptionFormat, String>{
 const xrayUserAgentCandidates = <String>[
   // Incy first: the panel recognises its current version and answers with the named JSON
   // subscription. Both clients are accepted; the first body that parses wins.
+  // Current releases first, older ones kept as fallbacks for panels that lag.
+  'Incy/4.0.8',
+  'Happ/4.13.0',
   'Incy/3.9.9',
   'Incy/2.0.0',
   'Happ/3.9.9',
