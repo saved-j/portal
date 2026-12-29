@@ -119,6 +119,7 @@ class ThemeView extends StatelessWidget {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     return Listener(
+      behavior: HitTestBehavior.opaque,
       onPointerDown: (_) => noteThemeUnlockTap(),
       child: BaseScaffold(
       title: appLocalizations.theme,
