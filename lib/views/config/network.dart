@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import 'package:fl_clash/plugins/app.dart' show app;
+import 'package:fl_clash/ui/icons/icons.dart';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
@@ -519,6 +522,35 @@ List<Widget> networkOptionsItems({
   ];
 }
 
+class AndroidKillSwitchItem extends StatelessWidget {
+  const AndroidKillSwitchItem({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ru = Localizations.localeOf(context).languageCode == 'ru';
+    return ListItem(
+      title: const Text('Kill Switch · Android'),
+      subtitle: Text(ru
+          ? 'Откройте настройки Portal в списке VPN. Включите «Постоянная VPN» и «Блокировать соединения без VPN». Исключённые приложения могут потерять доступ к сети. Правила DIRECT внутри Portal сохраняются.'
+          : 'Open Portal in VPN settings. Enable Always-on VPN and Block connections without VPN. Excluded apps may lose network access. DIRECT rules inside Portal still apply.'),
+      trailing: const GlyphIcon(AppGlyphs.openExternal),
+      onTap: () async {
+        try {
+          if (await app?.openVpnSettings() == true) return;
+        } catch (_) {
+          // A managed device may deny access to this panel.
+        }
+        if (context.mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+            content: Text(ru ? 'Откройте VPN в настройках Android вручную'
+                : 'Open VPN in Android settings manually'),
+          ));
+        }
+      },
+    );
+  }
+}
+
 class VpnSections extends ConsumerWidget {
   const VpnSections({super.key});
 
@@ -531,7 +563,10 @@ class VpnSections extends ConsumerWidget {
     return Column(
       children: [
         generateSection(
-          items: const [VPNItem()],
+          items: [
+            const VPNItem(),
+            if (Platform.isAndroid) const AndroidKillSwitchItem(),
+          ],
           footer: appLocalizations.vpnEnableDesc,
         ),
         generateSection(

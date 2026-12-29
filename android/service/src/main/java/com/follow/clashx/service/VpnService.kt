@@ -180,7 +180,9 @@ class VpnService : SystemVpnService(), ManagedService {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 setMetered(false)
             }
-            if (options.allowBypass) {
+            val lockdown = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                this@VpnService.isLockdownEnabled
+            if (options.allowBypass && !lockdown) {
                 allowBypass()
             }
             // The system proxy names the engine's mixed port, and in the simple portal no
