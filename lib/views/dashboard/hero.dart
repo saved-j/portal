@@ -809,23 +809,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  const SizedBox(height: 8),
-                                  Stack(
-                                    children: [
-                                      panel,
-                                      if (widget.space)
-                                        const Positioned(
-                                          right: 4,
-                                          top: 0,
-                                          bottom: 0,
-                                          child: Center(
-                                            child: _SpaceFpsOnDashboard(),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ],
+                                children: [const SizedBox(height: 8), panel],
                               ),
                             ),
                           ],
@@ -1604,23 +1588,19 @@ class _SpaceFpsOnDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int?>(
       valueListenable: portalSpaceFpsOverride,
-      builder: (context, value, child) => FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 4,
-          children: [
-            for (final fps in const <int?>[null, 60, 48, 30, 24])
-              ChoiceChip(
-                label: Text(fps == null ? 'Auto' : '$fps'),
-                selected: value == fps,
-                showCheckmark: false,
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                onSelected: (_) => portalSpaceFpsOverride.value = fps,
-              ),
-          ],
-        ),
+      builder: (context, value, child) => Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          for (final fps in const <int?>[null, 60, 48, 30, 24])
+            ChoiceChip(
+              label: Text(fps == null ? 'Auto' : '$fps'),
+              selected: value == fps,
+              showCheckmark: false,
+              visualDensity: VisualDensity.compact,
+              onSelected: (_) => portalSpaceFpsOverride.value = fps,
+            ),
+        ],
       ),
     );
   }
