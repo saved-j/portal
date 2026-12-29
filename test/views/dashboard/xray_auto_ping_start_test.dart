@@ -87,6 +87,7 @@ void main() {
     required Future<List<XrayServerConfig>> servers,
     required Future<void> Function(List<XrayServerConfig>) sweep,
     bool enabled = true,
+    bool lazy = false,
     bool autoSelect = false,
     Mode mode = Mode.global,
     _RecordingSetup? setup,
@@ -146,15 +147,36 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const TestApp(
-          locale: Locale('en'),
-          child: Scaffold(body: PortalServerList(showFilterStrip: false)),
+        child: TestApp(
+          locale: const Locale('en'),
+          child: Scaffold(body: lazy
+              ? const CustomScrollView(slivers: [
+                  PortalServerList(sliver: true, showFilterStrip: false),
+                ])
+              : const PortalServerList(showFilterStrip: false)),
         ),
       ),
     );
     await tester.pumpAndSettle();
     return container;
   }
+
+  testWidgets('a distant server is built only near the viewport', (tester) async {
+    final servers = List.generate(500, (i) => XrayServerConfig(
+      name: 'node-$i', config: _servers.first.config, protocol: 'socks',
+    ));
+    var calls = 0;
+    await mount(tester, servers: Future.value(servers), lazy: true,
+        sweep: (_) async { calls++; });
+    expect(find.byKey(const ValueKey('xray:node-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('xray:node-499'), skipOffstage: false), findsNothing);
+    final state = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    state.position.jumpTo(state.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('xray:node-499')), findsOneWidget);
+    expect(calls, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'cold start sweeps when subscription arrives, once across rebuilds',

@@ -745,7 +745,12 @@ void main() {
                 reason: '${size.width}: ${slot.flow.name}',
               );
             }
-            expect(find.text('VLESS'), findsNWidgets(6));
+            final rows = tester.widget<SliverList>(find.descendant(
+              of: find.byType(PortalServerList),
+              matching: find.byType(SliverList),
+            ));
+            expect(rows.delegate.estimatedChildCount, 6);
+            expect(find.text('VLESS'), findsWidgets);
             final circuit = find.byType(PortalFilterCircuit);
             final footer = find.descendant(
               of: circuit,

@@ -598,6 +598,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
           final servers = PortalServerList(
             key: tutorialKeys[TutorialTarget.autoPingColumn],
             showFilterStrip: false,
+            sliver: true,
           );
           final gateWidth = widget.space && networkOn
               ? PortalCircuitLayout.doorwayWidth(width)
@@ -698,10 +699,10 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                           Expanded(
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: _heroSide),
-                              child: SingleChildScrollView(
+                              child: CustomScrollView(
                                 controller: _scrollController,
                                 physics: physics,
-                                child: servers,
+                                slivers: [servers],
                               ),
                             ),
                           ),
@@ -828,8 +829,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                         ),
                       ),
                     if (pinFilters) toolbar(PortalFilterStrip(key: _filterStripKey), strip: true),
-                    SliverToBoxAdapter(
-                      child: Padding(
+                    SliverPadding(
                         padding: EdgeInsets.fromLTRB(
                           _heroSide,
                           _gap / 2,
@@ -837,8 +837,7 @@ class _HeroDashboardState extends ConsumerState<HeroDashboard>
                           // Keep the final server reachable above the floating control.
                           _gap + padding.bottom + _scrollToggleHeight,
                         ),
-                        child: servers,
-                      ),
+                        sliver: servers,
                     ),
                   ],
                 ),

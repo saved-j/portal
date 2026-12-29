@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:flutter/rendering.dart' show RenderAbstractViewport, RenderSliver, MatrixUtils;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/outbound.dart';
@@ -1473,6 +1473,15 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     final effective = (_showingPings && target == TutorialTarget.autoPing)
         ? TutorialTarget.autoPingColumn
         : target;
+    final list = tutorialKeys[effective]?.currentContext?.findRenderObject();
+    if (list is RenderSliver && list.attached && list.geometry != null) {
+      final rect = MatrixUtils.transformRect(list.getTransformTo(null), list.paintBounds);
+      final strip = _tutorialRenderBox(tutorialKeys[TutorialTarget.chipStrip]);
+      if (strip == null) return rect.isEmpty ? null : rect;
+      final bottom = strip.localToGlobal(Offset(0, strip.size.height)).dy;
+      final cut = rect.intersect(Rect.fromLTRB(rect.left, bottom, rect.right, rect.bottom));
+      return cut.isEmpty ? null : cut;
+    }
     final box = _tutorialRenderBox(tutorialKeys[effective]);
     if (box == null) return null;
     final origin = box.localToGlobal(Offset.zero);

@@ -1,5 +1,6 @@
 
 import 'dart:async';
+import 'package:flutter/rendering.dart' show MatrixUtils, RenderSliver;
 import 'dart:ui' show SemanticsAction;
 
 import '../../helpers/scratch_temp.dart';
@@ -2842,6 +2843,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
+  RenderSliver serverSliver(WidgetTester tester) =>
+      tester.renderObject<RenderSliver>(find.byType(PortalServerList));
+
+  Rect serverRect(WidgetTester tester) {
+    final list = serverSliver(tester);
+    return MatrixUtils.transformRect(list.getTransformTo(null), list.paintBounds);
+  }
+
   testWidgets('desktop server scrolling keeps connection controls stationary', (
     tester,
   ) async {
@@ -2863,7 +2872,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     final control = find.byType(PortalPlanCard);
     final mode = tester.getRect(find.byType(PortalModeSwitch));
-    final list = tester.getRect(find.byType(PortalServerList));
+    final list = serverRect(tester);
     expect(list.top, greaterThanOrEqualTo(mode.bottom));
     expect(list.width, greaterThan(1100));
     expect(list.left, closeTo(mode.left, 1));
@@ -2871,7 +2880,7 @@ void main() {
     final chipStrip = find.byKey(tutorialKeys[TutorialTarget.chipStrip]!);
     expect(chipStrip, findsOneWidget);
     final chipsBefore = tester.getTopLeft(chipStrip);
-    final listBefore = tester.getTopLeft(find.byType(PortalServerList));
+    final listBefore = serverSliver(tester).constraints.scrollOffset;
     await tester.dragFrom(
       Offset(list.center.dx, list.top + 120),
       const Offset(0, -420),
@@ -2888,8 +2897,8 @@ void main() {
       reason: 'Scrolling servers must not move the connection controls.',
     );
     expect(
-      tester.getTopLeft(find.byType(PortalServerList)).dy,
-      lessThan(listBefore.dy),
+      serverSliver(tester).constraints.scrollOffset,
+      greaterThan(listBefore),
     );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -2905,7 +2914,7 @@ void main() {
       tester.view.physicalSize = Size(width, 800);
       container.read(viewSizeProvider.notifier).value = Size(width, 800);
       await tester.pump();
-      final list = tester.getRect(find.byType(PortalServerList));
+      final list = serverRect(tester);
       expect(list.width, closeTo(width - 32, 1), reason: 'window width $width');
       expect(list.left, closeTo(16, 1), reason: 'window width $width');
       expect(tester.takeException(), isNull);

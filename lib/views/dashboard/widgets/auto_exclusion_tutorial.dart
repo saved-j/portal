@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/rendering.dart' show RenderSliver, MatrixUtils;
 
 import 'package:fl_clash/common/context.dart';
 import 'package:fl_clash/ui/context.dart';
@@ -237,6 +238,10 @@ class AutoExclusionTutorialState extends State<AutoExclusionTutorial> {
 
   /// A keyed box in screen coordinates, or null until it is laid out.
   Rect? _keyGlobalRect(GlobalKey? key) {
+    final object = key?.currentContext?.findRenderObject();
+    if (object is RenderSliver && object.attached && object.geometry != null) {
+      return MatrixUtils.transformRect(object.getTransformTo(null), object.paintBounds);
+    }
     final box = _renderBoxOf(key);
     if (box == null) {
       return null;

@@ -1992,7 +1992,8 @@ class _PortalSortButton extends ConsumerWidget {
 /// The working screen's server list: a group strip with arrows (network mode only),
 /// a tinted row for the chosen server, name left and delay right.
 class PortalServerList extends ConsumerStatefulWidget {
-  const PortalServerList({super.key, this.showFilterStrip = true});
+  const PortalServerList({super.key, this.showFilterStrip = true, this.sliver = false});
+  final bool sliver;
 
   /// Wide dashboard pins this strip above the vertically scrolling rows.
   final bool showFilterStrip;
@@ -2186,7 +2187,7 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
       );
     }
     if (group == null) {
-      return Padding(
+      final empty = Padding(
         padding: const EdgeInsets.all(16),
         child: Text(
           context.appLocalizations.proxyGroupEmpty,
@@ -2195,6 +2196,7 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
           ),
         ),
       );
+      return widget.sliver ? SliverToBoxAdapter(child: empty) : empty;
     }
     final sort = ref.watch(portalSortProvider);
     final pending = ref.watch(portalPendingProvider)[group.name];
@@ -2289,30 +2291,21 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
               (ranks[a.name] ?? 1 << 30).compareTo(ranks[b.name] ?? 1 << 30),
         );
     }
-    final rows = [
-      for (final (index, proxy) in members.indexed)
-        _ServerEnter(
-          // The key names the mode as well as the row: without it the widget state survives a
-          // switch, every row stays "already shown", and the wave never plays on the one
-          // occasion it exists for.
-          key: ValueKey('${simple ? 'xray' : 'engine'}:${proxy.name}'),
-          // The list arrives from the top, one row after another, so a switch reads as the
-          // new list replacing the old one rather than as something being pressed in it.
-          index: index,
-          child: _ServerRow(
-            group: group,
-            proxy: proxy,
-            selected: selectedName == proxy.name,
-            // Present only on the child's list: the row then knows a tap starts that node
-            // instead of asking the engine for a proxy it does not have.
-            xrayServer: xrayServerByName[proxy.name],
-            // Only the child's rows use its forced-outbound measurement process.
-          ),
+    Key rowKey(Proxy proxy) => ValueKey('${simple ? 'xray' : 'engine'}:${proxy.name}');
+    Widget row(int index) {
+      final proxy = members[index];
+      return _ServerEnter(
+        key: rowKey(proxy),
+        index: index,
+        child: _ServerRow(
+          group: group,
+          proxy: proxy,
+          selected: selectedName == proxy.name,
+          xrayServer: xrayServerByName[proxy.name],
         ),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+      );
+    }
+    final prefix = <Widget>[
         if (childFormat && ref.watch(autoPingProvider).enabled)
           _TcpDelaySweep(
             key: ValueKey((
@@ -2331,9 +2324,25 @@ class _PortalServerListState extends ConsumerState<PortalServerList>
             xrayServers.isEmpty &&
             groups.isNotEmpty)
           const _FilterStripEnter(child: _GroupStrip()),
-        ...rows,
-      ],
-    );
+    ];
+    if (!widget.sliver) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [...prefix, for (var i = 0; i < members.length; i++) row(i)],
+      );
+    }
+    late final indices = {
+      for (var i = 0; i < members.length; i++) rowKey(members[i]): i,
+    };
+    return SliverMainAxisGroup(slivers: [
+      if (prefix.isNotEmpty)
+        SliverToBoxAdapter(child: Column(children: prefix)),
+      SliverList(delegate: SliverChildBuilderDelegate(
+        (_, i) => row(i),
+        childCount: members.length,
+        findChildIndexCallback: (key) => indices[key],
+      )),
+    ]);
   }
 }
 
