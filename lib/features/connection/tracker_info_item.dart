@@ -3,6 +3,8 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/views/dashboard/portal_stage.dart'
+    show portalDisplayCountry;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -207,6 +209,22 @@ class _TrackerInfoBody extends StatelessWidget {
   }
 }
 
+/// Country of the exit node: first its flag emoji, then the node label
+/// itself — exact label or any country word inside it (other providers name
+/// nodes in Russian or English without a flag).
+String? routeExitCountryCode(String exit) {
+  final flag = exit.flagCountryCode;
+  if (flag != null) return flag;
+  final whole = portalDisplayCountry(exit.trim());
+  if (whole != null) return whole;
+  for (final word in exit.split(RegExp(r'[^A-Za-zА-Яа-яЁё]+'))) {
+    if (word.length < 3) continue;
+    final code = portalDisplayCountry(word);
+    if (code != null) return code;
+  }
+  return null;
+}
+
 String routeExitLabel(List<String> chains, {required bool ru}) {
   final exit = chains.firstOrNull?.trim() ?? '';
   if (exit.isEmpty) return ru ? 'Маршрут неизвестен' : 'Unknown route';
@@ -217,7 +235,7 @@ String routeExitLabel(List<String> chains, {required bool ru}) {
     case 'REJECT-DROP':
       return ru ? 'Заблокировано' : 'Blocked';
   }
-  final country = exit.flagCountryCode;
+  final country = routeExitCountryCode(exit);
   return country == null
       ? (ru ? '$exit · страна неизвестна' : '$exit · country unknown')
       : (ru ? '$exit · $country по метке узла' : '$exit · $country from node label');

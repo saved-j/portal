@@ -7,5 +7,11 @@ void main() {
     expect(routeExitLabel(['node', '🇫🇷 group'], ru: true), contains('неизвестна'));
     expect(routeExitLabel(['🇱🇻 node'], ru: true), contains('LV'));
     expect(routeExitLabel([], ru: false), 'Unknown route');
+    // Other providers name nodes without a flag: Russian or English words.
+    expect(routeExitLabel(['Germany · YouTube'], ru: true), contains('DE'));
+    expect(routeExitLabel(['Германия · Ютуб'], ru: true), contains('DE'));
+    expect(routeExitLabel(['🇪🇪 Эстония'], ru: true), contains('EE'));
+    expect(routeExitLabel(['Node Amsterdam'], ru: false),
+        contains('country unknown'));
   });
 }
