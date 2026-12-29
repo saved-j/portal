@@ -305,9 +305,13 @@ void main() {
       final slider = tester.widget<Slider>(find.byType(Slider));
       expect(slider.min, 0);
       expect(slider.divisions, 9);
-      // Every platform now defaults to 600 s, the sixth stop above Off.
-      expect(slider.value, 6);
-      expect(find.text(opened.l10n.profileMinutesFigure(10)), findsOneWidget);
+      // Phone default 600 s is the sixth stop above Off; desktop default 120 s
+      // is the second (30, 60, 120).
+      expect(slider.value, mobile ? 6 : 3);
+      expect(
+        find.text(opened.l10n.profileMinutesFigure(mobile ? 10 : 2)),
+        findsOneWidget,
+      );
       final selector = find.byKey(const ValueKey('ping-algorithm'));
       expect(
         tester
@@ -329,7 +333,7 @@ void main() {
       expect(find.text(opened.l10n.profileMinutesFigure(60)), findsOneWidget);
       expect(
         opened.container.read(appSettingProvider).portalPingRulesInterval,
-        600,
+        mobile ? 600 : 120,
       );
 
       await tester.tap(find.text(opened.l10n.confirm));
@@ -354,16 +358,19 @@ void main() {
       await tester.ensureVisible(find.text(opened.l10n.autoPingDefault));
       await tester.tap(find.text(opened.l10n.autoPingDefault));
       await tester.pumpAndSettle();
-      expect(tester.widget<Slider>(find.byType(Slider)).value, 6);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, mobile ? 6 : 3);
       expect(
         opened.container.read(appSettingProvider).portalPingXrayEnabled,
         isTrue,
       );
       expect(
         opened.container.read(appSettingProvider).portalPingXrayInterval,
-        600,
+        mobile ? 600 : 120,
       );
-      expect(find.text(opened.l10n.profileMinutesFigure(10)), findsOneWidget);
+      expect(
+        find.text(opened.l10n.profileMinutesFigure(mobile ? 10 : 2)),
+        findsOneWidget,
+      );
       await close(tester, opened.container);
     });
 
@@ -382,7 +389,7 @@ void main() {
         );
         expect(
           opened.container.read(appSettingProvider).portalPingRulesInterval,
-          600,
+          120,
         );
         await close(tester, opened.container);
         return;
@@ -397,7 +404,7 @@ void main() {
       await tester.tap(find.text(opened.l10n.autoPingThirtyCancel));
       await tester.pumpAndSettle();
       expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
-      expect(tester.widget<Slider>(find.byType(Slider)).value, 6);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, mobile ? 6 : 3);
       expect(
         opened.container.read(appSettingProvider).portalPingXrayInterval,
         600,
@@ -417,7 +424,7 @@ void main() {
       expect(opened.container.read(autoPingProvider).interval.inSeconds, 30);
       expect(
         opened.container.read(appSettingProvider).portalPingRulesInterval,
-        600,
+        mobile ? 600 : 120,
       );
       await close(tester, opened.container);
     });

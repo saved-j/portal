@@ -19,8 +19,8 @@ void main() {
 
   const matrix = <({String name, bool android, bool tv, int seconds})>[
     (name: 'Android phone', android: true, tv: false, seconds: 600),
-    (name: 'Android TV', android: true, tv: true, seconds: 600),
-    (name: 'desktop Windows/macOS/Linux', android: false, tv: false, seconds: 600),
+    (name: 'Android TV', android: true, tv: true, seconds: 120),
+    (name: 'desktop Windows/macOS/Linux', android: false, tv: false, seconds: 120),
   ];
 
   for (final row in matrix) {
@@ -106,7 +106,7 @@ void main() {
       expect(marked.portalPingXrayInterval, 120);
     });
 
-    test('${row.name} moves 30 s and 2 min stops to ten minutes once', () {
+    test('${row.name} moves 30 s and 2 min stops to the platform default once', () {
       setPlatform(android: row.android, tv: row.tv);
       for (final short in const [30, 120]) {
         final migrated = AppSettingProps.fromJson({
@@ -115,10 +115,10 @@ void main() {
           'portalPingRulesAsInSubscription': false,
           'portalPingXrayInterval': short,
         });
-        expect(migrated.portalPingRulesInterval, 600,
-            reason: 'rules $short s -> 600 s');
-        expect(migrated.portalPingXrayInterval, 600,
-            reason: 'xray $short s -> 600 s');
+        expect(migrated.portalPingRulesInterval, row.seconds,
+            reason: 'rules $short s -> ${row.seconds} s');
+        expect(migrated.portalPingXrayInterval, row.seconds,
+            reason: 'xray $short s -> ${row.seconds} s');
         expect(migrated.portalAutoPingPolicyVersion, 2);
       }
     });

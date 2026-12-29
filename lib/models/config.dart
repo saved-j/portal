@@ -565,12 +565,14 @@ AppSettingProps _applyAutoPingPolicy(
     }
     if (parsed.portalAutoPingPolicyVersion < 2) {
       // 0.8.10: the very short stops cost battery and radio wake-ups; an owner
-      // who still carries 30 s or 2 minutes moves to ten minutes once — the
-      // same period mihomo's own default already lives by (300 s).
-      if (xrayInterval == 30 || xrayInterval == 120) xrayInterval = 600;
+      // who still carries 30 s or 2 minutes moves to this platform's default
+      // once (600 s on a phone, 120 s on TV and desktop).
+      if (xrayInterval == 30 || xrayInterval == 120) {
+        xrayInterval = defaultSeconds;
+      }
       if (!rulesAsInSubscription &&
           (rulesInterval == 30 || rulesInterval == 120)) {
-        rulesInterval = 600;
+        rulesInterval = defaultSeconds;
       }
     }
   }

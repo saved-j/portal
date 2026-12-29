@@ -214,7 +214,7 @@ void main() {
         simple: simple,
       );
       expect(find.text(opened.l10n.autoPingPeriodNote), findsNothing);
-      expect(storedInterval(opened.container, simple: simple), 600);
+      expect(storedInterval(opened.container, simple: simple), 120);
       tester.widget<Slider>(find.byType(Slider)).onChanged!(1);
       await tester.pumpAndSettle();
       expect(find.text(opened.l10n.autoPingThirtyConfirm), findsNothing);
@@ -233,7 +233,7 @@ void main() {
         simple: simple,
       );
       expect(find.text(opened.l10n.autoPingPeriodNote), findsNothing);
-      expect(storedInterval(opened.container, simple: simple), 600);
+      expect(storedInterval(opened.container, simple: simple), 120);
       // Desktop Mihomo stops: 15 s is the first period, 30 s the second.
       tester.widget<Slider>(find.byType(Slider)).onChanged!(
         simple ? 1 : 2,
@@ -282,7 +282,7 @@ void main() {
       expect(find.text(opened.l10n.autoPingThirtyConfirm), findsOneWidget);
       await tester.tap(find.text(opened.l10n.autoPingThirtyCancel));
       await tester.pumpAndSettle();
-      expect(storedInterval(opened.container, simple: simple), 600);
+      expect(storedInterval(opened.container, simple: simple), 120);
 
       tester.widget<Slider>(find.byType(Slider)).onChanged!(
         simple ? 1 : 2,
@@ -333,7 +333,7 @@ void main() {
     },
   );
 
-  testWidgets('Xray "Default" returns to the platform default: 600 s on TV', (
+  testWidgets('Xray "Default" returns to the platform default: 120 s on TV', (
     tester,
   ) async {
     final opened = await openDialog(
@@ -343,14 +343,14 @@ void main() {
       power: laptopBattery,
       simple: true,
     );
-    expect(tester.widget<Slider>(find.byType(Slider)).value, 6.0);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 3.0);
     tester.widget<Slider>(find.byType(Slider)).onChanged!(7);
     await tester.pumpAndSettle();
     expect(storedInterval(opened.container, simple: true), 900);
     await tester.ensureVisible(find.text(opened.l10n.autoPingDefault));
     await tester.tap(find.text(opened.l10n.autoPingDefault));
     await tester.pumpAndSettle();
-    expect(storedInterval(opened.container, simple: true), 600);
+    expect(storedInterval(opened.container, simple: true), 120);
     await close(tester, opened.container);
   });
 

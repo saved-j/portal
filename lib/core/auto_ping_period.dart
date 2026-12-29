@@ -70,16 +70,16 @@ const autoPingMobileFloor = Duration(seconds: 30);
 /// from its battery, so a new install starts at the longer ten-minute stop.
 const autoPingPhoneDefaultSeconds = 600;
 
-/// The fresh/default auto-ping period on Android TV: ten minutes.
-const autoPingTvDefaultSeconds = 600;
+/// The fresh/default auto-ping period on Android TV: two minutes.
+const autoPingTvDefaultSeconds = 120;
 
 /// The fresh/default auto-ping period on a desktop (Windows, macOS, Linux):
-/// ten minutes (0.8.10: ten is the sane default; mihomo's own is 300 s).
-const autoPingDesktopDefaultSeconds = 600;
+/// two minutes.
+const autoPingDesktopDefaultSeconds = 120;
 
 /// The period a new/default settings state starts at on this platform.
 ///
-/// Android phone, Android TV and desktop: 600 s. This is the default
+/// Android phone 600 s, Android TV 120 s, desktop 120 s. This is the default
 /// only: an explicitly persisted user interval is never replaced by it.
 int autoPingDefaultSeconds({required bool mobile, required bool tv}) {
   if (mobile) return tv ? autoPingTvDefaultSeconds : autoPingPhoneDefaultSeconds;
