@@ -1002,3 +1002,14 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 371 (pipeline-only)
 
 - Requirement: R-MAIN-198. PATCH 369 -> 371; VERSION 0.8.04.
+
+## 210-release-0.8.10.patch
+
+- Requirement: R-MAIN-199 — promote canary `fba1267b` and set `0.8.10+2026123001`.
+- Product range: `0be816fa..cb9cdc96` (after patch 209). Includes subscription recovery, core and desktop Xray changes, Android notifications, dashboard and tutorial fixes, Space rendering, the narrow-window app bar fix, and tests.
+- Payload: 124 paths, 348128 bytes; SHA-256 `f1a2c02fc59b6c084d00c43046f2e719e6e625b48c6a22eb5f845e2b0ea8140b`.
+- Verification: patches 209 and 210 applied to `c1c8b534` reproduce the target product; 52 Flutter home and lint tests passed. Build and device acceptance are separate.
+
+## Release driver patch 388 (pipeline-only)
+
+- Requirement: R-MAIN-200. PATCH 371 -> 388; VERSION 0.8.10.

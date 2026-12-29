@@ -1033,3 +1033,13 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-198: Advance the release driver to patch 371
 
 - Status: pipeline-only; VERSION 0.8.04.
+
+## R-MAIN-199: Prepare Portal 0.8.10 from canary
+
+- Source: owner request to promote canary for 0.8.10.
+- Acceptance: reproduce canary `fba1267b` with only the pubspec version changed to `0.8.10+2026123001`; replay and reverse the full main series without differences.
+- Status: patch 210 (source only). The narrow-window app bar fix is included; `test/pages/home_test.dart` and `test/lint` passed together. Build and device acceptance are pending.
+
+## R-MAIN-200: Advance the release driver to patch 388
+
+- Status: pipeline-only; VERSION 0.8.10, PATCH 388 after development build 387.
