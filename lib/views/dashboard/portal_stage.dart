@@ -143,6 +143,13 @@ class _PortalStageState extends State<PortalStage>
     _sync();
   }
 
+  /// The app returned to the foreground (or the window regained focus):
+  /// ask the platform once whether the battery saver is on.
+  void _onActiveGateChanged() {
+    if (_active?.value ?? false) unawaited(refreshPortalPowerSaver());
+    _sync();
+  }
+
   /// The stage stops animating when the page scrolls it off the screen.
   void _bindStageScroll() {
     final position = Scrollable.maybeOf(context)?.position;
@@ -209,9 +216,9 @@ class _PortalStageState extends State<PortalStage>
     final active = PortalVisualFocusScope.dataListenableOf(context);
     _tickerEnabled = TickerMode.valuesOf(context).enabled;
     if (!identical(active, _active)) {
-      _active?.removeListener(_sync);
+      _active?.removeListener(_onActiveGateChanged);
       _active = active;
-      _active?.addListener(_sync);
+      _active?.addListener(_onActiveGateChanged);
     }
     _reducedMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     // A held frame stays untouched. On return show the actual state once,
@@ -317,7 +324,7 @@ class _PortalStageState extends State<PortalStage>
     portalPowerSaver.removeListener(_onPowerSaverChanged);
     _scrollPosition?.removeListener(_checkStageOnScreen);
     _input.sync(false);
-    _active?.removeListener(_sync);
+    _active?.removeListener(_onActiveGateChanged);
     _standby?.cancel();
     _ticker.dispose();
     _clock.dispose();
