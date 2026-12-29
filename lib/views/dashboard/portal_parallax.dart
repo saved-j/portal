@@ -47,6 +47,7 @@ void noteThemeUnlockTap() {
   } else {
     _unlockTaps += 1;
   }
+  debugPrint('Space: unlock tap $_unlockTaps');
   if (_unlockTaps >= 5) {
     _unlockTaps = 0;
     unawaited(revealPortalSpaceUnlock120());
