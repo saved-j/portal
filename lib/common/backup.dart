@@ -28,6 +28,26 @@ final class BackupException implements Exception {
 abstract final class BackupEntries {
   static String profile(Object id) => '$profilesDirectoryName/$id.yaml';
 
+  /// Derive paths from the profile table, never from a ZIP directory listing.
+  static Set<String> variants(Iterable<Profile> profiles) {
+    final entries = <String>{};
+    for (final item in profiles) {
+      final base = profile(item.id);
+      // Older profiles have no variant metadata.
+      entries.add('$base.xray.txt');
+      for (final variant in item.subscriptionVariants) {
+        final id = variant.id;
+        if (!RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(id)) {
+          throw const BackupException(BackupFailure.invalid);
+        }
+        if (id != ProfileExtension.primaryXrayVariantId) {
+          entries.add('$base.simple.$id.txt');
+        }
+      }
+    }
+    return entries;
+  }
+
   static String script(Object id) => 'scripts/$id.js';
 
   static String provider(ClashProvider provider) =>

@@ -21,6 +21,22 @@ import '../helpers/app_paths.dart';
 /// functions the isolate calls. Those take every path as an argument, so each
 /// test runs against its own temporary tree.
 void main() {
+  test('backup enumerates Simple siblings without accepting archive paths', () {
+    Profile withId(String id) => Profile.normal().copyWith(
+      id: 7,
+      subscriptionVariants: [
+        for (final key in ['xray-0', id])
+          SubscriptionVariant(id: key, format: SimplePortalFormat.xray,
+              userAgent: 'test', serverCount: 1),
+      ],
+    );
+    final base = BackupEntries.profile(7);
+    expect(BackupEntries.variants([withId('xray-1')]),
+        {'$base.xray.txt', '$base.simple.xray-1.txt'});
+    expect(() => BackupEntries.variants([withId('../outside')]),
+        throwsA(isA<BackupException>()));
+  });
+
   late Directory root;
 
   setUpAll(() async {

@@ -77,11 +77,12 @@ class BackupAction extends _$BackupAction {
   Future<String> _createArchive(String workDir) async {
     final databaseSnapshotPath = join(workDir, backupDatabaseName);
     await database.customStatement('VACUUM INTO ?', [databaseSnapshotPath]);
-    final (profileIds, scriptIds, providers) = await (
-      database.profilesDao.query().map((item) => item.id).get(),
+    final (savedProfiles, scriptIds, providers) = await (
+      database.profilesDao.query().get(),
       database.scriptsDao.query().map((item) => item.id).get(),
       database.clashProvidersDao.query().get(),
     ).wait;
+    final profileIds = savedProfiles.map((p) => p.id).toList();
     final configMap = ref.read(configProvider).toJson();
     configMap['version'] = await preferences.getVersion();
     configMap[proxyChainsBackupKey] = await proxyChainsBackup(profileIds);
@@ -91,11 +92,14 @@ class BackupAction extends _$BackupAction {
       configMap: configMap,
       databaseSnapshotPath: databaseSnapshotPath,
       homeDirPath: await appPath.homeDirPath,
-      entries: BackupEntries.of(
-        profileIds: profileIds,
-        scriptIds: scriptIds,
-        providers: providers,
-      ),
+      entries: [
+        ...BackupEntries.of(
+          profileIds: profileIds,
+          scriptIds: scriptIds,
+          providers: providers,
+        ),
+        ...BackupEntries.variants(savedProfiles),
+      ],
     ));
     return archivePath;
   }
@@ -184,7 +188,10 @@ class BackupAction extends _$BackupAction {
     }
 
     try {
-      for (final entry in BackupEntries.ofData(data)) {
+      for (final entry in [
+        ...BackupEntries.ofData(data),
+        ...BackupEntries.variants(data.profiles),
+      ]) {
         final staged = File(BackupEntries.resolve(stagingDirPath, entry));
         if (!await staged.exists()) {
           continue;
