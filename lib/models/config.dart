@@ -494,7 +494,7 @@ abstract class AppSettingProps with _$AppSettingProps {
   }
 }
 
-const autoPingPolicyVersion = 1;
+const autoPingPolicyVersion = 2;
 
 /// The settings a fresh install starts with on this platform.
 ///
@@ -549,17 +549,29 @@ AppSettingProps _applyAutoPingPolicy(
           json.containsKey('portalPingRulesAsInSubscription') ||
           json.containsKey('portalPingXrayInterval'));
   if (needsPolicy) {
-    // Mihomo's old default was 120 s with the subscription's timing in charge.
-    // A stored 120 s override (asInSubscription=false) or any other interval
-    // paired with asInSubscription=true is an explicit owner choice and stays.
-    if (rulesAsInSubscription && rulesInterval == 120) {
-      rulesInterval = defaultSeconds;
-      rulesAsInSubscription = false;
+    if (parsed.portalAutoPingPolicyVersion < 1) {
+      // Mihomo's old default was 120 s with the subscription's timing in charge.
+      // A stored 120 s override (asInSubscription=false) or any other interval
+      // paired with asInSubscription=true is an explicit owner choice and stays.
+      if (rulesAsInSubscription && rulesInterval == 120) {
+        rulesInterval = defaultSeconds;
+        rulesAsInSubscription = false;
+      }
+      // Xray's old untouched default was 120 s; an explicit off switch is
+      // preserved by the boolean itself.
+      if (json.containsKey('portalPingXrayInterval') && xrayInterval == 120) {
+        xrayInterval = defaultSeconds;
+      }
     }
-    // Xray's old untouched default was 120 s; an explicit off switch is
-    // preserved by the boolean itself.
-    if (json.containsKey('portalPingXrayInterval') && xrayInterval == 120) {
-      xrayInterval = defaultSeconds;
+    if (parsed.portalAutoPingPolicyVersion < 2) {
+      // 0.8.10: the very short stops cost battery and radio wake-ups; an owner
+      // who still carries 30 s or 2 minutes moves to ten minutes once — the
+      // same period mihomo's own default already lives by (300 s).
+      if (xrayInterval == 30 || xrayInterval == 120) xrayInterval = 600;
+      if (!rulesAsInSubscription &&
+          (rulesInterval == 30 || rulesInterval == 120)) {
+        rulesInterval = 600;
+      }
     }
   }
   return parsed.copyWith(

@@ -44,12 +44,12 @@ void main() {
       .update((s) => s.copyWith(portalPingRulesInterval: interval.inSeconds));
 
   test(
-    'a fresh engine period follows the platform: phone 600 s, TV/desktop 120 s',
+    'a fresh engine period follows the platform: ten minutes everywhere',
     () {
       for (final (android, tv, seconds) in [
         (true, false, 600),
-        (true, true, 120),
-        (false, false, 120),
+        (true, true, 600),
+        (false, false, 600),
       ]) {
         final container = live(mobile: android, tv: tv);
         addTearDown(container.dispose);
@@ -66,7 +66,7 @@ void main() {
       for (final mobile in [true, false]) {
         final container = live(mobile: mobile);
         addTearDown(container.dispose);
-        final expected = mobile ? 600 : 120;
+        final expected = 600;
         expect(container.read(autoPingProvider).enabled, isTrue);
         expect(container.read(autoPingProvider).asInSubscription, isFalse);
         expect(
@@ -168,14 +168,14 @@ void main() {
         .read(autoPingProvider.notifier)
         .setInterval(const Duration(seconds: 15));
     expect(container.read(appSettingProvider).portalPingRulesInterval, 15);
-    expect(container.read(appSettingProvider).portalPingXrayInterval, 120);
+    expect(container.read(appSettingProvider).portalPingXrayInterval, 600);
 
     container
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: Mode.global));
     expect(
       container.read(autoPingProvider).interval,
-      const Duration(seconds: 120),
+      const Duration(minutes: 10),
     );
 
     container
@@ -203,7 +203,7 @@ void main() {
         container
             .read(patchClashConfigProvider.notifier)
             .update((state) => state.copyWith(mode: Mode.global));
-        final defaultSeconds = mobile ? 600 : 120;
+        final defaultSeconds = 600;
         expect(
           container.read(autoPingProvider).interval.inSeconds,
           defaultSeconds,
@@ -237,7 +237,7 @@ void main() {
     test('Xray migrates old stops with mobile=$mobile', () async {
       final container = live(mobile: mobile);
       addTearDown(container.dispose);
-      final defaultSeconds = mobile ? 600 : 120;
+      final defaultSeconds = 600;
       container
           .read(patchClashConfigProvider.notifier)
           .update((state) => state.copyWith(mode: Mode.global));

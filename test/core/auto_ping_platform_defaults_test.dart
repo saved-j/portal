@@ -19,8 +19,8 @@ void main() {
 
   const matrix = <({String name, bool android, bool tv, int seconds})>[
     (name: 'Android phone', android: true, tv: false, seconds: 600),
-    (name: 'Android TV', android: true, tv: true, seconds: 120),
-    (name: 'desktop Windows/macOS/Linux', android: false, tv: false, seconds: 120),
+    (name: 'Android TV', android: true, tv: true, seconds: 600),
+    (name: 'desktop Windows/macOS/Linux', android: false, tv: false, seconds: 600),
   ];
 
   for (final row in matrix) {
@@ -38,7 +38,7 @@ void main() {
       expect(fresh.portalXrayAutoSelectEnabled, isFalse);
       expect(fresh.toJson()['portalXrayAutoSelectEnabled'], isFalse);
       expect(fresh.portalPingXrayInterval, row.seconds);
-      expect(fresh.toJson()['portalAutoPingPolicyVersion'], 1);
+      expect(fresh.toJson()['portalAutoPingPolicyVersion'], 2);
     });
 
     test('${row.name} migrates untouched pre-0.7.93 defaults once', () {
@@ -55,7 +55,7 @@ void main() {
       expect(migrated.portalPingRulesAsInSubscription, isFalse);
       expect(migrated.portalPingXrayEnabled, isTrue);
       expect(migrated.portalPingXrayInterval, row.seconds);
-      expect(migrated.toJson()['portalAutoPingPolicyVersion'], 1);
+      expect(migrated.toJson()['portalAutoPingPolicyVersion'], 2);
     });
 
     test('${row.name} starts a config without settings at the platform default', () {
@@ -71,15 +71,15 @@ void main() {
 
     test('${row.name} keeps every explicit persisted interval', () {
       setPlatform(android: row.android, tv: row.tv);
-      // Explicit override at 120 s: asInSubscription=false is the owner's choice.
+      // Other explicit numbers are the owner's choice and stay.
       final explicitRules = AppSettingProps.fromJson({
         'portalPingRulesEnabled': true,
-        'portalPingRulesInterval': 120,
+        'portalPingRulesInterval': 300,
         'portalPingRulesAsInSubscription': false,
         'portalPingXrayEnabled': false,
         'portalPingXrayInterval': 180,
       });
-      expect(explicitRules.portalPingRulesInterval, 120);
+      expect(explicitRules.portalPingRulesInterval, 300);
       expect(explicitRules.portalPingRulesAsInSubscription, isFalse);
       expect(explicitRules.portalPingXrayEnabled, isFalse);
       expect(explicitRules.portalPingXrayInterval, 180);
@@ -94,16 +94,33 @@ void main() {
       expect(explicitSubscription.portalPingRulesAsInSubscription, isTrue);
       expect(explicitSubscription.portalPingXrayInterval, 900);
 
-      // A file already carrying the policy marker is never migrated again,
-      // even when the owner picked the old 120 s number afterwards.
+      // A file already carrying the current policy marker is never migrated
+      // again, even when the owner picks 120 s afterwards.
       final marked = AppSettingProps.fromJson({
-        'portalAutoPingPolicyVersion': 1,
+        'portalAutoPingPolicyVersion': 2,
         'portalPingRulesInterval': 120,
         'portalPingRulesAsInSubscription': false,
         'portalPingXrayInterval': 120,
       });
       expect(marked.portalPingRulesInterval, 120);
       expect(marked.portalPingXrayInterval, 120);
+    });
+
+    test('${row.name} moves 30 s and 2 min stops to ten minutes once', () {
+      setPlatform(android: row.android, tv: row.tv);
+      for (final short in const [30, 120]) {
+        final migrated = AppSettingProps.fromJson({
+          'portalAutoPingPolicyVersion': 1,
+          'portalPingRulesInterval': short,
+          'portalPingRulesAsInSubscription': false,
+          'portalPingXrayInterval': short,
+        });
+        expect(migrated.portalPingRulesInterval, 600,
+            reason: 'rules $short s -> 600 s');
+        expect(migrated.portalPingXrayInterval, 600,
+            reason: 'xray $short s -> 600 s');
+        expect(migrated.portalAutoPingPolicyVersion, 2);
+      }
     });
   }
 
