@@ -22,8 +22,7 @@ var proxyCache struct {
 }
 
 func allProxies() map[string]constant.Proxy {
-	base := tunnel.Proxies()
-	providers := tunnel.Providers()
+	base, providers := tunnel.ProxyTables()
 	proxyCache.Lock()
 	defer proxyCache.Unlock()
 	if proxyCache.proxies != nil &&

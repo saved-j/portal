@@ -3,17 +3,24 @@ package inbound
 import (
 	"net"
 	"net/netip"
+	"sync"
 
 	C "github.com/metacubex/mihomo/constant"
 )
 
+var authMu sync.RWMutex
+
 var skipAuthPrefixes []netip.Prefix
 
 func SetSkipAuthPrefixes(prefixes []netip.Prefix) {
+	authMu.Lock()
+	defer authMu.Unlock()
 	skipAuthPrefixes = prefixes
 }
 
 func SkipAuthPrefixes() []netip.Prefix {
+	authMu.RLock()
+	defer authMu.RUnlock()
 	return skipAuthPrefixes
 }
 
@@ -34,5 +41,7 @@ func SkipAuthRemoteAddress(addr string) bool {
 }
 
 func skipAuth(addr netip.Addr) bool {
+	authMu.RLock()
+	defer authMu.RUnlock()
 	return prefixesContains(skipAuthPrefixes, addr)
 }

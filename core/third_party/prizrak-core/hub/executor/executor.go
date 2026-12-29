@@ -245,11 +245,13 @@ func updateNTP(c *config.NTP) {
 
 func updateDNS(c *config.DNS, generalIPv6 bool) {
 	if !c.Enable {
-		resolver.DefaultResolver = nil
-		resolver.DefaultHostMapper = nil
-		resolver.DefaultService = nil
-		resolver.ProxyServerHostResolver = nil
-		resolver.DirectHostResolver = nil
+		resolver.Publish(func() {
+			resolver.DefaultResolver = nil
+			resolver.DefaultHostMapper = nil
+			resolver.DefaultService = nil
+			resolver.ProxyServerHostResolver = nil
+			resolver.DirectHostResolver = nil
+		})
 		dns.ReCreateServer("", nil, nil)
 		return
 	}
@@ -284,36 +286,38 @@ func updateDNS(c *config.DNS, generalIPv6 bool) {
 	})
 
 	// reuse cache of old host mapper
-	if old := resolver.DefaultHostMapper; old != nil {
+	if old := resolver.ReadDefaultHostMapper(); old != nil {
 		m.PatchFrom(old.(*dns.ResolverEnhancer))
 	}
 
 	s := dns.NewService(r, m)
 
-	resolver.DefaultResolver = r
-	resolver.DefaultHostMapper = m
-	resolver.DefaultService = s
-	resolver.UseSystemHosts = c.UseSystemHosts
+	resolver.Publish(func() {
+		resolver.DefaultResolver = r
+		resolver.DefaultHostMapper = m
+		resolver.DefaultService = s
+		resolver.UseSystemHosts = c.UseSystemHosts
 
-	if r.ProxyResolver.Invalid() {
-		resolver.ProxyServerHostResolver = r.ProxyResolver
-	} else {
-		resolver.ProxyServerHostResolver = r.Resolver
-	}
+		if r.ProxyResolver.Invalid() {
+			resolver.ProxyServerHostResolver = r.ProxyResolver
+		} else {
+			resolver.ProxyServerHostResolver = r.Resolver
+		}
 
-	if r.DirectResolver.Invalid() {
-		resolver.DirectHostResolver = r.DirectResolver
-	} else {
-		resolver.DirectHostResolver = r.Resolver
-	}
+		if r.DirectResolver.Invalid() {
+			resolver.DirectHostResolver = r.DirectResolver
+		} else {
+			resolver.DirectHostResolver = r.Resolver
+		}
 
+	})
 	lc := inbound.NewListenConfig()
 	lc.SetRouteMark(c.ListenRoutingMark)
 	dns.ReCreateServer(c.Listen, lc, s)
 }
 
 func updateHosts(tree *trie.DomainTrie[resolver.HostValue]) {
-	resolver.DefaultHosts = resolver.NewHosts(tree)
+	resolver.Publish(func() { resolver.DefaultHosts = resolver.NewHosts(tree) })
 }
 
 func updateProxies(proxies map[string]C.Proxy, providers map[string]P.ProxyProvider) {
@@ -405,7 +409,7 @@ func temporaryUpdateGeneral(general *config.General) func() {
 func updateGeneral(general *config.General, logging bool) {
 	tunnel.SetMode(general.Mode)
 	tunnel.SetFindProcessMode(general.FindProcessMode)
-	resolver.DisableIPv6 = !general.IPv6
+	resolver.Publish(func() { resolver.DisableIPv6 = !general.IPv6 })
 
 	dialer.SetTcpConcurrent(general.TCPConcurrent)
 	if logging && general.TCPConcurrent {

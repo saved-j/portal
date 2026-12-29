@@ -396,7 +396,7 @@ func parseAddr(ctx context.Context, network, address string, preferResolver reso
 	}
 
 	if preferResolver == nil {
-		preferResolver = resolver.ProxyServerHostResolver
+		preferResolver = resolver.ReadProxyServerHostResolver()
 	}
 
 	var ips []netip.Addr

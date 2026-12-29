@@ -245,7 +245,7 @@ func resolveRoute(metadata *constant.Metadata) (constant.Proxy, error) {
 		return proxies["GLOBAL"], nil
 	}
 	resolved := false
-	if node, ok := resolver.DefaultHosts.Search(metadata.Host, false); ok {
+	if node, ok := resolver.ReadDefaultHosts().Search(metadata.Host, false); ok {
 		metadata.DstIP, _ = node.RandIP()
 		resolved = true
 	}

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -90,12 +91,17 @@ func (c Cors) Apply(r chi.Router) {
 	}).Handler)
 }
 
+var listenerMu sync.Mutex
+
+// Publish listeners in call order. Only Serve runs in the background.
 func ReCreateServer(cfg *Config) {
-	go start(cfg)
-	go startTLS(cfg)
-	go startUnix(cfg)
+	listenerMu.Lock()
+	defer listenerMu.Unlock()
+	start(cfg)
+	startTLS(cfg)
+	startUnix(cfg)
 	if inbound.SupportNamedPipe {
-		go startPipe(cfg)
+		startPipe(cfg)
 	}
 }
 
@@ -182,9 +188,11 @@ func start(cfg *Config) {
 			Handler: router(cfg.IsDebug, cfg.Secret, cfg.DohServer, cfg.Cors),
 		}
 		httpServer = server
-		if err = server.Serve(l); err != nil {
-			log.Errorln("External controller serve error: %s", err)
-		}
+		go func() {
+			if err := server.Serve(l); err != nil && err != http.ErrServerClosed {
+				log.Errorln("External controller serve error: %s", err)
+			}
+		}()
 	}
 }
 
@@ -243,9 +251,11 @@ func startTLS(cfg *Config) {
 			Handler: router(cfg.IsDebug, cfg.Secret, cfg.DohServer, cfg.Cors),
 		}
 		tlsServer = server
-		if err = server.Serve(tls.NewListener(l, tlsConfig)); err != nil {
-			log.Errorln("External controller tls serve error: %s", err)
-		}
+		go func() {
+			if err := server.Serve(tls.NewListener(l, tlsConfig)); err != nil && err != http.ErrServerClosed {
+				log.Errorln("External controller tls serve error: %s", err)
+			}
+		}()
 	}
 }
 
@@ -291,9 +301,11 @@ func startUnix(cfg *Config) {
 			Handler: router(cfg.IsDebug, "", cfg.DohServer, cfg.Cors),
 		}
 		unixServer = server
-		if err = server.Serve(l); err != nil {
-			log.Errorln("External controller unix serve error: %s", err)
-		}
+		go func() {
+			if err := server.Serve(l); err != nil && err != http.ErrServerClosed {
+				log.Errorln("External controller unix serve error: %s", err)
+			}
+		}()
 	}
 }
 
@@ -322,9 +334,11 @@ func startPipe(cfg *Config) {
 			Handler: router(cfg.IsDebug, "", cfg.DohServer, cfg.Cors),
 		}
 		pipeServer = server
-		if err = server.Serve(l); err != nil {
-			log.Errorln("External controller pipe serve error: %s", err)
-		}
+		go func() {
+			if err := server.Serve(l); err != nil && err != http.ErrServerClosed {
+				log.Errorln("External controller pipe serve error: %s", err)
+			}
+		}()
 	}
 }
 

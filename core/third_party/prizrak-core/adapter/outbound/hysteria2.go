@@ -356,11 +356,11 @@ func NewHysteria2(option Hysteria2Option) (*Hysteria2, error) {
 			},
 			Resolver: func(ctx context.Context, host string, ipv4, ipv6 bool) ([]netip.Addr, error) {
 				if ipv4 && !ipv6 {
-					return resolver.LookupIPv4WithResolver(ctx, host, resolver.ProxyServerHostResolver)
+					return resolver.LookupIPv4WithResolver(ctx, host, resolver.ReadProxyServerHostResolver())
 				} else if ipv6 && !ipv4 {
-					return resolver.LookupIPv6WithResolver(ctx, host, resolver.ProxyServerHostResolver)
+					return resolver.LookupIPv6WithResolver(ctx, host, resolver.ReadProxyServerHostResolver())
 				}
-				return resolver.LookupIPWithResolver(ctx, host, resolver.ProxyServerHostResolver)
+				return resolver.LookupIPWithResolver(ctx, host, resolver.ReadProxyServerHostResolver())
 			},
 			Logger: log.SingLogger,
 		}

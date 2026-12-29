@@ -61,7 +61,7 @@ func (f *Freedom) DialContext(ctx context.Context, metadata *C.Metadata) (C.Conn
 		return nil, err
 	}
 	opts := f.DialOptions()
-	opts = append(opts, dialer.WithResolver(resolver.DirectHostResolver))
+	opts = append(opts, dialer.WithResolver(resolver.ReadDirectHostResolver()))
 	if f.sockopt != nil {
 		opts = append(opts, dialer.WithNetDialer(&net.Dialer{ControlContext: f.sockopt.Control}))
 	}

@@ -36,9 +36,11 @@ type watchedResolver struct {
 }
 
 func watchResolvers() {
-	resolver.DefaultResolver = watchResolver(resolver.DefaultResolver, initiatorRule)
-	resolver.ProxyServerHostResolver = watchResolver(resolver.ProxyServerHostResolver, initiatorProxy)
-	resolver.DirectHostResolver = watchResolver(resolver.DirectHostResolver, initiatorDirect)
+	resolver.Publish(func() {
+		resolver.DefaultResolver = watchResolver(resolver.DefaultResolver, initiatorRule)
+		resolver.ProxyServerHostResolver = watchResolver(resolver.ProxyServerHostResolver, initiatorProxy)
+		resolver.DirectHostResolver = watchResolver(resolver.DirectHostResolver, initiatorDirect)
+	})
 }
 
 func watchResolver(r resolver.Resolver, initiator string) resolver.Resolver {

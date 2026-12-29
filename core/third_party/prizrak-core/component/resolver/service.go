@@ -14,7 +14,7 @@ type Service interface {
 
 // ServeMsg with a dns.Msg, return resolve dns.Msg
 func ServeMsg(ctx context.Context, msg *D.Msg) (*D.Msg, error) {
-	if server := DefaultService; server != nil {
+	if server := ReadDefaultService(); server != nil {
 		return server.ServeMsg(ctx, msg)
 	}
 

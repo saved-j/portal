@@ -29,7 +29,7 @@ func NewHosts(hosts *trie.DomainTrie[HostValue]) Hosts {
 }
 
 // Return the search result and whether to match the parameter `isDomain`
-func (h *Hosts) Search(domain string, isDomain bool) (*HostValue, bool) {
+func (h Hosts) Search(domain string, isDomain bool) (*HostValue, bool) {
 	if value := h.DomainTrie.Search(domain); value != nil {
 		hostValue := value.Data()
 		for {
@@ -50,7 +50,7 @@ func (h *Hosts) Search(domain string, isDomain bool) (*HostValue, bool) {
 		return &hostValue, false
 	}
 
-	if !isDomain && !DisableSystemHosts && UseSystemHosts {
+	if !isDomain && !DisableSystemHosts && ReadUseSystemHosts() {
 		addr, _ := hosts.LookupStaticHost(domain)
 		if hostValue, err := NewHostValue(addr); err == nil {
 			return &hostValue, true

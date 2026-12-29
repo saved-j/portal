@@ -133,16 +133,16 @@ func (DNSResolver) LookupIP(ctx context.Context, query platform.DNSQuery) ([]net
 	}
 	switch query.IPVersion {
 	case 4:
-		return resolver.LookupIPv4WithResolver(ctx, query.Host, resolver.ProxyServerHostResolver)
+		return resolver.LookupIPv4WithResolver(ctx, query.Host, resolver.ReadProxyServerHostResolver())
 	case 6:
-		return resolver.LookupIPv6WithResolver(ctx, query.Host, resolver.ProxyServerHostResolver)
+		return resolver.LookupIPv6WithResolver(ctx, query.Host, resolver.ReadProxyServerHostResolver())
 	default:
-		return resolver.LookupIPWithResolver(ctx, query.Host, resolver.ProxyServerHostResolver)
+		return resolver.LookupIPWithResolver(ctx, query.Host, resolver.ReadProxyServerHostResolver())
 	}
 }
 
 func exchangeDNS(ctx context.Context, host string, qtype uint16) (*D.Msg, error) {
-	r := resolver.ProxyServerHostResolver
+	r := resolver.ReadProxyServerHostResolver()
 	if r == nil || !r.Invalid() {
 		r = resolver.SystemResolver
 	}
