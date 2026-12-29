@@ -354,7 +354,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('Space caps painting at 60 fps and at 24 fps in power saver', (
+  testWidgets('Space caps painting at 30 fps and at 15 fps in power saver', (
     tester,
   ) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -363,20 +363,20 @@ void main() {
     await tester.pumpWidget(host(on: true));
     await tester.pump();
     final t0 = frame(tester).time;
-    await tester.pump(const Duration(milliseconds: 8));
+    await tester.pump(const Duration(milliseconds: 16));
     expect(
       frame(tester).time,
       t0,
-      reason: 'the second half of a 120 Hz vsync pair is not painted',
+      reason: 'the 30 fps budget skips a 16 ms vsync step',
     );
-    await tester.pump(const Duration(milliseconds: 9));
+    await tester.pump(const Duration(milliseconds: 16));
     expect(frame(tester).time, greaterThan(t0));
     setPortalPowerSaver(true);
     await tester.pump(const Duration(milliseconds: 1));
     final saved = frame(tester).time;
-    await tester.pump(const Duration(milliseconds: 20));
-    expect(frame(tester).time, saved, reason: '24 fps budget skips 20 ms');
-    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(frame(tester).time, saved, reason: '15 fps budget skips 32 ms');
+    await tester.pump(const Duration(milliseconds: 32));
     expect(frame(tester).time, greaterThan(saved));
     await tester.pumpWidget(const SizedBox.shrink());
   });

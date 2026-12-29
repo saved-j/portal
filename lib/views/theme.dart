@@ -65,7 +65,7 @@ class _SpaceSaverItem extends StatelessWidget {
       valueListenable: portalSpaceSaver,
       builder: (context, value, child) => ListItem.toggle(
         title: Text(ru ? 'Космос · энергосбережение' : 'Space · energy saver'),
-        subtitle: Text(ru ? 'До 24 кадров/с со всеми эффектами' : 'Up to 24 fps with all effects'),
+        subtitle: Text(ru ? 'До 15 кадров/с со всеми эффектами' : 'Up to 15 fps with all effects'),
         value: value,
         onChanged: (v) => unawaited(setPortalSpaceSaver(v)),
       ),

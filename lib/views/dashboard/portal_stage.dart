@@ -115,11 +115,11 @@ class _PortalStageState extends State<PortalStage>
   Timer? _economy;
   ScrollPosition? _scrollPosition;
 
-  // Frame budgets: never above 60 fps on a fast display, and 24 fps while the
-  // operating system is saving battery. The thresholds sit a little under the
-  // nominal period so a 120 Hz vsync pair still lands every second frame.
-  static const _frameMinPeriod = Duration(microseconds: 15500);
-  static const _saverMinPeriod = Duration(microseconds: 40000);
+  // Frame budgets: 30 fps on a fast display, 15 fps while the operating
+  // system is saving battery. The thresholds sit a little under the nominal
+  // period so a 60 Hz or 120 Hz vsync sequence still lands every 2nd/4th frame.
+  static const _frameMinPeriod = Duration(milliseconds: 31);
+  static const _saverMinPeriod = Duration(milliseconds: 62);
   Duration? _paintedAt;
   bool _stageOnScreen = true;
   ui.FragmentShader? _shader;
@@ -289,7 +289,7 @@ class _PortalStageState extends State<PortalStage>
         final watch = Stopwatch()..start();
         _epoch = _clock.value;
         _paintedAt = null;
-        _economy = Timer.periodic(const Duration(milliseconds: 42), (_) {
+        _economy = Timer.periodic(const Duration(milliseconds: 66), (_) {
           _tick(watch.elapsed);
         });
       }

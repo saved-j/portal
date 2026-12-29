@@ -121,7 +121,7 @@ void main() {
             expect(space[5].$1, 'Android tilt or mouse movement');
             expect(space.last, classic.last); // fixed app bar title
             expect(space[6].$1, 'Space · energy saver');
-            expect(space[7].$1, 'Up to 24 fps with all effects');
+            expect(space[7].$1, 'Up to 15 fps with all effects');
             final remaining = space.skip(8).take(space.length - 9).toList();
             expect(
               remaining.map((row) => row.$1),
