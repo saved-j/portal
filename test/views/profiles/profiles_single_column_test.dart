@@ -266,6 +266,25 @@ void main() {
     );
   }
 
+  testWidgets('a lone ticket keeps one column width on a wide pane', (
+    tester,
+  ) async {
+    final profile = _subscription(0);
+    await _pumpProfiles(
+      tester,
+      profiles: [profile],
+      size: const Size(900, 900),
+    );
+    final rect = _cardRects(tester, [profile]).single;
+    expect(rect.left, closeTo(_contentPadding, 0.5));
+    expect(
+      rect.width,
+      lessThan(900 / 2),
+      reason: 'a single ticket must not stretch across a wide pane',
+    );
+    expect(rect.right, lessThan(900 - _contentPadding - 100));
+  });
+
   for (final (width, columns, count) in [
     (900.0, 2, 5),
     (1400.0, 3, 7),

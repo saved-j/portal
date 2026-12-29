@@ -669,13 +669,16 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
   // leave a phone-sized viewport on a wide desktop. Larger type needs more
   // room per ticket. The picker remains a single list.
   int _columnsFor(double width) {
-    if (!widget.revealsSelected || widget.profiles.length < 2) return 1;
+    if (!widget.revealsSelected) return 1;
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final minimum = 380 * math.max(1.0, scale);
+    // The grid depends on the pane, not on how many tickets happen to exist:
+    // a lone ticket keeps one column's width instead of stretching across a
+    // wide desktop window.
     return ((width - _padding.horizontal + widget.spacing) /
             (minimum + widget.spacing))
         .floor()
-        .clamp(1, widget.profiles.length);
+        .clamp(1, 4);
   }
 
   void _revealSelected() {
