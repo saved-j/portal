@@ -1,4 +1,5 @@
-import 'package:fl_clash/core/desktop/xray_child.dart';
+import 'package:fl_clash/core/desktop/generated/stats.pb.dart';
+import 'package:fl_clash/core/desktop/xray_stats_channel.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -8,8 +9,11 @@ void main() {
       {'name': '${prefix}downlink'},
       {'name': '${prefix}uplink', 'value': '4294967297'},
     ];
-    expect(DesktopXrayChild.decodeCounters({'stat': rows}), (4294967297, 0));
+    (int, int)? decode() => XrayStatsChannel.decodeCounters(
+      QueryStatsResponse()..mergeFromProto3Json({'stat': rows}),
+    );
+    expect(decode(), (4294967297, 0));
     rows.removeLast();
-    expect(DesktopXrayChild.decodeCounters({'stat': rows}), isNull);
+    expect(decode(), isNull);
   });
 }

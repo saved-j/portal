@@ -80,6 +80,9 @@ dependencies:
   timezone: ^0.11.2
   qr: ^4.0.0
   zxing2: ^0.2.4
+  grpc: ^5.2.1
+  protobuf: ^6.1.0
+  fixnum: ^1.1.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

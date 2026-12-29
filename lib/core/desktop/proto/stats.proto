@@ -1,0 +1,23 @@
+// Read-only subset of Xray app/stats/command/command.proto (native/xray/go.mod).
+// Regenerate from this directory with protoc 32.1 and protoc_plugin 25.1.0:
+// protoc --dart_out=grpc:../generated *.proto  (keep .pb.dart and .pbgrpc.dart)
+syntax = "proto3";
+package xray.app.stats.command;
+
+service StatsService {
+  rpc QueryStats(QueryStatsRequest) returns (QueryStatsResponse);
+}
+
+message QueryStatsRequest {
+  string pattern = 1;
+  bool reset = 2;
+}
+
+message QueryStatsResponse {
+  repeated Stat stat = 1;
+}
+
+message Stat {
+  string name = 1;
+  int64 value = 2;
+}

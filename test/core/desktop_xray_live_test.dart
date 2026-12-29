@@ -146,8 +146,12 @@ void main() {
       expect(await DesktopXrayChild.start(jsonEncode({
         'outbounds': [{'protocol': 'freedom', 'tag': 'direct'}],
       })), isTrue);
+      // The running process must suffice even if a new CLI cannot be launched.
+      final executable = File('${home.path}/xray');
+      await executable.rename('${home.path}/xray.running');
       final action = container.read(commonActionProvider.notifier);
       await action.updateTraffic();
+      expect(DesktopXrayChild.sampledAt, isNotNull);
       final watch = Stopwatch()..start();
       final previous = DesktopXrayChild.totalTraffic();
       final response = await Process.run('curl', [
@@ -166,6 +170,21 @@ void main() {
       expect(traffic.down, closeTo(expectedRate, expectedRate * 0.15),
           reason: 'Tray speed is bytes per second, not bytes per polling interval.');
       expect(container.read(totalTrafficProvider).down, greaterThanOrEqualTo(65536));
+
+      final document = DesktopXrayChild.document;
+      final generation = DesktopXrayChild.incarnation;
+      final pending = DesktopXrayChild.readTraffic();
+      await DesktopXrayChild.stop();
+      expect(await pending, isNull);
+      expect(DesktopXrayChild.sampledAt, isNull);
+      expect(DesktopXrayChild.totalTraffic().down, 0);
+      expect(await DesktopXrayChild.readTraffic(), isNull);
+      await File('${home.path}/xray.running').rename(executable.path);
+      expect(await DesktopXrayChild.start(document), isTrue);
+      expect(DesktopXrayChild.incarnation, greaterThan(generation));
+      expect(DesktopXrayChild.sampledAt, isNull);
+      expect((await DesktopXrayChild.readTraffic())!.down, 0);
+      expect(DesktopXrayChild.totalTraffic().down, 0);
     } finally {
       await server.close(force: true);
       await DesktopXrayChild.stop();
@@ -174,4 +193,42 @@ void main() {
     }
   }, skip: binary == null ? 'Set PORTAL_XRAY_BIN to exercise the real child.' : false);
 
+  test('the running child also serves observatory reads without a CLI', () async {
+    final home = scratchTempDir('portal-xray-observe-').absolute;
+    await useAppPaths(home);
+    final executable = await File(binary!).copy('${home.path}/xray');
+    await Process.run('chmod', ['+x', executable.path]);
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      request.response.statusCode = HttpStatus.noContent;
+      await request.response.close();
+    });
+    try {
+      final document = jsonEncode({
+        'outbounds': [{'protocol': 'freedom', 'tag': 'direct'}],
+        'burstObservatory': {
+          'subjectSelector': ['direct'],
+          'pingConfig': {
+            'destination': 'http://127.0.0.1:${server.port}/',
+            'interval': '60s',
+            'timeout': '1s',
+            'sampling': 1,
+            'httpMethod': 'HEAD',
+          },
+        },
+      });
+      expect(await DesktopXrayChild.start(document), isTrue);
+      await executable.rename('${home.path}/xray.running');
+      expect(await DesktopXrayChild.readTraffic(), isNotNull);
+      final answer = await DesktopXrayChild.observatory();
+      expect(answer.ok, isTrue);
+      final decoded = jsonDecode(answer.rows) as Map;
+      expect(decoded['algorithm'], 'native');
+      expect(decoded['rows'], isA<List>());
+    } finally {
+      await DesktopXrayChild.stop();
+      await server.close(force: true);
+      await trashDir(home);
+    }
+  }, skip: binary == null ? 'Set PORTAL_XRAY_BIN to exercise the real child.' : false);
 }

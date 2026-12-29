@@ -10,6 +10,7 @@ import '../../models/clash_config.dart';
 import '../../models/common.dart';
 import '../xray_subscription.dart' show xrayTrafficInbound;
 import 'measure_process.dart';
+import 'xray_stats_channel.dart';
 
 /// Xray owns the Simple transport. Its loopback inlet receives traffic either
 /// from the system proxy directly or through the desktop access rules.
@@ -22,22 +23,17 @@ class DesktopXrayChild {
 
   /// Changes only when the inlet is ready, replaced, stopped, or its process exits.
   static ValueListenable<int?> get readyPort => _readyPort;
-  static int? _apiPort;
+  static XrayStatsChannel? _stats;
   static String _document = '';
-  static num _lastUp = 0;
-  static num _lastDown = 0;
-  static bool _hasBaseline = false;
   static int _incarnation = 0;
   static int get incarnation => _incarnation;
-  static DateTime? _sampledAt;
-  static DateTime? get sampledAt => running && _hasBaseline ? _sampledAt : null;
-  static final _sampleClock = Stopwatch();
+  static DateTime? get sampledAt => _stats?.sampledAt;
 
   /// The loopback port the child listens on, null while it is not running.
   static int? get port => _port;
 
   /// The port the child's Stats API listens on, null while it is not running.
-  static int? get apiPort => _apiPort;
+  static int? get apiPort => _stats?.port;
 
   static bool get running => _process != null && _port != null;
 
@@ -132,11 +128,7 @@ class DesktopXrayChild {
     _incarnation++;
     _process = process;
     _port = freePort;
-    _apiPort = apiPort;
     _document = document;
-    _lastUp = 0;
-    _lastDown = 0;
-    _hasBaseline = false;
     // The child's own lines go to the app log: a node that cannot be reached is the child's
     // answer, and it is the only place the reason exists.
     process.stdout
@@ -148,21 +140,24 @@ class DesktopXrayChild {
         .transform(const LineSplitter())
         .listen((line) => commonPrint.log('xray: $line'));
     final opened = await waitForPort(freePort);
+    if (!identical(_process, process)) return false;
     if (!opened) {
       commonPrint.log('desktop child: the inlet did not open on $freePort');
       await stop();
       return false;
     }
-    if (!identical(_process, process)) return false;
+    final observer = config['burstObservatory'];
+    final ping = observer is Map ? observer['pingConfig'] : null;
+    final destination = ping is Map ? ping['destination'] : null;
+    _stats = XrayStatsChannel(
+      apiPort,
+      destination: destination is String ? Uri.tryParse(destination) : null,
+    );
     _readyPort.value = freePort;
     unawaited(
       process.exitCode.then((code) {
         if (!identical(_process, process)) return;
-        _process = null;
-        _port = null;
-        _apiPort = null;
-        _document = '';
-        _readyPort.value = null;
+        _detach();
         commonPrint.log('desktop child: exited with code $code');
         onExit?.call();
       }),
@@ -171,13 +166,19 @@ class DesktopXrayChild {
     return true;
   }
 
-  static Future<void> stop({bool immediate = false}) async {
-    final process = _process;
+  static void _detach() {
+    final stats = _stats;
+    _stats = null;
     _process = null;
     _port = null;
-    _apiPort = null;
     _document = '';
     _readyPort.value = null;
+    unawaited(stats?.close());
+  }
+
+  static Future<void> stop({bool immediate = false}) async {
+    final process = _process;
+    _detach();
     if (process == null) return;
     process.kill(immediate ? ProcessSignal.sigkill : ProcessSignal.sigterm);
     try {
@@ -189,112 +190,25 @@ class DesktopXrayChild {
 
   static Future<({bool ok, String message, String rows})> observatory() async {
     final generation = measureProcessGeneration;
-    final port = _apiPort;
-    final document = _document;
-    final binary = await _binaryPath();
-    if (port == null || binary == null || document.isEmpty) {
+    final stats = _stats;
+    final rows = await stats?.readObservatory();
+    if (rows == null ||
+        !identical(stats, _stats) ||
+        generation != measureProcessGeneration) {
       return (ok: false, message: '', rows: '');
     }
-    try {
-      final config = jsonDecode(document) as Map;
-      final destination =
-          config['burstObservatory']?['pingConfig']?['destination'];
-      if (destination is! String) return (ok: false, message: '', rows: '');
-      final uri = Uri.parse(destination);
-      final algorithm = uri.scheme == 'portal-ping' ? uri.host : 'native';
-      final result = await runMeasureProcess(
-        binary.path,
-        ['portal-observatory', '127.0.0.1:$port', algorithm],
-        workingDirectory: binary.parent.path,
-        deadline: const Duration(seconds: 3),
-        generation: generation,
-      );
-      final start = result.stdout.indexOf('{');
-      if (port != _apiPort ||
-          document != _document ||
-          result.exitCode != 0 ||
-          start < 0) {
-        return (ok: false, message: '', rows: '');
-      }
-      return (ok: true, message: '', rows: result.stdout.substring(start));
-    } catch (_) {
-      return (ok: false, message: '', rows: '');
-    }
+    return (ok: true, message: '', rows: rows);
   }
 
-  /// Reads the child's current throughput since the last read.
-  ///
-  /// The child counts the tunnel's bytes into a stats counter; the difference since the
-  /// previous read is the per-second speed the tray and dashboard show. Returns null when the
-  /// child is not running or the Stats API is unreachable.
+  /// Bytes/second, or null if the child has no fresh paired snapshot.
   static Future<Traffic?> readTraffic() async {
-    final incarnation = _incarnation;
-    final apiPort = _apiPort;
-    if (apiPort == null) return null;
-    final binary = await _binaryPath();
-    if (binary == null) return null;
-    final counters = await _queryTraffic(binary, apiPort);
-    if (incarnation != _incarnation || apiPort != _apiPort || counters == null) {
-      return null;
-    }
-    final (uplink, downlink) = counters;
-    _sampledAt = DateTime.now().toUtc();
-    if (!_hasBaseline) {
-      _lastUp = uplink;
-      _lastDown = downlink;
-      _hasBaseline = true;
-      _sampleClock
-        ..reset()
-        ..start();
-      return const Traffic();
-    }
-    final seconds = _sampleClock.elapsedMicroseconds / 1000000.0;
-    _sampleClock
-      ..reset()
-      ..start();
-    final up = uplink - _lastUp;
-    final down = downlink - _lastDown;
-    _lastUp = uplink;
-    _lastDown = downlink;
-    return Traffic(
-      up: up > 0 && seconds > 0 ? (up / seconds).round() : 0,
-      down: down > 0 && seconds > 0 ? (down / seconds).round() : 0,
-    );
+    final stats = _stats;
+    final traffic = await stats?.readTraffic();
+    return identical(stats, _stats) ? traffic : null;
   }
 
   /// The child's total bytes since it started.
-  static Traffic totalTraffic() => Traffic(up: _lastUp, down: _lastDown);
-
-  static const _inlet = 'inbound>>>portal-inlet>>>traffic>>>';
-
-  static (int, int)? decodeCounters(Object? response) {
-    if (response is! Map) return null;
-    final rows = response['stat'];
-    if (rows is! List) return null;
-    int? up, down;
-    for (final row in rows) {
-      if (row is! Map) continue;
-      final value = int.tryParse('${row['value'] ?? 0}');
-      if (value == null || value < 0) return null;
-      if (row['name'] == '${_inlet}uplink') up = value;
-      if (row['name'] == '${_inlet}downlink') down = value;
-    }
-    return up == null || down == null ? null : (up, down);
-  }
-
-  static Future<(int, int)?> _queryTraffic(File binary, int port) async {
-    try {
-      final result = await Process.run(binary.path, [
-        'api', 'statsquery', '--server=127.0.0.1:$port', '-pattern', _inlet,
-      ], workingDirectory: binary.parent.path);
-      final out = '${result.stdout}'.trim();
-      final start = out.indexOf('{');
-      if (result.exitCode != 0 || start < 0) return null;
-      return decodeCounters(jsonDecode(out.substring(start)));
-    } catch (_) {
-      return null;
-    }
-  }
+  static Traffic totalTraffic() => _stats?.total ?? const Traffic();
 
   /// A standalone Prizrak config. No Network profile, groups or controller.
   static Map<String, Object?> bridgeProfile(

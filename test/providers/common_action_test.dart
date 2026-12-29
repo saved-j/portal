@@ -158,6 +158,21 @@ void main() {
       expect(container.read(totalTrafficProvider), before);
     });
 
+    test('a late desktop Xray poll cannot overwrite the new mode', () async {
+      final container = buildContainer();
+      final config = container.read(patchClashConfigProvider.notifier);
+      config.update((state) => state.copyWith(mode: Mode.global));
+      final pending = container
+          .read(commonActionProvider.notifier)
+          .updateTraffic();
+      config.update((state) => state.copyWith(mode: Mode.rule));
+      const current = Traffic(up: 50, down: 100);
+      container.read(totalTrafficProvider.notifier).value = current;
+      await pending;
+      expect(container.read(totalTrafficProvider), current);
+      expect(container.read(trafficsProvider).list, isEmpty);
+    });
+
     test('Android Xray samples tunnel totals without calling Mihomo', () async {
       system.setAndroidForTesting(true);
       final previous = PortalRuntime.instance.status.value;

@@ -92,7 +92,14 @@ class CommonAction extends _$CommonAction {
       if (system.isDesktop &&
           !system.isAndroid &&
           ref.read(patchClashConfigProvider).mode == Mode.global) {
+        final incarnation = DesktopXrayChild.incarnation;
         final traffic = await DesktopXrayChild.readTraffic();
+        if (!ref.mounted ||
+            incarnation != DesktopXrayChild.incarnation ||
+            !DesktopXrayChild.running ||
+            ref.read(patchClashConfigProvider).mode != Mode.global) {
+          return;
+        }
         if (traffic != null) {
           ref.read(trafficsProvider.notifier).addTraffic(traffic);
         }

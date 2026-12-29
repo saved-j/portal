@@ -1,0 +1,25 @@
+// Wire subset of app/observatory/{command/command,config}.proto at the
+// Xray revision pinned in native/xray/go.mod. Regenerate with stats.proto.
+syntax = "proto3";
+package xray.core.app.observatory.command;
+
+service ObservatoryService {
+  rpc GetOutboundStatus(GetOutboundStatusRequest) returns (GetOutboundStatusResponse);
+}
+
+message GetOutboundStatusRequest {}
+
+message GetOutboundStatusResponse {
+  ObservationResult status = 1;
+}
+
+message ObservationResult {
+  repeated OutboundStatus status = 1;
+}
+
+message OutboundStatus {
+  bool alive = 1;
+  int64 delay = 2;
+  string outbound_tag = 4;
+  int64 last_try_time = 6;
+}
