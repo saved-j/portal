@@ -45,6 +45,10 @@ Map<String, ProxyEndpoint> parseProxyEndpoints(String body) {
   } catch (_) {
     return const {};
   }
+  return endpointsFromDocument(document);
+}
+
+Map<String, ProxyEndpoint> endpointsFromDocument(Object? document) {
   if (document is! Map) return const {};
   final proxies = document['proxies'];
   if (proxies is! List) return const {};

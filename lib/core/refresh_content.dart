@@ -6,13 +6,24 @@ import 'package:yaml/yaml.dart';
 /// Runs after core validation, which may decrypt an AGE document in place.
 /// Unknown content is refused because its nodes cannot be proved present.
 bool hasRefreshNodes(Uint8List bytes) {
-  final text = utf8.decode(bytes, allowMalformed: true);
+  return documentHasRefreshNodes(decodeRefreshDocument(bytes));
+}
+
+Object? decodeRefreshDocument(Uint8List bytes) {
+  return parseRefreshDocument(utf8.decode(bytes, allowMalformed: true));
+}
+
+Object? parseRefreshDocument(String text) {
   Object? document;
   try {
     document = loadYaml(text);
   } catch (_) {
-    return false;
+    return null;
   }
+  return document;
+}
+
+bool documentHasRefreshNodes(Object? document) {
   if (document is! Map) return false;
   final proxies = document['proxies'];
   if (proxies is List &&

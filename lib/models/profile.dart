@@ -777,7 +777,9 @@ extension ProfileExtension on Profile {
         throw MessageException(message);
       }
       final accepted = await staging.readAsBytes();
-      if (requireNodes && !hasRefreshNodes(accepted)) {
+      final source = requireNodes ? utf8.decode(accepted, allowMalformed: true) : null;
+      final document = source == null ? null : parseRefreshDocument(source);
+      if (requireNodes && !documentHasRefreshNodes(document)) {
         throw const FormatException('Subscription has no provable nodes');
       }
       final sibling = File('${target.path}.xray.txt');
@@ -854,9 +856,10 @@ extension ProfileExtension on Profile {
         onUnchanged?.call();
         return savedProfile;
       }
-      final endpoints = parseProxyEndpoints(
-        utf8.decode(accepted, allowMalformed: true),
-      );
+      // Preserve the original trimmed endpoint parser for leading whitespace.
+      final endpoints = source != null && source.trimLeft() == source
+          ? endpointsFromDocument(document)
+          : parseProxyEndpoints(source ?? utf8.decode(accepted, allowMalformed: true));
       final cache = File('${target.path}.endpoints.json');
       await stagedEndpoints.safeWriteAsString(
         jsonEncode({
