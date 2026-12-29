@@ -254,36 +254,13 @@ class _LocaleItem extends ConsumerWidget {
   }
 }
 
-class _ThemeItem extends StatefulWidget {
+class _ThemeItem extends StatelessWidget {
   const _ThemeItem();
-
-  @override
-  State<_ThemeItem> createState() => _ThemeItemState();
-}
-
-class _ThemeItemState extends State<_ThemeItem> {
-  int _taps = 0;
-  DateTime? _lastTap;
-
-  void _countTap(PointerDownEvent _) {
-    final now = DateTime.now();
-    final last = _lastTap;
-    _lastTap = now;
-    if (last == null || now.difference(last) > const Duration(milliseconds: 700)) {
-      _taps = 1;
-    } else {
-      _taps += 1;
-    }
-    if (_taps >= 5) {
-      _taps = 0;
-      unawaited(revealPortalSpaceUnlock120());
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     return Listener(
-      onPointerDown: _countTap,
+      onPointerDown: (_) => noteThemeUnlockTap(),
       child: ListItem.open(
         leading: const GlyphIcon(AppGlyphs.paintbrush),
         title: Text(context.appLocalizations.theme),

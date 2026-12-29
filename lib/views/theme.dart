@@ -118,7 +118,9 @@ class ThemeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    return BaseScaffold(
+    return Listener(
+      onPointerDown: (_) => noteThemeUnlockTap(),
+      child: BaseScaffold(
       title: appLocalizations.theme,
       body: ListView(
         padding: EdgeInsets.only(
@@ -174,6 +176,7 @@ class ThemeView extends StatelessWidget {
           const SizedBox(height: 16),
           const _TextScaleFactorItem(),
         ],
+      ),
       ),
     );
   }
