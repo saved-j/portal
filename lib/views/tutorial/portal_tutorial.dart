@@ -1475,7 +1475,13 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     final effective = (_showingPings && target == TutorialTarget.autoPing)
         ? TutorialTarget.autoPingColumn
         : target;
-    final list = tutorialKeys[effective]?.currentContext?.findRenderObject();
+    RenderObject? list;
+    try {
+      list = tutorialKeys[effective]?.currentContext?.findRenderObject();
+    } catch (_) {
+      // The element left the tree this frame; treat it as a lost target.
+      list = null;
+    }
     if (list is RenderSliver && list.attached && list.geometry != null) {
       final rect = MatrixUtils.transformRect(list.getTransformTo(null), list.paintBounds);
       final strip = _tutorialRenderBox(tutorialKeys[TutorialTarget.chipStrip]);
