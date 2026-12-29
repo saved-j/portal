@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -731,5 +733,43 @@ void main() {
 
       await teardownView(tester);
     });
+
+    testWidgets(
+      'keeps desktop preset exclusions not currently installed when saving',
+      (tester) async {
+        system.setAndroidForTesting(false);
+        addTearDown(() => system.setAndroidForTesting(null));
+        final presetName = Platform.isWindows
+            ? 'WeChat.exe'
+            : Platform.isMacOS
+            ? 'WeChat'
+            : 'wechat';
+        systemAction.grantedPackages = [
+          _package('chrome.exe', label: 'Chrome'),
+        ];
+        seedAccessControl(
+          AccessControlProps(
+            enable: true,
+            rejectList: [presetName, 'UnknownRemoved.exe'],
+          ),
+        );
+        await pumpAccessView(tester);
+
+        await tester.tap(find.text('Chrome'));
+        await tester.pump();
+
+        await tester.tap(find.byTooltip('Save'));
+        await tester.pumpAndSettle();
+
+        final saved = container
+            .read(vpnSettingProvider)
+            .accessControlProps
+            .rejectList;
+        expect(saved, containsAll([presetName, 'chrome.exe']));
+        expect(saved, isNot(contains('UnknownRemoved.exe')));
+
+        await teardownView(tester);
+      },
+    );
   });
 }

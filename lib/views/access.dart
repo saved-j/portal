@@ -199,9 +199,16 @@ class _AccessViewState extends ConsumerState<AccessView>
     final installedPackageNames = packages
         .map((item) => item.packageName)
         .toSet();
+    final keepPresets =
+        !system.isAndroid &&
+        accessControl.mode == AccessControlMode.rejectSelected;
     return accessControl.copyWithNewList(
       accessControl.currentList
-          .where((item) => installedPackageNames.contains(item))
+          .where(
+            (item) =>
+                installedPackageNames.contains(item) ||
+                (keepPresets && isPresetBypass(_accessPlatform, item)),
+          )
           .toList()
         ..sort(),
     );
