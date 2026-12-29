@@ -79,6 +79,24 @@ Future<void> _pumpTour(
         child: Stack(
           children: [
             const Scaffold(body: SizedBox.expand()),
+            // Exercise the gesture gates with both step-7 targets present,
+            // not the escape path for a missing control.
+            if (fromStep == 6) ...[
+              SizedBox.square(
+                key: tutorialKeys[TutorialTarget.autoPing],
+                dimension: 48,
+              ),
+              Positioned(
+                top: 80,
+                child: SingleChildScrollView(
+                  child: SizedBox(
+                    key: tutorialKeys[TutorialTarget.autoPingColumn],
+                    width: 240,
+                    height: 160,
+                  ),
+                ),
+              ),
+            ],
             PortalTutorial(fromStep: fromStep, onDone: onDone ?? () {}),
           ],
         ),

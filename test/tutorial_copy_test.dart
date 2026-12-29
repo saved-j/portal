@@ -436,7 +436,7 @@ void main() {
   test(
     'stage 6 reads the phone copy on mobile and the desktop copy on desktop',
     () async {
-      expect(tutorialVersion, 68);
+      expect(tutorialVersion, 69);
       final step = tutorialSteps.firstWhere((s) => s.number == 6);
       expect(step.number, 6);
 

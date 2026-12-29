@@ -240,7 +240,8 @@ void main() {
         ],
       );
       globalState.container = container;
-      var showBolt = true;
+      double? boltTop;
+      var offstage = false;
       late StateSetter rebuild;
       var doneCount = 0;
       try {
@@ -254,14 +255,16 @@ void main() {
                   rebuild = setState;
                   return Stack(
                     children: [
-                      if (showBolt)
+                      if (boltTop != null)
                         Positioned(
-                          top: 20,
+                          top: boltTop,
                           right: 20,
-                          child: SizedBox(
-                            key: tutorialKeys[TutorialTarget.autoPing],
-                            width: 48,
-                            height: 48,
+                          child: Offstage(
+                            offstage: offstage,
+                            child: SizedBox.square(
+                              key: tutorialKeys[TutorialTarget.autoPing],
+                              dimension: 48,
+                            ),
                           ),
                         ),
                       PortalTutorial(
@@ -276,6 +279,17 @@ void main() {
           ),
         );
         await tester.pump(const Duration(milliseconds: 100));
+        void expectEscape() {
+          expect(find.byKey(tutorialSpotlightKey), findsNothing);
+          expect(find.byKey(tutorialCloseKey).hitTestable(), findsOneWidget);
+        }
+
+        // The bolt can be unavailable even on first entering this lesson.
+        expectEscape();
+        rebuild(() => boltTop = 20);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(tutorialSpotlightKey), findsOneWidget);
         // User taps the bolt, then holds two rows -> _stepStarted becomes true.
         TutorialBus.fire(TutorialEvent.pingAllStarted);
         await tester.pump(const Duration(milliseconds: 100));
@@ -287,14 +301,24 @@ void main() {
         await tester.tap(find.text('OK'));
         await tester.pump(const Duration(milliseconds: 300));
 
-        // Simulate user landing on another screen (e.g. Portals) where autoPing is absent.
-        rebuild(() => showBolt = false);
+        expect(find.byKey(tutorialSpotlightKey), findsOneWidget);
+        rebuild(() => offstage = true);
+        await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
-
-        // User must have a way to close or skip without being softlocked behind a full-screen mask.
-        final closeFinder = find.byKey(tutorialCloseKey);
-        expect(closeFinder, findsOneWidget);
-        await tester.tap(closeFinder);
+        expectEscape();
+        // Both a mounted bolt with finite off-screen coordinates and a removed
+        // one must leave the exit usable after practice has started.
+        rebuild(() {
+          offstage = false;
+          boltTop = -100;
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expectEscape();
+        rebuild(() => boltTop = null);
+        await tester.pump(const Duration(milliseconds: 100));
+        expectEscape();
+        await tester.tap(find.byKey(tutorialCloseKey));
         await tester.pump();
         expect(doneCount, 1);
       } finally {

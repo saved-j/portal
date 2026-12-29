@@ -10,17 +10,18 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 
+import 'package:fl_clash/core/controller.dart';
+import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/core/portal_feed.dart' show FeedStrikes;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/pages/home.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/app_glyphs.dart';
 import 'package:fl_clash/ui/inherited.dart' show sheetScrollController;
 import 'package:fl_clash/views/dashboard/hero.dart'
     show HeroDashboard, heroScroll, tourScrollLocked;
-import 'package:fl_clash/views/dashboard/portal_visual_focus.dart'
-    show PortalVisualFocusScope;
 import 'package:fl_clash/views/dashboard/portal_controls.dart';
 import 'package:fl_clash/views/proxies/common.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
@@ -106,26 +107,21 @@ class _Shell extends ConsumerWidget {
   }
 }
 
-class _WideDashboardShell extends ConsumerWidget {
-  const _WideDashboardShell();
+// Only replace the transport. The real bolt and rows must receive mouse input
+// through the overlay and unlock OK even when the requests time out.
+class _Step7Core extends Fake implements CoreHandlerInterface {
+  @override
+  Future<bool> forceNativeUrlTest({void Function()? onSent}) async {
+    onSent?.call();
+    return true;
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final label = ref.watch(currentPageLabelProvider);
-    return Stack(
-      children: [
-        Offstage(
-          offstage: label != PageLabel.dashboard,
-          child: const _PageSlot(
-            child: PortalVisualFocusScope(
-              child: Scaffold(body: SafeArea(child: HeroDashboard())),
-            ),
-          ),
-        ),
-        if (label == PageLabel.proxies) const _PageSlot(child: ProxiesView()),
-      ],
-    );
-  }
+  Future<Delay?> asyncTestDelay(
+    String url,
+    String proxyName,
+    Duration timeout,
+  ) async => null;
 }
 
 class _ScrollingDashboardShell extends ConsumerStatefulWidget {
@@ -161,6 +157,7 @@ class _ScrollingDashboardShellState extends ConsumerState<_ScrollingDashboardShe
           offstage: label != PageLabel.dashboard,
           child: _PageSlot(
             child: Scaffold(
+              appBar: AppBar(),
               body: SingleChildScrollView(
                 controller: _controller,
                 child: const Column(
@@ -181,7 +178,11 @@ class _ScrollingDashboardShellState extends ConsumerState<_ScrollingDashboardShe
   }
 }
 
-ProviderContainer _container(Profile profile, {bool rootPortals = true}) {
+ProviderContainer _container(
+  Profile profile, {
+  bool rootPortals = true,
+  bool home = false,
+}) {
   final groups = [
     _group('Alpha', 'Server A'),
     _group('Beta', 'Server B'),
@@ -199,31 +200,32 @@ ProviderContainer _container(Profile profile, {bool rootPortals = true}) {
           xray: (available: true, strikes: const FeedStrikes(), reason: ''),
         ),
       ),
+      if (home) ...[
+        coreHandlerProvider.overrideWithValue(
+          CoreController.scoped(_Step7Core()),
+        ),
+        profilePortalRowsProvider.overrideWith((_) async => [
+          for (var i = 0; i < 30; i++) PortalRow(name: 'Node $i', type: 'ss'),
+        ]),
+      ],
       // With Portals in the sidebar the globe switches destinations;
       // otherwise it has to push Portals onto the current page navigator.
-      navigationStateProvider.overrideWithValue(
-        NavigationState(
-          pageLabel: PageLabel.dashboard,
-          navigationItems: [
+      navigationItemsStateProvider.overrideWithValue(
+        NavigationItemsState(
+          value: [
             NavigationItem(
               glyph: AppGlyphs.dashboard,
               label: PageLabel.dashboard,
-              builder: (_) => const SizedBox.shrink(),
+              builder: (_) =>
+                  const Scaffold(body: SafeArea(child: HeroDashboard())),
             ),
             if (rootPortals)
               NavigationItem(
                 glyph: AppGlyphs.proxies,
                 label: PageLabel.proxies,
-                builder: (_) => const SizedBox.shrink(),
-                modes: const [
-                  NavigationItemMode.mobile,
-                  NavigationItemMode.desktop,
-                ],
+                builder: (_) => const ProxiesView(),
               ),
           ],
-          viewMode: ViewMode.desktop,
-          locale: null,
-          currentIndex: 0,
         ),
       ),
     ],
@@ -429,66 +431,75 @@ void main() {
     },
   );
 
+  Future<ProviderContainer> reachBoltHold(
+    WidgetTester tester,
+    Size size,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = _container(
+      Profile.normal(url: 'https://example.invalid/tour-bolt'),
+      home: true,
+    );
+    addTearDown(container.dispose);
+    container.read(viewSizeProvider.notifier).value = size;
+    container.read(appSettingProvider.notifier).update(
+      (s) => s.copyWith(
+        tutorialSeen: true,
+        tutorialStep: 7,
+        tutorialVersion: tutorialVersion,
+      ),
+    );
+
+    await _pumpApp(tester, container, shell: const HomePage());
+    final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
+    expect(pages.page, 0);
+    expect(find.byType(HeroDashboard), findsOneWidget);
+    expect(find.byType(PortalServerList), findsOneWidget);
+    await _startTour(tester, fromStep: 6);
+    expect(_pageLabel('7 из 8'), findsOneWidget);
+    final bolt = find.byKey(tutorialKeys[TutorialTarget.autoPing]!);
+    await tester.tap(bolt, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    // Even desktop shortcuts must not activate Portals during practice.
+    final portalsAction = tester.widget<IconButton>(
+      find.byKey(tutorialKeys[TutorialTarget.globe]!),
+    );
+    portalsAction.onPressed!();
+    await tester.pump();
+    expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+    portalsAction.onLongPress!();
+    await tester.pump();
+    expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+    expect(heroScroll.offset, greaterThan(0));
+    for (final node in ['Node 7', 'Node 8']) {
+      expect(_ok, findsNothing);
+      await tester.longPress(find.text(node), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(_ok, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+    expect(pages.page, 0, reason: 'OK must not scroll Home to Portals');
+    expect(
+      find.textContaining('Теперь удерживайте кнопку молнии'),
+      findsOneWidget,
+    );
+    expect(bolt.hitTestable(), findsOneWidget);
+    expect(find.byKey(tutorialCloseKey), findsNothing);
+    final mask = tester.widget<CustomPaint>(find.byKey(tutorialSpotlightKey));
+    expect((mask.painter as dynamic).hole, tester.getRect(bolt).inflate(6));
+    return container;
+  }
+
   testWidgets(
     'desktop step 7 bolt hold stays on dashboard and reaches the next lesson',
     (tester) async {
-      tester.view.physicalSize = const Size(1400, 900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final container = _container(
-        Profile.normal(url: 'https://example.invalid/tour-bolt'),
-      );
-      addTearDown(container.dispose);
-      container
-          .read(appSettingProvider.notifier)
-          .update(
-            (s) => s.copyWith(
-              tutorialSeen: true,
-              tutorialStep: 7,
-              tutorialVersion: tutorialVersion,
-            ),
-          );
-
-      await _pumpApp(tester, container, shell: const _WideDashboardShell());
-      expect(find.byType(HeroDashboard, skipOffstage: false), findsOneWidget);
-      expect(
-        find.byType(PortalServerList, skipOffstage: false),
-        findsOneWidget,
-      );
-      await _startTour(tester, fromStep: 6);
-      expect(_pageLabel('7 из 8'), findsOneWidget);
-      TutorialBus.fire(TutorialEvent.pingAllStarted);
-      await tester.pump();
-      // Even if a desktop shortcut activates the Portals action while the
-      // ping lesson is up, this lesson must stay on the dashboard.
-      final portalsAction = tester.widget<IconButton>(
-        find.byKey(tutorialKeys[TutorialTarget.globe]!),
-      );
-      portalsAction.onPressed!();
-      await tester.pump();
-      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
-      portalsAction.onLongPress!();
-      await tester.pump();
-      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
-      TutorialBus.fire(TutorialEvent.pingRowHeld);
-      await tester.pump();
-      TutorialBus.fire(TutorialEvent.pingRowHeld);
-      await tester.pump();
-      await tester.tap(_ok);
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        find.textContaining('Теперь удерживайте кнопку молнии'),
-        findsOneWidget,
-      );
-
-      // A Windows primary mouse hold must reach the same menu as touch long-press.
+      final container = await reachBoltHold(tester, const Size(769, 933));
       final bolt = find.byKey(tutorialKeys[TutorialTarget.autoPing]!);
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      final center = tester.getCenter(bolt);
-      await mouse.addPointer(location: center);
-      await mouse.down(center);
-      await tester.pump(const Duration(milliseconds: 800));
-      await mouse.up();
+      await tester.longPress(bolt, kind: PointerDeviceKind.mouse);
       await tester.pump();
       expect(find.text('Интервал автопинга'), findsOneWidget);
       expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
@@ -509,6 +520,40 @@ void main() {
       expect(container.read(appSettingProvider).tutorialStep, 0);
       await tester.pumpWidget(const SizedBox.shrink());
     },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'desktop step 7 reveals the bolt inside a narrow scrolling Home page',
+    (tester) async {
+      await reachBoltHold(tester, const Size(600, 933));
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'desktop step 7 releases the mask for a kept-alive bolt on another page',
+    (tester) async {
+      final container = await reachBoltHold(tester, const Size(1400, 900));
+      // A page move need not update the selected destination or unmount the bolt.
+      final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
+      pages.jumpToPage(1);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
+      expect(find.byType(ProxiesView), findsOneWidget);
+      expect(tutorialKeys[TutorialTarget.autoPing]!.currentContext, isNotNull);
+      expect(find.byKey(tutorialSpotlightKey), findsNothing);
+      final close = find.byKey(tutorialCloseKey).hitTestable();
+      expect(close, findsOneWidget);
+      await tester.tap(close, kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      expect(find.byType(PortalTutorial), findsNothing);
+      expect(container.read(appSettingProvider).tutorialStep, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
   testWidgets(
@@ -548,6 +593,8 @@ void main() {
       await tester.pump();
       await tester.tap(_ok);
       await tester.pump(const Duration(milliseconds: 16));
+      expect(find.byKey(tutorialSpotlightKey), findsOneWidget);
+      expect(find.byKey(tutorialCloseKey), findsNothing);
       // While the dashboard scrolls back to the bolt, the spotlight must
       // continue blocking the adjacent Portals action.
       await tester.pump(const Duration(milliseconds: 180));
@@ -563,6 +610,16 @@ void main() {
         find.textContaining('Теперь удерживайте кнопку молнии'),
         findsOneWidget,
       );
+      final bolt = find.byKey(tutorialKeys[TutorialTarget.autoPing]!);
+      expect(bolt.hitTestable(), findsOneWidget);
+      // A bolt scrolled behind the app bar still has on-screen coordinates.
+      heroScroll.jumpTo(60);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getCenter(bolt).dy, greaterThan(0));
+      expect(bolt.hitTestable(), findsNothing);
+      expect(find.byKey(tutorialSpotlightKey), findsNothing);
+      expect(find.byKey(tutorialCloseKey).hitTestable(), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

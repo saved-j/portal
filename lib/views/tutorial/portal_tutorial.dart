@@ -166,7 +166,7 @@ class TutorialStep {
 /// from the list, so the numbering stays honest.
 /// The version of the tour below. Bump it with the steps: `AppSettingProps.tutorialVersion`
 /// is compared against it when the app starts.
-const tutorialVersion = 68;
+const tutorialVersion = 69;
 
 /// The page that teaches exceptions on the real Access screen. It sits just
 /// before the Android-only Quick Settings page, so a desktop walks it last and
@@ -1299,15 +1299,22 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
       // the bolt. An unmasked transition exposes unrelated page controls.
       _cardHidden = true;
     });
-    final target = tutorialKeys[TutorialTarget.autoPing]?.currentContext;
-    final reveal = target == null
-        ? Future<void>.value()
-        : Scrollable.ensureVisible(
-            target,
+    // Scrollable.ensureVisible also aligns the horizontal Home PageView.
+    // On wide dashboards the pinned bolt has no vertical scroll to reveal.
+    final key = tutorialKeys[TutorialTarget.autoPing]!;
+    final bolt = _tutorialRenderBox(key);
+    final position = bolt == null
+        ? null
+        : Scrollable.maybeOf(key.currentContext!)?.position;
+    final reveal =
+        bolt != null && position != null && position.axis == Axis.vertical
+        ? position.ensureVisible(
+            bolt,
             alignment: 0.2,
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
-          );
+          )
+        : Future<void>.value();
     unawaited(
       reveal.whenComplete(() {
         if (!mounted || !_holdingBolt || _boltMenuOpen) return;
@@ -1482,6 +1489,16 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
       // The element left the tree this frame; treat it as a lost target.
       list = null;
     }
+    // A kept-alive page can still own the key and a laid-out render object
+    // without painting it. Offstage can even report normal coordinates.
+    if (target == TutorialTarget.autoPing && list != null && list.attached) {
+      RenderObject child = list;
+      while (child.parent != null) {
+        final parent = child.parent!;
+        if (!parent.paintsChild(child)) return null;
+        child = parent;
+      }
+    }
     if (list is RenderSliver && list.attached && list.geometry != null) {
       final rect = MatrixUtils.transformRect(list.getTransformTo(null), list.paintBounds);
       final strip = _tutorialRenderBox(tutorialKeys[TutorialTarget.chipStrip]);
@@ -1494,13 +1511,18 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
     if (box == null) return null;
     final origin = box.localToGlobal(Offset.zero);
     final full = origin & box.size;
-    if (effective == TutorialTarget.autoPingColumn) {
+    if (target == TutorialTarget.autoPing) {
+      final viewport = RenderAbstractViewport.maybeOf(box) as RenderBox?;
+      if (viewport == null) return _showingPings ? null : full;
+      if (!viewport.hasSize) return null;
+      final visible = viewport.localToGlobal(Offset.zero) & viewport.size;
+      if (!_showingPings) {
+        // A scrolled bolt may be inside the window but behind the app bar.
+        return _cardHidden || visible.contains(full.center) ? full : null;
+      }
       // A server Column extends beyond the scroll viewport and underneath
       // the pinned filter strip. Frame only the visible rows, never its
       // offscreen children or the Portals action in the header.
-      final viewport = RenderAbstractViewport.maybeOf(box) as RenderBox?;
-      if (viewport == null || !viewport.hasSize) return null;
-      final visible = viewport.localToGlobal(Offset.zero) & viewport.size;
       var top = visible.top;
       final strip = _tutorialRenderBox(tutorialKeys[TutorialTarget.chipStrip]);
       if (strip != null) {
@@ -1569,15 +1591,23 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
         return const SizedBox.shrink();
       }
     }
-    // PortalModeSwitch hides the bolt along with the mode switch when there is
-    // only one mode. Keep a way forward without changing saved step indices.
     final screen = size;
     final padding = MediaQuery.paddingOf(context);
-    final rect = _targetRect(step.target);
-    if (step.target != null && rect != null) {
-      _sawStepTarget = true;
-    }
-    final targetLost = step.target != null && rect == null && _sawStepTarget;
+    // A non-invertible transform (e.g. a retained PageView child) yields
+    // NaN, not null. Never pass it to the painter or the input bands. A
+    // finite bolt can briefly be outside the window during its own reveal.
+    final measured = _targetRect(step.target);
+    final rect = measured != null &&
+            measured.isFinite &&
+            !measured.isEmpty &&
+            (_cardHidden || measured.overlaps(Offset.zero & screen))
+        ? measured
+        : null;
+    if (rect != null) _sawStepTarget = true;
+    // A one-mode dashboard can omit the bolt from the start. Don't wait for
+    // a first successful measurement before offering an exit on this lesson.
+    final targetLost =
+        step.target != null && rect == null && (_sawStepTarget || step.number == 7);
     // The card fills the larger free gap beside the thing it points at, and never leaves the
     // screen: the gap is the card's height limit, and the page scrolls inside it when the text is
     // larger than the gap.
@@ -1784,9 +1814,8 @@ class _PortalTutorialState extends ConsumerState<PortalTutorial>
             ),
             ),
           ),
-          // Each stage offers an exit before practice begins, or if the
-          // spotlighted target disappears after being shown.
-          if ((!_stepStarted || targetLost) && !_noMask && !_cardHidden)
+          // A lost target must offer an exit even during the bolt reveal.
+          if (!_noMask && (targetLost || (!_stepStarted && !_cardHidden)))
             Positioned(
               top: closeAtBottom ? null : 0,
               bottom: closeAtBottom ? 0 : null,
