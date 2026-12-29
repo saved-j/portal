@@ -9,7 +9,6 @@ import '../../common/print.dart';
 import '../../models/clash_config.dart';
 import '../../models/common.dart';
 import '../xray_subscription.dart' show xrayTrafficInbound;
-import 'measure_config_file.dart';
 import 'measure_process.dart';
 
 /// Xray owns the Simple transport. Its loopback inlet receives traffic either
@@ -67,37 +66,30 @@ class DesktopXrayChild {
       return (ok: false, message: 'the xray binary is missing', rows: '');
     }
     try {
-      // Each concurrent batch owns a separate file until its process has exited.
-      return await withTemporaryMeasureConfig(config, (path) async {
-        final result = await runMeasureProcess(
-          binary.path,
-          ['measure', path, url, '$timeoutMs', jsonEncode(tags)],
-          workingDirectory: binary.parent.path,
-          environment: _assetEnvironment(binary),
-          deadline: processDeadline,
-          generation: generation,
-        );
-        final out = result.stdout.trim();
-        if (result.timedOut) {
-          return (ok: false, message: 'measure process timed out', rows: '');
-        }
-        // The core may print its banner before the JSON rows.
-        final jsonStart = out.indexOf('{');
-        if (result.exitCode != 0 || jsonStart < 0) {
-          return (
-            ok: false,
-            message: 'measure exited with ${result.exitCode}',
-            rows: '',
-          );
-        }
-        return (ok: true, message: '', rows: out.substring(jsonStart));
-      });
-    } on MeasureCleanupException {
-      return (
-        ok: false,
-        message: 'measurement config could not be moved to Trash',
-        rows: '',
+      // Config bytes travel in a private pipe, never via argv, disk or Trash.
+      final result = await runMeasureProcess(
+        binary.path,
+        ['measure', '-', url, '$timeoutMs', jsonEncode(tags)],
+        input: config,
+        workingDirectory: binary.parent.path,
+        environment: _assetEnvironment(binary),
+        deadline: processDeadline,
+        generation: generation,
       );
+      final out = result.stdout.trim();
+      if (result.timedOut) {
+        return (ok: false, message: 'measure process timed out', rows: '');
+      }
+      // The core may print its banner before the JSON rows.
+      final jsonStart = out.indexOf('{');
+      if (result.exitCode != 0 || jsonStart < 0) {
+        return (
+          ok: false,
+          message: 'measure exited with ${result.exitCode}',
+          rows: '',
+        );
+      }
+      return (ok: true, message: '', rows: out.substring(jsonStart));
     } catch (_) {
       return (
         ok: false,

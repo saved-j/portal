@@ -22,6 +22,7 @@ Future<({int exitCode, String stdout, bool timedOut})> runMeasureProcess(
   Map<String, String>? environment,
   required Duration deadline,
   int? generation,
+  String? input,
 }) async {
   generation ??= _measureGeneration;
   if (generation != _measureGeneration) {
@@ -40,6 +41,17 @@ Future<({int exitCode, String stdout, bool timedOut})> runMeasureProcess(
   );
   final stdout = process.stdout.transform(utf8.decoder).join();
   final stderr = process.stderr.drain<void>();
+  final writing = () async {
+    try {
+      if (input != null) process.stdin.add(utf8.encode(input));
+      await process.stdin.close();
+      return true;
+    } catch (_) {
+      // The child may have failed validation or been cancelled while writing.
+      process.kill();
+      return false;
+    }
+  }();
   var timedOut = false;
   final exit = await process.exitCode.timeout(
     deadline,
@@ -57,5 +69,6 @@ Future<({int exitCode, String stdout, bool timedOut})> runMeasureProcess(
   );
   final output = await stdout;
   await stderr;
-  return (exitCode: exit, stdout: output, timedOut: timedOut);
+  final sent = await writing;
+  return (exitCode: sent ? exit : -1, stdout: output, timedOut: timedOut);
 }

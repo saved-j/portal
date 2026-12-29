@@ -200,6 +200,21 @@ func (o *Observer) PortalPingAlgorithm() string {
     # Upstream now passes the scheduler context to MeasureDelay itself.
     if target == 'desktop':
         apply_desktop_patch(work, ARCHIVE / 'xray-cli/portal-measure.patch')
+        # Keep the existing file CLI for other callers. Portal uses stdin only.
+        command_file = work / 'main/measure_cmd.go'
+        replace(command_file, 'import (', 'import (\n    "io"')
+        replace(command_file, 'raw, err := os.ReadFile(args[0])', '''var raw []byte
+    var err error
+    if args[0] == "-" {
+        const limit = 256 << 20
+        raw, err = io.ReadAll(io.LimitReader(os.Stdin, limit+1))
+        if len(raw) > limit {
+            fmt.Fprint(os.Stdout, measureErrorJSON("configuration too large"))
+            os.Exit(1)
+        }
+    } else {
+        raw, err = os.ReadFile(args[0])
+    }''')
         instrument_measure(work / 'main/pmeasure.go')
         (work / 'main/portal_measure_test.go').write_text((HERE / 'integration/measure_test.go').read_text().replace('//go:build portal_xray_embed', ''))
         command = (HERE / 'desktop/observatory.go').read_text().replace('//go:build portal_xray_embed', '')
