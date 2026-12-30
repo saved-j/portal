@@ -467,6 +467,42 @@ List<XrayServerConfig> _vlessLinkConfigs(String body) {
   return ('', 0);
 }
 
+/// Only transport addresses cross to the privileged bridge, never credentials.
+List<String> bridgeEndpoints(String document) {
+  if (document.isEmpty) return const [];
+  final decoded = jsonDecode(document);
+  final outbounds = decoded is Map ? decoded['outbounds'] : null;
+  if (outbounds is! List) return const [];
+  final peers = <String>{};
+  void addEndpoint(String host, int port) {
+    if (host.isEmpty || port <= 0 || port > 65535) return;
+    if (host.contains(RegExp(r'[\s/@?#]'))) return;
+    peers.add(host.contains(':') ? '[$host]:$port' : '$host:$port');
+  }
+
+  for (final outbound in outbounds) {
+    if (outbound is! Map || !xrayProxyOutbound(outbound)) continue;
+    final settings = outbound['settings'];
+    if (settings is! Map) continue;
+    for (final key in ['vnext', 'servers', 'peers', 'address']) {
+      final entries = key == 'address' ? [settings] : settings[key];
+      if (entries is! List) continue;
+      for (final entry in entries.whereType<Map>()) {
+        final endpoint = entry['endpoint'];
+        if (key == 'peers' && endpoint is String) {
+          final uri = Uri.tryParse('udp://$endpoint');
+          if (uri != null && uri.hasPort && uri.userInfo.isEmpty) {
+            addEndpoint(uri.host, uri.port);
+          }
+        } else {
+          addEndpoint('${entry['address'] ?? ''}'.trim(), _port(entry['port']));
+        }
+      }
+    }
+  }
+  return peers.toList();
+}
+
 int _port(Object? value) {
   if (value is int) return value;
   return int.tryParse('${value ?? ''}') ?? 0;

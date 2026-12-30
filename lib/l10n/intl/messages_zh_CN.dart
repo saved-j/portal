@@ -231,43 +231,45 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m98(link) => "无法从 ${link} 中读取代理";
 
-  static String m99(label) => "${label}只能是一项";
+  static String m99(adapter) => "接口 ${adapter} 已开启网络共享。如何启动隧道？";
 
-  static String m100(value) => "排序：${value}";
+  static String m100(label) => "${label}只能是一项";
 
-  static String m101(value) => "${value} KB/s";
+  static String m101(value) => "排序：${value}";
 
-  static String m102(days) => "您的订阅将在 ${days} 天后到期";
+  static String m102(value) => "${value} KB/s";
 
-  static String m103(hours) => "您的订阅将在 ${hours} 小时后到期";
+  static String m103(days) => "您的订阅将在 ${days} 天后到期";
 
-  static String m104(minutes) => "您的订阅将在 ${minutes} 分钟后到期";
+  static String m104(hours) => "您的订阅将在 ${hours} 小时后到期";
 
-  static String m105(count) => "已保存文件中的服务器：${count}";
+  static String m105(minutes) => "您的订阅将在 ${minutes} 分钟后到期";
 
-  static String m106(format) => "此订阅没有 ${format} 配置。";
+  static String m106(count) => "已保存文件中的服务器：${count}";
 
-  static String m107(count) => "${count} 个节点";
+  static String m107(format) => "此订阅没有 ${format} 配置。";
 
-  static String m108(value) => "流量：${value}";
+  static String m108(count) => "${count} 个节点";
 
-  static String m109(value) => "峰值 ${value}";
+  static String m109(value) => "流量：${value}";
 
-  static String m110(value) => "累计 ${value}";
+  static String m110(value) => "峰值 ${value}";
 
-  static String m111(transport) => "${transport} 请求头";
+  static String m111(value) => "累计 ${value}";
 
-  static String m112(index, total) => "第 ${index} 步，共 ${total} 步";
+  static String m112(transport) => "${transport} 请求头";
 
-  static String m113(time) => "更新失败。订阅将继续离线工作，下次尝试时间 ${time}。";
+  static String m113(index, total) => "第 ${index} 步，共 ${total} 步";
 
-  static String m114(label) => "${label}必须为URL";
+  static String m114(time) => "更新失败。订阅将继续离线工作，下次尝试时间 ${time}。";
 
-  static String m115(appName) => "你没有允许 ${appName} 建立 VPN 连接";
+  static String m115(label) => "${label}必须为URL";
 
-  static String m116(count) => "${count} 年前";
+  static String m116(appName) => "你没有允许 ${appName} 建立 VPN 连接";
 
   static String m117(count) => "${count} 年前";
+
+  static String m118(count) => "${count} 年前";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -1665,6 +1667,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "shareQrcodeTip": MessageLookupByLibrary.simpleMessage(
       "在另一台设备上用 Portal 扫码即可导入此配置。",
     ),
+    "sharingDisable": MessageLookupByLibrary.simpleMessage("关闭共享"),
+    "sharingDisableInfo": MessageLookupByLibrary.simpleMessage(
+      "关闭共享将导致其他设备无法通过此接口上网。Portal 不会自动恢复共享。",
+    ),
+    "sharingPrompt": m99,
+    "sharingRemember": MessageLookupByLibrary.simpleMessage("不再询问"),
+    "sharingRoutes": MessageLookupByLibrary.simpleMessage("临时路由"),
+    "sharingRoutesInfo": MessageLookupByLibrary.simpleMessage(
+      "Portal 将添加通往门户和 DNS 服务器的临时路由，影响所有应用。隧道停止后会移除这些路由。",
+    ),
+    "sharingTitle": MessageLookupByLibrary.simpleMessage("网络共享"),
     "show": MessageLookupByLibrary.simpleMessage("显示"),
     "showLess": MessageLookupByLibrary.simpleMessage("收起"),
     "showMore": MessageLookupByLibrary.simpleMessage("展开"),
@@ -1682,7 +1695,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "singleShareLinkOnly": MessageLookupByLibrary.simpleMessage(
       "这里只能填写一条链接，多条请在列表的快速编辑中填写",
     ),
-    "singleValueTip": m99,
+    "singleValueTip": m100,
     "site": MessageLookupByLibrary.simpleMessage("网站"),
     "size": MessageLookupByLibrary.simpleMessage("尺寸"),
     "skipCertVerify": MessageLookupByLibrary.simpleMessage("跳过证书验证"),
@@ -1703,12 +1716,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "sortAsSubscription": MessageLookupByLibrary.simpleMessage("按订阅顺序"),
     "sortByName": MessageLookupByLibrary.simpleMessage("按名称"),
     "sortByPing": MessageLookupByLibrary.simpleMessage("按延迟"),
-    "sortTooltip": m100,
+    "sortTooltip": m101,
     "source": MessageLookupByLibrary.simpleMessage("来源"),
     "specialProxy": MessageLookupByLibrary.simpleMessage("特殊代理"),
     "specialRules": MessageLookupByLibrary.simpleMessage("特殊规则"),
     "spectrum": MessageLookupByLibrary.simpleMessage("光谱"),
-    "speedKilobytes": m101,
+    "speedKilobytes": m102,
     "speedStatistics": MessageLookupByLibrary.simpleMessage("网速统计"),
     "splitStrategy": MessageLookupByLibrary.simpleMessage("分流策略"),
     "splitStrategyNotEmpty": MessageLookupByLibrary.simpleMessage("分流策略不能为空"),
@@ -1746,9 +1759,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "连接成功",
     ),
     "subscriptionExpired": MessageLookupByLibrary.simpleMessage("您的订阅已到期"),
-    "subscriptionExpiresInDays": m102,
-    "subscriptionExpiresInHours": m103,
-    "subscriptionExpiresInMinutes": m104,
+    "subscriptionExpiresInDays": m103,
+    "subscriptionExpiresInHours": m104,
+    "subscriptionExpiresInMinutes": m105,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage("订阅即将到期"),
     "subscriptionExpiresToday": MessageLookupByLibrary.simpleMessage(
       "您的订阅今天到期",
@@ -1759,7 +1772,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
       "尚未确认此版本能成功启动核心。",
     ),
-    "subscriptionFormatCount": m105,
+    "subscriptionFormatCount": m106,
     "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
       "已保存文件包含不完整或不支持的节点配置。",
     ),
@@ -1781,7 +1794,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
       "核心无法使用此版本启动。请查看日志。",
     ),
-    "subscriptionFormatUnavailable": m106,
+    "subscriptionFormatUnavailable": m107,
     "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
       "文件包含节点分享链接，但不是当前客户端可运行的 X-Ray 配置。",
     ),
@@ -1809,7 +1822,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "没有可恢复的上一个可用订阅。",
     ),
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("回退"),
-    "subscriptionTicketNodes": m107,
+    "subscriptionTicketNodes": m108,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "订阅更新失败。已保留上次有效的配置。",
     ),
@@ -1864,9 +1877,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "ticketLastReset": MessageLookupByLibrary.simpleMessage("上次流量重置"),
     "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage("累计流量"),
     "ticketNoBackup": MessageLookupByLibrary.simpleMessage("暂无可用备份"),
-    "ticketUpdated": MessageLookupByLibrary.simpleMessage("已更新"),
     "ticketPlan": MessageLookupByLibrary.simpleMessage("套餐"),
     "ticketProvider": MessageLookupByLibrary.simpleMessage("服务商"),
+    "ticketUpdated": MessageLookupByLibrary.simpleMessage("已更新"),
     "tight": MessageLookupByLibrary.simpleMessage("紧凑"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("门户"),
     "time": MessageLookupByLibrary.simpleMessage("时间"),
@@ -1884,12 +1897,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("上传总量"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("Tproxy端口"),
     "traffic": MessageLookupByLibrary.simpleMessage("流量"),
-    "trafficLine": m108,
-    "trafficPeak": m109,
-    "trafficTotal": m110,
+    "trafficLine": m109,
+    "trafficPeak": m110,
+    "trafficTotal": m111,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("流量统计"),
     "transport": MessageLookupByLibrary.simpleMessage("传输协议"),
-    "transportHeaders": m111,
+    "transportHeaders": m112,
     "tun": MessageLookupByLibrary.simpleMessage("虚拟网卡"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
       "虚拟网卡授权失败，已关闭。",
@@ -1958,7 +1971,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("跳过"),
     "tutorialStart": MessageLookupByLibrary.simpleMessage("教程"),
-    "tutorialStepOf": m112,
+    "tutorialStepOf": m113,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("门户网络"),
     "tutorialTitle10": MessageLookupByLibrary.simpleMessage("添加例外"),
     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("筛选器显示设置"),
@@ -2017,7 +2030,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "下载被重定向到 GitHub 以外的地址。",
     ),
     "updateExiting": MessageLookupByLibrary.simpleMessage("正在退出以完成更新…"),
-    "updateFailedOffline": m113,
+    "updateFailedOffline": m114,
     "updateHandedOff": MessageLookupByLibrary.simpleMessage("请在打开的安装程序中完成更新。"),
     "updateHide": MessageLookupByLibrary.simpleMessage("隐藏"),
     "updateInstall": MessageLookupByLibrary.simpleMessage("安装"),
@@ -2037,7 +2050,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("上传"),
     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("上行带宽"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlTip": m114,
+    "urlTip": m115,
     "useHosts": MessageLookupByLibrary.simpleMessage("使用Hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("使用系统Hosts"),
     "usedTraffic": MessageLookupByLibrary.simpleMessage("已用流量"),
@@ -2060,7 +2073,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VPN 通过 VpnService 自动路由系统所有流量。",
     ),
-    "vpnPermissionNotGranted": m115,
+    "vpnPermissionNotGranted": m116,
     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
       "此设备的管理员限制了 VPN",
     ),
@@ -2071,8 +2084,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "写入系统会同时设置系统时钟，Android 上不生效。",
     ),
-    "yearsAgo": m116,
-    "yearsAgoShort": m117,
+    "yearsAgo": m117,
+    "yearsAgoShort": m118,
     "yes": MessageLookupByLibrary.simpleMessage("是"),
     "zhCN": MessageLookupByLibrary.simpleMessage("中文简体"),
   };

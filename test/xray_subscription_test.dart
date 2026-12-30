@@ -7,6 +7,39 @@ import 'package:flutter_test/flutter_test.dart';
 /// The rules here come from the Incy developer docs: an array of full xray configurations,
 /// where each element is a separate server, named after its first proxy outbound.
 void main() {
+  test('bridge passes all transport endpoints, not credentials or helpers', () {
+    final document = jsonEncode({
+      'outbounds': [
+        {
+          'protocol': 'vless',
+          'settings': {
+            'vnext': [
+              {'address': 'one.test', 'port': 443, 'users': ['secret']},
+              {'address': 'two.test', 'port': '8443'},
+            ],
+          },
+        },
+        {
+          'protocol': 'wireguard',
+          'settings': {
+            'peers': [
+              {'endpoint': 'vpn.test:51820', 'publicKey': 'not-an-address'},
+            ],
+          },
+        },
+        {
+          'protocol': 'dns',
+          'settings': {'address': 'ignore.test', 'port': 53},
+        },
+      ],
+    });
+    expect(bridgeEndpoints(document), [
+      'one.test:443',
+      'two.test:8443',
+      'vpn.test:51820',
+    ]);
+  });
+
   test('base64 VLESS XHTTP links become a Simple Portal document', () {
     const link =
         'vless://11111111-2222-3333-4444-555555555555@node.example:443?'

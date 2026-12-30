@@ -7,6 +7,8 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 
 import 'desktop/model.dart';
+import 'desktop/xray_child.dart';
+import 'xray_subscription.dart' show bridgeEndpoints;
 import 'method.dart';
 
 mixin CoreInterface {
@@ -457,7 +459,12 @@ abstract class CoreHandlerInterface with CoreInterface {
   Future<String> setupConfig(SetupParams setupParams) async {
     return _invokeMessage(
       method: CoreMethod.setupConfig,
-      arguments: setupParams.toJson(),
+      arguments: {
+        ...setupParams.toJson(),
+        if (system.isWindows && setupParams.profileId == null &&
+            DesktopXrayChild.running)
+          'bridge-endpoints': bridgeEndpoints(DesktopXrayChild.document),
+      },
     );
   }
 
@@ -699,7 +706,8 @@ abstract class CoreHandlerInterface with CoreInterface {
 
   @override
   Future<bool> getTunFailed() async {
-    return await _invokeMethod<bool>(method: CoreMethod.getTunFailed) ?? false;
+    return await _invokeMethod<bool>(method: CoreMethod.getTunFailed) ??
+        system.isWindows;
   }
 
   @override

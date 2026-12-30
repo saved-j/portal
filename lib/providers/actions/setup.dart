@@ -162,6 +162,7 @@ class SetupAction extends _$SetupAction {
   var _pendingForceApply = false;
   var _pushes = 0;
   var _tunMissed = false;
+  final _windowsConsent = WindowsTunConsent();
   var _configRequests = 0;
 
   /// The last config push's own failure, empty when the last one was taken.
@@ -533,6 +534,30 @@ class SetupAction extends _$SetupAction {
     }
 
     validate?.call();
+    if (running && system.isWindows) {
+      if (ref.read(safeModeProvider) || ref.read(suspendProvider)) return false;
+      final intent = _latestRunRequest;
+      bool current() => ref.mounted && identical(intent, _latestRunRequest) &&
+          ref.read(currentProfileIdProvider) == profile?.id &&
+          ref.read(patchClashConfigProvider).mode == mode;
+      if (!await requestAdmin(true)) {
+        if (!await _restartCoreAfterAuthorization()) return false;
+        if (!current()) return _isRunning;
+      }
+      if (!current() || ref.read(authorizedTunEnableProvider) !=
+          TunAuthorizationState.authorized) {
+        return false;
+      }
+      if (!await _windowsConsent.prepare(_core.prepareTun, current)) {
+        return false;
+      }
+      validate?.call();
+      // Do not let a previously disabled TUN turn a start into proxy-only.
+      if (!ref.read(patchClashConfigProvider).tun.enable) {
+        ref.read(patchClashConfigProvider.notifier)
+            .update((state) => state.copyWith.tun(enable: true));
+      }
+    }
     try {
       final opened = await _run(running, initialize: running && initialize);
       if (running && (!opened || kind == FormatKind.xray || initialize)) {
@@ -571,6 +596,7 @@ class SetupAction extends _$SetupAction {
 
   // Turning off a live list also needs an apply to release the TUN.
   bool get _needsDesktopBridge =>
+      system.isWindows ||
       ref.read(simpleAccessRulesProvider).isNotEmpty ||
       ref.read(desktopBridgeProvider) != null;
 
@@ -579,6 +605,26 @@ class SetupAction extends _$SetupAction {
     ref.read(portalFlowProvider.notifier).clear();
     if (_isSimplePortal) {
       return _startSimplePortal(request);
+    }
+    if (system.isWindows) {
+      // The /32 plan must come from this profile, never a warm predecessor.
+      // Serialize apply -> start -> status instead of concurrent preload.
+      var started = false;
+      try {
+        if (!await applyProfile(force: true) || !_isCurrent(request)) {
+          return false;
+        }
+        await _startCoreRunning(request);
+        if (!_isCurrent(request) || await _core.getTunFailed()) {
+          throw MessageException(currentAppLocalizations.tunStartFailed);
+        }
+        started = true;
+        return true;
+      } finally {
+        if (!started && _isCurrent(request)) {
+          await _run(false, initialize: false);
+        }
+      }
     }
     if (request.initialize) {
       var applied = false;
@@ -988,6 +1034,13 @@ class SetupAction extends _$SetupAction {
 
   Future<void> restartVpn() async {
     if (!ref.read(isStartProvider)) {
+      return;
+    }
+    if (system.isWindows) {
+      // A stopped listener has released both the routes and its permission.
+      if (await setRunning(false) && ref.mounted && !_isRunning) {
+        await setRunning(true);
+      }
       return;
     }
     final request = _RunRequest(
@@ -1486,7 +1539,7 @@ class SetupAction extends _$SetupAction {
       final tun = ref.read(patchClashConfigProvider).tun;
       final profileId = ref.read(currentProfileIdProvider);
       final requests = _configRequests;
-      if (!tun.enable) return;
+      if (!tun.enable && !system.isWindows) return;
       // A push still waiting may open the TUN, or skip the Core as unchanged
       // and report nothing, so the Core is asked once it has gone.
       if (_pushWaiting) {
@@ -1501,6 +1554,12 @@ class SetupAction extends _$SetupAction {
           ref.read(currentProfileIdProvider) == profileId) {
         break;
       }
+    }
+    if (system.isWindows) {
+      if (_isRunning) await setRunning(false);
+      dialogs.showNotifier(currentAppLocalizations.tunStartFailed,
+          level: MessageLevel.error);
+      return;
     }
     _tunMissed = true;
     _reopenAuthorization();
@@ -1790,7 +1849,7 @@ class SetupAction extends _$SetupAction {
         patchConfig.findProcessMode != FindProcessMode.strict;
     return patchConfig.copyWith(
       tun: patchConfig.tun.copyWith(
-        enable: patchConfig.tun.enable && authorized,
+        enable: (system.isWindows || patchConfig.tun.enable) && authorized,
       ),
       findProcessMode: processRules
           ? FindProcessMode.strict
@@ -1931,7 +1990,7 @@ class SetupAction extends _$SetupAction {
       return _SetupTaskResult.completed;
     }
     final previous = ref.read(desktopBridgeProvider);
-    if (ref.read(simpleAccessRulesProvider).isEmpty) {
+    if (!system.isWindows && ref.read(simpleAccessRulesProvider).isEmpty) {
       if (previous != null) await _stopDesktopBridge();
       return _SetupTaskResult.completed;
     }
@@ -1968,6 +2027,9 @@ class SetupAction extends _$SetupAction {
       if (!current()) return _SetupTaskResult.failed;
       // A running core updates its listeners as part of setupConfig.
       if (previous == null) await _startCoreRunning(request);
+      if (system.isWindows && await _core.getTunFailed()) {
+        throw MessageException(currentAppLocalizations.tunStartFailed);
+      }
       if (!ref.read(suspendProvider) &&
           !await DesktopXrayChild.waitForPort(bridge.mixed)) {
         throw _unanswered(CoreMethod.startListener);

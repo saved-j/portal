@@ -105,7 +105,10 @@ class AppLocalizations {
     return Intl.message('Provider', name: 'ticketProvider', desc: '', args: []);
   }
 
-  String get ticketUpdated => Intl.message('Updated', name: 'ticketUpdated');
+  /// `Updated`
+  String get ticketUpdated {
+    return Intl.message('Updated', name: 'ticketUpdated', desc: '', args: []);
+  }
 
   /// `Plan`
   String get ticketPlan {
@@ -5918,6 +5921,76 @@ class AppLocalizations {
     return Intl.message(
       'TUN could not be authorized, so it was turned off.',
       name: 'tunAuthorizationFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Internet sharing`
+  String get sharingTitle {
+    return Intl.message(
+      'Internet sharing',
+      name: 'sharingTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Internet sharing is enabled on {adapter}. How should Portal start the tunnel?`
+  String sharingPrompt(Object adapter) {
+    return Intl.message(
+      'Internet sharing is enabled on $adapter. How should Portal start the tunnel?',
+      name: 'sharingPrompt',
+      desc: '',
+      args: [adapter],
+    );
+  }
+
+  /// `Temporary routes to portals and DNS servers affect all apps. Portal removes them when the tunnel stops.`
+  String get sharingRoutesInfo {
+    return Intl.message(
+      'Temporary routes to portals and DNS servers affect all apps. Portal removes them when the tunnel stops.',
+      name: 'sharingRoutesInfo',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Turning sharing off stops other devices from using this connection. Portal will not turn it back on.`
+  String get sharingDisableInfo {
+    return Intl.message(
+      'Turning sharing off stops other devices from using this connection. Portal will not turn it back on.',
+      name: 'sharingDisableInfo',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Temporary routes`
+  String get sharingRoutes {
+    return Intl.message(
+      'Temporary routes',
+      name: 'sharingRoutes',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Turn off sharing`
+  String get sharingDisable {
+    return Intl.message(
+      'Turn off sharing',
+      name: 'sharingDisable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Don’t ask again`
+  String get sharingRemember {
+    return Intl.message(
+      'Don’t ask again',
+      name: 'sharingRemember',
       desc: '',
       args: [],
     );

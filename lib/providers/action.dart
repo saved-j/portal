@@ -40,6 +40,7 @@ import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/plugins/xray.dart';
 import 'package:fl_clash/providers/actions/system_exit.dart';
 import 'package:fl_clash/providers/portal_window_visual.dart';
+import 'package:fl_clash/providers/forwarding_consent.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';

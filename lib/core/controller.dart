@@ -374,6 +374,22 @@ class CoreController {
 
   Future<bool> getTunFailed() => _interface.getTunFailed();
 
+  // Do not log the one-use decision nonce with regular method arguments.
+  Future<Map<String, dynamic>> prepareTun(String choice, String nonce) async {
+    final result = await _interface.invokeMethod<Map<String, dynamic>>(
+      method: CoreMethod.prepareTun,
+      arguments: {'choice': choice, if (nonce.isNotEmpty) 'nonce': nonce},
+      timeout: const Duration(seconds: 25),
+    );
+    if (result == null) {
+      throw const CoreMethodException(
+        code: 'no_response',
+        message: 'Core did not answer prepareTun',
+      );
+    }
+    return result;
+  }
+
   Future<Delay?> getDelay(
     String url,
     String proxyName,

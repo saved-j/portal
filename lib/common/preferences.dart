@@ -66,6 +66,15 @@ class Preferences {
     await preferences?.setBool('legacyImported', true);
   }
 
+  // Local to this Windows installation and adapter. Never import an ICS
+  // decision (especially permanent sharing removal) from a profile backup.
+  Future<String?> sharingDecision(String scope) async =>
+      (await _store.value)?.getString('tunSharing.$scope');
+
+  Future<void> saveSharingDecision(String scope, String decision) async {
+    await (await _store.value)?.setString('tunSharing.$scope', decision);
+  }
+
   Future<bool> getPreChannelTipShown() async {
     final preferences = await _store.value;
     return preferences?.getBool('preChannelTipShown') ?? false;

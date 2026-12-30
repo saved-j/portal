@@ -276,49 +276,52 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m98(link) => "Aucun proxy n’a pu être lu dans ${link}";
 
-  static String m99(label) => "${label} doit être un seul élément";
+  static String m99(adapter) =>
+      "Le partage de connexion est activé sur ${adapter}. Comment démarrer le tunnel ?";
 
-  static String m100(value) => "Tri : ${value}";
+  static String m100(label) => "${label} doit être un seul élément";
 
-  static String m101(value) => "${value} Ko/s";
+  static String m101(value) => "Tri : ${value}";
 
-  static String m102(days) =>
+  static String m102(value) => "${value} Ko/s";
+
+  static String m103(days) =>
       "Votre abonnement expire dans ${Intl.plural(days, one: '1 jour', other: '${days} jours')}";
 
-  static String m103(hours) =>
+  static String m104(hours) =>
       "Votre abonnement expire dans ${Intl.plural(hours, one: '1 heure', other: '${hours} heures')}";
 
-  static String m104(minutes) =>
+  static String m105(minutes) =>
       "Votre abonnement expire dans ${Intl.plural(minutes, one: '1 minute', other: '${minutes} minutes')}";
 
-  static String m105(count) => "Serveurs dans le fichier enregistré : ${count}";
+  static String m106(count) => "Serveurs dans le fichier enregistré : ${count}";
 
-  static String m106(format) => "Cet abonnement n\'a pas de profil ${format}.";
+  static String m107(format) => "Cet abonnement n\'a pas de profil ${format}.";
 
-  static String m107(count) => "${count} nœuds";
+  static String m108(count) => "${count} nœuds";
 
-  static String m108(value) => "Trafic : ${value}";
+  static String m109(value) => "Trafic : ${value}";
 
-  static String m109(value) => "Pic ${value}";
+  static String m110(value) => "Pic ${value}";
 
-  static String m110(value) => "Total ${value}";
+  static String m111(value) => "Total ${value}";
 
-  static String m111(transport) => "En-têtes ${transport}";
+  static String m112(transport) => "En-têtes ${transport}";
 
-  static String m112(index, total) => "${index} sur ${total}";
+  static String m113(index, total) => "${index} sur ${total}";
 
-  static String m113(time) =>
+  static String m114(time) =>
       "La mise à jour a échoué. L\'abonnement continue de fonctionner hors ligne ; la prochaine tentative à ${time}.";
 
-  static String m114(label) => "${label} doit être une URL";
+  static String m115(label) => "${label} doit être une URL";
 
-  static String m115(appName) =>
+  static String m116(appName) =>
       "Vous n\'avez pas autorisé ${appName} à se connecter en VPN";
 
-  static String m116(count) =>
+  static String m117(count) =>
       "${Intl.plural(count, one: 'il y a 1 an', other: 'il y a ${count} ans')}";
 
-  static String m117(count) =>
+  static String m118(count) =>
       "${Intl.plural(count, other: 'il y a ${count} a')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -2309,6 +2312,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "shareQrcodeTip": MessageLookupByLibrary.simpleMessage(
       "Scannez avec Portal sur un autre appareil pour importer ce profil.",
     ),
+    "sharingDisable": MessageLookupByLibrary.simpleMessage(
+      "Désactiver le partage",
+    ),
+    "sharingDisableInfo": MessageLookupByLibrary.simpleMessage(
+      "Désactiver le partage coupe Internet pour les appareils qui utilisent cette connexion. Portal ne le réactivera pas.",
+    ),
+    "sharingPrompt": m99,
+    "sharingRemember": MessageLookupByLibrary.simpleMessage("Ne plus demander"),
+    "sharingRoutes": MessageLookupByLibrary.simpleMessage("Routes temporaires"),
+    "sharingRoutesInfo": MessageLookupByLibrary.simpleMessage(
+      "Les routes temporaires vers les portails et les DNS concernent toutes les applications. Portal les supprimera à l’arrêt du tunnel.",
+    ),
+    "sharingTitle": MessageLookupByLibrary.simpleMessage(
+      "Partage de connexion",
+    ),
     "show": MessageLookupByLibrary.simpleMessage("Afficher"),
     "showLess": MessageLookupByLibrary.simpleMessage("Réduire"),
     "showMore": MessageLookupByLibrary.simpleMessage("Développer"),
@@ -2332,7 +2350,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "singleShareLinkOnly": MessageLookupByLibrary.simpleMessage(
       "Saisissez un seul lien ici ; pour en modifier plusieurs, utilisez la modification rapide de la liste",
     ),
-    "singleValueTip": m99,
+    "singleValueTip": m100,
     "site": MessageLookupByLibrary.simpleMessage("Site"),
     "size": MessageLookupByLibrary.simpleMessage("Taille"),
     "skipCertVerify": MessageLookupByLibrary.simpleMessage(
@@ -2363,12 +2381,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "sortByName": MessageLookupByLibrary.simpleMessage("Par nom"),
     "sortByPing": MessageLookupByLibrary.simpleMessage("Par ping"),
-    "sortTooltip": m100,
+    "sortTooltip": m101,
     "source": MessageLookupByLibrary.simpleMessage("Source"),
     "specialProxy": MessageLookupByLibrary.simpleMessage("Proxy spécial"),
     "specialRules": MessageLookupByLibrary.simpleMessage("Règles spéciales"),
     "spectrum": MessageLookupByLibrary.simpleMessage("Spectre"),
-    "speedKilobytes": m101,
+    "speedKilobytes": m102,
     "speedStatistics": MessageLookupByLibrary.simpleMessage(
       "Statistiques de débit",
     ),
@@ -2426,9 +2444,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionExpired": MessageLookupByLibrary.simpleMessage(
       "Votre abonnement a expiré",
     ),
-    "subscriptionExpiresInDays": m102,
-    "subscriptionExpiresInHours": m103,
-    "subscriptionExpiresInMinutes": m104,
+    "subscriptionExpiresInDays": m103,
+    "subscriptionExpiresInHours": m104,
+    "subscriptionExpiresInMinutes": m105,
     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
       "L’abonnement expire bientôt",
     ),
@@ -2441,7 +2459,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
       "Cette version n\'a pas encore été confirmée par un démarrage du noyau.",
     ),
-    "subscriptionFormatCount": m105,
+    "subscriptionFormatCount": m106,
     "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
       "Le fichier enregistré contient une définition de nœud incomplète ou non prise en charge.",
     ),
@@ -2463,7 +2481,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
       "Le noyau n\'a pas pu démarrer avec cette version. Consultez le journal.",
     ),
-    "subscriptionFormatUnavailable": m106,
+    "subscriptionFormatUnavailable": m107,
     "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
       "Ce fichier contient des liens de partage, mais pas de configuration X-Ray exécutable.",
     ),
@@ -2497,7 +2515,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "subscriptionRollback": MessageLookupByLibrary.simpleMessage(
       "Revenir en arrière",
     ),
-    "subscriptionTicketNodes": m107,
+    "subscriptionTicketNodes": m108,
     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
       "La mise à jour de l\'abonnement a échoué. La dernière configuration acceptée a été conservée.",
     ),
@@ -2576,9 +2594,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
       "Aucune sauvegarde disponible",
     ),
-    "ticketUpdated": MessageLookupByLibrary.simpleMessage("Mise à jour"),
     "ticketPlan": MessageLookupByLibrary.simpleMessage("Forfait"),
     "ticketProvider": MessageLookupByLibrary.simpleMessage("Fournisseur"),
+    "ticketUpdated": MessageLookupByLibrary.simpleMessage("Mise à jour"),
     "tight": MessageLookupByLibrary.simpleMessage("Serrée"),
     "tilePortal": MessageLookupByLibrary.simpleMessage("Portail"),
     "time": MessageLookupByLibrary.simpleMessage("Heure"),
@@ -2596,12 +2614,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("Envoyé"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("Port TProxy"),
     "traffic": MessageLookupByLibrary.simpleMessage("Trafic"),
-    "trafficLine": m108,
-    "trafficPeak": m109,
-    "trafficTotal": m110,
+    "trafficLine": m109,
+    "trafficPeak": m110,
+    "trafficTotal": m111,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("Trafic utilisé"),
     "transport": MessageLookupByLibrary.simpleMessage("Transport"),
-    "transportHeaders": m111,
+    "transportHeaders": m112,
     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
       "TUN n’a pas pu être autorisé et a donc été désactivé.",
@@ -2678,7 +2696,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Passer"),
     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutoriel"),
-    "tutorialStepOf": m112,
+    "tutorialStepOf": m113,
     "tutorialTitle1": MessageLookupByLibrary.simpleMessage(
       "Réseau des portails",
     ),
@@ -2771,7 +2789,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "updateExiting": MessageLookupByLibrary.simpleMessage(
       "Fermeture pour terminer la mise à jour…",
     ),
-    "updateFailedOffline": m113,
+    "updateFailedOffline": m114,
     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
       "Terminez la mise à jour dans le programme d\'installation ouvert.",
     ),
@@ -2803,7 +2821,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Bande passante d’envoi",
     ),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
-    "urlTip": m114,
+    "urlTip": m115,
     "useHosts": MessageLookupByLibrary.simpleMessage("Utiliser hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
       "Utiliser les hosts du système",
@@ -2830,7 +2848,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "Le VPN fait passer automatiquement tout le trafic du système par VpnService.",
     ),
-    "vpnPermissionNotGranted": m115,
+    "vpnPermissionNotGranted": m116,
     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
       "L\'administrateur de cet appareil restreint le VPN",
     ),
@@ -2845,8 +2863,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "Écrire dans le système règle aussi l’horloge système ; Android l’ignore.",
     ),
-    "yearsAgo": m116,
-    "yearsAgoShort": m117,
+    "yearsAgo": m117,
+    "yearsAgoShort": m118,
     "yes": MessageLookupByLibrary.simpleMessage("Oui"),
     "zhCN": MessageLookupByLibrary.simpleMessage("Chinois simplifié"),
   };

@@ -58,6 +58,7 @@ enum CoreMethod {
   watchRoute,
   checkRoutes,
   getTunFailed,
+  prepareTun,
 }
 
 class CoreMethodCall {

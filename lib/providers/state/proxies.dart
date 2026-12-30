@@ -136,7 +136,7 @@ ProxyState proxyState(Ref ref) {
   }
   return ProxyState(
     isStart: !suspend && isStart && (child ? port != null : coreAlive),
-    systemProxy: simple || systemProxySelector.systemProxy,
+    systemProxy: !system.isWindows && (simple || systemProxySelector.systemProxy),
     bassDomain: systemProxySelector.bypassDomain,
     port: port ?? 0,
   );
