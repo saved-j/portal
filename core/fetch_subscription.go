@@ -2,10 +2,13 @@ package core
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/metacubex/mihomo/component/dialer"
@@ -37,7 +40,7 @@ type fetchSubscriptionReply struct {
 func handleFetchSubscription(params fetchSubscriptionParams) (fetchSubscriptionReply, error) {
 	request, err := http.NewRequest(http.MethodGet, params.URL, nil)
 	if err != nil {
-		return fetchSubscriptionReply{}, err
+		return fetchSubscriptionReply{}, errors.New("invalid subscription request")
 	}
 	if params.UserAgent != "" {
 		request.Header.Set("User-Agent", params.UserAgent)
@@ -51,7 +54,8 @@ func handleFetchSubscription(params fetchSubscriptionParams) (fetchSubscriptionR
 	// An ordinary net/http socket would enter our own Windows TUN. Use
 	// the engine's existing rule-aware download path without changing TLS
 	// verification or retaining connections across a tunnel restart.
-	if runtime.GOOS == "windows" && dialer.DefaultInterfaceFinder.Load() != nil {
+	engineDial := runtime.GOOS == "windows" && dialer.DefaultInterfaceFinder.Load() != nil
+	if engineDial {
 		transport := http.DefaultTransport.(*http.Transport).Clone()
 		transport.DialContext = dialDownload
 		client.Transport = transport
@@ -59,19 +63,70 @@ func handleFetchSubscription(params fetchSubscriptionParams) (fetchSubscriptionR
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		return fetchSubscriptionReply{}, err
+		// A url.Error includes the credential-bearing path. No final HTTP
+		// response is available, so describe the original request only.
+		reason := providerRequestFailureReason(err)
+		if reason == "" {
+			reason = "unknown"
+			// net/http strips the status code from a failed proxy CONNECT.
+			// Preserve just this known phrase, never arbitrary proxy text.
+			if cause := errors.Unwrap(err); cause != nil && cause.Error() == http.StatusText(http.StatusBadGateway) {
+				reason = http.StatusText(http.StatusBadGateway)
+			}
+		}
+		return fetchSubscriptionReply{}, &MethodError{
+			Code:    "core_error",
+			Message: "subscription transport: " + reason,
+			Details: subscriptionRequestDetails(request, engineDial),
+		}
 	}
 	defer response.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(response.Body, 32<<20))
-	if err != nil {
-		return fetchSubscriptionReply{}, err
+	// An incomplete gateway error page must not mask its status as EOF
+	// or a timeout. The app also needs the exact 429 to suppress retries.
+	if response.StatusCode == http.StatusBadGateway {
+		details := subscriptionRequestDetails(response.Request, engineDial)
+		details["statusCode"] = response.StatusCode
+		details["redirected"] = response.Request.Response != nil
+		details["via"] = response.Header.Get("Via") != ""
+		return fetchSubscriptionReply{}, &MethodError{Code: "core_error", Message: "http 502", Details: details}
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return fetchSubscriptionReply{}, fmt.Errorf("http %d", response.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, 32<<20))
+	if err != nil {
+		return fetchSubscriptionReply{}, err
 	}
 	return fetchSubscriptionReply{
 		Status:  response.StatusCode,
 		Headers: response.Header,
 		Body:    base64.StdEncoding.EncodeToString(body),
 	}, nil
+}
+
+// The app logs MethodError details verbatim. Use only fixed categories and
+// flags, never credentials, raw headers, proxy addresses or error pages.
+func subscriptionRequestDetails(req *http.Request, engineDial bool) map[string]any {
+	// Both the default transport and the Windows clone use this proxy policy.
+	envProxy := "none"
+	if proxy, _ := http.ProxyFromEnvironment(req); proxy != nil {
+		envProxy = "other"
+		host := proxy.Hostname()
+		if strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback() {
+			envProxy = "loopback"
+		}
+	}
+	family, _, _ := strings.Cut(req.UserAgent(), "/")
+	switch family {
+	case "mihomo", "Happ", "Incy", "Karing", "v2rayTun", "v2rayNG", "v2rayN", "Streisand", "sing-box":
+	default:
+		family = "other"
+	}
+	return map[string]any{
+		"agentFamily": family,
+		"hasHwid":     req.Header.Get("X-Hwid") != "",
+		"engineDial":  engineDial,
+		"envProxy":    envProxy,
+		"https":       req.URL.Scheme == "https",
+	}
 }
