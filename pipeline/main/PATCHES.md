@@ -1013,3 +1013,10 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 ## Release driver patch 388 (pipeline-only)
 
 - Requirement: R-MAIN-200. PATCH 371 -> 388; VERSION 0.8.10.
+
+## 211-windows-restore-dashboard-maximize.patch
+
+- Requirement: R-MAIN-201 — Windows: after minimizing and maximizing directly, the window stayed `visible=false` and the dashboard was not painted (blank white window).
+- Product commit: `3862592b` (cherry-pick of `7401aff1`); paths: lib/manager/window_manager.dart, test/manager/window_manager_test.dart, test/pages/classic_dashboard_test.dart.
+- Verification: 1134 Flutter tests passed, `flutter analyze --no-pub` clean (includes `window_manager_test.dart` and `classic_dashboard_test.dart`).
+- Payload: 3 paths, 16051 bytes; SHA-256 `df7f88b7c51ea169dab39cf77cb7702797235a55390ff4a6c3729d7c7e0a343f`.

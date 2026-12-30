@@ -1043,3 +1043,8 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 ## R-MAIN-200: Advance the release driver to patch 388
 
 - Status: pipeline-only; VERSION 0.8.10, PATCH 388 after development build 387.
+
+## R-MAIN-201: Restore dashboard painting on direct maximize from minimized (Windows)
+
+- Source: PortalConnect report — Portal 0.8.10 on Windows showed a blank white window after switching the theme; reproduced minimize -> maximize leaving `visible=false`.
+- Acceptance: `maximize` re-queries real window visibility; hidden-to-tray windows are not woken; widget tests reproduce before/after on TargetPlatform.windows. Status: patch 211.
