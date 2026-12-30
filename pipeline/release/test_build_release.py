@@ -368,9 +368,14 @@ class ApkChecks(unittest.TestCase):
                                   'verification': {'kind': 'apk', 'abi': 'arm64-v8a',
                                                    'libxray_sha256': {'arm64-v8a': digest},
                                                    'signing_cert_sha256': 'aa' * 32}}]}
-        signer = self.root / 'apksigner'
-        signer.write_text('#!/bin/sh\necho "Signer #1 certificate SHA-256 digest: ' + ':'.join(['AA'] * 32) + '"\n')
-        signer.chmod(0o755)
+        cert = 'Signer #1 certificate SHA-256 digest: ' + ':'.join(['AA'] * 32)
+        if os.name == 'nt':
+            signer = self.root / 'apksigner.bat'
+            signer.write_text(f'@echo {cert}\n', encoding='ascii')
+        else:
+            signer = self.root / 'apksigner'
+            signer.write_text(f'#!/bin/sh\necho "{cert}"\n', encoding='ascii')
+            signer.chmod(0o755)
         build_release.write_receipt(out, receipt)
         build_release.verify_receipt(out)
         self.assertEqual(build_release.verify_artifacts(out, apksigner=signer)['status'], 'verified')
@@ -690,7 +695,7 @@ class RecipeChecks(unittest.TestCase):
     def test_cli_verify_accepts_output(self):
         args = build_release.build_parser().parse_args(['verify', '--output', '/tmp/out'])
         self.assertEqual(args.command, 'verify')
-        self.assertEqual(str(args.output), '/tmp/out')
+        self.assertEqual(args.output, Path('/tmp/out'))
 
 
 if __name__ == '__main__':

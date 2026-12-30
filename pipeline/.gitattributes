@@ -1,0 +1,5 @@
+# Registries pin the exact bytes, including any embedded CRLF or binary data.
+*.patch -text
+# The Bash dispatcher and its version selector must not acquire trailing CRs.
+/apply.sh text eol=lf
+/CURRENT text eol=lf
