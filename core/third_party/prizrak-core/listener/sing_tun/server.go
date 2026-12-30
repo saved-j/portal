@@ -133,6 +133,23 @@ func checkTunName(tunName string) (ok bool) {
 	return true
 }
 
+// Mixed forwards TUN TCP through a native inbound listener. A Windows
+// application block overrides its allow rule, leaving DNS up but TCP dead.
+// Keep outbound traffic in the userspace stack without changing any rules.
+func effectiveStack(options LC.Tun, blocked func() (bool, error)) C.TUNStack {
+	if !tun.WithGVisor || !options.AutoRoute || options.Stack != C.TunMixed {
+		return options.Stack
+	}
+	denied, err := blocked()
+	if err != nil {
+		log.Warnln("[TUN] Cannot check Mixed TCP firewall policy: %v", err)
+	} else if denied {
+		log.Warnln("[TUN] Windows Firewall blocks Mixed TCP listener; using gVisor")
+		return C.TunGvisor
+	}
+	return options.Stack
+}
+
 func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Listener, err error) {
 	if len(additions) == 0 {
 		additions = []inbound.Addition{
@@ -488,6 +505,7 @@ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Lis
 		err = E.Cause(err, "build android rules")
 		return
 	}
+	stack := effectiveStack(options, tun.MixedTCPBlocked)
 	tunIf, err := tunNew(tunOptions)
 	if err != nil {
 		err = E.Cause(err, "configure tun interface")
@@ -514,7 +532,7 @@ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Lis
 	}
 	l.tunIf = tunIf
 
-	tunStack, err := tun.NewStack(strings.ToLower(options.Stack.String()), stackOptions)
+	tunStack, err := tun.NewStack(strings.ToLower(stack.String()), stackOptions)
 	if err != nil {
 		return
 	}
@@ -556,7 +574,7 @@ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Lis
 		tunName = fmt.Sprintf("%s(fd=%d)", tunName, options.FileDescriptor)
 	}
 	l.addrStr = fmt.Sprintf("%s(%s,%s), mtu: %d, auto route: %v, auto redir: %v, ip stack: %s, dns mode: %s",
-		tunName, tunOptions.Inet4Address, tunOptions.Inet6Address, tunMTU, options.AutoRoute, options.AutoRedirect, options.Stack, options.DNSMode)
+		tunName, tunOptions.Inet4Address, tunOptions.Inet6Address, tunMTU, options.AutoRoute, options.AutoRedirect, stack, options.DNSMode)
 	return
 }
 

@@ -14,31 +14,6 @@ import (
 	"github.com/go-ole/go-ole/oleutil"
 )
 
-// Firewall related API constants.
-const (
-	NET_FW_IP_PROTOCOL_TCP    = 6
-	NET_FW_IP_PROTOCOL_UDP    = 17
-	NET_FW_IP_PROTOCOL_ICMPv4 = 1
-	NET_FW_IP_PROTOCOL_ICMPv6 = 58
-	NET_FW_IP_PROTOCOL_ANY    = 256
-
-	NET_FW_RULE_DIR_IN  = 1
-	NET_FW_RULE_DIR_OUT = 2
-
-	NET_FW_ACTION_BLOCK = 0
-	NET_FW_ACTION_ALLOW = 1
-
-	// NET_FW_PROFILE2_CURRENT is not real API constant, just helper used in FW functions.
-	// It can mean one profile or multiple (even all) profiles. It depends on which profiles
-	// are currently in use. Every active interface can have it's own profile. F.e.: Public for Wifi,
-	// Domain for VPN, and Private for LAN. All at the same time.
-	NET_FW_PROFILE2_CURRENT = 0
-	NET_FW_PROFILE2_DOMAIN  = 1
-	NET_FW_PROFILE2_PRIVATE = 2
-	NET_FW_PROFILE2_PUBLIC  = 4
-	NET_FW_PROFILE2_ALL     = 2147483647
-)
-
 // Firewall Rule Groups
 // Use this magical strings instead of group names. It will work on all language Windows versions.
 // You can find more string locations here:
@@ -251,17 +226,24 @@ func FirewallRuleExistsByName(rules *ole.IDispatch, name string) (bool, error) {
 func firewallAPIInit() (*ole.IUnknown, *ole.IDispatch, error) {
 	err := ole.CoInitializeEx(0, ole.COINIT_MULTITHREADED)
 	if err != nil {
-		return nil, nil, fmt.Errorf("Failed to initialize COM: %s", err)
+		// go-ole reports every nonzero HRESULT as an error. S_FALSE
+		// is success on an already initialized MTA and needs balancing.
+		const sFalse = 1
+		if hr, ok := err.(*ole.OleError); !ok || hr.Code() != sFalse {
+			return nil, nil, fmt.Errorf("Failed to initialize COM: %s", err)
+		}
 	}
 
 	unknown, err := oleutil.CreateObject("HNetCfg.FwPolicy2")
 	if err != nil {
+		ole.CoUninitialize()
 		return nil, nil, fmt.Errorf("Failed to create FwPolicy Object: %s", err)
 	}
 
 	fwPolicy, err := unknown.QueryInterface(ole.IID_IDispatch)
 	if err != nil {
 		unknown.Release()
+		ole.CoUninitialize()
 		return nil, nil, fmt.Errorf("Failed to create FwPolicy Object (2): %s", err)
 	}
 

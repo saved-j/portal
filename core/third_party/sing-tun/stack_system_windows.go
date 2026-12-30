@@ -10,6 +10,16 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+// MixedTCPBlocked reports an explicit denial for the native TCP listener
+// used by Mixed. Inspect the running image, not a configurable argv[0].
+func MixedTCPBlocked() (bool, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return false, err
+	}
+	return winfw.MixedTCPBlocked(exe)
+}
+
 func fixWindowsFirewall() error {
 	absPath, err := filepath.Abs(os.Args[0])
 	if err != nil {

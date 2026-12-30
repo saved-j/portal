@@ -8,6 +8,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+func MixedTCPBlocked() (bool, error) { return false, nil }
+
 func fixWindowsFirewall() error {
 	return nil
 }
