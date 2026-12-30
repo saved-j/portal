@@ -337,6 +337,47 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
 
+    testWidgets(
+      'Windows restores a minimized dashboard directly to maximized',
+      (tester) async {
+        await pumpWindowManager(tester);
+        await emitWindowEvent('minimize');
+        expect(container.read(portalWindowVisualProvider).visible, isFalse);
+
+        // Win32 sends SIZE_MAXIMIZED instead of SIZE_RESTORED here. A
+        // concurrent focus event says nothing about the window's visibility.
+        final gate = Completer<bool>();
+        visibleGate = gate;
+        await emitWindowEvent('maximize');
+        await emitWindowEvent('focus');
+        gate.complete(true);
+        await tester.pump(const Duration(seconds: 1));
+        expect(container.read(portalWindowVisualProvider).visible, isTrue);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
+    testWidgets(
+      'Windows maximize never reveals a tray window or overrides a later hide',
+      (tester) async {
+        await pumpWindowManager(tester);
+        isVisible = false;
+        await emitWindowEvent('hide');
+        await emitWindowEvent('maximize');
+        await tester.pump();
+        expect(container.read(portalWindowVisualProvider).visible, isFalse);
+
+        final gate = Completer<bool>();
+        visibleGate = gate;
+        await emitWindowEvent('maximize');
+        await emitWindowEvent('hide');
+        gate.complete(true);
+        await tester.pump();
+        expect(container.read(portalWindowVisualProvider).visible, isFalse);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
     testWidgets('a stale initial query loses to a newer window event', (
       tester,
     ) async {

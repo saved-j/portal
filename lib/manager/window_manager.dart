@@ -10,7 +10,8 @@ import 'package:fl_clash/providers/portal_window_visual.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, defaultTargetPlatform;
 import 'package:flutter/services.dart'
     show MissingPluginException, PlatformException;
 import 'package:material_ui/material_ui.dart';
@@ -77,14 +78,14 @@ class _WindowContainerState extends ConsumerState<WindowManager>
       );
     }
     desktopWindow.addListener(this);
-    unawaited(_readInitialWindowVisibility());
+    unawaited(_syncWindowVisibility());
     _terminateSubscription = widget.terminateSignals?.listen(
       (_) => unawaited(onWindowShouldTerminate()),
     );
   }
 
-  Future<void> _readInitialWindowVisibility() async {
-    final revision = _windowVisualRevision;
+  Future<void> _syncWindowVisibility() async {
+    final revision = ++_windowVisualRevision;
     bool visible;
     try {
       visible = await desktopWindow.isVisible();
@@ -100,7 +101,8 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   }
 
   void _publishWindowVisual({bool? visible, bool? focused}) {
-    _windowVisualRevision++;
+    // A focus change must not discard an in-flight visibility query.
+    if (visible != null) _windowVisualRevision++;
     if (_disposed) {
       return;
     }
@@ -225,6 +227,11 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   void onWindowMaximize() {
     _invalidateWindowGeometryCapture();
     super.onWindowMaximize();
+    // Win32 can restore a minimized window straight to SIZE_MAXIMIZED,
+    // without a restore or show event. A tray-hidden window must stay hidden.
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      unawaited(_syncWindowVisibility());
+    }
     if (system.isWindows) {
       unawaited(desktopWindow.setRoundedCorners(false));
     }
