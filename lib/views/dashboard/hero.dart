@@ -1440,6 +1440,7 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
     );
     final button = Tooltip(
       message: label,
+      excludeFromSemantics: true,
       child: Semantics(
         button: true,
         label: label,

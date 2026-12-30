@@ -29,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
+import '../../helpers/tooltip_finders.dart';
 
 const _ip = '203.0.113.9';
 
@@ -386,11 +387,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Node C', findRichText: true), findsWidgets);
-      expect(find.byTooltip('Open portal'), findsOneWidget);
+      expect(find.byMaterialUiTooltip('Open portal'), findsOneWidget);
       expect(tester.binding.transientCallbackCount, 0);
       harness.container.read(runTimeProvider.notifier).value = 1;
       await tester.pump();
-      expect(find.byTooltip('Close portal'), findsOneWidget);
+      expect(find.byMaterialUiTooltip('Close portal'), findsOneWidget);
       expect(tester.binding.transientCallbackCount, greaterThan(0));
       } finally {
         audit.dispose();

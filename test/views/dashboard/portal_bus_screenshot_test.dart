@@ -40,6 +40,7 @@ import '../../helpers/app_paths.dart';
 import '../../helpers/glyph_finders.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
+import '../../helpers/tooltip_finders.dart';
 
 /// Pixel proof on the real hero layout: the ordinary card's wire runs
 /// horizontally from its side centre to the viewport edge, the DIRECT
@@ -971,7 +972,7 @@ void main() {
             await tester.pump();
             await tester.pump();
             expect(find.byGlyph(AppGlyphs.wifiOff), findsOneWidget);
-            expect(find.byTooltip('Suspended…'), findsOneWidget);
+            expect(find.byMaterialUiTooltip('Suspended…'), findsOneWidget);
             expect(find.text('00:12:34'), findsOneWidget);
             expect(
               tester
@@ -985,7 +986,7 @@ void main() {
             await tester.pump();
             await tester.pump();
             expect(find.byGlyph(AppGlyphs.wifiOff), findsNothing);
-            expect(find.byTooltip('Close portal'), findsOneWidget);
+            expect(find.byMaterialUiTooltip('Close portal'), findsOneWidget);
             expect(container.read(isStartProvider), isTrue);
 
             // Simulate the runtime going idle outside the dashboard. No fake
@@ -996,7 +997,7 @@ void main() {
             expect(spaceStage(tester).power, closeTo(.5, .001));
             await tester.pump(const Duration(milliseconds: 825));
             await tester.pump();
-            expect(find.byTooltip('Open portal'), findsOneWidget);
+            expect(find.byMaterialUiTooltip('Open portal'), findsOneWidget);
             expect(find.text('00:00:00'), findsOneWidget);
             expect(find.byType(PortalPlanCard), findsOneWidget);
             expect(busPaint, findsNothing);
