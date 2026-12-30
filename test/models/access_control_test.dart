@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:test/test.dart';
@@ -14,6 +16,21 @@ void main() {
     acceptList: ['a.app'],
     rejectList: ['r.app'],
   );
+
+  test('desktop import provenance survives JSON only for selected names', () {
+    final json = {
+      ...rejecting.toJson(),
+      'importedAcceptNames': ['a.app'],
+      'importedRejectNames': ['r.app'],
+    };
+    final props = AccessControlProps.fromJson(json);
+    expect(jsonDecode(jsonEncode(props)), json);
+    final removed = props.copyWithNewList([]);
+    expect(removed.toJson(), {
+      ...rejecting.copyWith(rejectList: []).toJson(),
+      'importedAcceptNames': ['a.app'],
+    });
+  });
 
   test('no profile lists leave the picked apps alone', () {
     expect(

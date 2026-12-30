@@ -196,9 +196,10 @@ class _AccessViewState extends ConsumerState<AccessView>
     if (packages.isEmpty) {
       return accessControl;
     }
-    final installedPackageNames = packages
-        .map((item) => item.packageName)
-        .toSet();
+    final retainedNames = {
+      for (final package in packages) package.packageName,
+      if (system.isDesktop && !system.isAndroid) ...accessControl.currentImports,
+    };
     final keepPresets =
         !system.isAndroid &&
         accessControl.mode == AccessControlMode.rejectSelected;
@@ -206,7 +207,7 @@ class _AccessViewState extends ConsumerState<AccessView>
       accessControl.currentList
           .where(
             (item) =>
-                installedPackageNames.contains(item) ||
+                retainedNames.contains(item) ||
                 (keepPresets && isPresetBypass(_accessPlatform, item)),
           )
           .toList()
@@ -247,11 +248,19 @@ class _AccessViewState extends ConsumerState<AccessView>
     await globalState.safeRun(() async {
       final data = await Clipboard.getData('text/plain');
       final text = data?.text;
-      if (text == null) return;
-      final list = text.split('\n');
+      if (text == null || !mounted) return;
+      final desktop = system.isDesktop && !system.isAndroid;
+      final names = desktop
+          ? parseDesktopAccessNames(
+              text,
+              windows: system.isWindows,
+              packages: ref.read(packagesProvider),
+            )
+          : text.split('\n').toSet().toList();
+      if (names.isEmpty) return;
       ref
           .read(accessControlStateProvider.notifier)
-          .update((state) => state.copyWithNewList(list.toSet().toList()));
+          .update((state) => state.copyWithNewList(names, imported: desktop));
     });
   }
 
@@ -412,6 +421,33 @@ class _AccessViewState extends ConsumerState<AccessView>
     );
   }
 
+  // An imported process can be absent until it runs. Keep it searchable and
+  // removable without adding synthetic entries to system-wide discovery.
+  List<Package> _withImportedProcesses(
+    List<Package> packages,
+    AccessControlProps accessControl,
+  ) {
+    final imports = accessControl.currentImports;
+    if (!system.isDesktop || system.isAndroid || imports.isEmpty) {
+      return packages;
+    }
+    final installed = packages.map((package) => package.packageName).toSet();
+    return [
+      ...packages,
+      for (final name in accessControl.currentList)
+        if (imports.contains(name) && !installed.contains(name))
+          Package(
+            packageName: name,
+            label: name.length > 4 && name.toLowerCase().endsWith('.exe')
+                ? name.substring(0, name.length - 4)
+                : name,
+            system: false,
+            internet: true,
+            lastUpdateTime: 0,
+          ),
+    ];
+  }
+
   void _onSearch(String value) {
     ref.read(queryProvider(QueryTag.access).notifier).value = value;
     _pinList();
@@ -435,7 +471,7 @@ class _AccessViewState extends ConsumerState<AccessView>
         notice = context.appLocalizations.accessControlProxyOnly;
       }
     }
-    final viewPackages = packages
+    final viewPackages = _withImportedProcesses(packages, accessControl)
         .getViewList(
           pinedList: _pinedList ?? [],
           sortType: accessControl.sort,

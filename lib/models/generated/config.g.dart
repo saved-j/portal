@@ -343,6 +343,12 @@ _AccessControlProps _$AccessControlPropsFromJson(Map<String, dynamic> json) =>
               ?.map((e) => e as String)
               .toList() ??
           const [],
+      importedAcceptNames: (json['importedAcceptNames'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toSet(),
+      importedRejectNames: (json['importedRejectNames'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toSet(),
       sort:
           $enumDecodeNullable(_$AccessSortTypeEnumMap, json['sort']) ??
           AccessSortType.none,
@@ -356,6 +362,8 @@ Map<String, dynamic> _$AccessControlPropsToJson(_AccessControlProps instance) =>
       'mode': _$AccessControlModeEnumMap[instance.mode]!,
       'acceptList': instance.acceptList,
       'rejectList': instance.rejectList,
+      'importedAcceptNames': ?instance.importedAcceptNames?.toList(),
+      'importedRejectNames': ?instance.importedRejectNames?.toList(),
       'sort': _$AccessSortTypeEnumMap[instance.sort]!,
       'isFilterSystemApp': instance.isFilterSystemApp,
       'isFilterNonInternetApp': instance.isFilterNonInternetApp,

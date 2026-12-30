@@ -1,6 +1,42 @@
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 
+final _windowsUninstaller = RegExp(
+  r'^(?:unins\d+|uninstall)\.exe$',
+  caseSensitive: false,
+);
+final _exeName = RegExp(
+  r'^[^\\/:*?"<>|\x00-\x1f]+\.exe$',
+  caseSensitive: false,
+);
+final _invalidProcessName = RegExp(r'[\\/\x00-\x1f]');
+
+/// Windows discovery and clipboard import accept the same executable basenames.
+bool isWindowsAppExecutable(String name) =>
+    _exeName.hasMatch(name) && !_windowsUninstaller.hasMatch(name);
+
+/// Import process basenames, not paths or rule fragments. Use the spelling of
+/// a discovered Windows app so importing it does not create a second row.
+List<String> parseDesktopAccessNames(
+  String text, {
+  required bool windows,
+  required List<Package> packages,
+}) {
+  final installed = {
+    if (windows)
+      for (final app in packages) app.packageName.toLowerCase(): app.packageName,
+  };
+  final names = <String, String>{};
+  for (final line in text.split('\n')) {
+    final name = _usableName(line);
+    if (name == null || _invalidProcessName.hasMatch(name)) continue;
+    if (windows && !isWindowsAppExecutable(name)) continue;
+    final key = windows ? name.toLowerCase() : name;
+    names[key] ??= installed[key] ?? name;
+  }
+  return names.values.toList();
+}
+
 /// Engine-side process rules that make the desktop access control real.
 ///
 /// Prizrak-Core applies these before the profile's routing rules. A blacklist

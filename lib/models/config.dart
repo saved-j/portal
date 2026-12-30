@@ -594,6 +594,10 @@ abstract class AccessControlProps with _$AccessControlProps {
     @Default(AccessControlMode.rejectSelected) AccessControlMode mode,
     @Default([]) List<String> acceptList,
     @Default([]) List<String> rejectList,
+    // Desktop discovery can miss portable apps. Keep explicit imports separate
+    // from stale installed selections and from the other mode's choices.
+    @JsonKey(includeIfNull: false) Set<String>? importedAcceptNames,
+    @JsonKey(includeIfNull: false) Set<String>? importedRejectNames,
     @Default(AccessSortType.none) AccessSortType sort,
     @Default(true) bool isFilterSystemApp,
     @Default(true) bool isFilterNonInternetApp,
@@ -611,10 +615,30 @@ extension AccessControlPropsExt on AccessControlProps {
     AccessControlMode.rejectSelected => rejectList,
   };
 
-  AccessControlProps copyWithNewList(List<String> value) => switch (mode) {
-    AccessControlMode.acceptSelected => copyWith(acceptList: value),
-    AccessControlMode.rejectSelected => copyWith(rejectList: value),
+  Set<String> get currentImports => switch (mode) {
+    AccessControlMode.acceptSelected => importedAcceptNames ?? const {},
+    AccessControlMode.rejectSelected => importedRejectNames ?? const {},
   };
+
+  AccessControlProps copyWithNewList(
+    List<String> value, {
+    bool imported = false,
+  }) {
+    final names = imported
+        ? value.toSet()
+        : value.where(currentImports.contains).toSet();
+    final imports = names.isEmpty ? null : names;
+    return switch (mode) {
+      AccessControlMode.acceptSelected => copyWith(
+        acceptList: value,
+        importedAcceptNames: imports,
+      ),
+      AccessControlMode.rejectSelected => copyWith(
+        rejectList: value,
+        importedRejectNames: imports,
+      ),
+    };
+  }
 
   /// The profile's app lists always bound the tunnel and the picked apps
   /// only narrow them; Android's VPN allows apps or disallows them, never both.

@@ -4,6 +4,25 @@ import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('Windows import matches discovery and keeps unique portable basenames', () {
+    final names = parseDesktopAccessNames(
+      'CHROME.EXE\r\nПрограмма 1.exe\r\nпрограмма 1.EXE\r\n'
+      'unins000.exe\nUNINSTALL.EXE\nnot.exe.txt\nC:\\App.exe\n'
+      'bad,name.exe\n#comment.exe\n*.exe',
+      windows: true,
+      packages: const [
+        Package(
+          packageName: 'chrome.exe',
+          label: 'Chrome',
+          system: false,
+          internet: true,
+          lastUpdateTime: 0,
+        ),
+      ],
+    );
+    expect(names, ['chrome.exe', 'Программа 1.exe']);
+  });
+
   group('buildDesktopAccessRules', () {
     test('disabled access control builds no rules', () {
       expect(buildDesktopAccessRules(const AccessControlProps()), isEmpty);

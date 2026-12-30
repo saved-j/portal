@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:fl_clash/common/access_rules.dart';
 import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -13,6 +15,7 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -124,6 +127,20 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 301));
+  }
+
+  Future<void> importList(WidgetTester tester, String text) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.getData') return {'text': text};
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await openBarMenu(tester);
+    await tester.tap(find.text(AppLocalizations.current.clipboardImport));
+    await tester.pumpAndSettle();
   }
 
   Future<void> teardownView(WidgetTester tester) async {
@@ -731,6 +748,116 @@ void main() {
       expect(saved.isFilterSystemApp, isTrue);
       expect(saved.acceptList, ['com.android.settings']);
 
+      await teardownView(tester);
+    });
+
+    testWidgets(
+      'portable process imported from clipboard survives Save and reopen',
+      (tester) async {
+        system.setAndroidForTesting(false);
+        addTearDown(() => system.setAndroidForTesting(null));
+        final preset = Platform.isWindows
+            ? 'WeChat.exe'
+            : Platform.isMacOS
+            ? 'WeChat'
+            : 'wechat';
+        const portable = 'PortableCase.exe';
+        final apps = [preset, 'chrome.exe', portable];
+        systemAction.grantedPackages = [
+          _package('chrome.exe', label: 'Chrome'),
+        ];
+        seedAccessControl(const AccessControlProps(enable: true));
+        await pumpAccessView(tester);
+        await importList(tester, apps.join('\n'));
+        expect(
+          container.read(accessControlStateProvider).rejectList,
+          unorderedEquals(apps),
+        );
+        await tester.tap(find.byTooltip('Save'));
+        await tester.pumpAndSettle();
+        final saved = container.read(vpnSettingProvider).accessControlProps;
+        expect(saved.rejectList, unorderedEquals(apps));
+        expect(
+          buildDesktopAccessRules(saved).map((rule) => rule.rawValue),
+          contains('PROCESS-NAME,$portable,DIRECT'),
+        );
+        await teardownView(tester);
+
+        final json = jsonEncode(container.read(vpnSettingProvider));
+        container.read(vpnSettingProvider.notifier).value = VpnProps.fromJson(
+          jsonDecode(json) as Map<String, dynamic>,
+        );
+        await pumpAccessView(tester);
+        expect(
+          container.read(accessControlStateProvider).rejectList,
+          unorderedEquals(apps),
+        );
+        expect(find.byTooltip('Save'), findsNothing);
+        expect(find.text(portable), findsOneWidget);
+        await tester.tap(find.text('Chrome'));
+        await tester.pump();
+        await tester.tap(find.byTooltip('Save'));
+        await tester.pumpAndSettle();
+        expect(
+          container.read(vpnSettingProvider).accessControlProps.rejectList,
+          unorderedEquals([preset, portable]),
+        );
+        await tester.tap(find.text(portable));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Save'));
+        await tester.pumpAndSettle();
+        expect(
+          container.read(vpnSettingProvider).accessControlProps.rejectList,
+          [preset],
+        );
+        await teardownView(tester);
+      },
+    );
+
+    testWidgets('a portable process alone makes the allow list dirty', (
+      tester,
+    ) async {
+      seedAccessControl(
+        const AccessControlProps(
+          enable: true,
+          mode: AccessControlMode.acceptSelected,
+          rejectList: ['com.example.chat'],
+        ),
+      );
+      await pumpAccessView(tester);
+      await importList(
+        tester,
+        ' PortableCase.exe\r\nPortableCase.exe\r\n\r\n'
+        'bad,name.exe\n#comment.exe\nC:\\Portable\\App.exe\n/path/app.exe',
+      );
+      expect(find.byTooltip('Save'), findsOneWidget);
+      await tester.tap(find.byTooltip('Save'));
+      await tester.pumpAndSettle();
+      final saved = container.read(vpnSettingProvider).accessControlProps;
+      expect(saved.acceptList, ['PortableCase.exe']);
+      expect(saved.rejectList, ['com.example.chat']);
+      expect(find.byTooltip('Save'), findsNothing);
+      await teardownView(tester);
+    });
+
+    testWidgets('Android still drops a portable process on import and Save', (
+      tester,
+    ) async {
+      system.setAndroidForTesting(true);
+      addTearDown(() => system.setAndroidForTesting(null));
+      seedAccessControl(const AccessControlProps(enable: true));
+      await pumpAccessView(tester);
+      await importList(tester, 'com.example.chat\nPortableCase.exe');
+      expect(find.byKey(const Key('PortableCase.exe')), findsNothing);
+      await tester.tap(find.byTooltip('Save'));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(vpnSettingProvider).accessControlProps,
+        const AccessControlProps(
+          enable: true,
+          rejectList: ['com.example.chat'],
+        ),
+      );
       await teardownView(tester);
     });
 

@@ -277,9 +277,7 @@ $paths = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths','HKCU:\SOFT
       // Keep a valid process even if the registry has only a bare filename.
       final exe =
           entry['exe'] ?? (path == null ? null : p.windows.basename(path));
-      if (exe is! String ||
-          !_exeName.hasMatch(exe) ||
-          _windowsUninstaller.hasMatch(exe)) {
+      if (exe is! String || !isWindowsAppExecutable(exe)) {
         continue;
       }
       final package = packages.putIfAbsent(
@@ -304,14 +302,6 @@ $paths = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths','HKCU:\SOFT
     return packages.values.toList();
   }
 
-  static final _windowsUninstaller = RegExp(
-    r'^(?:unins\d+|uninstall)\.exe$',
-    caseSensitive: false,
-  );
-  static final _exeName = RegExp(
-    r'^[^\\/:*?"<>|\x00-\x1f]+\.exe$',
-    caseSensitive: false,
-  );
   // DisplayIcon can be quoted, contain commas, and end in a signed resource ID.
   static final _displayIcon = RegExp(
     r'^("?)([^*?"<>|\x00-\x1f]+\.(?:exe|dll|ico))\1\s*(?:,\s*(-?\d+))?$',
