@@ -1,0 +1,665 @@
+diff --git a/lib/common/access_rules.dart b/lib/common/access_rules.dart
+index b767ca87..2d082577 100644
+--- a/lib/common/access_rules.dart
++++ b/lib/common/access_rules.dart
+@@ -1,6 +1,42 @@
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ 
++final _windowsUninstaller = RegExp(
++  r'^(?:unins\d+|uninstall)\.exe$',
++  caseSensitive: false,
++);
++final _exeName = RegExp(
++  r'^[^\\/:*?"<>|\x00-\x1f]+\.exe$',
++  caseSensitive: false,
++);
++final _invalidProcessName = RegExp(r'[\\/\x00-\x1f]');
++
++/// Windows discovery and clipboard import accept the same executable basenames.
++bool isWindowsAppExecutable(String name) =>
++    _exeName.hasMatch(name) && !_windowsUninstaller.hasMatch(name);
++
++/// Import process basenames, not paths or rule fragments. Use the spelling of
++/// a discovered Windows app so importing it does not create a second row.
++List<String> parseDesktopAccessNames(
++  String text, {
++  required bool windows,
++  required List<Package> packages,
++}) {
++  final installed = {
++    if (windows)
++      for (final app in packages) app.packageName.toLowerCase(): app.packageName,
++  };
++  final names = <String, String>{};
++  for (final line in text.split('\n')) {
++    final name = _usableName(line);
++    if (name == null || _invalidProcessName.hasMatch(name)) continue;
++    if (windows && !isWindowsAppExecutable(name)) continue;
++    final key = windows ? name.toLowerCase() : name;
++    names[key] ??= installed[key] ?? name;
++  }
++  return names.values.toList();
++}
++
+ /// Engine-side process rules that make the desktop access control real.
+ ///
+ /// Prizrak-Core applies these before the profile's routing rules. A blacklist
+diff --git a/lib/models/config.dart b/lib/models/config.dart
+index fa5bae35..0d0de09d 100644
+--- a/lib/models/config.dart
++++ b/lib/models/config.dart
+@@ -594,6 +594,10 @@ abstract class AccessControlProps with _$AccessControlProps {
+     @Default(AccessControlMode.rejectSelected) AccessControlMode mode,
+     @Default([]) List<String> acceptList,
+     @Default([]) List<String> rejectList,
++    // Desktop discovery can miss portable apps. Keep explicit imports separate
++    // from stale installed selections and from the other mode's choices.
++    @JsonKey(includeIfNull: false) Set<String>? importedAcceptNames,
++    @JsonKey(includeIfNull: false) Set<String>? importedRejectNames,
+     @Default(AccessSortType.none) AccessSortType sort,
+     @Default(true) bool isFilterSystemApp,
+     @Default(true) bool isFilterNonInternetApp,
+@@ -611,11 +615,31 @@ extension AccessControlPropsExt on AccessControlProps {
+     AccessControlMode.rejectSelected => rejectList,
+   };
+ 
+-  AccessControlProps copyWithNewList(List<String> value) => switch (mode) {
+-    AccessControlMode.acceptSelected => copyWith(acceptList: value),
+-    AccessControlMode.rejectSelected => copyWith(rejectList: value),
++  Set<String> get currentImports => switch (mode) {
++    AccessControlMode.acceptSelected => importedAcceptNames ?? const {},
++    AccessControlMode.rejectSelected => importedRejectNames ?? const {},
+   };
+ 
++  AccessControlProps copyWithNewList(
++    List<String> value, {
++    bool imported = false,
++  }) {
++    final names = imported
++        ? value.toSet()
++        : value.where(currentImports.contains).toSet();
++    final imports = names.isEmpty ? null : names;
++    return switch (mode) {
++      AccessControlMode.acceptSelected => copyWith(
++        acceptList: value,
++        importedAcceptNames: imports,
++      ),
++      AccessControlMode.rejectSelected => copyWith(
++        rejectList: value,
++        importedRejectNames: imports,
++      ),
++    };
++  }
++
+   /// The profile's app lists always bound the tunnel and the picked apps
+   /// only narrow them; Android's VPN allows apps or disallows them, never both.
+   AccessControlProps withPackages({
+diff --git a/lib/models/generated/config.freezed.dart b/lib/models/generated/config.freezed.dart
+index 120686a7..b960feca 100644
+--- a/lib/models/generated/config.freezed.dart
++++ b/lib/models/generated/config.freezed.dart
+@@ -1131,7 +1131,7 @@ as String?,
+ /// @nodoc
+ mixin _$AccessControlProps implements DiagnosticableTreeMixin {
+ 
+- bool get enable; AccessControlMode get mode; List<String> get acceptList; List<String> get rejectList; AccessSortType get sort; bool get isFilterSystemApp; bool get isFilterNonInternetApp;
++ bool get enable; AccessControlMode get mode; List<String> get acceptList; List<String> get rejectList;@JsonKey(includeIfNull: false) Set<String>? get importedAcceptNames;@JsonKey(includeIfNull: false) Set<String>? get importedRejectNames; AccessSortType get sort; bool get isFilterSystemApp; bool get isFilterNonInternetApp;
+ /// Create a copy of AccessControlProps
+ /// with the given fields replaced by the non-null parameter values.
+ @JsonKey(includeFromJson: false, includeToJson: false)
+@@ -1146,26 +1146,26 @@ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+   final _this = this as AccessControlProps;
+   properties
+     ..add(DiagnosticsProperty('type', 'AccessControlProps'))
+-    ..add(DiagnosticsProperty('enable', _this.enable))..add(DiagnosticsProperty('mode', _this.mode))..add(DiagnosticsProperty('acceptList', _this.acceptList))..add(DiagnosticsProperty('rejectList', _this.rejectList))..add(DiagnosticsProperty('sort', _this.sort))..add(DiagnosticsProperty('isFilterSystemApp', _this.isFilterSystemApp))..add(DiagnosticsProperty('isFilterNonInternetApp', _this.isFilterNonInternetApp));
++    ..add(DiagnosticsProperty('enable', _this.enable))..add(DiagnosticsProperty('mode', _this.mode))..add(DiagnosticsProperty('acceptList', _this.acceptList))..add(DiagnosticsProperty('rejectList', _this.rejectList))..add(DiagnosticsProperty('importedAcceptNames', _this.importedAcceptNames))..add(DiagnosticsProperty('importedRejectNames', _this.importedRejectNames))..add(DiagnosticsProperty('sort', _this.sort))..add(DiagnosticsProperty('isFilterSystemApp', _this.isFilterSystemApp))..add(DiagnosticsProperty('isFilterNonInternetApp', _this.isFilterNonInternetApp));
+ }
+ 
+ @override
+ bool operator ==(Object other) {
+   final _this = this as AccessControlProps;
+-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AccessControlProps&&(identical(other.enable, _this.enable) || other.enable == _this.enable)&&(identical(other.mode, _this.mode) || other.mode == _this.mode)&&const DeepCollectionEquality().equals(other.acceptList, _this.acceptList)&&const DeepCollectionEquality().equals(other.rejectList, _this.rejectList)&&(identical(other.sort, _this.sort) || other.sort == _this.sort)&&(identical(other.isFilterSystemApp, _this.isFilterSystemApp) || other.isFilterSystemApp == _this.isFilterSystemApp)&&(identical(other.isFilterNonInternetApp, _this.isFilterNonInternetApp) || other.isFilterNonInternetApp == _this.isFilterNonInternetApp));
++  return identical(this, other) || (other.runtimeType == runtimeType&&other is AccessControlProps&&(identical(other.enable, _this.enable) || other.enable == _this.enable)&&(identical(other.mode, _this.mode) || other.mode == _this.mode)&&const DeepCollectionEquality().equals(other.acceptList, _this.acceptList)&&const DeepCollectionEquality().equals(other.rejectList, _this.rejectList)&&const DeepCollectionEquality().equals(other.importedAcceptNames, _this.importedAcceptNames)&&const DeepCollectionEquality().equals(other.importedRejectNames, _this.importedRejectNames)&&(identical(other.sort, _this.sort) || other.sort == _this.sort)&&(identical(other.isFilterSystemApp, _this.isFilterSystemApp) || other.isFilterSystemApp == _this.isFilterSystemApp)&&(identical(other.isFilterNonInternetApp, _this.isFilterNonInternetApp) || other.isFilterNonInternetApp == _this.isFilterNonInternetApp));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+   final _this = this as AccessControlProps;
+-  return Object.hash(runtimeType,_this.enable,_this.mode,const DeepCollectionEquality().hash(_this.acceptList),const DeepCollectionEquality().hash(_this.rejectList),_this.sort,_this.isFilterSystemApp,_this.isFilterNonInternetApp);
++  return Object.hash(runtimeType,_this.enable,_this.mode,const DeepCollectionEquality().hash(_this.acceptList),const DeepCollectionEquality().hash(_this.rejectList),const DeepCollectionEquality().hash(_this.importedAcceptNames),const DeepCollectionEquality().hash(_this.importedRejectNames),_this.sort,_this.isFilterSystemApp,_this.isFilterNonInternetApp);
+ }
+ 
+ @override
+ String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
+   final _this = this as AccessControlProps;
+-  return 'AccessControlProps(enable: ${_this.enable}, mode: ${_this.mode}, acceptList: ${_this.acceptList}, rejectList: ${_this.rejectList}, sort: ${_this.sort}, isFilterSystemApp: ${_this.isFilterSystemApp}, isFilterNonInternetApp: ${_this.isFilterNonInternetApp})';
++  return 'AccessControlProps(enable: ${_this.enable}, mode: ${_this.mode}, acceptList: ${_this.acceptList}, rejectList: ${_this.rejectList}, importedAcceptNames: ${_this.importedAcceptNames}, importedRejectNames: ${_this.importedRejectNames}, sort: ${_this.sort}, isFilterSystemApp: ${_this.isFilterSystemApp}, isFilterNonInternetApp: ${_this.isFilterNonInternetApp})';
+ }
+ 
+ 
+@@ -1176,7 +1176,7 @@ abstract mixin class $AccessControlPropsCopyWith<$Res>  {
+   factory $AccessControlPropsCopyWith(AccessControlProps value, $Res Function(AccessControlProps) _then) = _$AccessControlPropsCopyWithImpl;
+ @useResult
+ $Res call({
+- bool enable, AccessControlMode mode, List<String> acceptList, List<String> rejectList, AccessSortType sort, bool isFilterSystemApp, bool isFilterNonInternetApp
++ bool enable, AccessControlMode mode, List<String> acceptList, List<String> rejectList,@JsonKey(includeIfNull: false) Set<String>? importedAcceptNames,@JsonKey(includeIfNull: false) Set<String>? importedRejectNames, AccessSortType sort, bool isFilterSystemApp, bool isFilterNonInternetApp
+ });
+ 
+ 
+@@ -1193,13 +1193,15 @@ class _$AccessControlPropsCopyWithImpl<$Res>
+ 
+ /// Create a copy of AccessControlProps
+ /// with the given fields replaced by the non-null parameter values.
+-@pragma('vm:prefer-inline') @override $Res call({Object? enable = null,Object? mode = null,Object? acceptList = null,Object? rejectList = null,Object? sort = null,Object? isFilterSystemApp = null,Object? isFilterNonInternetApp = null,}) {
++@pragma('vm:prefer-inline') @override $Res call({Object? enable = null,Object? mode = null,Object? acceptList = null,Object? rejectList = null,Object? importedAcceptNames = freezed,Object? importedRejectNames = freezed,Object? sort = null,Object? isFilterSystemApp = null,Object? isFilterNonInternetApp = null,}) {
+   return _then(AccessControlProps(
+ enable: null == enable ? _self.enable : enable // ignore: cast_nullable_to_non_nullable
+ as bool,mode: null == mode ? _self.mode : mode // ignore: cast_nullable_to_non_nullable
+ as AccessControlMode,acceptList: null == acceptList ? _self.acceptList : acceptList // ignore: cast_nullable_to_non_nullable
+ as List<String>,rejectList: null == rejectList ? _self.rejectList : rejectList // ignore: cast_nullable_to_non_nullable
+-as List<String>,sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
++as List<String>,importedAcceptNames: freezed == importedAcceptNames ? _self.importedAcceptNames : importedAcceptNames // ignore: cast_nullable_to_non_nullable
++as Set<String>?,importedRejectNames: freezed == importedRejectNames ? _self.importedRejectNames : importedRejectNames // ignore: cast_nullable_to_non_nullable
++as Set<String>?,sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
+ as AccessSortType,isFilterSystemApp: null == isFilterSystemApp ? _self.isFilterSystemApp : isFilterSystemApp // ignore: cast_nullable_to_non_nullable
+ as bool,isFilterNonInternetApp: null == isFilterNonInternetApp ? _self.isFilterNonInternetApp : isFilterNonInternetApp // ignore: cast_nullable_to_non_nullable
+ as bool,
+@@ -1287,10 +1289,10 @@ return $default(_that);case _:
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enable,  AccessControlMode mode,  List<String> acceptList,  List<String> rejectList,  AccessSortType sort,  bool isFilterSystemApp,  bool isFilterNonInternetApp)?  $default,{required TResult orElse(),}) {final _that = this;
++@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enable,  AccessControlMode mode,  List<String> acceptList,  List<String> rejectList, @JsonKey(includeIfNull: false)  Set<String>? importedAcceptNames, @JsonKey(includeIfNull: false)  Set<String>? importedRejectNames,  AccessSortType sort,  bool isFilterSystemApp,  bool isFilterNonInternetApp)?  $default,{required TResult orElse(),}) {final _that = this;
+ switch (_that) {
+ case _AccessControlProps() when $default != null:
+-return $default(_that.enable,_that.mode,_that.acceptList,_that.rejectList,_that.sort,_that.isFilterSystemApp,_that.isFilterNonInternetApp);case _:
++return $default(_that.enable,_that.mode,_that.acceptList,_that.rejectList,_that.importedAcceptNames,_that.importedRejectNames,_that.sort,_that.isFilterSystemApp,_that.isFilterNonInternetApp);case _:
+   return orElse();
+ 
+ }
+@@ -1308,10 +1310,10 @@ return $default(_that.enable,_that.mode,_that.acceptList,_that.rejectList,_that.
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enable,  AccessControlMode mode,  List<String> acceptList,  List<String> rejectList,  AccessSortType sort,  bool isFilterSystemApp,  bool isFilterNonInternetApp)  $default,) {final _that = this;
++@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enable,  AccessControlMode mode,  List<String> acceptList,  List<String> rejectList, @JsonKey(includeIfNull: false)  Set<String>? importedAcceptNames, @JsonKey(includeIfNull: false)  Set<String>? importedRejectNames,  AccessSortType sort,  bool isFilterSystemApp,  bool isFilterNonInternetApp)  $default,) {final _that = this;
+ switch (_that) {
+ case _AccessControlProps():
+-return $default(_that.enable,_that.mode,_that.acceptList,_that.rejectList,_that.sort,_that.isFilterSystemApp,_that.isFilterNonInternetApp);case _:
++return $default(_that.enable,_that.mode,_that.acceptList,_that.rejectList,_that.importedAcceptNames,_that.importedRejectNames,_that.sort,_that.isFilterSystemApp,_that.isFilterNonInternetApp);case _:
+   throw StateError('Unexpected subclass');
+ 
+ }
+@@ -1328,10 +1330,10 @@ return $default(_that.enable,_that.mode,_that.acceptList,_that.rejectList,_that.
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enable,  AccessControlMode mode,  List<String> acceptList,  List<String> rejectList,  AccessSortType sort,  bool isFilterSystemApp,  bool isFilterNonInternetApp)?  $default,) {final _that = this;
++@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enable,  AccessControlMode mode,  List<String> acceptList,  List<String> rejectList, @JsonKey(includeIfNull: false)  Set<String>? importedAcceptNames, @JsonKey(includeIfNull: false)  Set<String>? importedRejectNames,  AccessSortType sort,  bool isFilterSystemApp,  bool isFilterNonInternetApp)?  $default,) {final _that = this;
+ switch (_that) {
+ case _AccessControlProps() when $default != null:
+-return $default(_that.enable,_that.mode,_that.acceptList,_that.rejectList,_that.sort,_that.isFilterSystemApp,_that.isFilterNonInternetApp);case _:
++return $default(_that.enable,_that.mode,_that.acceptList,_that.rejectList,_that.importedAcceptNames,_that.importedRejectNames,_that.sort,_that.isFilterSystemApp,_that.isFilterNonInternetApp);case _:
+   return null;
+ 
+ }
+@@ -1343,7 +1345,7 @@ return $default(_that.enable,_that.mode,_that.acceptList,_that.rejectList,_that.
+ @JsonSerializable()
+ 
+ class _AccessControlProps with DiagnosticableTreeMixin implements AccessControlProps {
+-  const _AccessControlProps({this.enable = false, this.mode = AccessControlMode.rejectSelected,  List<String> acceptList = const [],  List<String> rejectList = const [], this.sort = AccessSortType.none, this.isFilterSystemApp = true, this.isFilterNonInternetApp = true}): _acceptList = acceptList,_rejectList = rejectList;
++  const _AccessControlProps({this.enable = false, this.mode = AccessControlMode.rejectSelected,  List<String> acceptList = const [],  List<String> rejectList = const [], @JsonKey(includeIfNull: false)  Set<String>? importedAcceptNames, @JsonKey(includeIfNull: false)  Set<String>? importedRejectNames, this.sort = AccessSortType.none, this.isFilterSystemApp = true, this.isFilterNonInternetApp = true}): _acceptList = acceptList,_rejectList = rejectList,_importedAcceptNames = importedAcceptNames,_importedRejectNames = importedRejectNames;
+   factory _AccessControlProps.fromJson(Map<String, dynamic> json) => _$AccessControlPropsFromJson(json);
+ 
+ @override@JsonKey() final  bool enable;
+@@ -1362,6 +1364,24 @@ class _AccessControlProps with DiagnosticableTreeMixin implements AccessControlP
+   return EqualUnmodifiableListView(_rejectList);
+ }
+ 
++ final  Set<String>? _importedAcceptNames;
++@override@JsonKey(includeIfNull: false) Set<String>? get importedAcceptNames {
++  final value = _importedAcceptNames;
++  if (value == null) return null;
++  if (_importedAcceptNames is EqualUnmodifiableSetView) return _importedAcceptNames;
++  // ignore: implicit_dynamic_type
++  return EqualUnmodifiableSetView(value);
++}
++
++ final  Set<String>? _importedRejectNames;
++@override@JsonKey(includeIfNull: false) Set<String>? get importedRejectNames {
++  final value = _importedRejectNames;
++  if (value == null) return null;
++  if (_importedRejectNames is EqualUnmodifiableSetView) return _importedRejectNames;
++  // ignore: implicit_dynamic_type
++  return EqualUnmodifiableSetView(value);
++}
++
+ @override@JsonKey() final  AccessSortType sort;
+ @override@JsonKey() final  bool isFilterSystemApp;
+ @override@JsonKey() final  bool isFilterNonInternetApp;
+@@ -1380,23 +1400,23 @@ Map<String, dynamic> toJson() {
+ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+     properties
+     ..add(DiagnosticsProperty('type', 'AccessControlProps'))
+-    ..add(DiagnosticsProperty('enable', enable))..add(DiagnosticsProperty('mode', mode))..add(DiagnosticsProperty('acceptList', acceptList))..add(DiagnosticsProperty('rejectList', rejectList))..add(DiagnosticsProperty('sort', sort))..add(DiagnosticsProperty('isFilterSystemApp', isFilterSystemApp))..add(DiagnosticsProperty('isFilterNonInternetApp', isFilterNonInternetApp));
++    ..add(DiagnosticsProperty('enable', enable))..add(DiagnosticsProperty('mode', mode))..add(DiagnosticsProperty('acceptList', acceptList))..add(DiagnosticsProperty('rejectList', rejectList))..add(DiagnosticsProperty('importedAcceptNames', importedAcceptNames))..add(DiagnosticsProperty('importedRejectNames', importedRejectNames))..add(DiagnosticsProperty('sort', sort))..add(DiagnosticsProperty('isFilterSystemApp', isFilterSystemApp))..add(DiagnosticsProperty('isFilterNonInternetApp', isFilterNonInternetApp));
+ }
+ 
+ @override
+ bool operator ==(Object other) {
+-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AccessControlProps&&(identical(other.enable, enable) || other.enable == enable)&&(identical(other.mode, mode) || other.mode == mode)&&const DeepCollectionEquality().equals(other.acceptList, _acceptList)&&const DeepCollectionEquality().equals(other.rejectList, _rejectList)&&(identical(other.sort, sort) || other.sort == sort)&&(identical(other.isFilterSystemApp, isFilterSystemApp) || other.isFilterSystemApp == isFilterSystemApp)&&(identical(other.isFilterNonInternetApp, isFilterNonInternetApp) || other.isFilterNonInternetApp == isFilterNonInternetApp));
++    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AccessControlProps&&(identical(other.enable, enable) || other.enable == enable)&&(identical(other.mode, mode) || other.mode == mode)&&const DeepCollectionEquality().equals(other.acceptList, _acceptList)&&const DeepCollectionEquality().equals(other.rejectList, _rejectList)&&const DeepCollectionEquality().equals(other.importedAcceptNames, _importedAcceptNames)&&const DeepCollectionEquality().equals(other.importedRejectNames, _importedRejectNames)&&(identical(other.sort, sort) || other.sort == sort)&&(identical(other.isFilterSystemApp, isFilterSystemApp) || other.isFilterSystemApp == isFilterSystemApp)&&(identical(other.isFilterNonInternetApp, isFilterNonInternetApp) || other.isFilterNonInternetApp == isFilterNonInternetApp));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+-    return Object.hash(runtimeType,enable,mode,const DeepCollectionEquality().hash(_acceptList),const DeepCollectionEquality().hash(_rejectList),sort,isFilterSystemApp,isFilterNonInternetApp);
++    return Object.hash(runtimeType,enable,mode,const DeepCollectionEquality().hash(_acceptList),const DeepCollectionEquality().hash(_rejectList),const DeepCollectionEquality().hash(_importedAcceptNames),const DeepCollectionEquality().hash(_importedRejectNames),sort,isFilterSystemApp,isFilterNonInternetApp);
+ }
+ 
+ @override
+ String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
+-    return 'AccessControlProps(enable: $enable, mode: $mode, acceptList: $acceptList, rejectList: $rejectList, sort: $sort, isFilterSystemApp: $isFilterSystemApp, isFilterNonInternetApp: $isFilterNonInternetApp)';
++    return 'AccessControlProps(enable: $enable, mode: $mode, acceptList: $acceptList, rejectList: $rejectList, importedAcceptNames: $importedAcceptNames, importedRejectNames: $importedRejectNames, sort: $sort, isFilterSystemApp: $isFilterSystemApp, isFilterNonInternetApp: $isFilterNonInternetApp)';
+ }
+ 
+ 
+@@ -1407,7 +1427,7 @@ abstract mixin class _$AccessControlPropsCopyWith<$Res> implements $AccessContro
+   factory _$AccessControlPropsCopyWith(_AccessControlProps value, $Res Function(_AccessControlProps) _then) = __$AccessControlPropsCopyWithImpl;
+ @override @useResult
+ $Res call({
+- bool enable, AccessControlMode mode, List<String> acceptList, List<String> rejectList, AccessSortType sort, bool isFilterSystemApp, bool isFilterNonInternetApp
++ bool enable, AccessControlMode mode, List<String> acceptList, List<String> rejectList,@JsonKey(includeIfNull: false) Set<String>? importedAcceptNames,@JsonKey(includeIfNull: false) Set<String>? importedRejectNames, AccessSortType sort, bool isFilterSystemApp, bool isFilterNonInternetApp
+ });
+ 
+ 
+@@ -1424,13 +1444,15 @@ class __$AccessControlPropsCopyWithImpl<$Res>
+ 
+ /// Create a copy of AccessControlProps
+ /// with the given fields replaced by the non-null parameter values.
+-@override @pragma('vm:prefer-inline') $Res call({Object? enable = null,Object? mode = null,Object? acceptList = null,Object? rejectList = null,Object? sort = null,Object? isFilterSystemApp = null,Object? isFilterNonInternetApp = null,}) {
++@override @pragma('vm:prefer-inline') $Res call({Object? enable = null,Object? mode = null,Object? acceptList = null,Object? rejectList = null,Object? importedAcceptNames = freezed,Object? importedRejectNames = freezed,Object? sort = null,Object? isFilterSystemApp = null,Object? isFilterNonInternetApp = null,}) {
+   return _then(_AccessControlProps(
+ enable: null == enable ? _self.enable : enable // ignore: cast_nullable_to_non_nullable
+ as bool,mode: null == mode ? _self.mode : mode // ignore: cast_nullable_to_non_nullable
+ as AccessControlMode,acceptList: null == acceptList ? _self._acceptList : acceptList // ignore: cast_nullable_to_non_nullable
+ as List<String>,rejectList: null == rejectList ? _self._rejectList : rejectList // ignore: cast_nullable_to_non_nullable
+-as List<String>,sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
++as List<String>,importedAcceptNames: freezed == importedAcceptNames ? _self._importedAcceptNames : importedAcceptNames // ignore: cast_nullable_to_non_nullable
++as Set<String>?,importedRejectNames: freezed == importedRejectNames ? _self._importedRejectNames : importedRejectNames // ignore: cast_nullable_to_non_nullable
++as Set<String>?,sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
+ as AccessSortType,isFilterSystemApp: null == isFilterSystemApp ? _self.isFilterSystemApp : isFilterSystemApp // ignore: cast_nullable_to_non_nullable
+ as bool,isFilterNonInternetApp: null == isFilterNonInternetApp ? _self.isFilterNonInternetApp : isFilterNonInternetApp // ignore: cast_nullable_to_non_nullable
+ as bool,
+diff --git a/lib/models/generated/config.g.dart b/lib/models/generated/config.g.dart
+index 589bf678..586ce1dc 100644
+--- a/lib/models/generated/config.g.dart
++++ b/lib/models/generated/config.g.dart
+@@ -343,6 +343,12 @@ _AccessControlProps _$AccessControlPropsFromJson(Map<String, dynamic> json) =>
+               ?.map((e) => e as String)
+               .toList() ??
+           const [],
++      importedAcceptNames: (json['importedAcceptNames'] as List<dynamic>?)
++          ?.map((e) => e as String)
++          .toSet(),
++      importedRejectNames: (json['importedRejectNames'] as List<dynamic>?)
++          ?.map((e) => e as String)
++          .toSet(),
+       sort:
+           $enumDecodeNullable(_$AccessSortTypeEnumMap, json['sort']) ??
+           AccessSortType.none,
+@@ -356,6 +362,8 @@ Map<String, dynamic> _$AccessControlPropsToJson(_AccessControlProps instance) =>
+       'mode': _$AccessControlModeEnumMap[instance.mode]!,
+       'acceptList': instance.acceptList,
+       'rejectList': instance.rejectList,
++      'importedAcceptNames': ?instance.importedAcceptNames?.toList(),
++      'importedRejectNames': ?instance.importedRejectNames?.toList(),
+       'sort': _$AccessSortTypeEnumMap[instance.sort]!,
+       'isFilterSystemApp': instance.isFilterSystemApp,
+       'isFilterNonInternetApp': instance.isFilterNonInternetApp,
+diff --git a/lib/plugins/desktop_packages.dart b/lib/plugins/desktop_packages.dart
+index 232f5be5..3a0c47b4 100644
+--- a/lib/plugins/desktop_packages.dart
++++ b/lib/plugins/desktop_packages.dart
+@@ -277,9 +277,7 @@ $paths = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths','HKCU:\SOFT
+       // Keep a valid process even if the registry has only a bare filename.
+       final exe =
+           entry['exe'] ?? (path == null ? null : p.windows.basename(path));
+-      if (exe is! String ||
+-          !_exeName.hasMatch(exe) ||
+-          _windowsUninstaller.hasMatch(exe)) {
++      if (exe is! String || !isWindowsAppExecutable(exe)) {
+         continue;
+       }
+       final package = packages.putIfAbsent(
+@@ -304,14 +302,6 @@ $paths = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths','HKCU:\SOFT
+     return packages.values.toList();
+   }
+ 
+-  static final _windowsUninstaller = RegExp(
+-    r'^(?:unins\d+|uninstall)\.exe$',
+-    caseSensitive: false,
+-  );
+-  static final _exeName = RegExp(
+-    r'^[^\\/:*?"<>|\x00-\x1f]+\.exe$',
+-    caseSensitive: false,
+-  );
+   // DisplayIcon can be quoted, contain commas, and end in a signed resource ID.
+   static final _displayIcon = RegExp(
+     r'^("?)([^*?"<>|\x00-\x1f]+\.(?:exe|dll|ico))\1\s*(?:,\s*(-?\d+))?$',
+diff --git a/lib/views/access.dart b/lib/views/access.dart
+index e5785f45..1599ed8f 100644
+--- a/lib/views/access.dart
++++ b/lib/views/access.dart
+@@ -196,9 +196,10 @@ class _AccessViewState extends ConsumerState<AccessView>
+     if (packages.isEmpty) {
+       return accessControl;
+     }
+-    final installedPackageNames = packages
+-        .map((item) => item.packageName)
+-        .toSet();
++    final retainedNames = {
++      for (final package in packages) package.packageName,
++      if (system.isDesktop && !system.isAndroid) ...accessControl.currentImports,
++    };
+     final keepPresets =
+         !system.isAndroid &&
+         accessControl.mode == AccessControlMode.rejectSelected;
+@@ -206,7 +207,7 @@ class _AccessViewState extends ConsumerState<AccessView>
+       accessControl.currentList
+           .where(
+             (item) =>
+-                installedPackageNames.contains(item) ||
++                retainedNames.contains(item) ||
+                 (keepPresets && isPresetBypass(_accessPlatform, item)),
+           )
+           .toList()
+@@ -247,11 +248,19 @@ class _AccessViewState extends ConsumerState<AccessView>
+     await globalState.safeRun(() async {
+       final data = await Clipboard.getData('text/plain');
+       final text = data?.text;
+-      if (text == null) return;
+-      final list = text.split('\n');
++      if (text == null || !mounted) return;
++      final desktop = system.isDesktop && !system.isAndroid;
++      final names = desktop
++          ? parseDesktopAccessNames(
++              text,
++              windows: system.isWindows,
++              packages: ref.read(packagesProvider),
++            )
++          : text.split('\n').toSet().toList();
++      if (names.isEmpty) return;
+       ref
+           .read(accessControlStateProvider.notifier)
+-          .update((state) => state.copyWithNewList(list.toSet().toList()));
++          .update((state) => state.copyWithNewList(names, imported: desktop));
+     });
+   }
+ 
+@@ -412,6 +421,33 @@ class _AccessViewState extends ConsumerState<AccessView>
+     );
+   }
+ 
++  // An imported process can be absent until it runs. Keep it searchable and
++  // removable without adding synthetic entries to system-wide discovery.
++  List<Package> _withImportedProcesses(
++    List<Package> packages,
++    AccessControlProps accessControl,
++  ) {
++    final imports = accessControl.currentImports;
++    if (!system.isDesktop || system.isAndroid || imports.isEmpty) {
++      return packages;
++    }
++    final installed = packages.map((package) => package.packageName).toSet();
++    return [
++      ...packages,
++      for (final name in accessControl.currentList)
++        if (imports.contains(name) && !installed.contains(name))
++          Package(
++            packageName: name,
++            label: name.length > 4 && name.toLowerCase().endsWith('.exe')
++                ? name.substring(0, name.length - 4)
++                : name,
++            system: false,
++            internet: true,
++            lastUpdateTime: 0,
++          ),
++    ];
++  }
++
+   void _onSearch(String value) {
+     ref.read(queryProvider(QueryTag.access).notifier).value = value;
+     _pinList();
+@@ -435,7 +471,7 @@ class _AccessViewState extends ConsumerState<AccessView>
+         notice = context.appLocalizations.accessControlProxyOnly;
+       }
+     }
+-    final viewPackages = packages
++    final viewPackages = _withImportedProcesses(packages, accessControl)
+         .getViewList(
+           pinedList: _pinedList ?? [],
+           sortType: accessControl.sort,
+diff --git a/test/common/access_rules_test.dart b/test/common/access_rules_test.dart
+index f5513468..3c22eba3 100644
+--- a/test/common/access_rules_test.dart
++++ b/test/common/access_rules_test.dart
+@@ -4,6 +4,25 @@ import 'package:fl_clash/models/models.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ 
+ void main() {
++  test('Windows import matches discovery and keeps unique portable basenames', () {
++    final names = parseDesktopAccessNames(
++      'CHROME.EXE\r\nПрограмма 1.exe\r\nпрограмма 1.EXE\r\n'
++      'unins000.exe\nUNINSTALL.EXE\nnot.exe.txt\nC:\\App.exe\n'
++      'bad,name.exe\n#comment.exe\n*.exe',
++      windows: true,
++      packages: const [
++        Package(
++          packageName: 'chrome.exe',
++          label: 'Chrome',
++          system: false,
++          internet: true,
++          lastUpdateTime: 0,
++        ),
++      ],
++    );
++    expect(names, ['chrome.exe', 'Программа 1.exe']);
++  });
++
+   group('buildDesktopAccessRules', () {
+     test('disabled access control builds no rules', () {
+       expect(buildDesktopAccessRules(const AccessControlProps()), isEmpty);
+diff --git a/test/models/access_control_test.dart b/test/models/access_control_test.dart
+index cc4f846c..a9158607 100644
+--- a/test/models/access_control_test.dart
++++ b/test/models/access_control_test.dart
+@@ -1,3 +1,5 @@
++import 'dart:convert';
++
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ import 'package:test/test.dart';
+@@ -15,6 +17,21 @@ void main() {
+     rejectList: ['r.app'],
+   );
+ 
++  test('desktop import provenance survives JSON only for selected names', () {
++    final json = {
++      ...rejecting.toJson(),
++      'importedAcceptNames': ['a.app'],
++      'importedRejectNames': ['r.app'],
++    };
++    final props = AccessControlProps.fromJson(json);
++    expect(jsonDecode(jsonEncode(props)), json);
++    final removed = props.copyWithNewList([]);
++    expect(removed.toJson(), {
++      ...rejecting.copyWith(rejectList: []).toJson(),
++      'importedAcceptNames': ['a.app'],
++    });
++  });
++
+   test('no profile lists leave the picked apps alone', () {
+     expect(
+       accepting.withPackages(include: const [], exclude: const []),
+diff --git a/test/views/access_test.dart b/test/views/access_test.dart
+index 9e409326..40f1121f 100644
+--- a/test/views/access_test.dart
++++ b/test/views/access_test.dart
+@@ -1,5 +1,7 @@
++import 'dart:convert';
+ import 'dart:io';
+ 
++import 'package:fl_clash/common/access_rules.dart';
+ import 'package:fl_clash/common/system.dart';
+ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/l10n/l10n.dart';
+@@ -13,6 +15,7 @@ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/icons/icons.dart';
+ import 'package:fl_clash/views/access.dart';
+ import 'package:fl_clash/widgets/widgets.dart';
++import 'package:flutter/services.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+@@ -126,6 +129,20 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 301));
+   }
+ 
++  Future<void> importList(WidgetTester tester, String text) async {
++    final messenger = tester.binding.defaultBinaryMessenger;
++    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
++      if (call.method == 'Clipboard.getData') return {'text': text};
++      return null;
++    });
++    addTearDown(
++      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
++    );
++    await openBarMenu(tester);
++    await tester.tap(find.text(AppLocalizations.current.clipboardImport));
++    await tester.pumpAndSettle();
++  }
++
+   Future<void> teardownView(WidgetTester tester) async {
+     await tester.pumpWidget(const SizedBox.shrink());
+   }
+@@ -734,6 +751,116 @@ void main() {
+       await teardownView(tester);
+     });
+ 
++    testWidgets(
++      'portable process imported from clipboard survives Save and reopen',
++      (tester) async {
++        system.setAndroidForTesting(false);
++        addTearDown(() => system.setAndroidForTesting(null));
++        final preset = Platform.isWindows
++            ? 'WeChat.exe'
++            : Platform.isMacOS
++            ? 'WeChat'
++            : 'wechat';
++        const portable = 'PortableCase.exe';
++        final apps = [preset, 'chrome.exe', portable];
++        systemAction.grantedPackages = [
++          _package('chrome.exe', label: 'Chrome'),
++        ];
++        seedAccessControl(const AccessControlProps(enable: true));
++        await pumpAccessView(tester);
++        await importList(tester, apps.join('\n'));
++        expect(
++          container.read(accessControlStateProvider).rejectList,
++          unorderedEquals(apps),
++        );
++        await tester.tap(find.byTooltip('Save'));
++        await tester.pumpAndSettle();
++        final saved = container.read(vpnSettingProvider).accessControlProps;
++        expect(saved.rejectList, unorderedEquals(apps));
++        expect(
++          buildDesktopAccessRules(saved).map((rule) => rule.rawValue),
++          contains('PROCESS-NAME,$portable,DIRECT'),
++        );
++        await teardownView(tester);
++
++        final json = jsonEncode(container.read(vpnSettingProvider));
++        container.read(vpnSettingProvider.notifier).value = VpnProps.fromJson(
++          jsonDecode(json) as Map<String, dynamic>,
++        );
++        await pumpAccessView(tester);
++        expect(
++          container.read(accessControlStateProvider).rejectList,
++          unorderedEquals(apps),
++        );
++        expect(find.byTooltip('Save'), findsNothing);
++        expect(find.text(portable), findsOneWidget);
++        await tester.tap(find.text('Chrome'));
++        await tester.pump();
++        await tester.tap(find.byTooltip('Save'));
++        await tester.pumpAndSettle();
++        expect(
++          container.read(vpnSettingProvider).accessControlProps.rejectList,
++          unorderedEquals([preset, portable]),
++        );
++        await tester.tap(find.text(portable));
++        await tester.pumpAndSettle();
++        await tester.tap(find.byTooltip('Save'));
++        await tester.pumpAndSettle();
++        expect(
++          container.read(vpnSettingProvider).accessControlProps.rejectList,
++          [preset],
++        );
++        await teardownView(tester);
++      },
++    );
++
++    testWidgets('a portable process alone makes the allow list dirty', (
++      tester,
++    ) async {
++      seedAccessControl(
++        const AccessControlProps(
++          enable: true,
++          mode: AccessControlMode.acceptSelected,
++          rejectList: ['com.example.chat'],
++        ),
++      );
++      await pumpAccessView(tester);
++      await importList(
++        tester,
++        ' PortableCase.exe\r\nPortableCase.exe\r\n\r\n'
++        'bad,name.exe\n#comment.exe\nC:\\Portable\\App.exe\n/path/app.exe',
++      );
++      expect(find.byTooltip('Save'), findsOneWidget);
++      await tester.tap(find.byTooltip('Save'));
++      await tester.pumpAndSettle();
++      final saved = container.read(vpnSettingProvider).accessControlProps;
++      expect(saved.acceptList, ['PortableCase.exe']);
++      expect(saved.rejectList, ['com.example.chat']);
++      expect(find.byTooltip('Save'), findsNothing);
++      await teardownView(tester);
++    });
++
++    testWidgets('Android still drops a portable process on import and Save', (
++      tester,
++    ) async {
++      system.setAndroidForTesting(true);
++      addTearDown(() => system.setAndroidForTesting(null));
++      seedAccessControl(const AccessControlProps(enable: true));
++      await pumpAccessView(tester);
++      await importList(tester, 'com.example.chat\nPortableCase.exe');
++      expect(find.byKey(const Key('PortableCase.exe')), findsNothing);
++      await tester.tap(find.byTooltip('Save'));
++      await tester.pumpAndSettle();
++      expect(
++        container.read(vpnSettingProvider).accessControlProps,
++        const AccessControlProps(
++          enable: true,
++          rejectList: ['com.example.chat'],
++        ),
++      );
++      await teardownView(tester);
++    });
++
+     testWidgets(
+       'keeps desktop preset exclusions not currently installed when saving',
+       (tester) async {

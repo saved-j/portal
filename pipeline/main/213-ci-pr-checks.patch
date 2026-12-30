@@ -1,0 +1,350 @@
+diff --git a/.github/workflows/build.yaml b/.github/workflows/build.yaml
+index 60acba91..3d334524 100644
+--- a/.github/workflows/build.yaml
++++ b/.github/workflows/build.yaml
+@@ -1,10 +1,21 @@
+ name: build
+ 
+ on:
++  pull_request:
++    branches: [ main, canary ]
+   push:
+     tags:
+       - 'v*'
++  # Use the Run workflow branch picker for a build without a PR.
+   workflow_dispatch:
++    inputs:
++      full_checks:
++        description: Run the full upstream checks (format, coverage, plugins and Android)
++        type: boolean
++        default: false
++
++permissions:
++  contents: read
+ 
+ concurrency:
+   group: ${{ github.workflow }}-${{ github.ref }}
+@@ -19,11 +30,69 @@ env:
+   NDK_VERSION: r28c
+ 
+ jobs:
++  replay:
++    name: Main patch replay
++    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch')
++    runs-on: ubuntu-24.04
++    timeout-minutes: 10
++    steps:
++      - name: Checkout
++        uses: actions/checkout@v5
++        with:
++          # Both the upstream and frozen release commits must be reachable.
++          fetch-depth: 0
++          persist-credentials: false
++
++      - name: Verify the patch series against the checked-out commit
++        run: ./apply.sh main verify
++
++  flutter:
++    name: Flutter checks
++    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.full_checks)
++    runs-on: ubuntu-24.04
++    timeout-minutes: 20
++    steps:
++      - name: Checkout
++        uses: actions/checkout@v5
++        with:
++          persist-credentials: false
++
++      - name: Setup Flutter
++        uses: subosito/flutter-action@v2
++        with:
++          channel: stable
++          flutter-version: ${{ env.FLUTTER_VERSION }}
++          cache: ${{ env.BRANCH_CACHE }}
++
++      - name: Install dependencies
++        run: flutter pub get --enforce-lockfile
++
++      - name: Analyze
++        run: flutter analyze --no-pub --no-fatal-infos
++
++      # These tests use no native libraries. Desktop builds in a fresh checkout.
++      - name: Skip native build hooks for Flutter tests
++        run: yq -i '.hooks.user_defines.setup.build_assets = false | .hooks.user_defines.rust_api.build_assets = false' pubspec.yaml
++
++      - name: Test lint, packaging, tray and mode changes
++        run: >-
++          flutter test --no-pub --reporter expanded
++          test/lint
++          test/setup_xray_packaging_test.dart
++          test/windows/first_visible_frame_test.dart
++          test/common/tray_test.dart
++          test/common/tray_lifecycle_test.dart
++          test/core/desktop/helper_client_test.dart
++          test/core/desktop/measure_config_file_test.dart
++          test/providers/portal_mode_slots_test.dart
++          test/views/dashboard/portal_mode_switch_race_test.dart
++
+   dart:
+     name: Dart
+-    # A private copy pays for its Actions minutes, so it runs the checks only when
+-    # started by hand.
+-    if: &checks github.event_name == 'workflow_dispatch' || !github.event.repository.private
++    # Keep upstream release checks off PRs and opt in on manual builds.
++    if: &full_checks >-
++      (github.event_name == 'workflow_dispatch' && inputs.full_checks) ||
++      (github.event_name == 'push' && !github.event.repository.private)
+     runs-on: ubuntu-24.04
+     steps:
+       - name: Checkout
+@@ -92,7 +161,7 @@ jobs:
+ 
+   plugins:
+     name: Plugins
+-    if: *checks
++    if: *full_checks
+     runs-on: ubuntu-24.04
+     steps:
+       - name: Checkout
+@@ -117,28 +186,52 @@ jobs:
+ 
+   desktop:
+     name: Desktop ${{ matrix.platform }}
+-    if: (github.event_name == 'workflow_dispatch' || !github.event.repository.private) && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+-    runs-on: ${{ matrix.os }}
++    # Windows on public PRs; the full desktop matrix on a manually selected branch.
++    if: >-
++      (github.event_name == 'pull_request' && !github.event.repository.private) ||
++      (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch')
++    runs-on: ${{ matrix.platform == 'windows' && 'windows-2022' || matrix.platform == 'macos' && 'macos-26' || 'ubuntu-24.04' }}
++    timeout-minutes: 60
+     strategy:
+       fail-fast: false
+       matrix:
+-        include:
+-          - platform: linux
+-            os: ubuntu-24.04
+-          - platform: windows
+-            os: windows-2022
+-          - platform: macos
+-            os: macos-26
++        platform: ${{ fromJSON(github.event_name == 'pull_request' && '["windows"]' || '["windows","linux","macos"]') }}
++    env:
++      # github.sha is the tested merge commit for a PR, not the contributor's head.
++      BUNDLE: Portal-${{ matrix.platform }}-${{ matrix.platform == 'windows' && 'x64-unsigned' || 'debug' }}-${{ github.sha }}
+     steps:
++      - name: Configure Git for the Windows checkout and native patches
++        if: matrix.platform == 'windows'
++        run: |
++          git config --global core.longpaths true
++          git config --global core.autocrlf false
++
+       - name: Checkout
+         uses: actions/checkout@v5
++        with:
++          persist-credentials: false
++
++      # The receipt requires exactly the Go patch level in native/xray/go.mod.
++      - name: Read the pinned Xray recipe
++        id: xray
++        if: matrix.platform == 'windows'
++        shell: bash
++        run: |
++          python - <<'PY' >> "$GITHUB_OUTPUT"
++          from native.xray.build import desktop_recipe
++          recipe = desktop_recipe()
++          print('commit=' + recipe['upstream_commit'])
++          print('go=' + recipe['go'].removeprefix('go'))
++          PY
+ 
+       - name: Setup Go
+         uses: actions/setup-go@v6
+         with:
+-          go-version: ${{ env.GO_VERSION }}
++          go-version: ${{ steps.xray.outputs.go || env.GO_VERSION }}
+           cache-dependency-path: |
+             core/go.sum
++            native/xray/go.sum
++            tool/portal_agent/go.sum
+             plugins/setup/setup_hooks/lib/src/go_builder.dart
+ 
+       - name: Setup Rust cache
+@@ -169,25 +262,92 @@ jobs:
+           sudo xcode-select -s /Applications/Xcode_26.3.app || sudo xcode-select -s /Applications/Xcode_26.2.app
+           xcodebuild -version
+ 
+-      - name: Enable git long paths (Windows)
++      - name: Install dependencies
++        run: flutter pub get --enforce-lockfile
++
++      - name: Checkout pinned Xray sources
+         if: matrix.platform == 'windows'
+-        run: git config --global core.longpaths true
++        uses: actions/checkout@v5
++        with:
++          repository: XTLS/Xray-core
++          ref: ${{ steps.xray.outputs.commit }}
++          path: build/xray-core
++          persist-credentials: false
+ 
+-      - name: Install dependencies
+-        run: flutter pub get
++      - name: Build Windows Xray with Portal patches
++        if: matrix.platform == 'windows'
++        run: python native/xray/build.py --target desktop --receipt --source build/xray-core --output build/xray-cli
++
++      # Use the normal Portal identity and Helper, but no installer or signing.
++      - name: Build unsigned Windows client ZIP
++        if: matrix.platform == 'windows'
++        env:
++          PORTAL_XRAY_BIN: build/xray-cli/xray.exe
++        run: dart setup.dart windows --env stable --arch amd64 --targets zip
++
++      - name: Verify the Windows client and packaged native binaries
++        if: matrix.platform == 'windows'
++        shell: bash
++        run: |
++          python - <<'PY'
++          import json
++          from pathlib import Path
++          from pipeline.release.build_release import sha256_file, verify_windows_bundle, verify_windows_zip
++          bundle = Path('build/windows/x64/runner/Release')
++          receipt = json.loads(Path('build/xray-cli/receipt.json').read_text())
++          verify_windows_bundle(bundle, receipt['sha256'])
++          files = ['Portal.exe', 'PortalHelperService.exe', 'FlClashCore.exe', 'manifest.json',
++                   'portalctl.exe', 'xray.exe', 'flutter_windows.dll', 'data/app.so']
++          verify_windows_zip('dist/Portal-windows-amd64.zip', {f: sha256_file(bundle / f) for f in files})
++          PY
++          mkdir preview
++          mv dist/Portal-windows-amd64.zip "preview/$BUNDLE.zip"
++          echo 'Unsigned test ZIP: uses the installed Portal profile and Helper. Test in isolation.' >> "$GITHUB_STEP_SUMMARY"
++
++      # Preserve executable bits and symlinks in the existing diagnostic builds.
++      - name: Archive debug bundle
++        if: matrix.platform != 'windows'
++        shell: bash
++        run: |
++          flutter build ${{ matrix.platform }} --debug --no-pub
++          mkdir preview
++          if [[ "$RUNNER_OS" == macOS ]]; then
++            tar -czf "preview/$BUNDLE.tar.gz" -C build/macos/Build/Products/Debug Portal.app
++          else
++            tar -czf "preview/$BUNDLE.tar.gz" -C build/linux/x64/debug bundle
++          fi
++
++      - name: Generate SHA256 sidecar
++        shell: bash
++        working-directory: preview
++        run: |
++          for file in "$BUNDLE".*; do
++            test -s "$file"
++            if [[ "$RUNNER_OS" == macOS ]]; then
++              shasum -a 256 "$file" > "$file.sha256"
++            else
++              sha256sum "$file" > "$file.sha256"
++            fi
++          done
+ 
+-      # Compiles the desktop runners and the native plugin code that only the
+-      # tagged release matrix built before; the bundle itself is discarded.
+-      - name: Build debug bundle
+-        run: flutter build ${{ matrix.platform }} --debug
++      - name: Upload test build
++        uses: actions/upload-artifact@v6
++        with:
++          name: test-build-${{ env.BUNDLE }}
++          path: preview/
++          if-no-files-found: error
++          compression-level: 0
++          retention-days: 7
+ 
+   go:
+     name: Go core
+-    if: *checks
++    if: &checks github.event_name != 'push' || !github.event.repository.private
+     runs-on: ubuntu-24.04
+     steps:
+       - name: Checkout
+         uses: actions/checkout@v5
++        with:
++          persist-credentials: false
+ 
+       - name: Setup Go
+         uses: actions/setup-go@v6
+@@ -196,7 +356,16 @@ jobs:
+           cache: ${{ env.BRANCH_CACHE }}
+           cache-dependency-path: core/go.sum
+ 
+-      - name: Validate Go core wrapper
++      - name: Check Go format
++        if: *full_checks
++        working-directory: core
++        run: |
++          test -z "$(gofmt -l ./*.go ./cmd ./mobile ./platform ./tun)" || {
++            gofmt -l ./*.go ./cmd ./mobile ./platform ./tun >&2
++            exit 1
++          }
++
++      - name: Test Go core wrapper
+         working-directory: core
+         env:
+           CGO_ENABLED: 0
+@@ -205,15 +374,19 @@ jobs:
+             echo 'No Go tests found in core/; the test step would pass vacuously.' >&2
+             exit 1
+           fi
+-          test -z "$(gofmt -l ./*.go ./cmd ./mobile ./platform ./tun)" || {
+-            gofmt -l ./*.go ./cmd ./mobile ./platform ./tun >&2
+-            exit 1
+-          }
+           go test -count=1 . ./platform
++
++      - name: Vet Go core wrapper
++        if: *full_checks
++        working-directory: core
++        env:
++          CGO_ENABLED: 0
++        run: |
+           go vet . ./cmd/...
+           GOOS=linux go vet ./platform
+ 
+       - name: Validate the Android core library
++        if: *full_checks
+         working-directory: core
+         env:
+           CGO_ENABLED: 0
+@@ -224,7 +397,7 @@ jobs:
+ 
+   android:
+     name: Android unit tests
+-    if: *checks
++    if: *full_checks
+     runs-on: ubuntu-24.04
+     steps:
+       - name: Checkout
+@@ -293,6 +466,8 @@ jobs:
+     steps:
+       - name: Checkout
+         uses: actions/checkout@v5
++        with:
++          persist-credentials: false
+ 
+       - name: Setup Rust cache
+         uses: Swatinem/rust-cache@v2
+@@ -303,6 +478,7 @@ jobs:
+           save-if: ${{ env.BRANCH_CACHE }}
+ 
+       - name: Check format
++        if: *full_checks
+         run: |
+           cargo fmt --manifest-path services/helper/Cargo.toml -- --check
+           cargo fmt --manifest-path plugins/rust_api/rust/Cargo.toml -- --check
+@@ -314,7 +490,7 @@ jobs:
+ 
+   windows-helper-test:
+     name: Windows helper test
+-    if: *checks
++    if: *full_checks
+     runs-on: windows-2022
+     steps:
+       - name: Checkout

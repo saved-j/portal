@@ -1,0 +1,253 @@
+diff --git a/lib/views/dashboard/hero.dart b/lib/views/dashboard/hero.dart
+index bcef161e..b46fdef9 100644
+--- a/lib/views/dashboard/hero.dart
++++ b/lib/views/dashboard/hero.dart
+@@ -1440,6 +1440,7 @@ class _ConnectButtonState extends ConsumerState<_ConnectButton> {
+     );
+     final button = Tooltip(
+       message: label,
++      excludeFromSemantics: true,
+       child: Semantics(
+         button: true,
+         label: label,
+diff --git a/test/helpers/tooltip_finders.dart b/test/helpers/tooltip_finders.dart
+new file mode 100644
+index 00000000..3aa0b659
+--- /dev/null
++++ b/test/helpers/tooltip_finders.dart
+@@ -0,0 +1,11 @@
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart' show Tooltip;
++
++extension TooltipFinders on CommonFinders {
++  // Flutter's byTooltip only sees material_ui tooltips via RawTooltip's
++  // semantics, which may be intentionally excluded from the accessible name.
++  Finder byMaterialUiTooltip(String message) => byWidgetPredicate(
++    (widget) => widget is Tooltip && widget.message == message,
++    description: 'material_ui Tooltip($message)',
++  );
++}
+diff --git a/test/views/dashboard/hero_test.dart b/test/views/dashboard/hero_test.dart
+index faa8c4b2..4e5e0966 100644
+--- a/test/views/dashboard/hero_test.dart
++++ b/test/views/dashboard/hero_test.dart
+@@ -1,7 +1,7 @@
+ 
+ import 'dart:async';
+ import 'package:flutter/rendering.dart' show MatrixUtils, RenderSliver;
+-import 'dart:ui' show SemanticsAction;
++import 'dart:ui' show PointerDeviceKind, SemanticsAction;
+ 
+ import '../../helpers/scratch_temp.dart';
+ 
+@@ -55,6 +55,7 @@ import '../../helpers/app_paths.dart';
+ import '../../helpers/glyph_finders.dart';
+ import '../../helpers/test_app.dart';
+ import '../../helpers/test_profiles.dart';
++import '../../helpers/tooltip_finders.dart';
+ 
+ const _ip = '203.0.113.9';
+ 
+@@ -433,7 +434,7 @@ void main() {
+       expect(find.byType(AddProfileForm), findsOneWidget);
+       expect(find.byGlyph(AppGlyphs.settings), findsNothing);
+       expect(find.text(appName), findsOneWidget);
+-      expect(find.byTooltip('Open portal'), findsNothing);
++      expect(find.byMaterialUiTooltip('Open portal'), findsNothing);
+       expect(find.byType(PortalGatewayCore), findsOneWidget);
+       expect(find.byType(ReceiveSubscriptionPanel), findsNothing);
+       expect(find.byKey(const Key('receive-qr-toggle')).hitTestable(), findsOneWidget);
+@@ -443,6 +444,42 @@ void main() {
+     },
+   );
+ 
++  for (final running in [false, true]) {
++    testWidgets(
++      'Windows hero exposes the ${running ? 'close' : 'open'} action once',
++      (tester) async {
++        setUp_(profiles: [_profile()], running: running);
++        if (running) {
++          container.read(totalTrafficProvider.notifier).value =
++              const Traffic(up: 1258291, down: 300000);
++        }
++        await pump(tester, locale: 'ru');
++        final action = running ? 'Закрыть портал' : 'Открыть портал';
++        final gateway = find.byType(PortalGatewayCore);
++        final button = tester.getSemantics(gateway).getSemanticsData();
++        expect(button.flagsCollection.isButton, isTrue);
++        expect(button.hasAction(SemanticsAction.tap), isTrue);
++        expect(button.label.split('\n').first, action);
++        expect(action.allMatches(button.label), hasLength(1));
++        if (running) {
++          expect(button.label, contains('↓ 293KB · ↑ 1.2MB'));
++        }
++        expect(button.tooltip, isEmpty);
++
++        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
++        await mouse.addPointer(location: tester.getCenter(gateway));
++        await tester.pump();
++        await tester.pump(const Duration(milliseconds: 500));
++        expect(find.text(action, findRichText: true), findsOneWidget);
++        await mouse.removePointer();
++        await tester.pumpWidget(const SizedBox.shrink());
++        container.dispose();
++        await tester.pump(const Duration(milliseconds: 1));
++      },
++      variant: TargetPlatformVariant.only(TargetPlatform.windows),
++    );
++  }
++
+   testWidgets(
+     'Space toggles through the gateway and keeps the timer and plan card',
+     (tester) async {
+@@ -452,7 +489,7 @@ void main() {
+       final gateway = find.byType(PortalGatewayCore);
+       final planRect = tester.getRect(plan);
+       for (final label in ['Open portal', 'Close portal']) {
+-        expect(find.byTooltip(label), findsOneWidget);
++        expect(find.byMaterialUiTooltip(label), findsOneWidget);
+         expect(find.text(label), findsNothing);
+         expect(tester.getRect(plan), planRect);
+         expect(
+@@ -466,7 +503,7 @@ void main() {
+         await tester.pump();
+         await tester.pump();
+       }
+-      expect(find.byTooltip('Open portal'), findsOneWidget);
++      expect(find.byMaterialUiTooltip('Open portal'), findsOneWidget);
+       expect(container.read(isStartProvider), isFalse);
+       expect(tester.takeException(), isNull);
+       await tester.pumpWidget(const SizedBox.shrink());
+@@ -1208,16 +1245,16 @@ void main() {
+ 
+       // Button taps still toggle the shared running state without motion.
+       final connect = find.byKey(tutorialKeys[TutorialTarget.start]!);
+-      expect(find.byTooltip('Close portal'), findsOneWidget);
++      expect(find.byMaterialUiTooltip('Close portal'), findsOneWidget);
+       await tester.tap(connect);
+       await tester.pump();
+       await tester.pump(const Duration(milliseconds: 300));
+-      expect(find.byTooltip('Open portal'), findsOneWidget);
++      expect(find.byMaterialUiTooltip('Open portal'), findsOneWidget);
+       expect(tester.binding.transientCallbackCount, 0);
+       await tester.tap(connect);
+       await tester.pump();
+       await tester.pump(const Duration(milliseconds: 300));
+-      expect(find.byTooltip('Close portal'), findsOneWidget);
++      expect(find.byMaterialUiTooltip('Close portal'), findsOneWidget);
+       expect(tester.binding.transientCallbackCount, 0);
+     } finally {
+       await tester.pumpWidget(const SizedBox.shrink());
+@@ -2981,7 +3018,7 @@ void main() {
+     // portal connect control exists yet.
+     expect(find.byType(AddProfileForm), findsOneWidget);
+     expect(find.text(appName), findsOneWidget);
+-    expect(find.byTooltip('Open portal'), findsNothing);
++    expect(find.byMaterialUiTooltip('Open portal'), findsNothing);
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+@@ -3044,7 +3081,7 @@ void main() {
+       ),
+       findsOneWidget,
+     );
+-    expect(find.byTooltip('Open portal'), findsOneWidget);
++    expect(find.byMaterialUiTooltip('Open portal'), findsOneWidget);
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 1));
+   });
+@@ -3062,17 +3099,17 @@ void main() {
+         container.read(setupActionProvider.notifier) as _RecordingSetupAction;
+     final connect = find.byKey(tutorialKeys[TutorialTarget.start]!);
+     expect(connect, findsOneWidget);
+-    expect(find.byTooltip('Open portal'), findsOneWidget);
++    expect(find.byMaterialUiTooltip('Open portal'), findsOneWidget);
+ 
+     await tester.tap(connect);
+     await tester.pump();
+     expect(action.requests, [true]);
+-    expect(find.byTooltip('Close portal'), findsOneWidget);
++    expect(find.byMaterialUiTooltip('Close portal'), findsOneWidget);
+ 
+     await tester.tap(connect);
+     await tester.pump();
+     expect(action.requests, [true, false]);
+-    expect(find.byTooltip('Open portal'), findsOneWidget);
++    expect(find.byMaterialUiTooltip('Open portal'), findsOneWidget);
+ 
+     await tester.pumpWidget(const SizedBox.shrink());
+     await tester.pump(const Duration(milliseconds: 1));
+@@ -3118,7 +3155,7 @@ void main() {
+       await tester.pump();
+       await tester.pump();
+       expect(find.text('Rules'), findsNothing);
+-      expect(find.byTooltip('Close portal'), findsOneWidget);
++      expect(find.byMaterialUiTooltip('Close portal'), findsOneWidget);
+       expect(find.text('Simple\nmode'), findsOneWidget);
+       expect(find.text('Portal\nnetwork'), findsOneWidget);
+       expect(tester.getSize(gateway), const Size.square(168));
+diff --git a/test/views/dashboard/portal_bus_screenshot_test.dart b/test/views/dashboard/portal_bus_screenshot_test.dart
+index 6539a360..28f15cfc 100644
+--- a/test/views/dashboard/portal_bus_screenshot_test.dart
++++ b/test/views/dashboard/portal_bus_screenshot_test.dart
+@@ -40,6 +40,7 @@ import '../../helpers/app_paths.dart';
+ import '../../helpers/glyph_finders.dart';
+ import '../../helpers/test_app.dart';
+ import '../../helpers/test_profiles.dart';
++import '../../helpers/tooltip_finders.dart';
+ 
+ /// Pixel proof on the real hero layout: the ordinary card's wire runs
+ /// horizontally from its side centre to the viewport edge, the DIRECT
+@@ -971,7 +972,7 @@ void main() {
+             await tester.pump();
+             await tester.pump();
+             expect(find.byGlyph(AppGlyphs.wifiOff), findsOneWidget);
+-            expect(find.byTooltip('Suspended…'), findsOneWidget);
++            expect(find.byMaterialUiTooltip('Suspended…'), findsOneWidget);
+             expect(find.text('00:12:34'), findsOneWidget);
+             expect(
+               tester
+@@ -985,7 +986,7 @@ void main() {
+             await tester.pump();
+             await tester.pump();
+             expect(find.byGlyph(AppGlyphs.wifiOff), findsNothing);
+-            expect(find.byTooltip('Close portal'), findsOneWidget);
++            expect(find.byMaterialUiTooltip('Close portal'), findsOneWidget);
+             expect(container.read(isStartProvider), isTrue);
+ 
+             // Simulate the runtime going idle outside the dashboard. No fake
+@@ -996,7 +997,7 @@ void main() {
+             expect(spaceStage(tester).power, closeTo(.5, .001));
+             await tester.pump(const Duration(milliseconds: 825));
+             await tester.pump();
+-            expect(find.byTooltip('Open portal'), findsOneWidget);
++            expect(find.byMaterialUiTooltip('Open portal'), findsOneWidget);
+             expect(find.text('00:00:00'), findsOneWidget);
+             expect(find.byType(PortalPlanCard), findsOneWidget);
+             expect(busPaint, findsNothing);
+diff --git a/test/views/dashboard/portal_visual_gate_shell_test.dart b/test/views/dashboard/portal_visual_gate_shell_test.dart
+index 889013c4..5d60ddfb 100644
+--- a/test/views/dashboard/portal_visual_gate_shell_test.dart
++++ b/test/views/dashboard/portal_visual_gate_shell_test.dart
+@@ -29,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
+ 
+ import '../../helpers/test_app.dart';
+ import '../../helpers/test_profiles.dart';
++import '../../helpers/tooltip_finders.dart';
+ 
+ const _ip = '203.0.113.9';
+ 
+@@ -386,11 +387,11 @@ void main() {
+       await tester.pump(const Duration(milliseconds: 50));
+       await tester.pump(const Duration(milliseconds: 500));
+       expect(find.text('Node C', findRichText: true), findsWidgets);
+-      expect(find.byTooltip('Open portal'), findsOneWidget);
++      expect(find.byMaterialUiTooltip('Open portal'), findsOneWidget);
+       expect(tester.binding.transientCallbackCount, 0);
+       harness.container.read(runTimeProvider.notifier).value = 1;
+       await tester.pump();
+-      expect(find.byTooltip('Close portal'), findsOneWidget);
++      expect(find.byMaterialUiTooltip('Close portal'), findsOneWidget);
+       expect(tester.binding.transientCallbackCount, greaterThan(0));
+       } finally {
+         audit.dispose();

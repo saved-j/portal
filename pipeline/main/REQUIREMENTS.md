@@ -1048,3 +1048,28 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 
 - Source: PortalConnect report — Portal 0.8.10 on Windows showed a blank white window after switching the theme; reproduced minimize -> maximize leaving `visible=false`.
 - Acceptance: `maximize` re-queries real window visibility; hidden-to-tray windows are not woken; widget tests reproduce before/after on TargetPlatform.windows. Status: patch 211.
+
+## R-MAIN-201: expose the hero action only once to accessibility (#18)
+
+- Acceptance: #18 reproduced in triage and fixed with regression tests; `./apply.sh main verify` replays without differing paths.
+- Status: patch 212. Note: managed files (pipeline/, docs/, root apply.sh) are committed directly and are not part of the product patch series.
+
+## R-MAIN-202: CI pull request checks and branch artifacts (#19)
+
+- Acceptance: #19 reproduced in triage and fixed with regression tests; `./apply.sh main verify` replays without differing paths.
+- Status: patch 213. Note: managed files (pipeline/, docs/, root apply.sh) are committed directly and are not part of the product patch series.
+
+## R-MAIN-203: keep imported desktop processes absent from discovery (#11)
+
+- Acceptance: #11 reproduced in triage and fixed with regression tests; `./apply.sh main verify` replays without differing paths.
+- Status: patch 214. Note: managed files (pipeline/, docs/, root apply.sh) are committed directly and are not part of the product patch series.
+
+## R-MAIN-204: allow verified upgrades without a registered Helper (#10)
+
+- Acceptance: #10 reproduced in triage and fixed with regression tests; `./apply.sh main verify` replays without differing paths.
+- Status: patch 215. Note: managed files (pipeline/, docs/, root apply.sh) are committed directly and are not part of the product patch series.
+
+## R-MAIN-205: preserve subscription status and redact gateway diagnostics (#17)
+
+- Acceptance: #17 reproduced in triage and fixed with regression tests; `./apply.sh main verify` replays without differing paths.
+- Status: patch 216. Note: managed files (pipeline/, docs/, root apply.sh) are committed directly and are not part of the product patch series.

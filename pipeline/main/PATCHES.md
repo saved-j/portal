@@ -1020,3 +1020,33 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Product commit: `3862592b` (cherry-pick of `7401aff1`); paths: lib/manager/window_manager.dart, test/manager/window_manager_test.dart, test/pages/classic_dashboard_test.dart.
 - Verification: 1134 Flutter tests passed, `flutter analyze --no-pub` clean (includes `window_manager_test.dart` and `classic_dashboard_test.dart`).
 - Payload: 3 paths, 16051 bytes; SHA-256 `df7f88b7c51ea169dab39cf77cb7702797235a55390ff4a6c3729d7c7e0a343f`.
+
+## 212-hero-semantics-dedup.patch
+
+- Requirement: R-MAIN-201 — #18 (expose the hero action only once to accessibility).
+- Product commit: `1b900aef`.
+- Payload: 5 paths, 11558 bytes; SHA-256 `f9d9ba319c162a4a7fd9a08a4a34109509d350dd68b41ab52d8a939d56bbdd6f`.
+
+## 213-ci-pr-checks.patch
+
+- Requirement: R-MAIN-202 — #19 (CI pull request checks and branch artifacts).
+- Product commit: `66c1f6cc`.
+- Payload: 1 paths, 12338 bytes; SHA-256 `1287aa20a0f3143005be96d490b2d2525589c4b6c234f41fb42b92230134ad15`.
+
+## 214-access-imported-portable-processes.patch
+
+- Requirement: R-MAIN-203 — #11 (keep imported desktop processes absent from discovery).
+- Product commit: `87a72bca`.
+- Payload: 9 paths, 39106 bytes; SHA-256 `569fedc50a110c8adc02904629fc4a243231a3fa9234ab83dc2c4889ed7d8a60`.
+
+## 215-windows-upgrade-without-service.patch
+
+- Requirement: R-MAIN-204 — #10 (allow verified upgrades without a registered Helper).
+- Product commit: `dd323047`.
+- Payload: 5 paths, 26913 bytes; SHA-256 `758ee342335c11e3411e17c4006629ed5303d7534012d26ee064a79935c735b4`.
+
+## 216-core-subscription-status-diagnostics.patch
+
+- Requirement: R-MAIN-205 — #17 (preserve subscription status and redact gateway diagnostics).
+- Product commit: `31e201da`.
+- Payload: 2 paths, 8044 bytes; SHA-256 `15642a6dfc6714d0842ef0a0e32ee2face06533e250aca51e15d02959a8a8d82`.

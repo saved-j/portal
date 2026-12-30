@@ -1,0 +1,515 @@
+diff --git a/test/setup_test.dart b/test/setup_test.dart
+index 8676a656..ee53d647 100644
+--- a/test/setup_test.dart
++++ b/test/setup_test.dart
+@@ -600,6 +600,10 @@ hooks:
+         script,
+         contains('Source: "{{UPGRADE_SNAPSHOT_SCRIPT}}"; Flags: dontcopy'),
+       );
++      expect(
++        script,
++        matches(RegExp(r'''-PreviousServiceName "' \+\s+PreviousHelperService''')),
++      );
+       expect(script, contains('if ResultCode <> 0 then'));
+       expect(script, contains('The installed Helper did not stop; no files have been replaced.'));
+       final snapshot = File(
+@@ -672,8 +676,10 @@ hooks:
+         expect(pre, isNot(contains('D915C0D1-2F5B-4676-97D5-6D55F3EF45A4')));
+         expect(pre, contains(r'DefaultDirName={autopf}\Portal Pre'));
+         expect(pre, contains("HelperService = 'PortalPreHelperService';"));
++        expect(pre, contains("PreviousHelperService = 'FlClashXPreHelperService';"));
+         expect(pre, contains('AdoptLegacy = False;'));
+         expect(pre, contains("KillProcess('PortalPre.exe');"));
++        expect(pre, contains('-ExecutableName "PortalPre.exe"'));
+         expect(pre, contains(r'{userappdata}\PortalPre'));
+         expect(
+           RegExp(r'\{\{([A-Z_]+)\}\}').allMatches(pre).map((m) => m[1]),
+@@ -686,8 +692,10 @@ hooks:
+         expect(stable, contains('AppId=D915C0D1-2F5B-4676-97D5-6D55F3EF45A4'));
+         expect(stable, contains(r'DefaultDirName={autopf}\Portal'));
+         expect(stable, contains("HelperService = 'PortalHelperService';"));
++        expect(stable, contains("PreviousHelperService = 'FlClashXHelperService';"));
+         expect(stable, contains('AdoptLegacy = True;'));
+         expect(stable, contains("KillProcess('Portal.exe');"));
++        expect(stable, contains('-ExecutableName "Portal.exe"'));
+         expect(stable, contains(r"{userappdata}\Portal')"));
+       });
+ 
+diff --git a/test/windows_upgrade_snapshot_test.dart b/test/windows_upgrade_snapshot_test.dart
+index 0bcf2565..0902cae7 100644
+--- a/test/windows_upgrade_snapshot_test.dart
++++ b/test/windows_upgrade_snapshot_test.dart
+@@ -56,12 +56,12 @@ void main() {
+     test('restore retires the Helper before moving the failed installation', () {
+       final restore = File('windows/packaging/exe/restore_snapshot.ps1').readAsStringSync();
+       final verified = restore.indexOf('Snapshot file hash mismatch');
+-      final helperStop = restore.indexOf('sc.exe stop PortalHelperService');
+-      final helperDelete = restore.indexOf('sc.exe delete PortalHelperService');
++      final helperStop = restore.indexOf(r'sc.exe stop $currentHelper');
++      final helperDelete = restore.indexOf(r'sc.exe delete $currentHelper');
+       final move = restore.indexOf('Move-Item -LiteralPath \$source');
+       expect(restore, contains('Get-CimInstance -ClassName Win32_Service'));
+-      expect(restore, contains('PortalHelperService belongs to another installation'));
+-      expect(restore, contains('sc.exe create PortalHelperService binPath='));
++      expect(restore, contains(r'$currentHelper belongs to another installation'));
++      expect(restore, contains(r'sc.exe create $currentHelper binPath='));
+       expect(verified, greaterThanOrEqualTo(0));
+       expect(helperStop, greaterThan(verified));
+       expect(helperDelete, greaterThan(helperStop));
+@@ -74,9 +74,15 @@ void main() {
+       setUp(() => root = scratchTempDir('upgrade_snapshot'));
+       tearDown(() => trashDir(root));
+ 
+-      test(
+-        'removes an installed running Helper before moving the failed upgrade',
+-        () async {
++      final shell = Platform.isWindows ? 'powershell.exe' : 'pwsh';
++      final hasShell =
++          Platform.isWindows ||
++          (Platform.environment['PATH'] ?? '')
++              .split(':')
++              .any((dir) => File(p.join(dir, shell)).existsSync());
++      for (final previous in [true, false]) {
++        final target = previous ? 'the previous Helper' : 'no Helper';
++        test('removes a running Helper before rollback to $target', () async {
+           final source = Directory(p.join(root.path, 'Portal'))
+             ..createSync(recursive: true);
+           File(p.join(source.path, 'PortalHelperService.exe'))
+@@ -85,8 +91,14 @@ void main() {
+             ..createSync(recursive: true);
+           Directory(p.join(vault.path, 'files')).createSync();
+           File(p.join(vault.path, 'uninstall.reg')).writeAsStringSync('saved');
++          final service = previous
++              ? 'FlClashXHelperService'
++              : 'PortalHelperService';
++          if (previous) {
++            File(p.join(vault.path, 'service.reg')).writeAsStringSync('saved');
++          }
+           File(p.join(vault.path, 'COMPLETE.txt')).writeAsStringSync(
+-            'Source=${source.path}\nService=PreviousHelperService\n',
++            'Source=${source.absolute.path}\nService=$service\nServicePresent=$previous\n',
+           );
+           File(p.join(vault.path, 'manifest.json'))
+               .writeAsStringSync('{"files":[]}');
+@@ -97,6 +109,7 @@ void main() {
+           final harness = File(p.join(root.path, 'restore-harness.ps1'));
+           harness.writeAsStringSync(r'''
+ param([string]$RestoreScript, [string]$Vault)
++if (-not $env:windir) { $env:windir = $Vault }
+ $script:helperPresent = $true
+ $script:helperStatus = 'Running'
+ $script:actions = @()
+@@ -147,7 +160,7 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
+ }
+ 'helper-stopped-removed-before-move'
+ ''');
+-          final result = await Process.run('powershell.exe', [
++          final result = await Process.run(shell, [
+             '-NoProfile',
+             '-NonInteractive',
+             '-ExecutionPolicy',
+@@ -157,7 +170,7 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
+             '-RestoreScript',
+             File('windows/packaging/exe/restore_snapshot.ps1').absolute.path,
+             '-Vault',
+-            vault.path,
++            vault.absolute.path,
+           ]);
+           expect(result.exitCode, 0,
+               reason: 'stdout: ${result.stdout}\nstderr: ${result.stderr}');
+@@ -169,12 +182,11 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
+             ),
+             hasLength(1),
+           );
+-        },
+-        skip: !Platform.isWindows,
+-      );
++        }, skip: !hasShell);
++      }
+ 
+       test(
+-        'snapshots a same-AppId HKLM installation with spaces and trailing backslash in Source',
++        'snapshots a same-AppId HKLM install without either Helper and with a trailing backslash',
+         () async {
+           final uninstallKey = await _firstReadableHklmUninstallSubkey();
+           final installDir = Directory(
+@@ -217,7 +229,9 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
+             '-LegacyKey',
+             r'Software\PortalNonExistentLegacy_Test',
+             '-ServiceName',
+-            'EventLog',
++            'PortalMissingCurrent_Test',
++            '-PreviousServiceName',
++            'PortalMissingPrevious_Test',
+             '-LegacyServiceName',
+             'PortalNonExistentLegacySvc_Test',
+             '-RestoreScript',
+@@ -244,12 +258,13 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
+           );
+           expect(completeLines, contains('Files=4'));
+           expect(completeLines, contains('UninstallKey=HKLM\\$uninstallKey'));
+-          expect(completeLines, contains('Service=EventLog'));
+-
++          expect(completeLines, contains('Service=PortalMissingCurrent_Test'));
++          expect(completeLines, contains('ServicePresent=False'));
++          expect(File(p.join(vaultPath, 'manifest.json')).existsSync(), isTrue);
+           expect(File(p.join(vaultPath, 'uninstall.reg')).lengthSync(), greaterThan(0));
+-          expect(File(p.join(vaultPath, 'service.reg')).lengthSync(), greaterThan(0));
+-          expect(File(p.join(vaultPath, 'service-config.txt')).lengthSync(), greaterThan(0));
+-          expect(File(p.join(vaultPath, 'service-state.txt')).lengthSync(), greaterThan(0));
++          for (final name in ['service.reg', 'service-config.txt', 'service-state.txt']) {
++            expect(File(p.join(vaultPath, name)).existsSync(), isFalse);
++          }
+           expect(File(p.join(vaultPath, 'restore_snapshot.ps1')).existsSync(), isTrue);
+ 
+           expect(
+@@ -271,6 +286,56 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
+         skip: !Platform.isWindows,
+       );
+ 
++      for (final previous in [true, false]) {
++        final which = previous ? 'pre-rename' : 'current';
++        test('exports the $which Helper registration and SCM state', () async {
++          final source = Directory(p.join(root.path, 'Portal'))..createSync();
++          final vault = p.join(root.path, 'vault-previous');
++          File(p.join(source.path, 'Portal.exe')).writeAsStringSync('app');
++          // Use the real, read-only EventLog registration for export and SCM
++          // queries. Only its ImagePath is redirected to the temporary tree.
++          final harness = File(p.join(root.path, 'previous.ps1'));
++          harness.writeAsStringSync(r'''
++param([string]$Snapshot, [string]$Restore, [string]$Source, [string]$Vault,
++      [string]$Key, [string]$Current, [string]$Previous)
++function Get-ItemPropertyValue {
++  [CmdletBinding()]
++  param([string]$LiteralPath, [string]$Name)
++  if ($LiteralPath -ne 'HKLM:\SYSTEM\CurrentControlSet\Services\EventLog' -or $Name -ne 'ImagePath') {
++    throw 'Unexpected registry read'
++  }
++  return '"' + (Join-Path $Source 'Portal.exe') + '" --service'
++}
++& $Snapshot -Source $Source -Vault $Vault -UninstallKey $Key -RestoreScript $Restore `
++  -LegacyKey 'Software\PortalMissingLegacy_Test' -LegacyServiceName 'PortalMissingLegacy_Test' `
++  -ServiceName $Current -PreviousServiceName $Previous
++exit $LASTEXITCODE
++''');
++          final result = await Process.run(shell, [
++            '-NoProfile',
++            '-NonInteractive',
++            '-ExecutionPolicy',
++            'Bypass',
++            '-File',
++            harness.path,
++            File('windows/packaging/exe/upgrade_snapshot.ps1').absolute.path,
++            File('windows/packaging/exe/restore_snapshot.ps1').absolute.path,
++            source.absolute.path,
++            Directory(vault).absolute.path,
++            await _firstReadableHklmUninstallSubkey(),
++            previous ? 'PortalMissingCurrent_Test' : 'EventLog',
++            previous ? 'EventLog' : 'PortalMissingPrevious_Test',
++          ]);
++          expect(result.exitCode, 0, reason: '${result.stderr}');
++          final marker = File(p.join(vault, 'COMPLETE.txt')).readAsLinesSync();
++          expect(marker, contains('Service=EventLog'));
++          expect(marker, contains('ServicePresent=True'));
++          for (final name in ['service.reg', 'service-config.txt', 'service-state.txt']) {
++            expect(File(p.join(vault, name)).lengthSync(), greaterThan(0));
++          }
++        }, skip: !Platform.isWindows);
++      }
++
+       test(
+         'falls back to legacy HKCU registration and restores files plus registry cleanly',
+         () async {
+@@ -442,7 +507,7 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
+       );
+ 
+       test(
+-        'fails closed without COMPLETE.txt when registered HKLM installation lacks expected Helper service',
++        'refuses a stale HKLM install with only an uninstaller and no Helper',
+         () async {
+           final uninstallKey = await _firstReadableHklmUninstallSubkey();
+           final installDir = Directory(p.join(root.path, 'BrokenPortal'))
+@@ -473,6 +538,8 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
+             r'Software\PortalMissingLegacy_Test',
+             '-ServiceName',
+             'PortalMissingExpectedHelperService_Test',
++            '-PreviousServiceName',
++            'PortalMissingPrevious_Test',
+             '-LegacyServiceName',
+             'PortalMissingLegacyHelperService_Test',
+             '-RestoreScript',
+@@ -485,13 +552,21 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
+           expect(File(p.join(vaultPath, 'COMPLETE.txt')).existsSync(), isFalse);
+           expect(
+             File(p.join(vaultPath, 'ERROR.txt')).readAsStringSync(),
+-            contains('Registered Portal installation has no expected Helper service'),
++            contains('Registered Portal installation has no application executable'),
+           );
+           expect(
+             File(p.join(installDir.path, 'unins000.exe')).existsSync(),
+             isTrue,
+           );
++        },
++        skip: !Platform.isWindows,
++      );
+ 
++      test(
++        'will not overwrite an existing vault',
++        () async {
++          final uninstallKey = await _firstReadableHklmUninstallSubkey();
++          final installDir = Directory(p.join(root.path, 'Portal'))..createSync();
+           final preExistingVault = Directory(p.join(root.path, 'existing-vault'))
+             ..createSync(recursive: true);
+           final existingResult = await Process.run('powershell.exe', [
+@@ -608,7 +683,7 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
+             r"if ServiceOwnedBy\(HelperService, ExpandConstant\('\{app\}'\)\) and\s+not HelperHeld then",
+           ),
+         ),
+-        reason: 'an unrelated service sharing the name must not fail the upgrade',
++        reason: 'the stop phase requires a hold only for an owned service',
+       );
+       expect(
+         script,
+@@ -689,6 +764,27 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
+       );
+     });
+ 
++    test('only confirmed Helper absence permits a service-free snapshot', () {
++      expect(snapshot, isNot(contains('has no expected Helper service')));
++      expect(
++        snapshot,
++        matches(
++          RegExp(
++            r'foreach \(\$name in @\(\$ServiceName, \$PreviousServiceName\)\)[\s\S]*?'
++            r'sc\.exe query \$name[\s\S]*?\$LASTEXITCODE -eq 1060[\s\S]*?'
++            r'GetSubKeyNames\(\) -contains \$name\) \{ throw[\s\S]*?'
++            r'if \(\$LASTEXITCODE -ne 0\) \{ throw',
++          ),
++        ),
++        reason: 'SCM errors and inaccessible or stale keys must not count as absence',
++      );
++      expect(snapshot, contains(r'$name belongs to another installation'));
++      expect(snapshot, contains(r'$manifestFiles.path -notcontains $ExecutableName'));
++      expect(snapshot, contains(r'ServicePresent=$servicePresent'));
++      expect(restore, contains(r"$values['ServicePresent']"));
++      expect(restore, contains('Snapshot service registration missing'));
++    });
++
+     test('the snapshot writes a hash manifest and restore verifies it', () {
+       expect(snapshot, contains('manifest.json'));
+       expect(
+diff --git a/windows/packaging/exe/inno_setup.iss b/windows/packaging/exe/inno_setup.iss
+index d303041b..56f0b31b 100644
+--- a/windows/packaging/exe/inno_setup.iss
++++ b/windows/packaging/exe/inno_setup.iss
+@@ -527,7 +527,7 @@ begin
+     '" -Vault "' + SnapshotVault + '" -UninstallKey "' + InstalledUninstallKey +
+     '" -LegacyKey "' + LegacyUninstallKey + '" -ServiceName "' + HelperService +
+     '" -LegacyServiceName "' + LegacyHelperService + '" -PreviousServiceName "' +
+-    PreviousHelperService + '" -RestoreScript "' +
++    PreviousHelperService + '" -ExecutableName "{{EXECUTABLE_NAME}}" -RestoreScript "' +
+     ExpandConstant('{tmp}\restore_snapshot.ps1') + '"';
+   if not Exec('powershell.exe', Args, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+     Result := 'Cannot start the upgrade snapshot'
+diff --git a/windows/packaging/exe/restore_snapshot.ps1 b/windows/packaging/exe/restore_snapshot.ps1
+index 36e1e345..d3676901 100644
+--- a/windows/packaging/exe/restore_snapshot.ps1
++++ b/windows/packaging/exe/restore_snapshot.ps1
+@@ -78,6 +78,13 @@ $uninstall = Join-Path $Vault 'uninstall.reg'
+ if (-not (Test-Path -LiteralPath $files -PathType Container) -or
+     -not (Test-Path -LiteralPath $uninstall -PathType Leaf)) { throw 'Snapshot contents missing' }
+ 
++# Older snapshots predate ServicePresent; for those, keep using the export.
++$serviceExport = Join-Path $Vault 'service.reg'
++$hasServiceExport = Test-Path -LiteralPath $serviceExport -PathType Leaf
++if ($values.ContainsKey('ServicePresent') -and $values['ServicePresent'] -ne $hasServiceExport.ToString()) {
++  throw 'Snapshot service registration missing or inconsistent'
++}
++
+ # Verify the preserved copy against the manifest before touching the install.
+ $manifestPath = Join-Path $Vault 'manifest.json'
+ if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'Snapshot manifest missing' }
+@@ -104,24 +111,29 @@ $replaced = "$source.failed-upgrade-$suffix"
+ if (Test-Path -LiteralPath $replaced) { throw 'Rollback destination already exists' }
+ # The installer only touches services owned by {app}; rollback must not
+ # delete (or stop) a same-named service from a different installation.
+-$helper = Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue
++$currentHelper = if ($service -in 'PortalPreHelperService', 'FlClashXPreHelperService') {
++  'PortalPreHelperService'
++} else { 'PortalHelperService' }
++$helper = Get-Service -Name $currentHelper -ErrorAction SilentlyContinue
+ if ($null -ne $helper) {
+-  $helperInfo = Get-CimInstance -ClassName Win32_Service -Filter "Name = 'PortalHelperService'" -ErrorAction Stop
++  $helperInfo = Get-CimInstance -ClassName Win32_Service -Filter "Name = '$currentHelper'" -ErrorAction Stop
+   $imagePath = if ($helperInfo.PathName -match '^\s*"([^"]+)"') {
+     $Matches[1]
+   } elseif ($helperInfo.PathName -match '^\s*(.+?\.exe)(?:\s|$)') {
+     $Matches[1]
+   } else { '' }
+-  $imagePath = [Environment]::ExpandEnvironmentVariables($imagePath)
+-  if (-not $imagePath.StartsWith(($source + '\'), [StringComparison]::OrdinalIgnoreCase)) {
+-    throw 'PortalHelperService belongs to another installation'
++  $imagePath = [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($imagePath))
++  if (-not $imagePath.StartsWith(($source + [IO.Path]::DirectorySeparatorChar), [StringComparison]::OrdinalIgnoreCase)) {
++    throw "$currentHelper belongs to another installation"
+   }
+ }
+-Invoke-Quiet { & sc.exe stop $service }
+-for ($attempt = 0; $attempt -lt 50; $attempt++) {
+-  $svc = Get-Service -Name $service -ErrorAction SilentlyContinue
+-  if ($null -eq $svc -or $svc.Status -eq 'Stopped') { break }
+-  Start-Sleep -Milliseconds 100
++if ($hasServiceExport -and $service -ne $currentHelper) {
++  Invoke-Quiet { & sc.exe stop $service }
++  for ($attempt = 0; $attempt -lt 50; $attempt++) {
++    $svc = Get-Service -Name $service -ErrorAction SilentlyContinue
++    if ($null -eq $svc -or $svc.Status -eq 'Stopped') { break }
++    Start-Sleep -Milliseconds 100
++  }
+ }
+ 
+ # A failed upgrade may have installed a new Helper even when COMPLETE.txt
+@@ -129,24 +141,24 @@ for ($attempt = 0; $attempt -lt 50; $attempt++) {
+ # rename. Disable it first to prevent SCM recovery from starting it again.
+ if ($null -ne $helper) {
+   if ($helper.Status -ne 'Stopped') {
+-    Invoke-Quiet { & sc.exe config PortalHelperService start= disabled }
+-    Invoke-Quiet { & sc.exe stop PortalHelperService }
++    Invoke-Quiet { & sc.exe config $currentHelper start= disabled }
++    Invoke-Quiet { & sc.exe stop $currentHelper }
+     for ($attempt = 0; $attempt -lt 50; $attempt++) {
+-      $helper = Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue
++      $helper = Get-Service -Name $currentHelper -ErrorAction SilentlyContinue
+       if ($null -eq $helper -or $helper.Status -eq 'Stopped') { break }
+       Start-Sleep -Milliseconds 100
+     }
+     if ($null -ne $helper -and $helper.Status -ne 'Stopped') {
+-      throw 'PortalHelperService did not stop before rollback'
++      throw "$currentHelper did not stop before rollback"
+     }
+   }
+-  Invoke-Quiet { & sc.exe delete PortalHelperService }
++  Invoke-Quiet { & sc.exe delete $currentHelper }
+   for ($attempt = 0; $attempt -lt 50; $attempt++) {
+-    $helper = Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue
++    $helper = Get-Service -Name $currentHelper -ErrorAction SilentlyContinue
+     if ($null -eq $helper) { break }
+     Start-Sleep -Milliseconds 100
+   }
+-  if ($null -ne $helper) { throw 'PortalHelperService was not removed before rollback' }
++  if ($null -ne $helper) { throw "$currentHelper was not removed before rollback" }
+ }
+ 
+ try {
+@@ -155,9 +167,8 @@ try {
+   # If the rename failed, the failed upgrade still owns $source. Re-register
+   # its Helper best-effort so an unsuccessful rollback does not strand it.
+   if ((Test-Path -LiteralPath $source) -and $null -ne $helperInfo -and
+-      $null -eq (Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue)) {
+-    $serviceExport = Join-Path $Vault 'service.reg'
+-    if ($service -eq 'PortalHelperService' -and (Test-Path -LiteralPath $serviceExport -PathType Leaf)) {
++      $null -eq (Get-Service -Name $currentHelper -ErrorAction SilentlyContinue)) {
++    if ($hasServiceExport -and $service -eq $currentHelper) {
+       Invoke-Quiet { & $regExe import $serviceExport }
+     } else {
+       $startup = switch ($helperInfo.StartMode) {
+@@ -165,7 +176,7 @@ try {
+         'Disabled' { 'disabled' }
+         default { 'demand' }
+       }
+-      Invoke-Quiet { & sc.exe create PortalHelperService binPath= $helperInfo.PathName start= $startup }
++      Invoke-Quiet { & sc.exe create $currentHelper binPath= $helperInfo.PathName start= $startup }
+     }
+   }
+   throw
+@@ -203,8 +214,7 @@ if ($LASTEXITCODE -eq 0) {
+ Invoke-Quiet { & $regExe import $uninstall }
+ if ($LASTEXITCODE -ne 0) { throw 'Cannot restore uninstall registration' }
+ 
+-$serviceExport = Join-Path $Vault 'service.reg'
+-if (Test-Path -LiteralPath $serviceExport -PathType Leaf) {
++if ($hasServiceExport) {
+   Invoke-Quiet { & $regExe import $serviceExport }
+   if ($LASTEXITCODE -ne 0) { throw 'Cannot restore service registry configuration' }
+   $config = Get-Content -LiteralPath (Join-Path $Vault 'service-config.txt') -Raw
+diff --git a/windows/packaging/exe/upgrade_snapshot.ps1 b/windows/packaging/exe/upgrade_snapshot.ps1
+index e01bffe6..178c1def 100644
+--- a/windows/packaging/exe/upgrade_snapshot.ps1
++++ b/windows/packaging/exe/upgrade_snapshot.ps1
+@@ -7,7 +7,8 @@ param(
+   [Parameter(Mandatory=$true)][string]$LegacyServiceName,
+   [Parameter(Mandatory=$true)][string]$RestoreScript,
+   [Parameter(Mandatory=$false)][string]$PreviousServiceName = '',
+-  [Parameter(Mandatory=$false)][string]$UserSid = ''
++  [Parameter(Mandatory=$false)][string]$UserSid = '',
++  [Parameter(Mandatory=$false)][string]$ExecutableName = 'Portal.exe'
+ )
+ 
+ $ErrorActionPreference = 'Stop'
+@@ -152,16 +153,33 @@ try {
+       (Get-Item -LiteralPath $uninstallExport -Force).Length -eq 0) { throw 'Uninstall registry export failed' }
+ 
+   if ($uninstallPath -ne ('HKLM\' + $UninstallKey)) { $ServiceName = $LegacyServiceName }
+-  # A release that predates the Helper rename (0.7.84) registered the previous
+-  # Helper name: snapshot that service when the current name is not there.
+-  if (-not (Test-Path -LiteralPath ('HKLM:\SYSTEM\CurrentControlSet\Services\' + $ServiceName)) -and
+-      -not [string]::IsNullOrWhiteSpace($PreviousServiceName) -and
+-      (Test-Path -LiteralPath ('HKLM:\SYSTEM\CurrentControlSet\Services\' + $PreviousServiceName))) {
+-    $ServiceName = $PreviousServiceName
+-  }
+-  $servicePath = 'HKLM\SYSTEM\CurrentControlSet\Services\' + $ServiceName
+-  Invoke-Quiet { & $regExe query $servicePath }
+-  if ($LASTEXITCODE -eq 0) {
++  # Helper registration is deferred until first use. Check the current name
++  # first, then the pre-rename name (0.7.84), without treating errors as absence.
++  $servicePresent = $false
++  foreach ($name in @($ServiceName, $PreviousServiceName)) {
++    if ([string]::IsNullOrWhiteSpace($name)) { continue }
++    & sc.exe query $name | Out-Null
++    if ($LASTEXITCODE -eq 1060) {
++      # ERROR_SERVICE_DOES_NOT_EXIST: confirm independently, without having
++      # to open a possibly inaccessible service key to detect its presence.
++      $services = Get-Item -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services' -ErrorAction Stop
++      if ($services.GetSubKeyNames() -contains $name) { throw "Inconsistent Helper registration: $name" }
++      continue
++    }
++    if ($LASTEXITCODE -ne 0) { throw "Cannot query Helper ${name}: $LASTEXITCODE" }
++    $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $name
++    $image = Get-ItemPropertyValue -LiteralPath $key -Name ImagePath -ErrorAction Stop
++    if ($image -notmatch '^\s*"?([^"]+?\.exe)"?(?:\s|$)') { throw "Invalid Helper ImagePath: $name" }
++    $exe = [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($Matches[1]))
++    if (-not $exe.StartsWith(($Source + [IO.Path]::DirectorySeparatorChar), [StringComparison]::OrdinalIgnoreCase)) {
++      throw "$name belongs to another installation"
++    }
++    $servicePresent = $true
++    $ServiceName = $name
++    break
++  }
++  if ($servicePresent) {
++    $servicePath = 'HKLM\SYSTEM\CurrentControlSet\Services\' + $ServiceName
+     $serviceExport = Join-Path $Vault 'service.reg'
+     Invoke-Quiet { & $regExe export $servicePath $serviceExport /y }
+     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $serviceExport) -or
+@@ -170,8 +188,10 @@ try {
+     if ($LASTEXITCODE -ne 0) { throw 'Service configuration query failed' }
+     & sc.exe queryex $ServiceName | Out-File -LiteralPath (Join-Path $Vault 'service-state.txt') -Encoding UTF8
+     if ($LASTEXITCODE -ne 0) { throw 'Service state query failed' }
+-  } elseif ($uninstallPath -eq ('HKLM\' + $UninstallKey)) {
+-    throw 'Registered Portal installation has no expected Helper service'
++  } elseif ($uninstallPath -eq ('HKLM\' + $UninstallKey) -and $manifestFiles.path -notcontains $ExecutableName) {
++    # Inno checked InstallLocation; don't accept a stale registration and
++    # an uninstaller alone as a verified, service-free installation.
++    throw 'Registered Portal installation has no application executable'
+   }
+   Copy-Item -LiteralPath $RestoreScript -Destination (Join-Path $Vault 'restore_snapshot.ps1') -ErrorAction Stop
+   if ((Get-FileHash -LiteralPath $RestoreScript -Algorithm SHA256).Hash -ne
+@@ -202,7 +222,8 @@ try {
+     Grant-PortalUserAccess -Root $Vault -Sid $UserSid
+     Grant-PortalUserAccess -Root $Source -Sid $UserSid
+   }
+-  @("Source=$Source", "Files=$($sourceFiles.Count)", "UninstallKey=$uninstallPath", "Service=$ServiceName", "UserSid=$UserSid") |
++  @("Source=$Source", "Files=$($sourceFiles.Count)", "UninstallKey=$uninstallPath", "Service=$ServiceName",
++    "ServicePresent=$servicePresent", "UserSid=$UserSid") |
+     Set-Content -LiteralPath (Join-Path $Vault 'COMPLETE.txt') -Encoding UTF8
+   exit 0
+ } catch {
