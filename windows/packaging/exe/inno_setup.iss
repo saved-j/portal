@@ -527,7 +527,7 @@ begin
     '" -Vault "' + SnapshotVault + '" -UninstallKey "' + InstalledUninstallKey +
     '" -LegacyKey "' + LegacyUninstallKey + '" -ServiceName "' + HelperService +
     '" -LegacyServiceName "' + LegacyHelperService + '" -PreviousServiceName "' +
-    PreviousHelperService + '" -RestoreScript "' +
+    PreviousHelperService + '" -ExecutableName "{{EXECUTABLE_NAME}}" -RestoreScript "' +
     ExpandConstant('{tmp}\restore_snapshot.ps1') + '"';
   if not Exec('powershell.exe', Args, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
     Result := 'Cannot start the upgrade snapshot'

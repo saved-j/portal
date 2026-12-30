@@ -7,7 +7,8 @@ param(
   [Parameter(Mandatory=$true)][string]$LegacyServiceName,
   [Parameter(Mandatory=$true)][string]$RestoreScript,
   [Parameter(Mandatory=$false)][string]$PreviousServiceName = '',
-  [Parameter(Mandatory=$false)][string]$UserSid = ''
+  [Parameter(Mandatory=$false)][string]$UserSid = '',
+  [Parameter(Mandatory=$false)][string]$ExecutableName = 'Portal.exe'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -152,16 +153,33 @@ try {
       (Get-Item -LiteralPath $uninstallExport -Force).Length -eq 0) { throw 'Uninstall registry export failed' }
 
   if ($uninstallPath -ne ('HKLM\' + $UninstallKey)) { $ServiceName = $LegacyServiceName }
-  # A release that predates the Helper rename (0.7.84) registered the previous
-  # Helper name: snapshot that service when the current name is not there.
-  if (-not (Test-Path -LiteralPath ('HKLM:\SYSTEM\CurrentControlSet\Services\' + $ServiceName)) -and
-      -not [string]::IsNullOrWhiteSpace($PreviousServiceName) -and
-      (Test-Path -LiteralPath ('HKLM:\SYSTEM\CurrentControlSet\Services\' + $PreviousServiceName))) {
-    $ServiceName = $PreviousServiceName
+  # Helper registration is deferred until first use. Check the current name
+  # first, then the pre-rename name (0.7.84), without treating errors as absence.
+  $servicePresent = $false
+  foreach ($name in @($ServiceName, $PreviousServiceName)) {
+    if ([string]::IsNullOrWhiteSpace($name)) { continue }
+    & sc.exe query $name | Out-Null
+    if ($LASTEXITCODE -eq 1060) {
+      # ERROR_SERVICE_DOES_NOT_EXIST: confirm independently, without having
+      # to open a possibly inaccessible service key to detect its presence.
+      $services = Get-Item -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services' -ErrorAction Stop
+      if ($services.GetSubKeyNames() -contains $name) { throw "Inconsistent Helper registration: $name" }
+      continue
+    }
+    if ($LASTEXITCODE -ne 0) { throw "Cannot query Helper ${name}: $LASTEXITCODE" }
+    $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\' + $name
+    $image = Get-ItemPropertyValue -LiteralPath $key -Name ImagePath -ErrorAction Stop
+    if ($image -notmatch '^\s*"?([^"]+?\.exe)"?(?:\s|$)') { throw "Invalid Helper ImagePath: $name" }
+    $exe = [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($Matches[1]))
+    if (-not $exe.StartsWith(($Source + [IO.Path]::DirectorySeparatorChar), [StringComparison]::OrdinalIgnoreCase)) {
+      throw "$name belongs to another installation"
+    }
+    $servicePresent = $true
+    $ServiceName = $name
+    break
   }
-  $servicePath = 'HKLM\SYSTEM\CurrentControlSet\Services\' + $ServiceName
-  Invoke-Quiet { & $regExe query $servicePath }
-  if ($LASTEXITCODE -eq 0) {
+  if ($servicePresent) {
+    $servicePath = 'HKLM\SYSTEM\CurrentControlSet\Services\' + $ServiceName
     $serviceExport = Join-Path $Vault 'service.reg'
     Invoke-Quiet { & $regExe export $servicePath $serviceExport /y }
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $serviceExport) -or
@@ -170,8 +188,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Service configuration query failed' }
     & sc.exe queryex $ServiceName | Out-File -LiteralPath (Join-Path $Vault 'service-state.txt') -Encoding UTF8
     if ($LASTEXITCODE -ne 0) { throw 'Service state query failed' }
-  } elseif ($uninstallPath -eq ('HKLM\' + $UninstallKey)) {
-    throw 'Registered Portal installation has no expected Helper service'
+  } elseif ($uninstallPath -eq ('HKLM\' + $UninstallKey) -and $manifestFiles.path -notcontains $ExecutableName) {
+    # Inno checked InstallLocation; don't accept a stale registration and
+    # an uninstaller alone as a verified, service-free installation.
+    throw 'Registered Portal installation has no application executable'
   }
   Copy-Item -LiteralPath $RestoreScript -Destination (Join-Path $Vault 'restore_snapshot.ps1') -ErrorAction Stop
   if ((Get-FileHash -LiteralPath $RestoreScript -Algorithm SHA256).Hash -ne
@@ -202,7 +222,8 @@ try {
     Grant-PortalUserAccess -Root $Vault -Sid $UserSid
     Grant-PortalUserAccess -Root $Source -Sid $UserSid
   }
-  @("Source=$Source", "Files=$($sourceFiles.Count)", "UninstallKey=$uninstallPath", "Service=$ServiceName", "UserSid=$UserSid") |
+  @("Source=$Source", "Files=$($sourceFiles.Count)", "UninstallKey=$uninstallPath", "Service=$ServiceName",
+    "ServicePresent=$servicePresent", "UserSid=$UserSid") |
     Set-Content -LiteralPath (Join-Path $Vault 'COMPLETE.txt') -Encoding UTF8
   exit 0
 } catch {

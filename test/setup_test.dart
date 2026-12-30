@@ -600,6 +600,10 @@ hooks:
         script,
         contains('Source: "{{UPGRADE_SNAPSHOT_SCRIPT}}"; Flags: dontcopy'),
       );
+      expect(
+        script,
+        matches(RegExp(r'''-PreviousServiceName "' \+\s+PreviousHelperService''')),
+      );
       expect(script, contains('if ResultCode <> 0 then'));
       expect(script, contains('The installed Helper did not stop; no files have been replaced.'));
       final snapshot = File(
@@ -672,8 +676,10 @@ hooks:
         expect(pre, isNot(contains('D915C0D1-2F5B-4676-97D5-6D55F3EF45A4')));
         expect(pre, contains(r'DefaultDirName={autopf}\Portal Pre'));
         expect(pre, contains("HelperService = 'PortalPreHelperService';"));
+        expect(pre, contains("PreviousHelperService = 'FlClashXPreHelperService';"));
         expect(pre, contains('AdoptLegacy = False;'));
         expect(pre, contains("KillProcess('PortalPre.exe');"));
+        expect(pre, contains('-ExecutableName "PortalPre.exe"'));
         expect(pre, contains(r'{userappdata}\PortalPre'));
         expect(
           RegExp(r'\{\{([A-Z_]+)\}\}').allMatches(pre).map((m) => m[1]),
@@ -686,8 +692,10 @@ hooks:
         expect(stable, contains('AppId=D915C0D1-2F5B-4676-97D5-6D55F3EF45A4'));
         expect(stable, contains(r'DefaultDirName={autopf}\Portal'));
         expect(stable, contains("HelperService = 'PortalHelperService';"));
+        expect(stable, contains("PreviousHelperService = 'FlClashXHelperService';"));
         expect(stable, contains('AdoptLegacy = True;'));
         expect(stable, contains("KillProcess('Portal.exe');"));
+        expect(stable, contains('-ExecutableName "Portal.exe"'));
         expect(stable, contains(r"{userappdata}\Portal')"));
       });
 

@@ -78,6 +78,13 @@ $uninstall = Join-Path $Vault 'uninstall.reg'
 if (-not (Test-Path -LiteralPath $files -PathType Container) -or
     -not (Test-Path -LiteralPath $uninstall -PathType Leaf)) { throw 'Snapshot contents missing' }
 
+# Older snapshots predate ServicePresent; for those, keep using the export.
+$serviceExport = Join-Path $Vault 'service.reg'
+$hasServiceExport = Test-Path -LiteralPath $serviceExport -PathType Leaf
+if ($values.ContainsKey('ServicePresent') -and $values['ServicePresent'] -ne $hasServiceExport.ToString()) {
+  throw 'Snapshot service registration missing or inconsistent'
+}
+
 # Verify the preserved copy against the manifest before touching the install.
 $manifestPath = Join-Path $Vault 'manifest.json'
 if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'Snapshot manifest missing' }
@@ -104,24 +111,29 @@ $replaced = "$source.failed-upgrade-$suffix"
 if (Test-Path -LiteralPath $replaced) { throw 'Rollback destination already exists' }
 # The installer only touches services owned by {app}; rollback must not
 # delete (or stop) a same-named service from a different installation.
-$helper = Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue
+$currentHelper = if ($service -in 'PortalPreHelperService', 'FlClashXPreHelperService') {
+  'PortalPreHelperService'
+} else { 'PortalHelperService' }
+$helper = Get-Service -Name $currentHelper -ErrorAction SilentlyContinue
 if ($null -ne $helper) {
-  $helperInfo = Get-CimInstance -ClassName Win32_Service -Filter "Name = 'PortalHelperService'" -ErrorAction Stop
+  $helperInfo = Get-CimInstance -ClassName Win32_Service -Filter "Name = '$currentHelper'" -ErrorAction Stop
   $imagePath = if ($helperInfo.PathName -match '^\s*"([^"]+)"') {
     $Matches[1]
   } elseif ($helperInfo.PathName -match '^\s*(.+?\.exe)(?:\s|$)') {
     $Matches[1]
   } else { '' }
-  $imagePath = [Environment]::ExpandEnvironmentVariables($imagePath)
-  if (-not $imagePath.StartsWith(($source + '\'), [StringComparison]::OrdinalIgnoreCase)) {
-    throw 'PortalHelperService belongs to another installation'
+  $imagePath = [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($imagePath))
+  if (-not $imagePath.StartsWith(($source + [IO.Path]::DirectorySeparatorChar), [StringComparison]::OrdinalIgnoreCase)) {
+    throw "$currentHelper belongs to another installation"
   }
 }
-Invoke-Quiet { & sc.exe stop $service }
-for ($attempt = 0; $attempt -lt 50; $attempt++) {
-  $svc = Get-Service -Name $service -ErrorAction SilentlyContinue
-  if ($null -eq $svc -or $svc.Status -eq 'Stopped') { break }
-  Start-Sleep -Milliseconds 100
+if ($hasServiceExport -and $service -ne $currentHelper) {
+  Invoke-Quiet { & sc.exe stop $service }
+  for ($attempt = 0; $attempt -lt 50; $attempt++) {
+    $svc = Get-Service -Name $service -ErrorAction SilentlyContinue
+    if ($null -eq $svc -or $svc.Status -eq 'Stopped') { break }
+    Start-Sleep -Milliseconds 100
+  }
 }
 
 # A failed upgrade may have installed a new Helper even when COMPLETE.txt
@@ -129,24 +141,24 @@ for ($attempt = 0; $attempt -lt 50; $attempt++) {
 # rename. Disable it first to prevent SCM recovery from starting it again.
 if ($null -ne $helper) {
   if ($helper.Status -ne 'Stopped') {
-    Invoke-Quiet { & sc.exe config PortalHelperService start= disabled }
-    Invoke-Quiet { & sc.exe stop PortalHelperService }
+    Invoke-Quiet { & sc.exe config $currentHelper start= disabled }
+    Invoke-Quiet { & sc.exe stop $currentHelper }
     for ($attempt = 0; $attempt -lt 50; $attempt++) {
-      $helper = Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue
+      $helper = Get-Service -Name $currentHelper -ErrorAction SilentlyContinue
       if ($null -eq $helper -or $helper.Status -eq 'Stopped') { break }
       Start-Sleep -Milliseconds 100
     }
     if ($null -ne $helper -and $helper.Status -ne 'Stopped') {
-      throw 'PortalHelperService did not stop before rollback'
+      throw "$currentHelper did not stop before rollback"
     }
   }
-  Invoke-Quiet { & sc.exe delete PortalHelperService }
+  Invoke-Quiet { & sc.exe delete $currentHelper }
   for ($attempt = 0; $attempt -lt 50; $attempt++) {
-    $helper = Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue
+    $helper = Get-Service -Name $currentHelper -ErrorAction SilentlyContinue
     if ($null -eq $helper) { break }
     Start-Sleep -Milliseconds 100
   }
-  if ($null -ne $helper) { throw 'PortalHelperService was not removed before rollback' }
+  if ($null -ne $helper) { throw "$currentHelper was not removed before rollback" }
 }
 
 try {
@@ -155,9 +167,8 @@ try {
   # If the rename failed, the failed upgrade still owns $source. Re-register
   # its Helper best-effort so an unsuccessful rollback does not strand it.
   if ((Test-Path -LiteralPath $source) -and $null -ne $helperInfo -and
-      $null -eq (Get-Service -Name PortalHelperService -ErrorAction SilentlyContinue)) {
-    $serviceExport = Join-Path $Vault 'service.reg'
-    if ($service -eq 'PortalHelperService' -and (Test-Path -LiteralPath $serviceExport -PathType Leaf)) {
+      $null -eq (Get-Service -Name $currentHelper -ErrorAction SilentlyContinue)) {
+    if ($hasServiceExport -and $service -eq $currentHelper) {
       Invoke-Quiet { & $regExe import $serviceExport }
     } else {
       $startup = switch ($helperInfo.StartMode) {
@@ -165,7 +176,7 @@ try {
         'Disabled' { 'disabled' }
         default { 'demand' }
       }
-      Invoke-Quiet { & sc.exe create PortalHelperService binPath= $helperInfo.PathName start= $startup }
+      Invoke-Quiet { & sc.exe create $currentHelper binPath= $helperInfo.PathName start= $startup }
     }
   }
   throw
@@ -203,8 +214,7 @@ if ($LASTEXITCODE -eq 0) {
 Invoke-Quiet { & $regExe import $uninstall }
 if ($LASTEXITCODE -ne 0) { throw 'Cannot restore uninstall registration' }
 
-$serviceExport = Join-Path $Vault 'service.reg'
-if (Test-Path -LiteralPath $serviceExport -PathType Leaf) {
+if ($hasServiceExport) {
   Invoke-Quiet { & $regExe import $serviceExport }
   if ($LASTEXITCODE -ne 0) { throw 'Cannot restore service registry configuration' }
   $config = Get-Content -LiteralPath (Join-Path $Vault 'service-config.txt') -Raw

@@ -56,12 +56,12 @@ void main() {
     test('restore retires the Helper before moving the failed installation', () {
       final restore = File('windows/packaging/exe/restore_snapshot.ps1').readAsStringSync();
       final verified = restore.indexOf('Snapshot file hash mismatch');
-      final helperStop = restore.indexOf('sc.exe stop PortalHelperService');
-      final helperDelete = restore.indexOf('sc.exe delete PortalHelperService');
+      final helperStop = restore.indexOf(r'sc.exe stop $currentHelper');
+      final helperDelete = restore.indexOf(r'sc.exe delete $currentHelper');
       final move = restore.indexOf('Move-Item -LiteralPath \$source');
       expect(restore, contains('Get-CimInstance -ClassName Win32_Service'));
-      expect(restore, contains('PortalHelperService belongs to another installation'));
-      expect(restore, contains('sc.exe create PortalHelperService binPath='));
+      expect(restore, contains(r'$currentHelper belongs to another installation'));
+      expect(restore, contains(r'sc.exe create $currentHelper binPath='));
       expect(verified, greaterThanOrEqualTo(0));
       expect(helperStop, greaterThan(verified));
       expect(helperDelete, greaterThan(helperStop));
@@ -74,9 +74,15 @@ void main() {
       setUp(() => root = scratchTempDir('upgrade_snapshot'));
       tearDown(() => trashDir(root));
 
-      test(
-        'removes an installed running Helper before moving the failed upgrade',
-        () async {
+      final shell = Platform.isWindows ? 'powershell.exe' : 'pwsh';
+      final hasShell =
+          Platform.isWindows ||
+          (Platform.environment['PATH'] ?? '')
+              .split(':')
+              .any((dir) => File(p.join(dir, shell)).existsSync());
+      for (final previous in [true, false]) {
+        final target = previous ? 'the previous Helper' : 'no Helper';
+        test('removes a running Helper before rollback to $target', () async {
           final source = Directory(p.join(root.path, 'Portal'))
             ..createSync(recursive: true);
           File(p.join(source.path, 'PortalHelperService.exe'))
@@ -85,8 +91,14 @@ void main() {
             ..createSync(recursive: true);
           Directory(p.join(vault.path, 'files')).createSync();
           File(p.join(vault.path, 'uninstall.reg')).writeAsStringSync('saved');
+          final service = previous
+              ? 'FlClashXHelperService'
+              : 'PortalHelperService';
+          if (previous) {
+            File(p.join(vault.path, 'service.reg')).writeAsStringSync('saved');
+          }
           File(p.join(vault.path, 'COMPLETE.txt')).writeAsStringSync(
-            'Source=${source.path}\nService=PreviousHelperService\n',
+            'Source=${source.absolute.path}\nService=$service\nServicePresent=$previous\n',
           );
           File(p.join(vault.path, 'manifest.json'))
               .writeAsStringSync('{"files":[]}');
@@ -97,6 +109,7 @@ void main() {
           final harness = File(p.join(root.path, 'restore-harness.ps1'));
           harness.writeAsStringSync(r'''
 param([string]$RestoreScript, [string]$Vault)
+if (-not $env:windir) { $env:windir = $Vault }
 $script:helperPresent = $true
 $script:helperStatus = 'Running'
 $script:actions = @()
@@ -147,7 +160,7 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
 }
 'helper-stopped-removed-before-move'
 ''');
-          final result = await Process.run('powershell.exe', [
+          final result = await Process.run(shell, [
             '-NoProfile',
             '-NonInteractive',
             '-ExecutionPolicy',
@@ -157,7 +170,7 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
             '-RestoreScript',
             File('windows/packaging/exe/restore_snapshot.ps1').absolute.path,
             '-Vault',
-            vault.path,
+            vault.absolute.path,
           ]);
           expect(result.exitCode, 0,
               reason: 'stdout: ${result.stdout}\nstderr: ${result.stderr}');
@@ -169,12 +182,11 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
             ),
             hasLength(1),
           );
-        },
-        skip: !Platform.isWindows,
-      );
+        }, skip: !hasShell);
+      }
 
       test(
-        'snapshots a same-AppId HKLM installation with spaces and trailing backslash in Source',
+        'snapshots a same-AppId HKLM install without either Helper and with a trailing backslash',
         () async {
           final uninstallKey = await _firstReadableHklmUninstallSubkey();
           final installDir = Directory(
@@ -217,7 +229,9 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
             '-LegacyKey',
             r'Software\PortalNonExistentLegacy_Test',
             '-ServiceName',
-            'EventLog',
+            'PortalMissingCurrent_Test',
+            '-PreviousServiceName',
+            'PortalMissingPrevious_Test',
             '-LegacyServiceName',
             'PortalNonExistentLegacySvc_Test',
             '-RestoreScript',
@@ -244,12 +258,13 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
           );
           expect(completeLines, contains('Files=4'));
           expect(completeLines, contains('UninstallKey=HKLM\\$uninstallKey'));
-          expect(completeLines, contains('Service=EventLog'));
-
+          expect(completeLines, contains('Service=PortalMissingCurrent_Test'));
+          expect(completeLines, contains('ServicePresent=False'));
+          expect(File(p.join(vaultPath, 'manifest.json')).existsSync(), isTrue);
           expect(File(p.join(vaultPath, 'uninstall.reg')).lengthSync(), greaterThan(0));
-          expect(File(p.join(vaultPath, 'service.reg')).lengthSync(), greaterThan(0));
-          expect(File(p.join(vaultPath, 'service-config.txt')).lengthSync(), greaterThan(0));
-          expect(File(p.join(vaultPath, 'service-state.txt')).lengthSync(), greaterThan(0));
+          for (final name in ['service.reg', 'service-config.txt', 'service-state.txt']) {
+            expect(File(p.join(vaultPath, name)).existsSync(), isFalse);
+          }
           expect(File(p.join(vaultPath, 'restore_snapshot.ps1')).existsSync(), isTrue);
 
           expect(
@@ -270,6 +285,56 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
         },
         skip: !Platform.isWindows,
       );
+
+      for (final previous in [true, false]) {
+        final which = previous ? 'pre-rename' : 'current';
+        test('exports the $which Helper registration and SCM state', () async {
+          final source = Directory(p.join(root.path, 'Portal'))..createSync();
+          final vault = p.join(root.path, 'vault-previous');
+          File(p.join(source.path, 'Portal.exe')).writeAsStringSync('app');
+          // Use the real, read-only EventLog registration for export and SCM
+          // queries. Only its ImagePath is redirected to the temporary tree.
+          final harness = File(p.join(root.path, 'previous.ps1'));
+          harness.writeAsStringSync(r'''
+param([string]$Snapshot, [string]$Restore, [string]$Source, [string]$Vault,
+      [string]$Key, [string]$Current, [string]$Previous)
+function Get-ItemPropertyValue {
+  [CmdletBinding()]
+  param([string]$LiteralPath, [string]$Name)
+  if ($LiteralPath -ne 'HKLM:\SYSTEM\CurrentControlSet\Services\EventLog' -or $Name -ne 'ImagePath') {
+    throw 'Unexpected registry read'
+  }
+  return '"' + (Join-Path $Source 'Portal.exe') + '" --service'
+}
+& $Snapshot -Source $Source -Vault $Vault -UninstallKey $Key -RestoreScript $Restore `
+  -LegacyKey 'Software\PortalMissingLegacy_Test' -LegacyServiceName 'PortalMissingLegacy_Test' `
+  -ServiceName $Current -PreviousServiceName $Previous
+exit $LASTEXITCODE
+''');
+          final result = await Process.run(shell, [
+            '-NoProfile',
+            '-NonInteractive',
+            '-ExecutionPolicy',
+            'Bypass',
+            '-File',
+            harness.path,
+            File('windows/packaging/exe/upgrade_snapshot.ps1').absolute.path,
+            File('windows/packaging/exe/restore_snapshot.ps1').absolute.path,
+            source.absolute.path,
+            Directory(vault).absolute.path,
+            await _firstReadableHklmUninstallSubkey(),
+            previous ? 'PortalMissingCurrent_Test' : 'EventLog',
+            previous ? 'EventLog' : 'PortalMissingPrevious_Test',
+          ]);
+          expect(result.exitCode, 0, reason: '${result.stderr}');
+          final marker = File(p.join(vault, 'COMPLETE.txt')).readAsLinesSync();
+          expect(marker, contains('Service=EventLog'));
+          expect(marker, contains('ServicePresent=True'));
+          for (final name in ['service.reg', 'service-config.txt', 'service-state.txt']) {
+            expect(File(p.join(vault, name)).lengthSync(), greaterThan(0));
+          }
+        }, skip: !Platform.isWindows);
+      }
 
       test(
         'falls back to legacy HKCU registration and restores files plus registry cleanly',
@@ -442,7 +507,7 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
       );
 
       test(
-        'fails closed without COMPLETE.txt when registered HKLM installation lacks expected Helper service',
+        'refuses a stale HKLM install with only an uninstaller and no Helper',
         () async {
           final uninstallKey = await _firstReadableHklmUninstallSubkey();
           final installDir = Directory(p.join(root.path, 'BrokenPortal'))
@@ -473,6 +538,8 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
             r'Software\PortalMissingLegacy_Test',
             '-ServiceName',
             'PortalMissingExpectedHelperService_Test',
+            '-PreviousServiceName',
+            'PortalMissingPrevious_Test',
             '-LegacyServiceName',
             'PortalMissingLegacyHelperService_Test',
             '-RestoreScript',
@@ -485,13 +552,21 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
           expect(File(p.join(vaultPath, 'COMPLETE.txt')).existsSync(), isFalse);
           expect(
             File(p.join(vaultPath, 'ERROR.txt')).readAsStringSync(),
-            contains('Registered Portal installation has no expected Helper service'),
+            contains('Registered Portal installation has no application executable'),
           );
           expect(
             File(p.join(installDir.path, 'unins000.exe')).existsSync(),
             isTrue,
           );
+        },
+        skip: !Platform.isWindows,
+      );
 
+      test(
+        'will not overwrite an existing vault',
+        () async {
+          final uninstallKey = await _firstReadableHklmUninstallSubkey();
+          final installDir = Directory(p.join(root.path, 'Portal'))..createSync();
           final preExistingVault = Directory(p.join(root.path, 'existing-vault'))
             ..createSync(recursive: true);
           final existingResult = await Process.run('powershell.exe', [
@@ -608,7 +683,7 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
             r"if ServiceOwnedBy\(HelperService, ExpandConstant\('\{app\}'\)\) and\s+not HelperHeld then",
           ),
         ),
-        reason: 'an unrelated service sharing the name must not fail the upgrade',
+        reason: 'the stop phase requires a hold only for an owned service',
       );
       expect(
         script,
@@ -687,6 +762,27 @@ if (Test-Path -LiteralPath (Join-Path $Vault 'RESTORED.txt')) {
         ),
         reason: 'a pending delete is waited for and a failure is verified, not ignored',
       );
+    });
+
+    test('only confirmed Helper absence permits a service-free snapshot', () {
+      expect(snapshot, isNot(contains('has no expected Helper service')));
+      expect(
+        snapshot,
+        matches(
+          RegExp(
+            r'foreach \(\$name in @\(\$ServiceName, \$PreviousServiceName\)\)[\s\S]*?'
+            r'sc\.exe query \$name[\s\S]*?\$LASTEXITCODE -eq 1060[\s\S]*?'
+            r'GetSubKeyNames\(\) -contains \$name\) \{ throw[\s\S]*?'
+            r'if \(\$LASTEXITCODE -ne 0\) \{ throw',
+          ),
+        ),
+        reason: 'SCM errors and inaccessible or stale keys must not count as absence',
+      );
+      expect(snapshot, contains(r'$name belongs to another installation'));
+      expect(snapshot, contains(r'$manifestFiles.path -notcontains $ExecutableName'));
+      expect(snapshot, contains(r'ServicePresent=$servicePresent'));
+      expect(restore, contains(r"$values['ServicePresent']"));
+      expect(restore, contains('Snapshot service registration missing'));
     });
 
     test('the snapshot writes a hash manifest and restore verifies it', () {
