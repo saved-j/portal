@@ -1,0 +1,1586 @@
+diff --git a/core/config.go b/core/config.go
+index e418e043..4ab6eab0 100644
+--- a/core/config.go
++++ b/core/config.go
+@@ -261,6 +261,15 @@ func applyConfig(params *SetupParams) error {
+ 	configMu.Lock()
+ 	defer configMu.Unlock()
+ 
++	// An auto-route listener can be reused across unrelated profiles. A lease
++	// cannot: close the old TUN and its exceptions before resolving replacements.
++	if approvedForwarding.Alias != "" && isRunning.Load() {
++		openTun(LC.Tun{}, trafficTunnel)
++		if err := releaseForwarding(); err != nil {
++			return err
++		}
++	}
++	bridgeEndpoints = params.BridgeEndpoints
+ 	setTestURL(params.TestURL)
+ 	skipCertVerify.Store(params.SkipCertVerify)
+ 	cfg, err := loadSetupConfig(params)
+diff --git a/core/exit.go b/core/exit.go
+index 71d3f145..d32cd6ff 100644
+--- a/core/exit.go
++++ b/core/exit.go
+@@ -23,6 +23,9 @@ var exitCleanupTimeout = 2 * time.Second
+ var releaseHostNetwork = func() {
+ 	tproxy.CleanupTProxyIPTables()
+ 	listener.ReCreateTun(LC.Tun{}, trafficTunnel)
++	if err := releaseForwarding(); err != nil {
++		logError("restore forwarding routes at exit: %v", err)
++	}
+ }
+ 
+ func releaseOnExit() {
+diff --git a/core/forwarding.go b/core/forwarding.go
+new file mode 100644
+index 00000000..192e022c
+--- /dev/null
++++ b/core/forwarding.go
+@@ -0,0 +1,288 @@
++package core
++
++import (
++	"context"
++	"crypto/rand"
++	"encoding/json"
++	"errors"
++	"net"
++	"net/netip"
++	"net/url"
++	"os"
++	"slices"
++	"strings"
++	"sync"
++	"time"
++
++	"github.com/metacubex/mihomo/config"
++)
++
++type forwardingLink struct {
++	Scope           string
++	LUID            uint64
++	Alias           string
++	Index           int
++	Gateway, Source netip.Addr
++}
++
++func authorizeForwarding(link forwardingLink, approved bool) (bool, error) {
++	if link.Alias == "" {
++		return false, nil
++	}
++	if link.Index <= 0 || !link.Gateway.Is4() || !link.Gateway.IsGlobalUnicast() || !link.Source.Is4() || !link.Source.IsGlobalUnicast() {
++		return false, errors.New("no usable IPv4 forwarding gateway")
++	}
++	if !approved {
++		return false, errors.New("PORTAL_FORWARDING_CONSENT:" + link.Alias)
++	}
++	return true, nil
++}
++
++// Only public proxy and resolver destinations get host routes. In particular,
++// never turn an arbitrary DIRECT request into a system-wide exception.
++func forwardingPlan(ctx context.Context, endpoints []string, lookup func(context.Context, string, string) ([]netip.Addr, error)) ([]netip.Addr, error) {
++	seen := make(map[string]bool)
++	var hosts []string
++	for _, ep := range endpoints {
++		if ep == "" {
++			continue
++		}
++		host, _, err := net.SplitHostPort(ep)
++		if strings.Contains(ep, "://") {
++			u, e := url.Parse(ep)
++			if e != nil || u.User != nil {
++				return nil, errors.New("invalid resolver URL")
++			}
++			host, err = u.Hostname(), nil
++		}
++		if err != nil || host == "" {
++			return nil, errors.New("invalid forwarding endpoint")
++		}
++		if !seen[host] {
++			hosts = append(hosts, host)
++			seen[host] = true
++		}
++	}
++	if len(hosts) > 512 {
++		return nil, errors.New("too many forwarding endpoints")
++	}
++	// One slow DNS response must not serialize the entire subscription. Bound
++	// both outstanding lookups and the total duration using the caller's context.
++	addresses := make([][]netip.Addr, len(hosts))
++	var work sync.WaitGroup
++	for i := range min(8, len(hosts)) {
++		work.Go(func() {
++			for n := i; n < len(hosts); n += 8 {
++				if ctx.Err() != nil {
++					return
++				}
++				ip, err := netip.ParseAddr(hosts[n])
++				if err == nil {
++					addresses[n] = []netip.Addr{ip}
++					continue
++				}
++				if answers, e := lookup(ctx, "ip4", hosts[n]); e == nil {
++					addresses[n] = answers
++				}
++			}
++		})
++	}
++	work.Wait()
++	var ips []netip.Addr
++	for _, answers := range addresses {
++		if len(answers) == 0 {
++			return nil, errors.New("cannot resolve IPv4 forwarding endpoint before TUN")
++		}
++		for _, ip := range answers {
++			ip = ip.Unmap()
++			if ip.IsLoopback() || ip.IsPrivate() {
++				continue
++			}
++			if !ip.Is4() || !ip.IsGlobalUnicast() || netip.MustParsePrefix("198.18.0.0/15").Contains(ip) {
++				return nil, errors.New("unsafe or IPv6 forwarding endpoint")
++			}
++			ips = append(ips, ip)
++		}
++	}
++	slices.SortFunc(ips, netip.Addr.Compare)
++	ips = slices.Compact(ips)
++	if len(ips) > 512 {
++		return nil, errors.New("too many forwarding endpoints")
++	}
++	return ips, nil
++}
++
++type bypassState uint8
++
++const (
++	routeAbsent bypassState = iota
++	routeExisting
++	routeOwned
++)
++
++type forwardingTable interface {
++	state(forwardingLink, netip.Addr) (bypassState, error)
++	add(forwardingLink, netip.Addr) error
++	remove(forwardingLink, netip.Addr) error
++}
++
++type routeJournal struct {
++	Link    forwardingLink
++	Missing []netip.Addr
++}
++
++// Snapshot the inverse operation, never replace a route or flush an interface.
++// A conflicting /32 is detected by the unconstrained best-route verification.
++func installRoutes(path string, table forwardingTable, link forwardingLink, ips []netip.Addr) error {
++	j := routeJournal{Link: link}
++	for _, ip := range ips {
++		state, err := table.state(link, ip)
++		if err != nil {
++			return err
++		}
++		if state == routeAbsent {
++			j.Missing = append(j.Missing, ip)
++		}
++	}
++	if len(j.Missing) == 0 {
++		return nil
++	}
++	data, err := json.Marshal(j)
++	if err != nil {
++		return err
++	}
++	// Publish a complete, synced write-ahead record before the first OS change.
++	tmp := path + ".tmp"
++	file, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
++	if err != nil {
++		return err
++	}
++	_, err = file.Write(data)
++	err = errors.Join(err, file.Sync(), file.Close())
++	if err != nil {
++		return err
++	}
++	if err = os.Rename(tmp, path); err != nil {
++		return err
++	}
++	for i, ip := range j.Missing {
++		if err := table.add(link, ip); err != nil {
++			j.Missing = j.Missing[:i]
++			return errors.Join(err, j.rollback(path, table))
++		}
++	}
++	return nil
++}
++
++func recoverRoutes(path string, table forwardingTable) error {
++	data, err := os.ReadFile(path)
++	if os.IsNotExist(err) {
++		return nil
++	}
++	if err != nil {
++		return err
++	}
++	var j routeJournal
++	if err = json.Unmarshal(data, &j); err != nil {
++		return err
++	}
++	if ok, err := authorizeForwarding(j.Link, true); err != nil || !ok || len(j.Missing) > 512 {
++		return errors.New("invalid forwarding journal")
++	}
++	for _, ip := range j.Missing {
++		if !ip.Is4() || !ip.IsGlobalUnicast() || ip.IsPrivate() {
++			return errors.New("invalid forwarding journal address")
++		}
++	}
++	return j.rollback(path, table)
++}
++
++func (j routeJournal) rollback(path string, table forwardingTable) error {
++	var result error
++	for _, ip := range j.Missing {
++		state, err := table.state(j.Link, ip)
++		if err == nil && state == routeOwned {
++			err = table.remove(j.Link, ip)
++		}
++		result = errors.Join(result, err)
++	}
++	if result != nil {
++		return result
++	} // Keep the journal for a retry.
++	return os.Remove(path)
++}
++
++// Only prepareTun on this Core's local host connection can issue and consume
++// a challenge. No profile key, server address or interface name is an action.
++type forwardingGate struct {
++	link    forwardingLink
++	nonce   string
++	expires time.Time
++}
++
++func (g *forwardingGate) prompt(link forwardingLink) string {
++	*g = forwardingGate{link, rand.Text(), time.Now().Add(5 * time.Minute)}
++	return g.nonce
++}
++func (g *forwardingGate) accept(link forwardingLink, choice, nonce string) bool {
++	pending := *g
++	*g = forwardingGate{}
++	return nonce != "" && nonce == pending.nonce && pending.link == link && time.Now().Before(pending.expires) && (choice == "routes" || choice == "disable")
++}
++
++type tunDecision struct {
++	Choice string `json:"choice"`
++	Nonce  string `json:"nonce"`
++}
++
++// All permissions are local IPC state, never parsed from subscription YAML.
++var (
++	bridgeEndpoints      []string
++	requirePreparedTun   bool
++	pendingForwarding    forwardingGate
++	approvedForwarding   forwardingLink
++	detectForwarding     = func() (forwardingLink, error) { return forwardingLink{}, nil }
++	disableSharing       = func(forwardingLink) error { return errors.New("elevated Windows Helper required") }
++	initializeForwarding = func() error { return nil }
++	beforeTun            = func(*config.Config) error { return nil }
++	afterTun             = func() error { return nil }
++	releaseForwarding    = func() error { return nil }
++)
++
++func prepareTun(decision tunDecision) (map[string]string, error) {
++	configMu.Lock()
++	defer configMu.Unlock()
++	invalid := &MethodError{Code: "invalid_consent", Message: "missing, stale or invalid forwarding decision"}
++	if !isInit.Load() || isRunning.Load() {
++		return nil, invalid
++	}
++	link, err := detectForwarding()
++	if err != nil {
++		return nil, err
++	}
++	ready := map[string]string{"code": "ready"}
++	if decision.Choice == "probe" {
++		requirePreparedTun = link.Alias == ""
++		approvedForwarding = forwardingLink{}
++		pendingForwarding = forwardingGate{}
++		if link.Alias == "" {
++			return ready, nil
++		}
++		if _, err := authorizeForwarding(link, true); err != nil {
++			return nil, err
++		}
++		return map[string]string{"code": "forwarding_consent", "interface": link.Alias, "scope": link.Scope, "nonce": pendingForwarding.prompt(link)}, nil
++	}
++	if !pendingForwarding.accept(link, decision.Choice, decision.Nonce) {
++		return nil, invalid
++	}
++	if decision.Choice == "disable" {
++		if err := disableSharing(link); err != nil {
++			return nil, err
++		}
++	} else {
++		approvedForwarding = link
++	}
++	requirePreparedTun = true
++	return ready, nil
++}
+diff --git a/core/forwarding_test.go b/core/forwarding_test.go
+new file mode 100644
+index 00000000..e99f2db6
+--- /dev/null
++++ b/core/forwarding_test.go
+@@ -0,0 +1,164 @@
++package core
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"net/netip"
++	"os"
++	"path/filepath"
++	"testing"
++
++	"github.com/metacubex/mihomo/config"
++	"github.com/metacubex/mihomo/constant"
++	LC "github.com/metacubex/mihomo/listener/config"
++)
++
++func TestForwardingChoice(t *testing.T) {
++	wan := forwardingLink{Alias: "WAN", Index: 13, Gateway: netip.MustParseAddr("192.168.2.1"), Source: netip.MustParseAddr("192.168.2.2")}
++	if _, err := authorizeForwarding(wan, false); err == nil || err.Error() != "PORTAL_FORWARDING_CONSENT:WAN" {
++		t.Fatalf("unapproved: %v", err)
++	}
++	if ok, err := authorizeForwarding(wan, true); !ok || err != nil {
++		t.Fatalf("approved: %v", err)
++	}
++	if ok, err := authorizeForwarding(forwardingLink{}, false); ok || err != nil {
++		t.Fatalf("ordinary uplink: %v", err)
++	}
++	wan.Gateway = netip.Addr{}
++	if ok, err := authorizeForwarding(wan, true); ok || err == nil {
++		t.Fatal("ICS LAN with no usable gateway")
++	}
++}
++
++func TestForwardingPlan(t *testing.T) {
++	lookup := func(_ context.Context, network, host string) ([]netip.Addr, error) {
++		if host != "dns.test" || network != "ip4" {
++			t.Fatalf("unexpected lookup %s %s", network, host)
++		}
++		return []netip.Addr{netip.MustParseAddr("9.9.9.9")}, nil
++	}
++	got, err := forwardingPlan(context.Background(), []string{"203.0.113.1:443", "203.0.113.1:80", "https://dns.test/dns-query", "https://dns.test:443/dns-query", "127.0.0.1:3333", "192.168.2.1:53"}, lookup)
++	if err != nil || fmt.Sprint(got) != "[9.9.9.9 203.0.113.1]" {
++		t.Fatalf("plan %v %v", got, err)
++	}
++	for _, ep := range []string{"[2001:db8::1]:443", "0.0.0.0:1", "198.18.0.2:53", "224.0.0.1:53"} {
++		if _, err := forwardingPlan(context.Background(), []string{ep}, lookup); err == nil {
++			t.Errorf("accepted %s", ep)
++		}
++	}
++}
++
++type fakeRoutes struct {
++	status        map[netip.Addr]bypassState
++	fail, altered netip.Addr
++}
++
++func (r fakeRoutes) state(_ forwardingLink, ip netip.Addr) (bypassState, error) {
++	return r.status[ip], nil
++}
++func (r fakeRoutes) add(_ forwardingLink, ip netip.Addr) error {
++	if ip == r.fail {
++		return errors.New("test create failed")
++	}
++	r.status[ip] = routeOwned
++	return nil
++}
++func (r fakeRoutes) remove(_ forwardingLink, ip netip.Addr) error {
++	if ip == r.altered {
++		return errors.New("test delete failed")
++	}
++	delete(r.status, ip)
++	return nil
++}
++func TestForwardingRollback(t *testing.T) {
++	link := forwardingLink{Alias: "WAN", Index: 13, Gateway: netip.MustParseAddr("192.168.2.1"), Source: netip.MustParseAddr("192.168.2.2")}
++	a, b, c := netip.MustParseAddr("1.1.1.1"), netip.MustParseAddr("8.8.8.8"), netip.MustParseAddr("9.9.9.9")
++	path := filepath.Join(t.TempDir(), "routes.json")
++	table := fakeRoutes{status: map[netip.Addr]bypassState{a: routeExisting}, fail: c}
++	if err := installRoutes(path, table, link, []netip.Addr{a, b, c}); err == nil || len(table.status) != 1 || table.status[a] != routeExisting {
++		t.Fatalf("partial apply: %v %v", err, table.status)
++	}
++	table.fail = netip.Addr{}
++	if err := installRoutes(path, table, link, []netip.Addr{a, b, c}); err != nil {
++		t.Fatal(err)
++	}
++	// Restart with no in-memory state, a replaced route and one failing delete.
++	table.status[c] = routeExisting
++	table.altered = b
++	if err := recoverRoutes(path, table); err == nil {
++		t.Fatal("lost cleanup failure")
++	}
++	table.altered = netip.Addr{}
++	if err := recoverRoutes(path, table); err != nil || len(table.status) != 2 || table.status[a] != routeExisting || table.status[c] != routeExisting {
++		t.Fatalf("recovery: %v %v", err, table.status)
++	}
++	if _, err := os.Stat(path); !os.IsNotExist(err) {
++		t.Fatal("stale journal")
++	}
++	if err := recoverRoutes(path, table); err != nil {
++		t.Fatal(err)
++	}
++}
++
++func TestForwardingConsentBoundToProbe(t *testing.T) {
++	link := forwardingLink{Alias: "WAN", Index: 13, LUID: 13, Gateway: netip.MustParseAddr("192.168.2.1"), Source: netip.MustParseAddr("192.168.2.2")}
++	var gate forwardingGate
++	if gate.accept(link, "disable", "") {
++		t.Fatal("accepted unsolicited disable")
++	}
++	token := gate.prompt(link)
++	other := link
++	other.LUID++
++	if gate.accept(other, "disable", token) || gate.accept(link, "disable", token) {
++		t.Fatal("stale probe")
++	}
++	token = gate.prompt(link)
++	if !gate.accept(link, "disable", token) || gate.accept(link, "disable", token) {
++		t.Fatal("one-shot disable")
++	}
++	if gate.accept(link, "other", gate.prompt(link)) {
++		t.Fatal("unknown action")
++	}
++}
++
++func TestForwardingRPC(t *testing.T) {
++	data := handleMethodCall(&MethodCall{Method: "prepareTun", Arguments: []byte(`{"choice":"disable","nonce":"not-from-this-session"}`)})
++	var res MethodResponse
++	if err := json.Unmarshal(data, &res); err != nil || res.Error == nil || res.Error.Code != "invalid_consent" {
++		t.Fatalf("unsolicited disable: %s %v", data, err)
++	}
++}
++
++func TestForwardingStartupFailureRollsBack(t *testing.T) {
++	runningApplies(t)
++	oldBefore, oldAfter, oldRelease, oldOpen, oldListening := beforeTun, afterTun, releaseForwarding, openTun, tunListening
++	defer func() {
++		beforeTun, afterTun, releaseForwarding, openTun, tunListening = oldBefore, oldAfter, oldRelease, oldOpen, oldListening
++	}()
++	var order []string
++	beforeTun = func(*config.Config) error { order = append(order, "plan"); return nil }
++	openTun = func(conf LC.Tun, _ constant.Tunnel) { order = append(order, fmt.Sprint(conf.Enable)) }
++	tunListening = func() bool { return true }
++	afterTun = func() error { order = append(order, "verify"); return errors.New("goes to TUN") }
++	releaseForwarding = func() error { order = append(order, "rollback"); return nil }
++	updateListeners(parsedConfig(t, func(raw *config.RawConfig) { raw.Tun.Enable = true }))
++	if fmt.Sprint(order) != "[plan true verify false rollback]" {
++		t.Fatal(order)
++	}
++}
++
++func TestForwardingRequiresActualTun(t *testing.T) {
++	runningApplies(t)
++	old := tunListening
++	defer func() { tunListening = old }()
++	tunListening = func() bool { return false }
++	prev := currentConfig
++	defer func() { currentConfig = prev; requirePreparedTun = false }()
++	requirePreparedTun = true
++	currentConfig = parsedConfig(t, func(*config.RawConfig) {})
++	if !handleGetTunFailed() {
++		t.Fatal("a prepared Windows connection cannot fall back to proxy-only")
++	}
++}
+diff --git a/core/forwarding_windows.go b/core/forwarding_windows.go
+new file mode 100644
+index 00000000..abff4a5e
+--- /dev/null
++++ b/core/forwarding_windows.go
+@@ -0,0 +1,354 @@
++package core
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"net"
++	"net/netip"
++	"os"
++	"path/filepath"
++	"slices"
++	"strings"
++	"sync"
++	"time"
++
++	"github.com/metacubex/mihomo/component/dialer"
++	capture "github.com/metacubex/mihomo/component/loopback"
++	"github.com/metacubex/mihomo/component/resolver"
++	"github.com/metacubex/mihomo/config"
++	"github.com/metacubex/mihomo/constant"
++	"github.com/metacubex/mihomo/dns"
++	"github.com/metacubex/mihomo/log"
++	tun "github.com/metacubex/sing-tun"
++	"golang.org/x/sys/windows"
++)
++
++func init() {
++	detectForwarding = windowsForwarding
++	disableSharing = disableWindowsSharing
++	initializeForwarding = recoverWindowsRoutes
++	beforeTun = beginWindowsRoutes
++	afterTun = verifyWindowsRoutes
++	releaseForwarding = endWindowsRoutes
++}
++
++func windowsForwarding() (l forwardingLink, err error) {
++	l.Alias, l.Index, l.LUID, l.Gateway, l.Source, err = tun.ForwardingUplink()
++	if err == nil && l.LUID != 0 {
++		l.Scope, err = tun.UplinkGUID(l.LUID)
++	}
++	return
++}
++
++func disableWindowsSharing(link forwardingLink) error {
++	// A decision cannot come from a profile, HTTP controller or a direct Core.
++	// Helper validates the local owner SID and pipe, locks and hashes this image.
++	if len(os.Args) != 2 || !strings.HasPrefix(os.Args[1], `\\.\pipe\PortalCore_`) || os.Getenv("PORTAL_HELPER_PIPE") != os.Args[1] || !windows.GetCurrentProcessToken().IsElevated() {
++		return errors.New("elevated Windows Helper required to disable sharing")
++	}
++	if err := tun.DisableUplinkSharing(link.LUID); err != nil {
++		return err
++	}
++	for range 25 {
++		if tun.StrongHostUplink() == link.Alias {
++			return nil
++		}
++		time.Sleep(200 * time.Millisecond)
++	}
++	return errors.New("no strong IPv4 default after disabling sharing")
++}
++
++type windowsRoutes struct{}
++
++func (windowsRoutes) state(l forwardingLink, ip netip.Addr) (bypassState, error) {
++	exists, owned, err := tun.ForwardingRouteState(l.LUID, l.Gateway, ip)
++	if err != nil || !exists {
++		return routeAbsent, err
++	}
++	if owned {
++		return routeOwned, nil
++	}
++	return routeExisting, nil
++}
++func (windowsRoutes) add(l forwardingLink, ip netip.Addr) error {
++	return tun.CreateForwardingRoute(l.LUID, l.Gateway, ip)
++}
++func (windowsRoutes) remove(l forwardingLink, ip netip.Addr) error {
++	return tun.DeleteForwardingRoute(l.LUID, l.Gateway, ip)
++}
++
++// The journal belongs to the elevated identity, NOT the host-supplied profile
++// directory. An exclusive handle excludes recovery by a second running Core.
++func lockJournal() (string, *os.File, error) {
++	dir, err := windows.KnownFolderPath(windows.FOLDERID_LocalAppData, 0)
++	if err != nil {
++		return "", nil, err
++	}
++	dir = filepath.Join(dir, "Portal", "TunRoutes")
++	if err = os.MkdirAll(dir, 0700); err != nil {
++		return "", nil, err
++	}
++	lock := filepath.Join(dir, "active.lock")
++	name, err := windows.UTF16PtrFromString(lock)
++	if err != nil {
++		return "", nil, err
++	}
++	h, err := windows.CreateFile(name, windows.GENERIC_READ|windows.GENERIC_WRITE, 0, nil, windows.OPEN_ALWAYS, windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_DELETE_ON_CLOSE, 0)
++	if err != nil {
++		return "", nil, err
++	}
++	return filepath.Join(dir, "lease.json"), os.NewFile(uintptr(h), lock), nil
++}
++func recoverWindowsRoutes() error {
++	if !windows.GetCurrentProcessToken().IsElevated() {
++		return nil
++	}
++	path, lock, err := lockJournal()
++	if errors.Is(err, windows.ERROR_SHARING_VIOLATION) {
++		return nil
++	}
++	if err != nil {
++		return err
++	}
++	defer lock.Close()
++	return recoverRoutes(path, windowsRoutes{})
++}
++
++func forwardingEndpoints(cfg *config.Config) []string {
++	endpoints := slices.Clone(bridgeEndpoints)
++	for _, proxy := range cfg.Proxies {
++		endpoints = append(endpoints, proxy.Addr())
++	}
++	for _, provider := range cfg.Providers {
++		for _, proxy := range provider.Proxies() {
++			endpoints = append(endpoints, proxy.Addr())
++		}
++	}
++	if d := cfg.DNS; d != nil && d.Enable {
++		collect := func(servers []dns.NameServer) {
++			for _, ns := range servers {
++				switch ns.Net {
++				case "", "tcp", "tls", "https", "quic":
++					if ns.ProxyName == "" || ns.ProxyName == "DIRECT" || ns.ProxyName == dns.RespectRules {
++						endpoints = append(endpoints, ns.Addr)
++					}
++				}
++			}
++		}
++		collect(d.DefaultNameserver)
++		collect(d.NameServer)
++		collect(d.Fallback)
++		collect(d.ProxyServerNameserver)
++		collect(d.DirectNameServer)
++		for _, policy := range d.NameServerPolicy {
++			collect(policy.NameServers)
++		}
++		for _, policy := range d.ProxyServerPolicy {
++			collect(policy.NameServers)
++		}
++	}
++	return endpoints
++}
++
++type windowsLease struct {
++	captured   chan struct{}
++	link       forwardingLink
++	ips, owned []netip.Addr
++	path       string
++	lock       *os.File
++	stop       chan struct{}
++	watching   bool
++}
++
++var leaseMu sync.Mutex // exit fallback can run without configMu
++var activeLease *windowsLease
++
++func beginWindowsRoutes(cfg *config.Config) error {
++	leaseMu.Lock()
++	defer leaseMu.Unlock()
++	conf := cfg.General.Tun
++	if !conf.Enable || !conf.AutoRoute {
++		return nil
++	}
++	if activeLease != nil {
++		return activeLease.verify()
++	}
++	link, err := windowsForwarding()
++	if err != nil {
++		return err
++	}
++	needed, err := authorizeForwarding(link, link == approvedForwarding)
++	if err != nil || !needed {
++		return err
++	}
++	if !conf.AutoDetectInterface || dialer.DefaultInterface.Load() != "" {
++		return errors.New("forwarding requires automatic interface selection")
++	}
++	if err = tun.CheckForwardingIPv6(); err != nil {
++		return err
++	}
++	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
++	defer cancel()
++	// Prefer the same hosts table / resolver that will resolve the actual
++	// proxy sockets. A second answer outside this snapshot is refused by pin.
++	lookup := func(ctx context.Context, network, host string) ([]netip.Addr, error) {
++		if dialer.Forwarding.Load() == nil && len(bridgeEndpoints) == 0 {
++			short, done := context.WithTimeout(ctx, 3*time.Second)
++			ips, e := resolver.LookupIPv4WithResolver(short, host, resolver.ReadProxyServerHostResolver())
++			done()
++			if e == nil && len(ips) > 0 {
++				return ips, nil
++			}
++		}
++		return net.DefaultResolver.LookupNetIP(ctx, network, host)
++	}
++	ips, err := forwardingPlan(ctx, forwardingEndpoints(cfg), lookup)
++	if err != nil {
++		return err
++	}
++	if len(ips) == 0 {
++		return errors.New("no public IPv4 forwarding endpoints")
++	}
++	path, lock, err := lockJournal()
++	if err != nil {
++		return err
++	}
++	lease := &windowsLease{link: link, ips: ips, path: path, lock: lock, stop: make(chan struct{})}
++	defer func() {
++		if activeLease != lease {
++			lock.Close()
++		}
++	}()
++	if err = recoverRoutes(path, windowsRoutes{}); err != nil {
++		return err
++	}
++	if err = installRoutes(path, windowsRoutes{}, link, ips); err != nil {
++		return err
++	}
++	var j routeJournal
++	if data, readErr := os.ReadFile(path); readErr == nil {
++		err = json.Unmarshal(data, &j)
++	} else if !os.IsNotExist(readErr) {
++		err = readErr
++	}
++	if err != nil {
++		return errors.Join(err, recoverRoutes(path, windowsRoutes{}))
++	}
++	lease.owned = j.Missing
++	if err = lease.verify(); err != nil {
++		return errors.Join(err, recoverRoutes(path, windowsRoutes{}))
++	}
++	activeLease = lease
++	lease.captured = make(chan struct{}, 1)
++	capture.TunCapture.Store(&lease.captured)
++	dialer.Forwarding.Store(&dialer.ForwardingEgress{Alias: link.Alias, Index: link.Index, Source: link.Source, Check: func(ip netip.Addr) bool {
++		_, ok := slices.BinarySearchFunc(ips, ip, netip.Addr.Compare)
++		return ok
++	}, Verify: lease.verifyIP})
++	// Retire any pooled sockets opened by provider health checks before the
++	// TUN monitor was installed. Their replacements use the verified lease.
++	resolver.ResetConnection()
++	for _, provider := range cfg.Providers {
++		for _, proxy := range provider.Proxies() {
++			if closer, ok := proxy.Adapter().(constant.IdleCloser); ok {
++				closer.CloseIdle(0)
++			}
++		}
++	}
++	tun.ProtectForwardingUplink(link.LUID)
++	log.Infoln("[TUN] forwarding lease: interface=%s index=%d verified=%d temporary=%d", link.Alias, link.Index, len(ips), len(j.Missing))
++	return nil
++}
++func (lease *windowsLease) verifyIP(ip netip.Addr) error {
++	l := lease.link
++	return tun.VerifyForwardingRoute(l.LUID, l.Gateway, l.Source, ip)
++}
++func (lease *windowsLease) verify() error {
++	for _, ip := range lease.ips {
++		if err := lease.verifyIP(ip); err != nil {
++			return err
++		}
++	}
++	return nil
++}
++func verifyWindowsRoutes() error {
++	leaseMu.Lock()
++	defer leaseMu.Unlock()
++	l := activeLease
++	if l == nil {
++		return nil
++	}
++	if !tunListening() {
++		return errors.New("TUN did not start with the forwarding lease")
++	}
++	if err := l.verify(); err != nil {
++		return err
++	}
++	if !l.watching {
++		l.watching = true
++		go l.watch()
++	}
++	return nil
++}
++func (l *windowsLease) watch() {
++	tick := time.NewTicker(5 * time.Second)
++	defer tick.Stop()
++	last := time.Now()
++	captured := false
++	for {
++		select {
++		case <-l.stop:
++			return
++		case <-tick.C:
++		case <-l.captured:
++			captured = true
++		}
++		configMu.Lock()
++		select {
++		case <-l.stop:
++			configMu.Unlock()
++			return
++		default:
++		}
++		err := l.verify()
++		if err == nil {
++			err = tun.CheckForwardingIPv6()
++		}
++		if captured {
++			err = errors.New("detected recursive TUN capture")
++		}
++		if err == nil && time.Since(last) > time.Minute {
++			for _, ip := range l.owned {
++				if err = tun.RenewForwardingRoute(l.link.LUID, l.link.Gateway, ip); err != nil {
++					break
++				}
++			}
++			last = time.Now()
++		}
++		if err != nil {
++			logError("forwarding route check failed: %v", err)
++			stopListeners()
++			sendMessage(TunFailedMessage, nil)
++		}
++		configMu.Unlock()
++		if err != nil {
++			return
++		}
++	}
++}
++func endWindowsRoutes() error {
++	leaseMu.Lock()
++	defer leaseMu.Unlock()
++	l := activeLease
++	if l == nil {
++		return nil
++	}
++	activeLease = nil
++	close(l.stop)
++	defer l.lock.Close()
++	capture.TunCapture.Store(nil)
++	tun.ProtectForwardingUplink(0)
++	dialer.Forwarding.Store(nil)
++	return recoverRoutes(l.path, windowsRoutes{})
++}
+diff --git a/core/lifecycle.go b/core/lifecycle.go
+index c3cf49f9..70e8117f 100644
+--- a/core/lifecycle.go
++++ b/core/lifecycle.go
+@@ -1,6 +1,7 @@
+ package core
+ 
+ import (
++	"errors"
+ 	"runtime"
+ 	"runtime/debug"
+ 	"sync"
+@@ -29,6 +30,10 @@ var (
+ func handleInitClash(params *InitParams) bool {
+ 	configMu.Lock()
+ 	defer configMu.Unlock()
++	if err := initializeForwarding(); err != nil {
++		logError("recover forwarding routes: %v", err)
++		return false
++	}
+ 	sdkVersion.Store(int32(params.Version))
+ 	constant.SetHomeDir(params.HomeDir)
+ 	installPendingGeoFiles()
+@@ -114,8 +119,10 @@ func updateListeners(cfg *config.Config) {
+ 	listener.ReCreateTuic(general.TuicServer, trafficTunnel)
+ 	patchForwardTunnels(cfg.Tunnels)
+ 	if !isAndroid {
+-		openTun(general.Tun, trafficTunnel)
+-		if general.Tun.Enable && !tunListening() {
++		if err := openProtectedTun(cfg); err != nil {
++			logError("TUN forwarding setup: %v", err)
++			sendMessage(TunFailedMessage, nil)
++		} else if general.Tun.Enable && !tunListening() {
+ 			sendMessage(TunFailedMessage, nil)
+ 		}
+ 	}
+@@ -123,6 +130,35 @@ func updateListeners(cfg *config.Config) {
+ 	updateIPTables(cfg)
+ }
+ 
++func openProtectedTun(cfg *config.Config) (err error) {
++	conf := cfg.General.Tun
++	if requirePreparedTun && (!conf.Enable || !conf.AutoRoute) {
++		openTun(LC.Tun{}, trafficTunnel)
++		return errors.Join(errors.New("Windows requires an auto-route TUN"), releaseForwarding())
++	}
++	if !conf.Enable {
++		openTun(conf, trafficTunnel)
++		return releaseForwarding()
++	}
++	// Always tear down the capturing routes before taking out the bypasses.
++	complete := false
++	defer func() {
++		if !complete {
++			openTun(LC.Tun{}, trafficTunnel)
++			err = errors.Join(err, releaseForwarding())
++		}
++	}()
++	if err = beforeTun(cfg); err != nil {
++		return err
++	}
++	openTun(conf, trafficTunnel)
++	if err = afterTun(); err != nil {
++		return err
++	}
++	complete = true
++	return nil
++}
++
+ // mihomo only logs a TUN it could not open, and goes on without one.
+ var (
+ 	openTun      = listener.ReCreateTun
+@@ -134,6 +170,9 @@ var (
+ func handleGetTunFailed() bool {
+ 	configMu.Lock()
+ 	defer configMu.Unlock()
++	if requirePreparedTun {
++		return !isRunning.Load() || currentConfig == nil || !currentConfig.General.Tun.Enable || !tunListening()
++	}
+ 	return !isAndroid && isRunning.Load() && currentConfig != nil &&
+ 		currentConfig.General.Tun.Enable && !tunListening()
+ }
+@@ -156,6 +195,12 @@ func stopListeners() {
+ 	listener.ReCreateTuic(LC.TuicServer{}, trafficTunnel)
+ 	if !isAndroid {
+ 		listener.ReCreateTun(LC.Tun{}, trafficTunnel)
++		if err := releaseForwarding(); err != nil {
++			logError("restore forwarding routes: %v", err)
++		}
++		requirePreparedTun = false
++		approvedForwarding = forwardingLink{}
++		pendingForwarding = forwardingGate{}
+ 	}
+ }
+ 
+diff --git a/core/method.go b/core/method.go
+index d80636df..36d136f6 100644
+--- a/core/method.go
++++ b/core/method.go
+@@ -211,6 +211,7 @@ var methodHandlers = map[CoreMethod]methodHandler{
+ 	watchRouteMethod:          watchRouteHandler,
+ 	checkRoutesMethod:         withArguments(handleCheckRoutes),
+ 	getTunFailedMethod:        withoutArguments(handleGetTunFailed),
++	prepareTunMethod:          withFallible(prepareTun),
+ 
+ 	outboundIpMethod:               withArguments(handleOutboundIp),
+ 	serviceCheckMethod:             withArguments(handleServiceCheck),
+diff --git a/core/protocol.go b/core/protocol.go
+index b21ef51c..0213dfc4 100644
+--- a/core/protocol.go
++++ b/core/protocol.go
+@@ -71,6 +71,7 @@ const (
+ 	watchRouteMethod               CoreMethod = "watchRoute"
+ 	checkRoutesMethod              CoreMethod = "checkRoutes"
+ 	getTunFailedMethod             CoreMethod = "getTunFailed"
++	prepareTunMethod               CoreMethod = "prepareTun"
+ )
+ 
+ type MessageType string
+@@ -105,12 +106,13 @@ type DecryptConfigParams struct {
+ }
+ 
+ type SetupParams struct {
+-	ProfileID      *int64            `json:"profile-id,omitempty"`
+-	HistoryScope   string            `json:"history-scope,omitempty"`
+-	SelectedMap    map[string]string `json:"selected-map"`
+-	TestURL        string            `json:"test-url"`
+-	SkipCertVerify bool              `json:"skip-cert-verify"`
+-	Base           *SetupBase        `json:"base,omitempty"`
++	BridgeEndpoints []string          `json:"bridge-endpoints,omitempty"`
++	ProfileID       *int64            `json:"profile-id,omitempty"`
++	HistoryScope    string            `json:"history-scope,omitempty"`
++	SelectedMap     map[string]string `json:"selected-map"`
++	TestURL         string            `json:"test-url"`
++	SkipCertVerify  bool              `json:"skip-cert-verify"`
++	Base            *SetupBase        `json:"base,omitempty"`
+ }
+ 
+ type SetupBase struct {
+diff --git a/core/startup_windows.go b/core/startup_windows.go
+index 23f1e48e..032acc6d 100644
+--- a/core/startup_windows.go
++++ b/core/startup_windows.go
+@@ -13,6 +13,14 @@ func prepareStartupUDP(conf LC.Tun) func() {
+ 	if !conf.Enable || !conf.AutoRoute || !conf.AutoDetectInterface || dialer.DefaultInterfaceFinder.Load() != nil {
+ 		return func() {}
+ 	}
++	// Do not open unpinned early provider sockets in the gap between apply
++	// and listener startup. A live lease replaces this closed gate atomically.
++	if approvedForwarding.Alias != "" {
++		gate := &dialer.ForwardingEgress{}
++		if dialer.Forwarding.CompareAndSwap(nil, gate) {
++			return func() { dialer.Forwarding.CompareAndSwap(gate, nil) }
++		}
++	}
+ 	old := dialer.StartupPacketInterface.Swap(tun.StrongHostUplink())
+ 	return func() { dialer.StartupPacketInterface.Store(old) }
+ }
+diff --git a/core/third_party/prizrak-core/component/dialer/bind_windows.go b/core/third_party/prizrak-core/component/dialer/bind_windows.go
+index e5025fb8..24411baf 100644
+--- a/core/third_party/prizrak-core/component/dialer/bind_windows.go
++++ b/core/third_party/prizrak-core/component/dialer/bind_windows.go
+@@ -49,9 +49,16 @@ func bindControl(ifaceName string, ifaceIdx int, rAddrPort netip.AddrPort) contr
+ 			handle := syscall.Handle(fd)
+ 			bind6err := bind6(handle, ifaceIdx)
+ 			bind4err := bind4(handle, ifaceIdx)
+-			if traceTun {
++			lease := Forwarding.Load()
++			if traceTun || lease != nil {
+ 				idx, getErr := syscall.GetsockoptInt(handle, syscall.IPPROTO_IP, IP_UNICAST_IF)
+-				log.Infoln("[tun-dial] control=%s address=%s dst=%s iface=%q index=%d bind4=%v bind6=%v get4=%d err=%v", network, address, rAddrPort, ifaceName, ifaceIdx, bind4err, bind6err, uint32(idx), getErr)
++				if lease != nil && (getErr != nil || idx != lease.Index || ifaceIdx != lease.Index) {
++					innerErr = errUnprotected
++					return
++				}
++				if traceTun {
++					log.Infoln("[tun-dial] control=%s address=%s dst=%s iface=%q index=%d bind4=%v bind6=%v get4=%d err=%v", network, address, rAddrPort, ifaceName, ifaceIdx, bind4err, bind6err, uint32(idx), getErr)
++				}
+ 			}
+ 			innerErr = windowsBindError(network, addrPort.Addr(), rAddrPort.Addr(), bind4err, bind6err)
+ 		})
+diff --git a/core/third_party/prizrak-core/component/dialer/dialer.go b/core/third_party/prizrak-core/component/dialer/dialer.go
+index 058e4e1b..2d86a278 100644
+--- a/core/third_party/prizrak-core/component/dialer/dialer.go
++++ b/core/third_party/prizrak-core/component/dialer/dialer.go
+@@ -82,11 +82,30 @@ func DialContext(ctx context.Context, network, address string, options ...Option
+ func ListenPacket(ctx context.Context, network, address string, rAddrPort netip.AddrPort, options ...Option) (net.PacketConn, error) {
+ 	opt := applyOptions(options...)
+ 
++	lease := Forwarding.Load()
++	if lease != nil && !rAddrPort.Addr().Unmap().IsLoopback() {
++		if err := lease.pin(&opt, rAddrPort.Addr()); err != nil {
++			return nil, err
++		}
++		_, port, err := net.SplitHostPort(address)
++		if address == "" {
++			port = "0"
++		} else if err != nil {
++			return nil, err
++		}
++		address = net.JoinHostPort(lease.Source.String(), port)
++		network = "udp4"
++	} else {
++		lease = nil
++	}
+ 	lc, address, err := listenConfig(network, address, rAddrPort, opt)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+ 	pc, err := lc.ListenPacket(ctx, network, address)
++	if err == nil && lease != nil {
++		pc = &forwardingPacket{pc, lease}
++	}
+ 	if traceTun {
+ 		traceResult(traceCaller(ctx), network, rAddrPort.String(), "packet", pc, err)
+ 	}
+@@ -154,6 +173,14 @@ func dialContext(ctx context.Context, network string, destination netip.Addr, po
+ 	if traceTun {
+ 		defer func() { traceResult(ctx, network, address, opt.interfaceName, conn, err) }()
+ 	}
++	lease := Forwarding.Load()
++	if lease != nil && !destination.Unmap().IsLoopback() {
++		if err := lease.pin(&opt, destination); err != nil {
++			return nil, err
++		}
++	} else {
++		lease = nil
++	}
+ 	netDialer := opt.netDialer
+ 	switch netDialer.(type) {
+ 	case nil:
+@@ -162,10 +189,21 @@ func dialContext(ctx context.Context, network string, destination netip.Addr, po
+ 		_netDialer := *netDialer.(*net.Dialer)
+ 		netDialer = &_netDialer // make a copy
+ 	default:
++		if lease != nil {
++			return nil, errUnprotected
++		}
+ 		return netDialer.DialContext(ctx, network, address)
+ 	}
+ 
+ 	dialer := netDialer.(*net.Dialer)
++	if lease != nil {
++		ip := net.IP(lease.Source.AsSlice())
++		if strings.HasPrefix(network, "udp") {
++			dialer.LocalAddr = &net.UDPAddr{IP: ip}
++		} else {
++			dialer.LocalAddr = &net.TCPAddr{IP: ip}
++		}
++	}
+ 	keepalive.SetNetDialer(dialer)
+ 	mptcp.SetNetDialer(dialer, opt.mpTcp)
+ 
+diff --git a/core/third_party/prizrak-core/component/dialer/forwarding.go b/core/third_party/prizrak-core/component/dialer/forwarding.go
+new file mode 100644
+index 00000000..04c38339
+--- /dev/null
++++ b/core/third_party/prizrak-core/component/dialer/forwarding.go
+@@ -0,0 +1,54 @@
++package dialer
++
++import (
++	"errors"
++	"net"
++	"net/netip"
++	"sync/atomic"
++)
++
++// Forwarding is non-nil only while a Windows ICS route lease is held. Guard
++// the resolved peer (not just the hostname): a rotating answer must not
++// silently escape the route plan or turn user DIRECT requests into bypasses.
++var Forwarding atomic.Pointer[ForwardingEgress]
++
++type ForwardingEgress struct {
++	Alias  string
++	Index  int
++	Source netip.Addr
++	Check  func(netip.Addr) bool
++	Verify func(netip.Addr) error
++}
++
++var errUnprotected = errors.New("no protected IPv4 route for this forwarding peer")
++
++func (f *ForwardingEgress) permits(ip netip.Addr) bool {
++	ip = ip.Unmap()
++	return ip.Is4() && f.Check != nil && f.Check(ip)
++}
++func (f *ForwardingEgress) pin(opt *option, ip netip.Addr) error {
++	if !f.permits(ip) || DefaultSocketHook != nil || (opt.interfaceName != "" && opt.interfaceName != f.Alias) {
++		return errUnprotected
++	}
++	opt.interfaceName = f.Alias
++	opt.fallbackBind = false
++	return f.Verify(ip.Unmap())
++}
++
++// An unconnected UDP socket can be reused with a different WriteTo peer.
++// Don't expose the raw UDPConn fast path in forwarding mode.
++type forwardingPacket struct {
++	net.PacketConn
++	lease *ForwardingEgress
++}
++
++func (pc *forwardingPacket) WriteTo(p []byte, addr net.Addr) (int, error) {
++	dst, ok := addr.(*net.UDPAddr)
++	if !ok || Forwarding.Load() != pc.lease || !pc.lease.permits(dst.AddrPort().Addr()) {
++		return 0, errUnprotected
++	}
++	if err := pc.lease.Verify(dst.AddrPort().Addr().Unmap()); err != nil {
++		return 0, err
++	}
++	return pc.PacketConn.WriteTo(p, addr)
++}
+diff --git a/core/third_party/prizrak-core/component/dialer/forwarding_test.go b/core/third_party/prizrak-core/component/dialer/forwarding_test.go
+new file mode 100644
+index 00000000..7e08a39a
+--- /dev/null
++++ b/core/third_party/prizrak-core/component/dialer/forwarding_test.go
+@@ -0,0 +1,62 @@
++package dialer
++
++import (
++	"net"
++	"net/netip"
++	"testing"
++)
++
++func TestForwardingEgress(t *testing.T) {
++	ip := netip.MustParseAddr("203.0.113.1")
++	f := &ForwardingEgress{Index: 13, Source: netip.MustParseAddr("192.168.2.2"), Check: func(peer netip.Addr) bool { return peer == ip }}
++	for _, tc := range []struct {
++		peer netip.Addr
++		want bool
++	}{{ip, true}, {netip.Addr{}, false}, {netip.MustParseAddr("8.8.8.8"), false}, {netip.MustParseAddr("2001:db8::1"), false}} {
++		if got := f.permits(tc.peer); got != tc.want {
++			t.Fatalf("peer %v got %v", tc.peer, got)
++		}
++	}
++}
++
++// An unconnected QUIC transport can change destinations between writes.
++// A permitted DNS socket must not become an arbitrary bypass after opening.
++func TestForwardingEgressUDP(t *testing.T) {
++	peer := netip.MustParseAddr("203.0.113.1")
++	checked := 0
++	lease := &ForwardingEgress{Alias: "WAN", Index: 13, Source: netip.MustParseAddr("192.168.2.2"), Check: func(ip netip.Addr) bool { return ip == peer }, Verify: func(ip netip.Addr) error { checked++; return nil }}
++	old := Forwarding.Swap(lease)
++	defer Forwarding.Store(old)
++	var opt option
++	opt.fallbackBind = true
++	if err := lease.pin(&opt, peer); err != nil || opt.fallbackBind || opt.interfaceName != "WAN" {
++		t.Fatal("wrong socket policy", err)
++	}
++	opt.interfaceName = "other"
++	if lease.pin(&opt, peer) != errUnprotected {
++		t.Fatal("ignored explicit interface mismatch")
++	}
++	stub := new(forwardingPacketSink)
++	pc := &forwardingPacket{stub, lease}
++	addr := net.UDPAddrFromAddrPort(netip.AddrPortFrom(peer, 443))
++	if _, err := pc.WriteTo([]byte{1}, addr); err != nil || checked != 2 {
++		t.Fatal("missing send verification", err)
++	}
++	if _, err := pc.WriteTo(nil, &net.UDPAddr{IP: net.IPv4(8, 8, 8, 8), Port: 443}); err != errUnprotected {
++		t.Fatal("unexpected UDP bypass")
++	}
++	Forwarding.Store(nil)
++	if _, err := pc.WriteTo(nil, addr); err != errUnprotected || stub.writes != 1 {
++		t.Fatal("expired UDP lease")
++	}
++}
++
++type forwardingPacketSink struct {
++	net.PacketConn
++	writes int
++}
++
++func (s *forwardingPacketSink) WriteTo(buf []byte, _ net.Addr) (int, error) {
++	s.writes++
++	return len(buf), nil
++}
+diff --git a/core/third_party/prizrak-core/component/loopback/detector.go b/core/third_party/prizrak-core/component/loopback/detector.go
+index 5cc11d5f..69687c3e 100644
+--- a/core/third_party/prizrak-core/component/loopback/detector.go
++++ b/core/third_party/prizrak-core/component/loopback/detector.go
+@@ -7,6 +7,7 @@ import (
+ 	"os"
+ 	"runtime"
+ 	"strconv"
++	"sync/atomic"
+ 
+ 	"github.com/metacubex/mihomo/common/callback"
+ 	"github.com/metacubex/mihomo/common/xsync"
+@@ -28,6 +29,19 @@ var traceTun = runtime.GOOS == "windows" && os.Getenv("PORTAL_TUN_TRACE") == "1"
+ 
+ var ErrReject = errors.New("reject loopback connection")
+ 
++// A detected self-capture is fatal while the Windows forwarding lease owns
++// egress. Notify without waiting for listener teardown on the packet path.
++var TunCapture atomic.Pointer[chan struct{}]
++
++func reportCapture(m *C.Metadata) {
++	if ch := TunCapture.Load(); ch != nil && m.Type == C.TUN {
++		select {
++		case *ch <- struct{}{}:
++		default:
++		}
++	}
++}
++
+ type Detector struct {
+ 	connMap       xsync.Map[netip.AddrPort, struct{}]
+ 	packetConnMap xsync.Map[uint16, struct{}]
+@@ -95,6 +109,7 @@ func (l *Detector) CheckConn(metadata *C.Metadata) error {
+ 		if traceTun {
+ 			log.Infoln("[tun-dial] connMap reject key=%v src=%s dst=%s", connAddr, connAddr, metadata.AddrPort())
+ 		}
++		reportCapture(metadata)
+ 		return fmt.Errorf("%w to: %s", ErrReject, metadata.RemoteAddress())
+ 	}
+ 	return nil
+@@ -121,6 +136,7 @@ func (l *Detector) CheckPacketConn(metadata *C.Metadata) error {
+ 		if traceTun {
+ 			log.Infoln("[tun-dial] packetConnMap reject key=%v src=%s dst=%s", connAddr.Port(), connAddr, metadata.AddrPort())
+ 		}
++		reportCapture(metadata)
+ 		return fmt.Errorf("%w to: %s", ErrReject, metadata.RemoteAddress())
+ 	}
+ 	return nil
+diff --git a/core/third_party/sing-tun/forwarding_windows.go b/core/third_party/sing-tun/forwarding_windows.go
+new file mode 100644
+index 00000000..cc44b28d
+--- /dev/null
++++ b/core/third_party/sing-tun/forwarding_windows.go
+@@ -0,0 +1,200 @@
++package tun
++
++import (
++	"context"
++	"errors"
++	"fmt"
++	"net/netip"
++	"os/exec"
++	"path/filepath"
++	"sync/atomic"
++	"syscall"
++	"time"
++	"unsafe"
++
++	"github.com/metacubex/sing-tun/internal/winipcfg"
++	"golang.org/x/sys/windows"
++)
++
++type forwardingDefault struct {
++	alias   string
++	index   int
++	metric  uint64
++	gateway netip.Addr
++	luid    winipcfg.LUID
++}
++
++func (c *uplinkChoice) considerDefault(alias string, index int, metric uint32, iface *winipcfg.MibIPInterfaceRow, virtual bool, gw netip.Addr, luid winipcfg.LUID) {
++	c.considerRoute(alias, index, metric, iface, virtual)
++	if !c.requireStrongHost || !iface.Connected || !iface.ForwardingEnabled || iface.WeakHostSend || !gw.Is4() || !gw.IsGlobalUnicast() {
++		return
++	}
++	total := uint64(metric) + uint64(iface.Metric)
++	if c.fallback == nil || total < c.fallback.metric {
++		c.fallback = &forwardingDefault{alias, index, total, gw, luid}
++	}
++}
++func (c *uplinkChoice) useFallback() {
++	if f := c.fallback; f != nil && c.alias == "" {
++		c.index, c.alias, c.metric = f.index, f.alias, f.metric
++	}
++}
++
++var protectedUplink atomic.Uint64
++
++func ProtectForwardingUplink(luid uint64) { protectedUplink.Store(luid) }
++
++// ForwardingUplink is a read-only preflight. Never admit WeakHostSend or a
++// shared LAN without a gateway, even when the owner has opted into bypasses.
++func ForwardingUplink() (alias string, index int, luid uint64, gateway, source netip.Addr, err error) {
++	c, e := chooseUplink(true)
++	if e == nil || errors.Is(e, ErrNoRoute) {
++		return
++	}
++	if e != errUnsafeUplink || c.fallback == nil {
++		err = e
++		return
++	}
++	f := c.fallback
++	_, source, err = bestRoute(uint32(f.index), f.gateway)
++	return f.alias, f.index, uint64(f.luid), f.gateway, source, err
++}
++
++var getBestRoute2 = windows.NewLazySystemDLL("iphlpapi.dll").NewProc("GetBestRoute2")
++
++func bestRoute(index uint32, ip netip.Addr) (row winipcfg.MibIPforwardRow2, source netip.Addr, err error) {
++	var dst, src winipcfg.RawSockaddrInet
++	if err = dst.SetAddr(ip); err != nil {
++		return
++	}
++	code, _, _ := getBestRoute2.Call(0, uintptr(index), 0, uintptr(unsafe.Pointer(&dst)), 0, uintptr(unsafe.Pointer(&row)), uintptr(unsafe.Pointer(&src)))
++	if code != 0 {
++		err = windows.Errno(code)
++		return
++	}
++	return row, src.Addr(), nil
++}
++
++func VerifyForwardingRoute(luid uint64, gw, source, ip netip.Addr) error {
++	// Deliberately no interface constraint: check what Windows will actually
++	// select under weak-host routing, not what IP_UNICAST_IF requested.
++	row, src, err := bestRoute(0, ip)
++	if err != nil {
++		return err
++	}
++	if uint64(row.InterfaceLUID) != luid || row.NextHop.Addr() != gw || row.DestinationPrefix.PrefixLength != 32 || src != source {
++		return errors.New("bypass route does not select the expected uplink and source")
++	}
++	return nil
++}
++
++// Finite ActiveStore rows also expire if a crashed Core is never restarted.
++const leaseSeconds = 240
++
++func ForwardingRouteState(luid uint64, gw, ip netip.Addr) (exists, leased bool, err error) {
++	row, err := winipcfg.LUID(luid).Route(netip.PrefixFrom(ip, 32), gw)
++	if errors.Is(err, windows.ERROR_NOT_FOUND) || errors.Is(err, windows.ERROR_FILE_NOT_FOUND) {
++		return false, false, nil
++	}
++	if err != nil {
++		return false, false, err
++	}
++	return true, row.Protocol == winipcfg.RouteProtocolNetMgmt && row.Metric == 1 && !row.Immortal && row.ValidLifetime <= leaseSeconds && !row.Publish, nil
++}
++func CreateForwardingRoute(luid uint64, gw, ip netip.Addr) error {
++	var row winipcfg.MibIPforwardRow2
++	row.Init()
++	row.InterfaceLUID = winipcfg.LUID(luid)
++	if err := row.DestinationPrefix.SetPrefix(netip.PrefixFrom(ip, 32)); err != nil {
++		return err
++	}
++	if err := row.NextHop.SetAddr(gw); err != nil {
++		return err
++	}
++	row.Metric = 1
++	row.Protocol = winipcfg.RouteProtocolNetMgmt
++	row.ValidLifetime = leaseSeconds
++	row.PreferredLifetime = leaseSeconds
++	return row.Create()
++}
++func RenewForwardingRoute(luid uint64, gw, ip netip.Addr) error {
++	row, err := winipcfg.LUID(luid).Route(netip.PrefixFrom(ip, 32), gw)
++	if err != nil {
++		return err
++	}
++	if row.ValidLifetime > leaseSeconds || row.Protocol != winipcfg.RouteProtocolNetMgmt || row.Metric != 1 || row.Immortal || row.Publish {
++		return errors.New("bypass ownership changed")
++	}
++	row.ValidLifetime = leaseSeconds
++	row.PreferredLifetime = leaseSeconds
++	return row.Set()
++}
++func DeleteForwardingRoute(luid uint64, gw, ip netip.Addr) error {
++	return winipcfg.LUID(luid).DeleteRoute(netip.PrefixFrom(ip, 32), gw)
++}
++func CheckForwardingIPv6() error {
++	rows, err := winipcfg.GetIPForwardTable2(windows.AF_INET6)
++	if err != nil {
++		return err
++	}
++	for _, row := range rows {
++		if row.DestinationPrefix.PrefixLength == 0 {
++			return errors.New("forwarding bypass requires an IPv4-only uplink; IPv6 default present")
++		}
++	}
++	return nil
++}
++
++// This command has no caller-supplied adapter name, path or script fragment.
++// Only the just re-selected public adapter's kernel GUID is passed to ICS.
++// Never stop SharedAccess (it also manages unrelated NATs, including WSL).
++func DisableUplinkSharing(id uint64) error {
++	luid := winipcfg.LUID(id)
++	guid, err := luid.GUID()
++	if err != nil {
++		return err
++	}
++	sys, err := windows.GetSystemDirectory()
++	if err != nil {
++		return err
++	}
++	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
++	defer cancel()
++	const script = `$ErrorActionPreference='Stop'
++ $manager=New-Object -ComObject HNetCfg.HNetShare
++ foreach ($nic in $manager.EnumEveryConnection) {
++   if ([guid]$manager.NetConnectionProps($nic).Guid -ne [guid]$env:PORTAL_UPLINK_GUID) {continue}
++   $share=$manager.INetSharingConfigurationForINetConnection($nic)
++   if ($share.SharingEnabled) {
++     if ($share.SharingConnectionType -ne 0) {exit 2}
++     $share.DisableSharing()
++     if ($manager.INetSharingConfigurationForINetConnection($nic).SharingEnabled) {exit 3}
++   }
++   exit 0
++ }
++ exit 4`
++	cmd := exec.CommandContext(ctx, filepath.Join(sys, "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script)
++	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
++	cmd.Env = append(cmd.Environ(), "PORTAL_UPLINK_GUID="+guid.String())
++	if err = cmd.Run(); err != nil {
++		return fmt.Errorf("disable uplink Internet Connection Sharing: %w", err)
++	}
++	// A manually enabled IPv4 router can forward even without an ICS role.
++	row, err := luid.IPInterface(windows.AF_INET)
++	if err != nil {
++		return err
++	}
++	if row.ForwardingEnabled {
++		row.ForwardingEnabled = false
++		return row.Set()
++	}
++	return nil
++}
++
++func UplinkGUID(id uint64) (string, error) {
++	guid, err := winipcfg.LUID(id).GUID()
++	if err != nil {
++		return "", err
++	}
++	return guid.String(), nil
++}
+diff --git a/core/third_party/sing-tun/monitor_windows.go b/core/third_party/sing-tun/monitor_windows.go
+index 0eac0f93..fec589bd 100644
+--- a/core/third_party/sing-tun/monitor_windows.go
++++ b/core/third_party/sing-tun/monitor_windows.go
+@@ -74,6 +74,7 @@ type uplinkChoice struct {
+ 	index             int
+ 	metric            uint64
+ 	virtualOnLink     bool
++	fallback          *forwardingDefault
+ }
+ 
+ func (c *uplinkChoice) considerRoute(alias string, index int, routeMetric uint32, iface *winipcfg.MibIPInterfaceRow, virtualOnLink bool) {
+@@ -147,7 +148,7 @@ func chooseUplink(requireStrongHost bool) (uplinkChoice, error) {
+ 
+ 		virtualOnLink := ifrow.Type == winipcfg.IfTypeEthernetCSMACD &&
+ 			ifrow.InterfaceAndOperStatusFlags&winipcfg.IAOSFHardwareInterface == 0 && row.NextHop.Addr().IsUnspecified()
+-		choice.considerRoute(ifrow.Alias(), int(ifrow.InterfaceIndex), row.Metric, iface, virtualOnLink)
++		choice.considerDefault(ifrow.Alias(), int(ifrow.InterfaceIndex), row.Metric, iface, virtualOnLink, row.NextHop.Addr(), row.InterfaceLUID)
+ 	}
+ 
+ 	return choice, choice.err()
+@@ -155,6 +156,11 @@ func chooseUplink(requireStrongHost bool) (uplinkChoice, error) {
+ 
+ func (m *defaultInterfaceMonitor) checkUpdate() error {
+ 	choice, err := chooseUplink(m.requireStrongHost)
++	// The exception is scoped to the exact default already protected by /32s.
++	if m.requireStrongHost && choice.fallback != nil && protectedUplink.Load() == uint64(choice.fallback.luid) {
++		choice.useFallback()
++		err = choice.err()
++	}
+ 	alias, skipped := choice.alias, choice.skipped
+ 	if err != nil {
+ 		if skipped != "" && !m.noRoute.Load() {
+@@ -171,7 +177,9 @@ func (m *defaultInterfaceMonitor) checkUpdate() error {
+ 	if oldInterface != nil && oldInterface.Equals(*newInterface) {
+ 		return nil
+ 	}
+-	if skipped != "" {
++	if skipped == alias {
++		m.logger.Info("[TUN] using protected forwarding uplink ", alias)
++	} else if skipped != "" {
+ 		m.logger.Info("[TUN] skipping IPv4 forwarding/weak host interface ", skipped, "; using ", alias)
+ 	}
+ 	m.emit(newInterface, 0)
+diff --git a/core/third_party/sing-tun/monitor_windows_test.go b/core/third_party/sing-tun/monitor_windows_test.go
+index c44811d5..3c918be5 100644
+--- a/core/third_party/sing-tun/monitor_windows_test.go
++++ b/core/third_party/sing-tun/monitor_windows_test.go
+@@ -1,6 +1,7 @@
+ package tun
+ 
+ import (
++	"net/netip"
+ 	"os"
+ 	"testing"
+ 
+@@ -111,3 +112,21 @@ func TestWindowsTunEgress(t *testing.T) {
+ 		t.Fatalf("got %s; want %s", got.Name, want)
+ 	}
+ }
++
++func TestForwardingFallback(t *testing.T) {
++	for _, tc := range []struct {
++		wifi, weak, forward bool
++		want                int
++	}{{false, false, true, 13}, {true, false, true, 5}, {false, true, true, 0}, {false, true, false, 0}} {
++		c := uplinkChoice{requireStrongHost: true}
++		c.considerDefault("WAN", 13, 0, &winipcfg.MibIPInterfaceRow{Metric: 25, Connected: true, ForwardingEnabled: tc.forward, WeakHostSend: tc.weak}, false, netip.MustParseAddr("192.168.2.1"), 1)
++		c.considerRoute("Wi-Fi", 5, 0, &winipcfg.MibIPInterfaceRow{Metric: 35, Connected: tc.wifi}, false)
++		if !tc.wifi && c.index != 0 {
++			t.Fatal("unprotected forwarding selected")
++		}
++		c.useFallback()
++		if c.index != tc.want {
++			t.Errorf("%+v: got %+v", tc, c)
++		}
++	}
++}
+diff --git a/services/helper/src/service/hub.rs b/services/helper/src/service/hub.rs
+index 573dcda5..6b98b665 100644
+--- a/services/helper/src/service/hub.rs
++++ b/services/helper/src/service/hub.rs
+@@ -269,6 +269,10 @@ impl VerifiedCore {
+             .current_dir(&self.directory)
+             .stderr(Stdio::piped())
+             .arg(address);
++        // Bind the sharing capability to this verified child's local IPC
++        // session, not a second unauthenticated HTTP administrative command.
++        #[cfg(windows)]
++        command.env("PORTAL_HELPER_PIPE", address);
+         #[cfg(target_os = "linux")]
+         adopt_core_owner(&mut command)?;
+         command.spawn()

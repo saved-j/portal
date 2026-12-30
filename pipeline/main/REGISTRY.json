@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "ee8ce72d2c494ec42fe343bcbfd99fe8a3b50395",
+  "product_tree": "c68816308055d35b13e0e2e5c2c7fa20d3b7549f",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -4768,6 +4768,70 @@
       ],
       "sha256": "d28c840a19fce0b251324cb7aa3751f98957afda194f2de692d531c9e2d0fbfe",
       "bytes": 15099
+    },
+    {
+      "id": "tun-forwarding-route-leases",
+      "file": "218-tun-forwarding-route-leases.patch",
+      "title": "guard forwarding TUN egress with expiring route leases and Helper-bound egress",
+      "requirement": "R-MAIN-207: fix #33.",
+      "paths": [
+        "core/config.go",
+        "core/exit.go",
+        "core/forwarding.go",
+        "core/forwarding_test.go",
+        "core/forwarding_windows.go",
+        "core/lifecycle.go",
+        "core/method.go",
+        "core/protocol.go",
+        "core/startup_windows.go",
+        "core/third_party/prizrak-core/component/dialer/bind_windows.go",
+        "core/third_party/prizrak-core/component/dialer/dialer.go",
+        "core/third_party/prizrak-core/component/dialer/forwarding.go",
+        "core/third_party/prizrak-core/component/dialer/forwarding_test.go",
+        "core/third_party/prizrak-core/component/loopback/detector.go",
+        "core/third_party/sing-tun/forwarding_windows.go",
+        "core/third_party/sing-tun/monitor_windows.go",
+        "core/third_party/sing-tun/monitor_windows_test.go",
+        "services/helper/src/service/hub.rs"
+      ],
+      "sha256": "654447c7998590e20503e49eff40c24367b51580d3a367f38b000459da6b0b44",
+      "bytes": 52761
+    },
+    {
+      "id": "tun-forwarding-consent-dialog",
+      "file": "219-tun-forwarding-consent-dialog.patch",
+      "title": "Windows dialog for forwarding uplink — temporary routes, disable sharing or cancel",
+      "requirement": "R-MAIN-208: fix #33.",
+      "paths": [
+        "arb/intl_en.arb",
+        "arb/intl_es.arb",
+        "arb/intl_fr.arb",
+        "arb/intl_ja.arb",
+        "arb/intl_ko.arb",
+        "arb/intl_ru.arb",
+        "arb/intl_zh_CN.arb",
+        "lib/common/preferences.dart",
+        "lib/core/controller.dart",
+        "lib/core/interface.dart",
+        "lib/core/method.dart",
+        "lib/core/xray_subscription.dart",
+        "lib/l10n/intl/messages_en.dart",
+        "lib/l10n/intl/messages_es.dart",
+        "lib/l10n/intl/messages_fr.dart",
+        "lib/l10n/intl/messages_ja.dart",
+        "lib/l10n/intl/messages_ko.dart",
+        "lib/l10n/intl/messages_ru.dart",
+        "lib/l10n/intl/messages_zh_CN.dart",
+        "lib/l10n/l10n.dart",
+        "lib/providers/action.dart",
+        "lib/providers/actions/setup.dart",
+        "lib/providers/forwarding_consent.dart",
+        "lib/providers/state/proxies.dart",
+        "test/providers/forwarding_consent_test.dart",
+        "test/xray_subscription_test.dart"
+      ],
+      "sha256": "25e30310e1911745bfa5d40041fa54122b9ff7179533aa7aa55a576ea326c849",
+      "bytes": 118658
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

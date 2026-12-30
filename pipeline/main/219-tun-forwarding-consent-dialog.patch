@@ -1,0 +1,2389 @@
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index ef123645..d5b82aa7 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -719,6 +719,13 @@
+   "inputProxyGroupName": "Enter the proxy group name",
+   "helperCorruptTip": "Helper service unavailable; TUN mode cannot be enabled. Reinstall Portal to restore it.",
+   "tunAuthorizationFailed": "TUN could not be authorized, so it was turned off.",
++  "sharingTitle": "Internet sharing",
++  "sharingPrompt": "Internet sharing is enabled on {adapter}. How should Portal start the tunnel?",
++  "sharingRoutesInfo": "Temporary routes to portals and DNS servers affect all apps. Portal removes them when the tunnel stops.",
++  "sharingDisableInfo": "Turning sharing off stops other devices from using this connection. Portal will not turn it back on.",
++  "sharingRoutes": "Temporary routes",
++  "sharingDisable": "Turn off sharing",
++  "sharingRemember": "Don’t ask again",
+   "tunStartFailed": "TUN could not start, so it was turned off.",
+   "sudoPasswordTitle": "Enter your password for sudo",
+   "coreBlockedByPolicyTip": "Windows refused to run PortalCore.exe (error {code}). An app control policy such as Smart App Control or AppLocker blocks unsigned programs; allow Portal in that policy or turn it off, then try again.",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 9f31c414..acf604b3 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -692,6 +692,13 @@
+   "inputProxyGroupName": "Introduce el nombre del grupo de proxies",
+   "helperCorruptTip": "El servicio auxiliar (Helper) no está disponible; no se puede activar el modo TUN. Reinstala Portal para restaurarlo.",
+   "tunAuthorizationFailed": "No se pudo autorizar TUN, por lo que se desactivó.",
++  "sharingTitle": "Conexión compartida",
++  "sharingPrompt": "Se comparte Internet en {adapter}. ¿Cómo quieres iniciar el túnel?",
++  "sharingRoutesInfo": "Las rutas temporales a los portales y al DNS afectan a todas las aplicaciones. Portal las eliminará al detener el túnel.",
++  "sharingDisableInfo": "Si dejas de compartir Internet, los demás dispositivos perderán esta conexión. Portal no volverá a compartirla.",
++  "sharingRoutes": "Rutas temporales",
++  "sharingDisable": "Dejar de compartir",
++  "sharingRemember": "No volver a preguntar",
+   "tunStartFailed": "No se pudo iniciar TUN, por lo que se desactivó.",
+   "sudoPasswordTitle": "Introduce tu contraseña para sudo",
+   "coreBlockedByPolicyTip": "Windows se negó a ejecutar FlClashCore.exe (error {code}). Una directiva de control de aplicaciones, como Smart App Control o AppLocker, bloquea los programas sin firmar; permite Portal en esa directiva o desactívala e inténtalo de nuevo.",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 478c377e..0e3c4a81 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -692,6 +692,13 @@
+   "inputProxyGroupName": "Saisissez le nom du groupe de proxys",
+   "helperCorruptTip": "Service Helper indisponible ; le mode TUN ne peut pas être activé. Réinstallez Portal pour le rétablir.",
+   "tunAuthorizationFailed": "TUN n’a pas pu être autorisé et a donc été désactivé.",
++  "sharingTitle": "Partage de connexion",
++  "sharingPrompt": "Le partage de connexion est activé sur {adapter}. Comment démarrer le tunnel ?",
++  "sharingRoutesInfo": "Les routes temporaires vers les portails et les DNS concernent toutes les applications. Portal les supprimera à l’arrêt du tunnel.",
++  "sharingDisableInfo": "Désactiver le partage coupe Internet pour les appareils qui utilisent cette connexion. Portal ne le réactivera pas.",
++  "sharingRoutes": "Routes temporaires",
++  "sharingDisable": "Désactiver le partage",
++  "sharingRemember": "Ne plus demander",
+   "tunStartFailed": "TUN n’a pas pu démarrer et a donc été désactivé.",
+   "sudoPasswordTitle": "Saisissez votre mot de passe pour sudo",
+   "coreBlockedByPolicyTip": "Windows a refusé d’exécuter FlClashCore.exe (erreur {code}). Une stratégie de contrôle des applications, telle que Smart App Control ou AppLocker, bloque les programmes non signés ; autorisez Portal dans cette stratégie ou désactivez-la, puis réessayez.",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 2b454fa5..a6dafa52 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -692,6 +692,13 @@
+   "inputProxyGroupName": "プロキシグループ名を入力してください",
+   "helperCorruptTip": "Helper サービスが利用できないため、TUN モードを有効にできません。Portal を再インストールしてください。",
+   "tunAuthorizationFailed": "TUN の権限を取得できなかったため、オフにしました。",
++  "sharingTitle": "インターネット共有",
++  "sharingPrompt": "{adapter} でインターネット共有が有効です。どの方法でトンネルを開始しますか？",
++  "sharingRoutesInfo": "ポータルと DNS サーバーへの一時ルートはすべてのアプリに適用されます。停止時に Portal が削除します。",
++  "sharingDisableInfo": "共有をオフにすると、他の端末はこの接続を利用できなくなります。Portal は共有を元に戻しません。",
++  "sharingRoutes": "一時ルート",
++  "sharingDisable": "共有をオフにする",
++  "sharingRemember": "次回から確認しない",
+   "tunStartFailed": "TUN を起動できなかったため、オフにしました。",
+   "sudoPasswordTitle": "sudo のパスワードを入力",
+   "coreBlockedByPolicyTip": "Windows が FlClashCore.exe の実行を拒否しました（エラー {code}）。スマート アプリ コントロールや AppLocker などのアプリ制御ポリシーは未署名のプログラムをブロックします。ポリシーで Portal を許可するか、ポリシーを無効にしてから再試行してください。",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index c252e022..6007b01a 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -692,6 +692,13 @@
+   "inputProxyGroupName": "프록시 그룹 이름을 입력하세요",
+   "helperCorruptTip": "헬퍼 서비스를 사용할 수 없어 TUN 모드를 켤 수 없습니다. Portal를 다시 설치하여 복구하세요.",
+   "tunAuthorizationFailed": "TUN 권한을 얻지 못해 끄기로 되돌렸습니다.",
++  "sharingTitle": "인터넷 공유",
++  "sharingPrompt": "{adapter}에서 인터넷 공유가 켜져 있습니다. 터널을 어떻게 시작할까요?",
++  "sharingRoutesInfo": "포털과 DNS 서버로 가는 임시 경로는 모든 앱에 적용됩니다. 터널이 중지되면 Portal이 경로를 삭제합니다.",
++  "sharingDisableInfo": "공유를 끄면 다른 기기가 이 연결을 사용할 수 없습니다. Portal은 공유를 다시 켜지 않습니다.",
++  "sharingRoutes": "임시 경로",
++  "sharingDisable": "공유 끄기",
++  "sharingRemember": "다시 묻지 않기",
+   "tunStartFailed": "TUN을 시작하지 못해 끄기로 되돌렸습니다.",
+   "sudoPasswordTitle": "sudo 비밀번호를 입력하세요",
+   "coreBlockedByPolicyTip": "Windows에서 FlClashCore.exe 실행을 거부했습니다(오류 {code}). Smart App Control이나 AppLocker와 같은 앱 제어 정책이 서명되지 않은 프로그램을 차단합니다. 해당 정책에서 Portal를 허용하거나 정책을 끈 후 다시 시도하세요.",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 6b1c0ca4..b1237437 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -718,6 +718,13 @@
+   "inputProxyGroupName": "Введите название группы прокси",
+   "helperCorruptTip": "Служба Helper недоступна, поэтому TUN-режим включить нельзя. Переустановите Portal.",
+   "tunAuthorizationFailed": "Не удалось получить права для TUN, поэтому он выключен.",
++  "sharingTitle": "Общий доступ к интернету",
++  "sharingPrompt": "На интерфейсе «{adapter}» включён общий доступ (шаринг). Как запустить туннель?",
++  "sharingRoutesInfo": "Portal добавит для всех приложений временные маршруты к порталам и DNS и удалит их после остановки туннеля.",
++  "sharingDisableInfo": "Если отключить шаринг, раздача интернета с этого интерфейса прекратится. Portal не включит её обратно.",
++  "sharingRoutes": "Временные маршруты",
++  "sharingDisable": "Отключить шаринг",
++  "sharingRemember": "Больше не спрашивать",
+   "tunStartFailed": "Не удалось запустить TUN, поэтому он выключен.",
+   "sudoPasswordTitle": "Введите пароль для sudo",
+   "coreBlockedByPolicyTip": "Windows отказалась запускать FlClashCore.exe (ошибка {code}). Политики контроля приложений, такие как Smart App Control или AppLocker, блокируют неподписанные программы; разрешите Portal в этой политике или отключите её и повторите попытку.",
+diff --git a/arb/intl_zh_CN.arb b/arb/intl_zh_CN.arb
+index c3abe748..ec7eee87 100644
+--- a/arb/intl_zh_CN.arb
++++ b/arb/intl_zh_CN.arb
+@@ -730,6 +730,13 @@
+   "inputProxyGroupName": "输入策略组名称",
+   "helperCorruptTip": "Helper 服务不可用，无法启用 TUN 模式，请重新安装 Portal。",
+   "tunAuthorizationFailed": "虚拟网卡授权失败，已关闭。",
++  "sharingTitle": "网络共享",
++  "sharingPrompt": "接口 {adapter} 已开启网络共享。如何启动隧道？",
++  "sharingRoutesInfo": "Portal 将添加通往门户和 DNS 服务器的临时路由，影响所有应用。隧道停止后会移除这些路由。",
++  "sharingDisableInfo": "关闭共享将导致其他设备无法通过此接口上网。Portal 不会自动恢复共享。",
++  "sharingRoutes": "临时路由",
++  "sharingDisable": "关闭共享",
++  "sharingRemember": "不再询问",
+   "tunStartFailed": "虚拟网卡启动失败，已关闭。",
+   "sudoPasswordTitle": "输入 sudo 密码",
+   "coreBlockedByPolicyTip": "Windows 拒绝运行 PortalCore.exe（错误 {code}）。智能应用控制、AppLocker 等应用控制策略会拦截未签名程序，请在该策略中放行 Portal 或关闭策略后重试。",
+diff --git a/lib/common/preferences.dart b/lib/common/preferences.dart
+index ee1633eb..3b9453c3 100644
+--- a/lib/common/preferences.dart
++++ b/lib/common/preferences.dart
+@@ -66,6 +66,15 @@ class Preferences {
+     await preferences?.setBool('legacyImported', true);
+   }
+ 
++  // Local to this Windows installation and adapter. Never import an ICS
++  // decision (especially permanent sharing removal) from a profile backup.
++  Future<String?> sharingDecision(String scope) async =>
++      (await _store.value)?.getString('tunSharing.$scope');
++
++  Future<void> saveSharingDecision(String scope, String decision) async {
++    await (await _store.value)?.setString('tunSharing.$scope', decision);
++  }
++
+   Future<bool> getPreChannelTipShown() async {
+     final preferences = await _store.value;
+     return preferences?.getBool('preChannelTipShown') ?? false;
+diff --git a/lib/core/controller.dart b/lib/core/controller.dart
+index e4ae4847..89394096 100644
+--- a/lib/core/controller.dart
++++ b/lib/core/controller.dart
+@@ -374,6 +374,22 @@ class CoreController {
+ 
+   Future<bool> getTunFailed() => _interface.getTunFailed();
+ 
++  // Do not log the one-use decision nonce with regular method arguments.
++  Future<Map<String, dynamic>> prepareTun(String choice, String nonce) async {
++    final result = await _interface.invokeMethod<Map<String, dynamic>>(
++      method: CoreMethod.prepareTun,
++      arguments: {'choice': choice, if (nonce.isNotEmpty) 'nonce': nonce},
++      timeout: const Duration(seconds: 25),
++    );
++    if (result == null) {
++      throw const CoreMethodException(
++        code: 'no_response',
++        message: 'Core did not answer prepareTun',
++      );
++    }
++    return result;
++  }
++
+   Future<Delay?> getDelay(
+     String url,
+     String proxyName,
+diff --git a/lib/core/interface.dart b/lib/core/interface.dart
+index 1756ae5a..deb54954 100644
+--- a/lib/core/interface.dart
++++ b/lib/core/interface.dart
+@@ -7,6 +7,8 @@ import 'package:fl_clash/enum/enum.dart';
+ import 'package:fl_clash/models/models.dart';
+ 
+ import 'desktop/model.dart';
++import 'desktop/xray_child.dart';
++import 'xray_subscription.dart' show bridgeEndpoints;
+ import 'method.dart';
+ 
+ mixin CoreInterface {
+@@ -457,7 +459,12 @@ abstract class CoreHandlerInterface with CoreInterface {
+   Future<String> setupConfig(SetupParams setupParams) async {
+     return _invokeMessage(
+       method: CoreMethod.setupConfig,
+-      arguments: setupParams.toJson(),
++      arguments: {
++        ...setupParams.toJson(),
++        if (system.isWindows && setupParams.profileId == null &&
++            DesktopXrayChild.running)
++          'bridge-endpoints': bridgeEndpoints(DesktopXrayChild.document),
++      },
+     );
+   }
+ 
+@@ -699,7 +706,8 @@ abstract class CoreHandlerInterface with CoreInterface {
+ 
+   @override
+   Future<bool> getTunFailed() async {
+-    return await _invokeMethod<bool>(method: CoreMethod.getTunFailed) ?? false;
++    return await _invokeMethod<bool>(method: CoreMethod.getTunFailed) ??
++        system.isWindows;
+   }
+ 
+   @override
+diff --git a/lib/core/method.dart b/lib/core/method.dart
+index 2c221f81..3cb8a4d3 100644
+--- a/lib/core/method.dart
++++ b/lib/core/method.dart
+@@ -58,6 +58,7 @@ enum CoreMethod {
+   watchRoute,
+   checkRoutes,
+   getTunFailed,
++  prepareTun,
+ }
+ 
+ class CoreMethodCall {
+diff --git a/lib/core/xray_subscription.dart b/lib/core/xray_subscription.dart
+index 01b16301..eb70a1af 100644
+--- a/lib/core/xray_subscription.dart
++++ b/lib/core/xray_subscription.dart
+@@ -467,6 +467,42 @@ List<XrayServerConfig> _vlessLinkConfigs(String body) {
+   return ('', 0);
+ }
+ 
++/// Only transport addresses cross to the privileged bridge, never credentials.
++List<String> bridgeEndpoints(String document) {
++  if (document.isEmpty) return const [];
++  final decoded = jsonDecode(document);
++  final outbounds = decoded is Map ? decoded['outbounds'] : null;
++  if (outbounds is! List) return const [];
++  final peers = <String>{};
++  void addEndpoint(String host, int port) {
++    if (host.isEmpty || port <= 0 || port > 65535) return;
++    if (host.contains(RegExp(r'[\s/@?#]'))) return;
++    peers.add(host.contains(':') ? '[$host]:$port' : '$host:$port');
++  }
++
++  for (final outbound in outbounds) {
++    if (outbound is! Map || !xrayProxyOutbound(outbound)) continue;
++    final settings = outbound['settings'];
++    if (settings is! Map) continue;
++    for (final key in ['vnext', 'servers', 'peers', 'address']) {
++      final entries = key == 'address' ? [settings] : settings[key];
++      if (entries is! List) continue;
++      for (final entry in entries.whereType<Map>()) {
++        final endpoint = entry['endpoint'];
++        if (key == 'peers' && endpoint is String) {
++          final uri = Uri.tryParse('udp://$endpoint');
++          if (uri != null && uri.hasPort && uri.userInfo.isEmpty) {
++            addEndpoint(uri.host, uri.port);
++          }
++        } else {
++          addEndpoint('${entry['address'] ?? ''}'.trim(), _port(entry['port']));
++        }
++      }
++    }
++  }
++  return peers.toList();
++}
++
+ int _port(Object? value) {
+   if (value is int) return value;
+   return int.tryParse('${value ?? ''}') ?? 0;
+diff --git a/lib/l10n/intl/messages_en.dart b/lib/l10n/intl/messages_en.dart
+index dfc0a3e2..57228083 100644
+--- a/lib/l10n/intl/messages_en.dart
++++ b/lib/l10n/intl/messages_en.dart
+@@ -267,49 +267,52 @@ class MessageLookup extends MessageLookupByLibrary {
+ 
+   static String m98(link) => "No proxy could be read from ${link}";
+ 
+-  static String m99(label) => "${label} must be a single item";
++  static String m99(adapter) =>
++      "Internet sharing is enabled on ${adapter}. How should Portal start the tunnel?";
+ 
+-  static String m100(value) => "Sorting: ${value}";
++  static String m100(label) => "${label} must be a single item";
+ 
+-  static String m101(value) => "${value} KB/s";
++  static String m101(value) => "Sorting: ${value}";
+ 
+-  static String m102(days) =>
++  static String m102(value) => "${value} KB/s";
++
++  static String m103(days) =>
+       "Your subscription expires in ${Intl.plural(days, one: '1 day', other: '${days} days')}";
+ 
+-  static String m103(hours) =>
++  static String m104(hours) =>
+       "Your subscription expires in ${Intl.plural(hours, one: '1 hour', other: '${hours} hours')}";
+ 
+-  static String m104(minutes) =>
++  static String m105(minutes) =>
+       "Your subscription expires in ${Intl.plural(minutes, one: '1 minute', other: '${minutes} minutes')}";
+ 
+-  static String m105(count) => "Servers in the saved file: ${count}";
++  static String m106(count) => "Servers in the saved file: ${count}";
+ 
+-  static String m106(format) => "This subscription has no ${format} profile.";
++  static String m107(format) => "This subscription has no ${format} profile.";
+ 
+-  static String m107(count) => "${count} nodes";
++  static String m108(count) => "${count} nodes";
+ 
+-  static String m108(value) => "Traffic: ${value}";
++  static String m109(value) => "Traffic: ${value}";
+ 
+-  static String m109(value) => "Peak ${value}";
++  static String m110(value) => "Peak ${value}";
+ 
+-  static String m110(value) => "Total ${value}";
++  static String m111(value) => "Total ${value}";
+ 
+-  static String m111(transport) => "${transport} Headers";
++  static String m112(transport) => "${transport} Headers";
+ 
+-  static String m112(index, total) => "${index} of ${total}";
++  static String m113(index, total) => "${index} of ${total}";
+ 
+-  static String m113(time) =>
++  static String m114(time) =>
+       "The update failed. The subscription keeps working offline; the next attempt is at ${time}.";
+ 
+-  static String m114(label) => "${label} must be a URL";
++  static String m115(label) => "${label} must be a URL";
+ 
+-  static String m115(appName) =>
++  static String m116(appName) =>
+       "You did not allow ${appName} to connect as a VPN";
+ 
+-  static String m116(count) =>
++  static String m117(count) =>
+       "${Intl.plural(count, one: '1 year ago', other: '${count} years ago')}";
+ 
+-  static String m117(count) => "${Intl.plural(count, other: '${count}y ago')}";
++  static String m118(count) => "${Intl.plural(count, other: '${count}y ago')}";
+ 
+   final messages = _notInlinedMessages(_notInlinedMessages);
+   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
+@@ -2151,6 +2154,17 @@ class MessageLookup extends MessageLookupByLibrary {
+     "shareQrcodeTip": MessageLookupByLibrary.simpleMessage(
+       "Scan with Portal on another device to import this profile.",
+     ),
++    "sharingDisable": MessageLookupByLibrary.simpleMessage("Turn off sharing"),
++    "sharingDisableInfo": MessageLookupByLibrary.simpleMessage(
++      "Turning sharing off stops other devices from using this connection. Portal will not turn it back on.",
++    ),
++    "sharingPrompt": m99,
++    "sharingRemember": MessageLookupByLibrary.simpleMessage("Don’t ask again"),
++    "sharingRoutes": MessageLookupByLibrary.simpleMessage("Temporary routes"),
++    "sharingRoutesInfo": MessageLookupByLibrary.simpleMessage(
++      "Temporary routes to portals and DNS servers affect all apps. Portal removes them when the tunnel stops.",
++    ),
++    "sharingTitle": MessageLookupByLibrary.simpleMessage("Internet sharing"),
+     "show": MessageLookupByLibrary.simpleMessage("Show"),
+     "showLess": MessageLookupByLibrary.simpleMessage("Collapse"),
+     "showMore": MessageLookupByLibrary.simpleMessage("Expand"),
+@@ -2170,7 +2184,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "singleShareLinkOnly": MessageLookupByLibrary.simpleMessage(
+       "Enter one link here; edit several from the quick edit of the list",
+     ),
+-    "singleValueTip": m99,
++    "singleValueTip": m100,
+     "site": MessageLookupByLibrary.simpleMessage("Website"),
+     "size": MessageLookupByLibrary.simpleMessage("Size"),
+     "skipCertVerify": MessageLookupByLibrary.simpleMessage(
+@@ -2201,12 +2215,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "sortByName": MessageLookupByLibrary.simpleMessage("By name"),
+     "sortByPing": MessageLookupByLibrary.simpleMessage("By ping"),
+-    "sortTooltip": m100,
++    "sortTooltip": m101,
+     "source": MessageLookupByLibrary.simpleMessage("Source"),
+     "specialProxy": MessageLookupByLibrary.simpleMessage("Special proxy"),
+     "specialRules": MessageLookupByLibrary.simpleMessage("Special rules"),
+     "spectrum": MessageLookupByLibrary.simpleMessage("Spectrum"),
+-    "speedKilobytes": m101,
++    "speedKilobytes": m102,
+     "speedStatistics": MessageLookupByLibrary.simpleMessage("Speed statistics"),
+     "splitStrategy": MessageLookupByLibrary.simpleMessage("Split strategy"),
+     "splitStrategyNotEmpty": MessageLookupByLibrary.simpleMessage(
+@@ -2262,9 +2276,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionExpired": MessageLookupByLibrary.simpleMessage(
+       "Your subscription has expired",
+     ),
+-    "subscriptionExpiresInDays": m102,
+-    "subscriptionExpiresInHours": m103,
+-    "subscriptionExpiresInMinutes": m104,
++    "subscriptionExpiresInDays": m103,
++    "subscriptionExpiresInHours": m104,
++    "subscriptionExpiresInMinutes": m105,
+     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
+       "Subscription expires soon",
+     ),
+@@ -2277,7 +2291,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
+       "This version has not been confirmed by a core start yet.",
+     ),
+-    "subscriptionFormatCount": m105,
++    "subscriptionFormatCount": m106,
+     "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
+       "The saved file contains an incomplete or unsupported node definition.",
+     ),
+@@ -2299,7 +2313,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
+       "The core could not start with this version. Check the log.",
+     ),
+-    "subscriptionFormatUnavailable": m106,
++    "subscriptionFormatUnavailable": m107,
+     "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
+       "This file has share links, but not a runnable X-Ray configuration.",
+     ),
+@@ -2331,7 +2345,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "No previous working subscription is available to restore.",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Roll back"),
+-    "subscriptionTicketNodes": m107,
++    "subscriptionTicketNodes": m108,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "Subscription update failed. The last accepted configuration was kept.",
+     ),
+@@ -2400,9 +2414,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
+       "No backup available",
+     ),
+-    "ticketUpdated": MessageLookupByLibrary.simpleMessage("Updated"),
+     "ticketPlan": MessageLookupByLibrary.simpleMessage("Plan"),
+     "ticketProvider": MessageLookupByLibrary.simpleMessage("Provider"),
++    "ticketUpdated": MessageLookupByLibrary.simpleMessage("Updated"),
+     "tight": MessageLookupByLibrary.simpleMessage("Tight"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Portal"),
+     "time": MessageLookupByLibrary.simpleMessage("Time"),
+@@ -2420,12 +2434,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "totalUpload": MessageLookupByLibrary.simpleMessage("Uploaded"),
+     "tproxyPort": MessageLookupByLibrary.simpleMessage("TProxy port"),
+     "traffic": MessageLookupByLibrary.simpleMessage("Traffic"),
+-    "trafficLine": m108,
+-    "trafficPeak": m109,
+-    "trafficTotal": m110,
++    "trafficLine": m109,
++    "trafficPeak": m110,
++    "trafficTotal": m111,
+     "trafficUsage": MessageLookupByLibrary.simpleMessage("Traffic usage"),
+     "transport": MessageLookupByLibrary.simpleMessage("Transport"),
+-    "transportHeaders": m111,
++    "transportHeaders": m112,
+     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
+     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
+       "TUN could not be authorized, so it was turned off.",
+@@ -2502,7 +2516,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Skip"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutorial"),
+-    "tutorialStepOf": m112,
++    "tutorialStepOf": m113,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Portal network"),
+     "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
+       "Adding exceptions",
+@@ -2587,7 +2601,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "updateExiting": MessageLookupByLibrary.simpleMessage(
+       "Closing to finish the update…",
+     ),
+-    "updateFailedOffline": m113,
++    "updateFailedOffline": m114,
+     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
+       "Finish the update in the installer that opened.",
+     ),
+@@ -2617,7 +2631,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "upload": MessageLookupByLibrary.simpleMessage("Upload"),
+     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("Upload bandwidth"),
+     "url": MessageLookupByLibrary.simpleMessage("URL"),
+-    "urlTip": m114,
++    "urlTip": m115,
+     "useHosts": MessageLookupByLibrary.simpleMessage("Use hosts"),
+     "useSystemHosts": MessageLookupByLibrary.simpleMessage("Use system hosts"),
+     "usedTraffic": MessageLookupByLibrary.simpleMessage("Used traffic"),
+@@ -2642,7 +2656,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
+       "VPN routes all system traffic through VpnService automatically.",
+     ),
+-    "vpnPermissionNotGranted": m115,
++    "vpnPermissionNotGranted": m116,
+     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
+       "VPN is restricted on this device by its administrator",
+     ),
+@@ -2655,8 +2669,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
+       "Write to system also sets the system clock; Android ignores it.",
+     ),
+-    "yearsAgo": m116,
+-    "yearsAgoShort": m117,
++    "yearsAgo": m117,
++    "yearsAgoShort": m118,
+     "yes": MessageLookupByLibrary.simpleMessage("Yes"),
+     "zhCN": MessageLookupByLibrary.simpleMessage("Simplified Chinese"),
+   };
+diff --git a/lib/l10n/intl/messages_es.dart b/lib/l10n/intl/messages_es.dart
+index 3387be9e..1112f4bd 100644
+--- a/lib/l10n/intl/messages_es.dart
++++ b/lib/l10n/intl/messages_es.dart
+@@ -271,50 +271,53 @@ class MessageLookup extends MessageLookupByLibrary {
+ 
+   static String m98(link) => "No se pudo leer ningún proxy de ${link}";
+ 
+-  static String m99(label) => "${label} debe ser un solo elemento";
++  static String m99(adapter) =>
++      "Se comparte Internet en ${adapter}. ¿Cómo quieres iniciar el túnel?";
+ 
+-  static String m100(value) => "Orden: ${value}";
++  static String m100(label) => "${label} debe ser un solo elemento";
+ 
+-  static String m101(value) => "${value} KB/s";
++  static String m101(value) => "Orden: ${value}";
+ 
+-  static String m102(days) =>
++  static String m102(value) => "${value} KB/s";
++
++  static String m103(days) =>
+       "Tu suscripción caduca en ${Intl.plural(days, one: '1 día', other: '${days} días')}";
+ 
+-  static String m103(hours) =>
++  static String m104(hours) =>
+       "Tu suscripción caduca en ${Intl.plural(hours, one: '1 hora', other: '${hours} horas')}";
+ 
+-  static String m104(minutes) =>
++  static String m105(minutes) =>
+       "Tu suscripción caduca en ${Intl.plural(minutes, one: '1 minuto', other: '${minutes} minutos')}";
+ 
+-  static String m105(count) => "Servidores en el archivo guardado: ${count}";
++  static String m106(count) => "Servidores en el archivo guardado: ${count}";
+ 
+-  static String m106(format) =>
++  static String m107(format) =>
+       "Esta suscripción no tiene perfil de ${format}.";
+ 
+-  static String m107(count) => "${count} nodos";
++  static String m108(count) => "${count} nodos";
+ 
+-  static String m108(value) => "Tráfico: ${value}";
++  static String m109(value) => "Tráfico: ${value}";
+ 
+-  static String m109(value) => "Pico: ${value}";
++  static String m110(value) => "Pico: ${value}";
+ 
+-  static String m110(value) => "Total: ${value}";
++  static String m111(value) => "Total: ${value}";
+ 
+-  static String m111(transport) => "Encabezados ${transport}";
++  static String m112(transport) => "Encabezados ${transport}";
+ 
+-  static String m112(index, total) => "${index} de ${total}";
++  static String m113(index, total) => "${index} de ${total}";
+ 
+-  static String m113(time) =>
++  static String m114(time) =>
+       "La actualización falló. La suscripción sigue funcionando sin conexión; el próximo intento es a las ${time}.";
+ 
+-  static String m114(label) => "${label} debe ser una URL";
++  static String m115(label) => "${label} debe ser una URL";
+ 
+-  static String m115(appName) =>
++  static String m116(appName) =>
+       "No permitiste que ${appName} se conectara como VPN";
+ 
+-  static String m116(count) =>
++  static String m117(count) =>
+       "${Intl.plural(count, one: 'hace 1 año', other: 'hace ${count} años')}";
+ 
+-  static String m117(count) =>
++  static String m118(count) =>
+       "${Intl.plural(count, other: 'hace ${count} a')}";
+ 
+   final messages = _notInlinedMessages(_notInlinedMessages);
+@@ -2307,6 +2310,21 @@ class MessageLookup extends MessageLookupByLibrary {
+     "shareQrcodeTip": MessageLookupByLibrary.simpleMessage(
+       "Escanea con Portal en otro dispositivo para importar este perfil.",
+     ),
++    "sharingDisable": MessageLookupByLibrary.simpleMessage(
++      "Dejar de compartir",
++    ),
++    "sharingDisableInfo": MessageLookupByLibrary.simpleMessage(
++      "Si dejas de compartir Internet, los demás dispositivos perderán esta conexión. Portal no volverá a compartirla.",
++    ),
++    "sharingPrompt": m99,
++    "sharingRemember": MessageLookupByLibrary.simpleMessage(
++      "No volver a preguntar",
++    ),
++    "sharingRoutes": MessageLookupByLibrary.simpleMessage("Rutas temporales"),
++    "sharingRoutesInfo": MessageLookupByLibrary.simpleMessage(
++      "Las rutas temporales a los portales y al DNS afectan a todas las aplicaciones. Portal las eliminará al detener el túnel.",
++    ),
++    "sharingTitle": MessageLookupByLibrary.simpleMessage("Conexión compartida"),
+     "show": MessageLookupByLibrary.simpleMessage("Mostrar"),
+     "showLess": MessageLookupByLibrary.simpleMessage("Contraer"),
+     "showMore": MessageLookupByLibrary.simpleMessage("Expandir"),
+@@ -2326,7 +2344,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "singleShareLinkOnly": MessageLookupByLibrary.simpleMessage(
+       "Introduce aquí un solo enlace; para varios, usa la edición rápida de la lista",
+     ),
+-    "singleValueTip": m99,
++    "singleValueTip": m100,
+     "site": MessageLookupByLibrary.simpleMessage("Sitio"),
+     "size": MessageLookupByLibrary.simpleMessage("Tamaño"),
+     "skipCertVerify": MessageLookupByLibrary.simpleMessage(
+@@ -2357,12 +2375,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "sortByName": MessageLookupByLibrary.simpleMessage("Por nombre"),
+     "sortByPing": MessageLookupByLibrary.simpleMessage("Por ping"),
+-    "sortTooltip": m100,
++    "sortTooltip": m101,
+     "source": MessageLookupByLibrary.simpleMessage("Origen"),
+     "specialProxy": MessageLookupByLibrary.simpleMessage("Proxy especial"),
+     "specialRules": MessageLookupByLibrary.simpleMessage("Reglas especiales"),
+     "spectrum": MessageLookupByLibrary.simpleMessage("Espectro"),
+-    "speedKilobytes": m101,
++    "speedKilobytes": m102,
+     "speedStatistics": MessageLookupByLibrary.simpleMessage(
+       "Estadísticas de velocidad",
+     ),
+@@ -2422,9 +2440,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionExpired": MessageLookupByLibrary.simpleMessage(
+       "Tu suscripción ha caducado",
+     ),
+-    "subscriptionExpiresInDays": m102,
+-    "subscriptionExpiresInHours": m103,
+-    "subscriptionExpiresInMinutes": m104,
++    "subscriptionExpiresInDays": m103,
++    "subscriptionExpiresInHours": m104,
++    "subscriptionExpiresInMinutes": m105,
+     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
+       "La suscripción caduca pronto",
+     ),
+@@ -2437,7 +2455,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
+       "Esta versión aún no ha sido confirmada por un inicio del núcleo.",
+     ),
+-    "subscriptionFormatCount": m105,
++    "subscriptionFormatCount": m106,
+     "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
+       "El archivo guardado contiene una definición de nodo incompleta o no compatible.",
+     ),
+@@ -2459,7 +2477,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
+       "El núcleo no pudo iniciarse con esta versión. Revisa el registro.",
+     ),
+-    "subscriptionFormatUnavailable": m106,
++    "subscriptionFormatUnavailable": m107,
+     "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
+       "Este archivo tiene enlaces para compartir, pero no una configuración X-Ray ejecutable.",
+     ),
+@@ -2491,7 +2509,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "No hay una suscripción anterior en funcionamiento para restaurar.",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Revertir"),
+-    "subscriptionTicketNodes": m107,
++    "subscriptionTicketNodes": m108,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "No se pudo actualizar la suscripción. Se conservó la última configuración aceptada.",
+     ),
+@@ -2566,9 +2584,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
+       "Sin copia disponible",
+     ),
+-    "ticketUpdated": MessageLookupByLibrary.simpleMessage("Actualizada"),
+     "ticketPlan": MessageLookupByLibrary.simpleMessage("Plan"),
+     "ticketProvider": MessageLookupByLibrary.simpleMessage("Proveedor"),
++    "ticketUpdated": MessageLookupByLibrary.simpleMessage("Actualizada"),
+     "tight": MessageLookupByLibrary.simpleMessage("Ajustado"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Portal"),
+     "time": MessageLookupByLibrary.simpleMessage("Hora"),
+@@ -2586,12 +2604,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "totalUpload": MessageLookupByLibrary.simpleMessage("Subido"),
+     "tproxyPort": MessageLookupByLibrary.simpleMessage("Puerto TProxy"),
+     "traffic": MessageLookupByLibrary.simpleMessage("Tráfico"),
+-    "trafficLine": m108,
+-    "trafficPeak": m109,
+-    "trafficTotal": m110,
++    "trafficLine": m109,
++    "trafficPeak": m110,
++    "trafficTotal": m111,
+     "trafficUsage": MessageLookupByLibrary.simpleMessage("Uso de tráfico"),
+     "transport": MessageLookupByLibrary.simpleMessage("Transporte"),
+-    "transportHeaders": m111,
++    "transportHeaders": m112,
+     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
+     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
+       "No se pudo autorizar TUN, por lo que se desactivó.",
+@@ -2668,7 +2686,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Omitir"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutorial"),
+-    "tutorialStepOf": m112,
++    "tutorialStepOf": m113,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Red de portales"),
+     "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
+       "Añadir excepciones",
+@@ -2761,7 +2779,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "updateExiting": MessageLookupByLibrary.simpleMessage(
+       "Cerrando para terminar la actualización…",
+     ),
+-    "updateFailedOffline": m113,
++    "updateFailedOffline": m114,
+     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
+       "Termina la actualización en el instalador que se abrió.",
+     ),
+@@ -2791,7 +2809,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Ancho de banda de subida",
+     ),
+     "url": MessageLookupByLibrary.simpleMessage("URL"),
+-    "urlTip": m114,
++    "urlTip": m115,
+     "useHosts": MessageLookupByLibrary.simpleMessage("Usar hosts"),
+     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
+       "Usar hosts del sistema",
+@@ -2818,7 +2836,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
+       "La VPN enruta automáticamente todo el tráfico del sistema a través de VpnService.",
+     ),
+-    "vpnPermissionNotGranted": m115,
++    "vpnPermissionNotGranted": m116,
+     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
+       "El administrador de este dispositivo restringe la VPN",
+     ),
+@@ -2833,8 +2851,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
+       "Escribir en el sistema también ajusta el reloj del sistema; Android lo ignora.",
+     ),
+-    "yearsAgo": m116,
+-    "yearsAgoShort": m117,
++    "yearsAgo": m117,
++    "yearsAgoShort": m118,
+     "yes": MessageLookupByLibrary.simpleMessage("Sí"),
+     "zhCN": MessageLookupByLibrary.simpleMessage("Chino simplificado"),
+   };
+diff --git a/lib/l10n/intl/messages_fr.dart b/lib/l10n/intl/messages_fr.dart
+index c6908fd2..1f3720bb 100644
+--- a/lib/l10n/intl/messages_fr.dart
++++ b/lib/l10n/intl/messages_fr.dart
+@@ -276,49 +276,52 @@ class MessageLookup extends MessageLookupByLibrary {
+ 
+   static String m98(link) => "Aucun proxy n’a pu être lu dans ${link}";
+ 
+-  static String m99(label) => "${label} doit être un seul élément";
++  static String m99(adapter) =>
++      "Le partage de connexion est activé sur ${adapter}. Comment démarrer le tunnel ?";
+ 
+-  static String m100(value) => "Tri : ${value}";
++  static String m100(label) => "${label} doit être un seul élément";
+ 
+-  static String m101(value) => "${value} Ko/s";
++  static String m101(value) => "Tri : ${value}";
+ 
+-  static String m102(days) =>
++  static String m102(value) => "${value} Ko/s";
++
++  static String m103(days) =>
+       "Votre abonnement expire dans ${Intl.plural(days, one: '1 jour', other: '${days} jours')}";
+ 
+-  static String m103(hours) =>
++  static String m104(hours) =>
+       "Votre abonnement expire dans ${Intl.plural(hours, one: '1 heure', other: '${hours} heures')}";
+ 
+-  static String m104(minutes) =>
++  static String m105(minutes) =>
+       "Votre abonnement expire dans ${Intl.plural(minutes, one: '1 minute', other: '${minutes} minutes')}";
+ 
+-  static String m105(count) => "Serveurs dans le fichier enregistré : ${count}";
++  static String m106(count) => "Serveurs dans le fichier enregistré : ${count}";
+ 
+-  static String m106(format) => "Cet abonnement n\'a pas de profil ${format}.";
++  static String m107(format) => "Cet abonnement n\'a pas de profil ${format}.";
+ 
+-  static String m107(count) => "${count} nœuds";
++  static String m108(count) => "${count} nœuds";
+ 
+-  static String m108(value) => "Trafic : ${value}";
++  static String m109(value) => "Trafic : ${value}";
+ 
+-  static String m109(value) => "Pic ${value}";
++  static String m110(value) => "Pic ${value}";
+ 
+-  static String m110(value) => "Total ${value}";
++  static String m111(value) => "Total ${value}";
+ 
+-  static String m111(transport) => "En-têtes ${transport}";
++  static String m112(transport) => "En-têtes ${transport}";
+ 
+-  static String m112(index, total) => "${index} sur ${total}";
++  static String m113(index, total) => "${index} sur ${total}";
+ 
+-  static String m113(time) =>
++  static String m114(time) =>
+       "La mise à jour a échoué. L\'abonnement continue de fonctionner hors ligne ; la prochaine tentative à ${time}.";
+ 
+-  static String m114(label) => "${label} doit être une URL";
++  static String m115(label) => "${label} doit être une URL";
+ 
+-  static String m115(appName) =>
++  static String m116(appName) =>
+       "Vous n\'avez pas autorisé ${appName} à se connecter en VPN";
+ 
+-  static String m116(count) =>
++  static String m117(count) =>
+       "${Intl.plural(count, one: 'il y a 1 an', other: 'il y a ${count} ans')}";
+ 
+-  static String m117(count) =>
++  static String m118(count) =>
+       "${Intl.plural(count, other: 'il y a ${count} a')}";
+ 
+   final messages = _notInlinedMessages(_notInlinedMessages);
+@@ -2309,6 +2312,21 @@ class MessageLookup extends MessageLookupByLibrary {
+     "shareQrcodeTip": MessageLookupByLibrary.simpleMessage(
+       "Scannez avec Portal sur un autre appareil pour importer ce profil.",
+     ),
++    "sharingDisable": MessageLookupByLibrary.simpleMessage(
++      "Désactiver le partage",
++    ),
++    "sharingDisableInfo": MessageLookupByLibrary.simpleMessage(
++      "Désactiver le partage coupe Internet pour les appareils qui utilisent cette connexion. Portal ne le réactivera pas.",
++    ),
++    "sharingPrompt": m99,
++    "sharingRemember": MessageLookupByLibrary.simpleMessage("Ne plus demander"),
++    "sharingRoutes": MessageLookupByLibrary.simpleMessage("Routes temporaires"),
++    "sharingRoutesInfo": MessageLookupByLibrary.simpleMessage(
++      "Les routes temporaires vers les portails et les DNS concernent toutes les applications. Portal les supprimera à l’arrêt du tunnel.",
++    ),
++    "sharingTitle": MessageLookupByLibrary.simpleMessage(
++      "Partage de connexion",
++    ),
+     "show": MessageLookupByLibrary.simpleMessage("Afficher"),
+     "showLess": MessageLookupByLibrary.simpleMessage("Réduire"),
+     "showMore": MessageLookupByLibrary.simpleMessage("Développer"),
+@@ -2332,7 +2350,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "singleShareLinkOnly": MessageLookupByLibrary.simpleMessage(
+       "Saisissez un seul lien ici ; pour en modifier plusieurs, utilisez la modification rapide de la liste",
+     ),
+-    "singleValueTip": m99,
++    "singleValueTip": m100,
+     "site": MessageLookupByLibrary.simpleMessage("Site"),
+     "size": MessageLookupByLibrary.simpleMessage("Taille"),
+     "skipCertVerify": MessageLookupByLibrary.simpleMessage(
+@@ -2363,12 +2381,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "sortByName": MessageLookupByLibrary.simpleMessage("Par nom"),
+     "sortByPing": MessageLookupByLibrary.simpleMessage("Par ping"),
+-    "sortTooltip": m100,
++    "sortTooltip": m101,
+     "source": MessageLookupByLibrary.simpleMessage("Source"),
+     "specialProxy": MessageLookupByLibrary.simpleMessage("Proxy spécial"),
+     "specialRules": MessageLookupByLibrary.simpleMessage("Règles spéciales"),
+     "spectrum": MessageLookupByLibrary.simpleMessage("Spectre"),
+-    "speedKilobytes": m101,
++    "speedKilobytes": m102,
+     "speedStatistics": MessageLookupByLibrary.simpleMessage(
+       "Statistiques de débit",
+     ),
+@@ -2426,9 +2444,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionExpired": MessageLookupByLibrary.simpleMessage(
+       "Votre abonnement a expiré",
+     ),
+-    "subscriptionExpiresInDays": m102,
+-    "subscriptionExpiresInHours": m103,
+-    "subscriptionExpiresInMinutes": m104,
++    "subscriptionExpiresInDays": m103,
++    "subscriptionExpiresInHours": m104,
++    "subscriptionExpiresInMinutes": m105,
+     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
+       "L’abonnement expire bientôt",
+     ),
+@@ -2441,7 +2459,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
+       "Cette version n\'a pas encore été confirmée par un démarrage du noyau.",
+     ),
+-    "subscriptionFormatCount": m105,
++    "subscriptionFormatCount": m106,
+     "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
+       "Le fichier enregistré contient une définition de nœud incomplète ou non prise en charge.",
+     ),
+@@ -2463,7 +2481,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
+       "Le noyau n\'a pas pu démarrer avec cette version. Consultez le journal.",
+     ),
+-    "subscriptionFormatUnavailable": m106,
++    "subscriptionFormatUnavailable": m107,
+     "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
+       "Ce fichier contient des liens de partage, mais pas de configuration X-Ray exécutable.",
+     ),
+@@ -2497,7 +2515,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage(
+       "Revenir en arrière",
+     ),
+-    "subscriptionTicketNodes": m107,
++    "subscriptionTicketNodes": m108,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "La mise à jour de l\'abonnement a échoué. La dernière configuration acceptée a été conservée.",
+     ),
+@@ -2576,9 +2594,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
+       "Aucune sauvegarde disponible",
+     ),
+-    "ticketUpdated": MessageLookupByLibrary.simpleMessage("Mise à jour"),
+     "ticketPlan": MessageLookupByLibrary.simpleMessage("Forfait"),
+     "ticketProvider": MessageLookupByLibrary.simpleMessage("Fournisseur"),
++    "ticketUpdated": MessageLookupByLibrary.simpleMessage("Mise à jour"),
+     "tight": MessageLookupByLibrary.simpleMessage("Serrée"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Portail"),
+     "time": MessageLookupByLibrary.simpleMessage("Heure"),
+@@ -2596,12 +2614,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "totalUpload": MessageLookupByLibrary.simpleMessage("Envoyé"),
+     "tproxyPort": MessageLookupByLibrary.simpleMessage("Port TProxy"),
+     "traffic": MessageLookupByLibrary.simpleMessage("Trafic"),
+-    "trafficLine": m108,
+-    "trafficPeak": m109,
+-    "trafficTotal": m110,
++    "trafficLine": m109,
++    "trafficPeak": m110,
++    "trafficTotal": m111,
+     "trafficUsage": MessageLookupByLibrary.simpleMessage("Trafic utilisé"),
+     "transport": MessageLookupByLibrary.simpleMessage("Transport"),
+-    "transportHeaders": m111,
++    "transportHeaders": m112,
+     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
+     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
+       "TUN n’a pas pu être autorisé et a donc été désactivé.",
+@@ -2678,7 +2696,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Passer"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("Tutoriel"),
+-    "tutorialStepOf": m112,
++    "tutorialStepOf": m113,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage(
+       "Réseau des portails",
+     ),
+@@ -2771,7 +2789,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "updateExiting": MessageLookupByLibrary.simpleMessage(
+       "Fermeture pour terminer la mise à jour…",
+     ),
+-    "updateFailedOffline": m113,
++    "updateFailedOffline": m114,
+     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
+       "Terminez la mise à jour dans le programme d\'installation ouvert.",
+     ),
+@@ -2803,7 +2821,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Bande passante d’envoi",
+     ),
+     "url": MessageLookupByLibrary.simpleMessage("URL"),
+-    "urlTip": m114,
++    "urlTip": m115,
+     "useHosts": MessageLookupByLibrary.simpleMessage("Utiliser hosts"),
+     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
+       "Utiliser les hosts du système",
+@@ -2830,7 +2848,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
+       "Le VPN fait passer automatiquement tout le trafic du système par VpnService.",
+     ),
+-    "vpnPermissionNotGranted": m115,
++    "vpnPermissionNotGranted": m116,
+     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
+       "L\'administrateur de cet appareil restreint le VPN",
+     ),
+@@ -2845,8 +2863,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
+       "Écrire dans le système règle aussi l’horloge système ; Android l’ignore.",
+     ),
+-    "yearsAgo": m116,
+-    "yearsAgoShort": m117,
++    "yearsAgo": m117,
++    "yearsAgoShort": m118,
+     "yes": MessageLookupByLibrary.simpleMessage("Oui"),
+     "zhCN": MessageLookupByLibrary.simpleMessage("Chinois simplifié"),
+   };
+diff --git a/lib/l10n/intl/messages_ja.dart b/lib/l10n/intl/messages_ja.dart
+index edbacfaf..7b79d147 100644
+--- a/lib/l10n/intl/messages_ja.dart
++++ b/lib/l10n/intl/messages_ja.dart
+@@ -234,45 +234,47 @@ class MessageLookup extends MessageLookupByLibrary {
+ 
+   static String m98(link) => "${link} からプロキシを読み取れませんでした";
+ 
+-  static String m99(label) => "${label}は1項目のみ指定できます";
++  static String m99(adapter) => "${adapter} でインターネット共有が有効です。どの方法でトンネルを開始しますか？";
+ 
+-  static String m100(value) => "並べ替え: ${value}";
++  static String m100(label) => "${label}は1項目のみ指定できます";
+ 
+-  static String m101(value) => "${value} KB/s";
++  static String m101(value) => "並べ替え: ${value}";
+ 
+-  static String m102(days) => "サブスクリプションはあと ${days} 日で終了します";
++  static String m102(value) => "${value} KB/s";
+ 
+-  static String m103(hours) => "サブスクリプションはあと ${hours} 時間で終了します";
++  static String m103(days) => "サブスクリプションはあと ${days} 日で終了します";
+ 
+-  static String m104(minutes) => "サブスクリプションはあと ${minutes} 分で終了します";
++  static String m104(hours) => "サブスクリプションはあと ${hours} 時間で終了します";
+ 
+-  static String m105(count) => "保存ファイル内のサーバー: ${count}";
++  static String m105(minutes) => "サブスクリプションはあと ${minutes} 分で終了します";
+ 
+-  static String m106(format) => "このサブスクリプションには ${format} プロファイルがありません。";
++  static String m106(count) => "保存ファイル内のサーバー: ${count}";
+ 
+-  static String m107(count) => "${count} ノード";
++  static String m107(format) => "このサブスクリプションには ${format} プロファイルがありません。";
+ 
+-  static String m108(value) => "トラフィック: ${value}";
++  static String m108(count) => "${count} ノード";
+ 
+-  static String m109(value) => "ピーク ${value}";
++  static String m109(value) => "トラフィック: ${value}";
+ 
+-  static String m110(value) => "累計 ${value}";
++  static String m110(value) => "ピーク ${value}";
+ 
+-  static String m111(transport) => "${transport} リクエストヘッダー";
++  static String m111(value) => "累計 ${value}";
+ 
+-  static String m112(index, total) => "${index} / ${total}";
++  static String m112(transport) => "${transport} リクエストヘッダー";
+ 
+-  static String m113(time) =>
+-      "更新に失敗しました。サブスクリプションはオフラインで動作を続けます。次回の試行は ${time} です。";
++  static String m113(index, total) => "${index} / ${total}";
+ 
+-  static String m114(label) => "${label}はURLである必要があります";
++  static String m114(time) =>
++      "更新に失敗しました。サブスクリプションはオフラインで動作を続けます。次回の試行は ${time} です。";
+ 
+-  static String m115(appName) => "${appName} の VPN 接続が許可されませんでした";
++  static String m115(label) => "${label}はURLである必要があります";
+ 
+-  static String m116(count) => "${count} 年前";
++  static String m116(appName) => "${appName} の VPN 接続が許可されませんでした";
+ 
+   static String m117(count) => "${count} 年前";
+ 
++  static String m118(count) => "${count} 年前";
++
+   final messages = _notInlinedMessages(_notInlinedMessages);
+   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
+     "about": MessageLookupByLibrary.simpleMessage("アプリについて"),
+@@ -1843,6 +1845,17 @@ class MessageLookup extends MessageLookupByLibrary {
+     "shareQrcodeTip": MessageLookupByLibrary.simpleMessage(
+       "別のデバイスの Portal でスキャンすると、このプロファイルをインポートできます。",
+     ),
++    "sharingDisable": MessageLookupByLibrary.simpleMessage("共有をオフにする"),
++    "sharingDisableInfo": MessageLookupByLibrary.simpleMessage(
++      "共有をオフにすると、他の端末はこの接続を利用できなくなります。Portal は共有を元に戻しません。",
++    ),
++    "sharingPrompt": m99,
++    "sharingRemember": MessageLookupByLibrary.simpleMessage("次回から確認しない"),
++    "sharingRoutes": MessageLookupByLibrary.simpleMessage("一時ルート"),
++    "sharingRoutesInfo": MessageLookupByLibrary.simpleMessage(
++      "ポータルと DNS サーバーへの一時ルートはすべてのアプリに適用されます。停止時に Portal が削除します。",
++    ),
++    "sharingTitle": MessageLookupByLibrary.simpleMessage("インターネット共有"),
+     "show": MessageLookupByLibrary.simpleMessage("表示"),
+     "showLess": MessageLookupByLibrary.simpleMessage("折りたたむ"),
+     "showMore": MessageLookupByLibrary.simpleMessage("展開"),
+@@ -1862,7 +1875,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "singleShareLinkOnly": MessageLookupByLibrary.simpleMessage(
+       "ここにはリンクを 1 つだけ入力してください。複数の場合は一覧のクイック編集を使ってください",
+     ),
+-    "singleValueTip": m99,
++    "singleValueTip": m100,
+     "site": MessageLookupByLibrary.simpleMessage("サイト"),
+     "size": MessageLookupByLibrary.simpleMessage("サイズ"),
+     "skipCertVerify": MessageLookupByLibrary.simpleMessage("証明書の検証をスキップ"),
+@@ -1885,12 +1898,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "sortAsSubscription": MessageLookupByLibrary.simpleMessage("サブスクリプション順"),
+     "sortByName": MessageLookupByLibrary.simpleMessage("名前順"),
+     "sortByPing": MessageLookupByLibrary.simpleMessage("遅延順"),
+-    "sortTooltip": m100,
++    "sortTooltip": m101,
+     "source": MessageLookupByLibrary.simpleMessage("ソース"),
+     "specialProxy": MessageLookupByLibrary.simpleMessage("特殊プロキシ"),
+     "specialRules": MessageLookupByLibrary.simpleMessage("特殊ルール"),
+     "spectrum": MessageLookupByLibrary.simpleMessage("スペクトル"),
+-    "speedKilobytes": m101,
++    "speedKilobytes": m102,
+     "speedStatistics": MessageLookupByLibrary.simpleMessage("速度統計"),
+     "splitStrategy": MessageLookupByLibrary.simpleMessage("振り分け戦略"),
+     "splitStrategyNotEmpty": MessageLookupByLibrary.simpleMessage(
+@@ -1940,9 +1953,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionExpired": MessageLookupByLibrary.simpleMessage(
+       "サブスクリプションは終了しました",
+     ),
+-    "subscriptionExpiresInDays": m102,
+-    "subscriptionExpiresInHours": m103,
+-    "subscriptionExpiresInMinutes": m104,
++    "subscriptionExpiresInDays": m103,
++    "subscriptionExpiresInHours": m104,
++    "subscriptionExpiresInMinutes": m105,
+     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
+       "サブスクリプションがまもなく終了します",
+     ),
+@@ -1955,7 +1968,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
+       "このバージョンはまだコア起動で確認されていません。",
+     ),
+-    "subscriptionFormatCount": m105,
++    "subscriptionFormatCount": m106,
+     "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
+       "保存ファイルに不完全または未対応のノード定義が含まれています。",
+     ),
+@@ -1977,7 +1990,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
+       "このバージョンではコアを起動できませんでした。ログを確認してください。",
+     ),
+-    "subscriptionFormatUnavailable": m106,
++    "subscriptionFormatUnavailable": m107,
+     "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
+       "このファイルには共有リンクがありますが、実行可能な X-Ray 設定がありません。",
+     ),
+@@ -2005,7 +2018,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "復元できる以前の正常なサブスクリプションがありません。",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("元に戻す"),
+-    "subscriptionTicketNodes": m107,
++    "subscriptionTicketNodes": m108,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "サブスクリプションの更新に失敗しました。最後に受け入れた設定を保持しています。",
+     ),
+@@ -2062,9 +2075,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "ticketLastReset": MessageLookupByLibrary.simpleMessage("前回の通信量リセット"),
+     "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage("累計通信量"),
+     "ticketNoBackup": MessageLookupByLibrary.simpleMessage("バックアップなし"),
+-    "ticketUpdated": MessageLookupByLibrary.simpleMessage("更新"),
+     "ticketPlan": MessageLookupByLibrary.simpleMessage("プラン"),
+     "ticketProvider": MessageLookupByLibrary.simpleMessage("プロバイダー"),
++    "ticketUpdated": MessageLookupByLibrary.simpleMessage("更新"),
+     "tight": MessageLookupByLibrary.simpleMessage("コンパクト"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("ポータル"),
+     "time": MessageLookupByLibrary.simpleMessage("時刻"),
+@@ -2082,12 +2095,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "totalUpload": MessageLookupByLibrary.simpleMessage("アップロード量"),
+     "tproxyPort": MessageLookupByLibrary.simpleMessage("TProxyポート"),
+     "traffic": MessageLookupByLibrary.simpleMessage("通信量"),
+-    "trafficLine": m108,
+-    "trafficPeak": m109,
+-    "trafficTotal": m110,
++    "trafficLine": m109,
++    "trafficPeak": m110,
++    "trafficTotal": m111,
+     "trafficUsage": MessageLookupByLibrary.simpleMessage("トラフィック統計"),
+     "transport": MessageLookupByLibrary.simpleMessage("トランスポート"),
+-    "transportHeaders": m111,
++    "transportHeaders": m112,
+     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
+     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
+       "TUN の権限を取得できなかったため、オフにしました。",
+@@ -2162,7 +2175,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("スキップ"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("チュートリアル"),
+-    "tutorialStepOf": m112,
++    "tutorialStepOf": m113,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("ポータルネットワーク"),
+     "tutorialTitle10": MessageLookupByLibrary.simpleMessage("例外の追加"),
+     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("フィルターの表示設定"),
+@@ -2233,7 +2246,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "updateExiting": MessageLookupByLibrary.simpleMessage(
+       "アップデートを完了するため終了しています…",
+     ),
+-    "updateFailedOffline": m113,
++    "updateFailedOffline": m114,
+     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
+       "開いたインストーラでアップデートを完了してください。",
+     ),
+@@ -2255,7 +2268,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "upload": MessageLookupByLibrary.simpleMessage("アップロード"),
+     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("アップロード帯域幅"),
+     "url": MessageLookupByLibrary.simpleMessage("URL"),
+-    "urlTip": m114,
++    "urlTip": m115,
+     "useHosts": MessageLookupByLibrary.simpleMessage("Hostsを使用"),
+     "useSystemHosts": MessageLookupByLibrary.simpleMessage("システムのHostsを使用"),
+     "usedTraffic": MessageLookupByLibrary.simpleMessage("使用済みトラフィック"),
+@@ -2280,7 +2293,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
+       "VPN は VpnService でシステムの全トラフィックを自動的にルーティングします。",
+     ),
+-    "vpnPermissionNotGranted": m115,
++    "vpnPermissionNotGranted": m116,
+     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
+       "このデバイスでは管理者によって VPN が制限されています",
+     ),
+@@ -2291,8 +2304,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
+       "システムに書き込むを有効にするとシステムクロックも設定します。Android では無視されます。",
+     ),
+-    "yearsAgo": m116,
+-    "yearsAgoShort": m117,
++    "yearsAgo": m117,
++    "yearsAgoShort": m118,
+     "yes": MessageLookupByLibrary.simpleMessage("はい"),
+     "zhCN": MessageLookupByLibrary.simpleMessage("簡体字中国語"),
+   };
+diff --git a/lib/l10n/intl/messages_ko.dart b/lib/l10n/intl/messages_ko.dart
+index b25c17ff..5f427237 100644
+--- a/lib/l10n/intl/messages_ko.dart
++++ b/lib/l10n/intl/messages_ko.dart
+@@ -237,45 +237,47 @@ class MessageLookup extends MessageLookupByLibrary {
+ 
+   static String m98(link) => "읽을 수 있는 프록시가 없습니다: ${link}";
+ 
+-  static String m99(label) => "${label}은(는) 하나만 입력해야 합니다";
++  static String m99(adapter) => "${adapter}에서 인터넷 공유가 켜져 있습니다. 터널을 어떻게 시작할까요?";
+ 
+-  static String m100(value) => "정렬: ${value}";
++  static String m100(label) => "${label}은(는) 하나만 입력해야 합니다";
+ 
+-  static String m101(value) => "${value} KB/s";
++  static String m101(value) => "정렬: ${value}";
+ 
+-  static String m102(days) => "구독이 ${days}일 후에 만료됩니다";
++  static String m102(value) => "${value} KB/s";
+ 
+-  static String m103(hours) => "구독이 ${hours}시간 후에 만료됩니다";
++  static String m103(days) => "구독이 ${days}일 후에 만료됩니다";
+ 
+-  static String m104(minutes) => "구독이 ${minutes}분 후에 만료됩니다";
++  static String m104(hours) => "구독이 ${hours}시간 후에 만료됩니다";
+ 
+-  static String m105(count) => "저장된 파일의 서버: ${count}";
++  static String m105(minutes) => "구독이 ${minutes}분 후에 만료됩니다";
+ 
+-  static String m106(format) => "이 구독에는 ${format} 프로필이 없습니다.";
++  static String m106(count) => "저장된 파일의 서버: ${count}";
+ 
+-  static String m107(count) => "${count}개 노드";
++  static String m107(format) => "이 구독에는 ${format} 프로필이 없습니다.";
+ 
+-  static String m108(value) => "트래픽: ${value}";
++  static String m108(count) => "${count}개 노드";
+ 
+-  static String m109(value) => "최고 ${value}";
++  static String m109(value) => "트래픽: ${value}";
+ 
+-  static String m110(value) => "합계 ${value}";
++  static String m110(value) => "최고 ${value}";
+ 
+-  static String m111(transport) => "${transport} 요청 헤더";
++  static String m111(value) => "합계 ${value}";
+ 
+-  static String m112(index, total) => "${index} / ${total}";
++  static String m112(transport) => "${transport} 요청 헤더";
+ 
+-  static String m113(time) =>
+-      "업데이트에 실패했습니다. 구독은 오프라인으로 계속 작동하며, 다음 시도는 ${time}입니다.";
++  static String m113(index, total) => "${index} / ${total}";
+ 
+-  static String m114(label) => "${label}은(는) URL이어야 합니다";
++  static String m114(time) =>
++      "업데이트에 실패했습니다. 구독은 오프라인으로 계속 작동하며, 다음 시도는 ${time}입니다.";
+ 
+-  static String m115(appName) => "${appName}의 VPN 연결을 허용하지 않았습니다";
++  static String m115(label) => "${label}은(는) URL이어야 합니다";
+ 
+-  static String m116(count) => "${Intl.plural(count, other: '${count}년 전')}";
++  static String m116(appName) => "${appName}의 VPN 연결을 허용하지 않았습니다";
+ 
+   static String m117(count) => "${Intl.plural(count, other: '${count}년 전')}";
+ 
++  static String m118(count) => "${Intl.plural(count, other: '${count}년 전')}";
++
+   final messages = _notInlinedMessages(_notInlinedMessages);
+   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
+     "about": MessageLookupByLibrary.simpleMessage("정보"),
+@@ -1814,6 +1816,17 @@ class MessageLookup extends MessageLookupByLibrary {
+     "shareQrcodeTip": MessageLookupByLibrary.simpleMessage(
+       "다른 기기의 Portal로 스캔하면 이 프로필을 가져올 수 있습니다.",
+     ),
++    "sharingDisable": MessageLookupByLibrary.simpleMessage("공유 끄기"),
++    "sharingDisableInfo": MessageLookupByLibrary.simpleMessage(
++      "공유를 끄면 다른 기기가 이 연결을 사용할 수 없습니다. Portal은 공유를 다시 켜지 않습니다.",
++    ),
++    "sharingPrompt": m99,
++    "sharingRemember": MessageLookupByLibrary.simpleMessage("다시 묻지 않기"),
++    "sharingRoutes": MessageLookupByLibrary.simpleMessage("임시 경로"),
++    "sharingRoutesInfo": MessageLookupByLibrary.simpleMessage(
++      "포털과 DNS 서버로 가는 임시 경로는 모든 앱에 적용됩니다. 터널이 중지되면 Portal이 경로를 삭제합니다.",
++    ),
++    "sharingTitle": MessageLookupByLibrary.simpleMessage("인터넷 공유"),
+     "show": MessageLookupByLibrary.simpleMessage("표시"),
+     "showLess": MessageLookupByLibrary.simpleMessage("접기"),
+     "showMore": MessageLookupByLibrary.simpleMessage("펼치기"),
+@@ -1833,7 +1846,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "singleShareLinkOnly": MessageLookupByLibrary.simpleMessage(
+       "여기에는 링크를 하나만 입력하세요. 여러 개는 목록의 빠른 편집에서 편집하세요",
+     ),
+-    "singleValueTip": m99,
++    "singleValueTip": m100,
+     "site": MessageLookupByLibrary.simpleMessage("사이트"),
+     "size": MessageLookupByLibrary.simpleMessage("크기"),
+     "skipCertVerify": MessageLookupByLibrary.simpleMessage("인증서 검증 건너뛰기"),
+@@ -1856,12 +1869,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "sortAsSubscription": MessageLookupByLibrary.simpleMessage("구독 순서"),
+     "sortByName": MessageLookupByLibrary.simpleMessage("이름순"),
+     "sortByPing": MessageLookupByLibrary.simpleMessage("지연순"),
+-    "sortTooltip": m100,
++    "sortTooltip": m101,
+     "source": MessageLookupByLibrary.simpleMessage("소스"),
+     "specialProxy": MessageLookupByLibrary.simpleMessage("특수 프록시"),
+     "specialRules": MessageLookupByLibrary.simpleMessage("특수 규칙"),
+     "spectrum": MessageLookupByLibrary.simpleMessage("스펙트럼"),
+-    "speedKilobytes": m101,
++    "speedKilobytes": m102,
+     "speedStatistics": MessageLookupByLibrary.simpleMessage("속도 통계"),
+     "splitStrategy": MessageLookupByLibrary.simpleMessage("분할 전략"),
+     "splitStrategyNotEmpty": MessageLookupByLibrary.simpleMessage(
+@@ -1907,9 +1920,9 @@ class MessageLookup extends MessageLookupByLibrary {
+       "연결 성공",
+     ),
+     "subscriptionExpired": MessageLookupByLibrary.simpleMessage("구독이 만료되었습니다"),
+-    "subscriptionExpiresInDays": m102,
+-    "subscriptionExpiresInHours": m103,
+-    "subscriptionExpiresInMinutes": m104,
++    "subscriptionExpiresInDays": m103,
++    "subscriptionExpiresInHours": m104,
++    "subscriptionExpiresInMinutes": m105,
+     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
+       "구독이 곧 만료됩니다",
+     ),
+@@ -1922,7 +1935,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
+       "이 버전은 아직 코어 시작으로 확인되지 않았습니다.",
+     ),
+-    "subscriptionFormatCount": m105,
++    "subscriptionFormatCount": m106,
+     "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
+       "저장된 파일에 불완전하거나 지원되지 않는 노드 정의가 포함되어 있습니다.",
+     ),
+@@ -1944,7 +1957,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
+       "이 버전으로 코어를 시작할 수 없습니다. 로그를 확인하세요.",
+     ),
+-    "subscriptionFormatUnavailable": m106,
++    "subscriptionFormatUnavailable": m107,
+     "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
+       "이 파일에는 공유 링크가 있지만 실행 가능한 X-Ray 구성이 없습니다.",
+     ),
+@@ -1972,7 +1985,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "복원할 이전 정상 구독이 없습니다.",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("되돌리기"),
+-    "subscriptionTicketNodes": m107,
++    "subscriptionTicketNodes": m108,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "구독 업데이트에 실패했습니다. 마지막으로 승인된 설정을 유지합니다.",
+     ),
+@@ -2031,9 +2044,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "ticketLastReset": MessageLookupByLibrary.simpleMessage("마지막 트래픽 초기화"),
+     "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage("누적 트래픽"),
+     "ticketNoBackup": MessageLookupByLibrary.simpleMessage("백업 없음"),
+-    "ticketUpdated": MessageLookupByLibrary.simpleMessage("업데이트"),
+     "ticketPlan": MessageLookupByLibrary.simpleMessage("요금제"),
+     "ticketProvider": MessageLookupByLibrary.simpleMessage("제공업체"),
++    "ticketUpdated": MessageLookupByLibrary.simpleMessage("업데이트"),
+     "tight": MessageLookupByLibrary.simpleMessage("좁게"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("포털"),
+     "time": MessageLookupByLibrary.simpleMessage("시간"),
+@@ -2051,12 +2064,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "totalUpload": MessageLookupByLibrary.simpleMessage("업로드량"),
+     "tproxyPort": MessageLookupByLibrary.simpleMessage("TProxy 포트"),
+     "traffic": MessageLookupByLibrary.simpleMessage("트래픽"),
+-    "trafficLine": m108,
+-    "trafficPeak": m109,
+-    "trafficTotal": m110,
++    "trafficLine": m109,
++    "trafficPeak": m110,
++    "trafficTotal": m111,
+     "trafficUsage": MessageLookupByLibrary.simpleMessage("트래픽 사용량"),
+     "transport": MessageLookupByLibrary.simpleMessage("전송"),
+-    "transportHeaders": m111,
++    "transportHeaders": m112,
+     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
+     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
+       "TUN 권한을 얻지 못해 끄기로 되돌렸습니다.",
+@@ -2131,7 +2144,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("건너뛰기"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("튜토리얼"),
+-    "tutorialStepOf": m112,
++    "tutorialStepOf": m113,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("포털 네트워크"),
+     "tutorialTitle10": MessageLookupByLibrary.simpleMessage("예외 추가"),
+     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("필터 표시 설정"),
+@@ -2204,7 +2217,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "updateExiting": MessageLookupByLibrary.simpleMessage(
+       "업데이트를 완료하기 위해 종료하는 중…",
+     ),
+-    "updateFailedOffline": m113,
++    "updateFailedOffline": m114,
+     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
+       "열린 설치 프로그램에서 업데이트를 완료하세요.",
+     ),
+@@ -2228,7 +2241,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "upload": MessageLookupByLibrary.simpleMessage("업로드"),
+     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("업로드 대역폭"),
+     "url": MessageLookupByLibrary.simpleMessage("URL"),
+-    "urlTip": m114,
++    "urlTip": m115,
+     "useHosts": MessageLookupByLibrary.simpleMessage("hosts 사용"),
+     "useSystemHosts": MessageLookupByLibrary.simpleMessage("시스템 hosts 사용"),
+     "usedTraffic": MessageLookupByLibrary.simpleMessage("사용한 트래픽"),
+@@ -2253,7 +2266,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
+       "VPN은 VpnService를 통해 모든 시스템 트래픽을 자동으로 라우팅합니다.",
+     ),
+-    "vpnPermissionNotGranted": m115,
++    "vpnPermissionNotGranted": m116,
+     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
+       "이 기기에서는 관리자가 VPN을 제한했습니다",
+     ),
+@@ -2264,8 +2277,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
+       "시스템에 기록하면 시스템 시계도 설정합니다. Android에서는 무시됩니다.",
+     ),
+-    "yearsAgo": m116,
+-    "yearsAgoShort": m117,
++    "yearsAgo": m117,
++    "yearsAgoShort": m118,
+     "yes": MessageLookupByLibrary.simpleMessage("예"),
+     "zhCN": MessageLookupByLibrary.simpleMessage("중국어 간체"),
+   };
+diff --git a/lib/l10n/intl/messages_ru.dart b/lib/l10n/intl/messages_ru.dart
+index 03b03fa2..862d8e70 100644
+--- a/lib/l10n/intl/messages_ru.dart
++++ b/lib/l10n/intl/messages_ru.dart
+@@ -266,49 +266,52 @@ class MessageLookup extends MessageLookupByLibrary {
+ 
+   static String m98(link) => "Не удалось прочитать прокси из ${link}";
+ 
+-  static String m99(label) => "«${label}» — только одно значение";
++  static String m99(adapter) =>
++      "На интерфейсе «${adapter}» включён общий доступ (шаринг). Как запустить туннель?";
+ 
+-  static String m100(value) => "Сортировка: ${value}";
++  static String m100(label) => "«${label}» — только одно значение";
+ 
+-  static String m101(value) => "${value} КБ/с";
++  static String m101(value) => "Сортировка: ${value}";
+ 
+-  static String m102(days) =>
++  static String m102(value) => "${value} КБ/с";
++
++  static String m103(days) =>
+       "Ваша подписка истекает через ${Intl.plural(days, one: '${days} день', few: '${days} дня', many: '${days} дней', other: '${days} дня')}";
+ 
+-  static String m103(hours) =>
++  static String m104(hours) =>
+       "Ваша подписка истекает через ${Intl.plural(hours, one: '${hours} час', few: '${hours} часа', many: '${hours} часов', other: '${hours} часа')}";
+ 
+-  static String m104(minutes) =>
++  static String m105(minutes) =>
+       "Ваша подписка истекает через ${Intl.plural(minutes, one: '${minutes} минуту', few: '${minutes} минуты', many: '${minutes} минут', other: '${minutes} минуты')}";
+ 
+-  static String m105(count) => "Серверов в сохранённом файле: ${count}";
++  static String m106(count) => "Серверов в сохранённом файле: ${count}";
+ 
+-  static String m106(format) => "У подписки нет профиля ${format}.";
++  static String m107(format) => "У подписки нет профиля ${format}.";
+ 
+-  static String m107(count) => "${count} нод";
++  static String m108(count) => "${count} нод";
+ 
+-  static String m108(value) => "Трафик: ${value}";
++  static String m109(value) => "Трафик: ${value}";
+ 
+-  static String m109(value) => "Пик ${value}";
++  static String m110(value) => "Пик ${value}";
+ 
+-  static String m110(value) => "Всего ${value}";
++  static String m111(value) => "Всего ${value}";
+ 
+-  static String m111(transport) => "Заголовки ${transport}";
++  static String m112(transport) => "Заголовки ${transport}";
+ 
+-  static String m112(index, total) => "${index} из ${total}";
++  static String m113(index, total) => "${index} из ${total}";
+ 
+-  static String m113(time) =>
++  static String m114(time) =>
+       "Обновление не удалось. Подписка продолжит работать в автономном режиме, следующая попытка в ${time}.";
+ 
+-  static String m114(label) => "Значение «${label}» должно быть URL";
++  static String m115(label) => "Значение «${label}» должно быть URL";
+ 
+-  static String m115(appName) =>
++  static String m116(appName) =>
+       "Вы не дали ${appName} разрешение на подключение VPN";
+ 
+-  static String m116(count) =>
++  static String m117(count) =>
+       "${Intl.plural(count, one: '${count} год назад', few: '${count} года назад', many: '${count} лет назад', other: '${count} года назад')}";
+ 
+-  static String m117(count) =>
++  static String m118(count) =>
+       "${Intl.plural(count, one: '${count} г. назад', few: '${count} г. назад', many: '${count} лет назад', other: '${count} г. назад')}";
+ 
+   final messages = _notInlinedMessages(_notInlinedMessages);
+@@ -2239,6 +2242,21 @@ class MessageLookup extends MessageLookupByLibrary {
+     "shareQrcodeTip": MessageLookupByLibrary.simpleMessage(
+       "Отсканируйте в Portal на другом устройстве, чтобы импортировать этот профиль.",
+     ),
++    "sharingDisable": MessageLookupByLibrary.simpleMessage("Отключить шаринг"),
++    "sharingDisableInfo": MessageLookupByLibrary.simpleMessage(
++      "Если отключить шаринг, раздача интернета с этого интерфейса прекратится. Portal не включит её обратно.",
++    ),
++    "sharingPrompt": m99,
++    "sharingRemember": MessageLookupByLibrary.simpleMessage(
++      "Больше не спрашивать",
++    ),
++    "sharingRoutes": MessageLookupByLibrary.simpleMessage("Временные маршруты"),
++    "sharingRoutesInfo": MessageLookupByLibrary.simpleMessage(
++      "Portal добавит для всех приложений временные маршруты к порталам и DNS и удалит их после остановки туннеля.",
++    ),
++    "sharingTitle": MessageLookupByLibrary.simpleMessage(
++      "Общий доступ к интернету",
++    ),
+     "show": MessageLookupByLibrary.simpleMessage("Показать"),
+     "showLess": MessageLookupByLibrary.simpleMessage("Свернуть"),
+     "showMore": MessageLookupByLibrary.simpleMessage("Развернуть"),
+@@ -2258,7 +2276,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "singleShareLinkOnly": MessageLookupByLibrary.simpleMessage(
+       "Здесь укажите одну ссылку, несколько можно задать в быстром редактировании списка",
+     ),
+-    "singleValueTip": m99,
++    "singleValueTip": m100,
+     "site": MessageLookupByLibrary.simpleMessage("Сайт"),
+     "size": MessageLookupByLibrary.simpleMessage("Размер"),
+     "skipCertVerify": MessageLookupByLibrary.simpleMessage(
+@@ -2289,12 +2307,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "sortByName": MessageLookupByLibrary.simpleMessage("По имени"),
+     "sortByPing": MessageLookupByLibrary.simpleMessage("По пингу"),
+-    "sortTooltip": m100,
++    "sortTooltip": m101,
+     "source": MessageLookupByLibrary.simpleMessage("Источник"),
+     "specialProxy": MessageLookupByLibrary.simpleMessage("Специальный прокси"),
+     "specialRules": MessageLookupByLibrary.simpleMessage("Специальные правила"),
+     "spectrum": MessageLookupByLibrary.simpleMessage("Спектр"),
+-    "speedKilobytes": m101,
++    "speedKilobytes": m102,
+     "speedStatistics": MessageLookupByLibrary.simpleMessage(
+       "Статистика скорости",
+     ),
+@@ -2354,9 +2372,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionExpired": MessageLookupByLibrary.simpleMessage(
+       "Ваша подписка истекла",
+     ),
+-    "subscriptionExpiresInDays": m102,
+-    "subscriptionExpiresInHours": m103,
+-    "subscriptionExpiresInMinutes": m104,
++    "subscriptionExpiresInDays": m103,
++    "subscriptionExpiresInHours": m104,
++    "subscriptionExpiresInMinutes": m105,
+     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage(
+       "Подписка скоро истекает",
+     ),
+@@ -2369,7 +2387,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
+       "Запуск ядра с этой версией пока не подтверждён.",
+     ),
+-    "subscriptionFormatCount": m105,
++    "subscriptionFormatCount": m106,
+     "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
+       "В сохранённом файле неполный или неподдерживаемый конфиг узла.",
+     ),
+@@ -2391,7 +2409,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
+       "Ядро не запустилось с этой версией. Подробности в журнале.",
+     ),
+-    "subscriptionFormatUnavailable": m106,
++    "subscriptionFormatUnavailable": m107,
+     "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
+       "В файле ссылки на узлы, но нет конфигурации X-Ray, которую клиент умеет запускать.",
+     ),
+@@ -2423,7 +2441,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "Нет предыдущей рабочей подписки для восстановления.",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("Откатить"),
+-    "subscriptionTicketNodes": m107,
++    "subscriptionTicketNodes": m108,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "Не удалось обновить подписку. Сохранена последняя принятая конфигурация.",
+     ),
+@@ -2504,9 +2522,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "ticketNoBackup": MessageLookupByLibrary.simpleMessage(
+       "Нет доступной копии",
+     ),
+-    "ticketUpdated": MessageLookupByLibrary.simpleMessage("Обновлено"),
+     "ticketPlan": MessageLookupByLibrary.simpleMessage("Тариф"),
+     "ticketProvider": MessageLookupByLibrary.simpleMessage("Провайдер"),
++    "ticketUpdated": MessageLookupByLibrary.simpleMessage("Обновлено"),
+     "tight": MessageLookupByLibrary.simpleMessage("Плотный"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("Портал"),
+     "time": MessageLookupByLibrary.simpleMessage("Время"),
+@@ -2524,12 +2542,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "totalUpload": MessageLookupByLibrary.simpleMessage("Отдано"),
+     "tproxyPort": MessageLookupByLibrary.simpleMessage("Порт TProxy"),
+     "traffic": MessageLookupByLibrary.simpleMessage("Трафик"),
+-    "trafficLine": m108,
+-    "trafficPeak": m109,
+-    "trafficTotal": m110,
++    "trafficLine": m109,
++    "trafficPeak": m110,
++    "trafficTotal": m111,
+     "trafficUsage": MessageLookupByLibrary.simpleMessage("Статистика трафика"),
+     "transport": MessageLookupByLibrary.simpleMessage("Транспорт"),
+-    "transportHeaders": m111,
++    "transportHeaders": m112,
+     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
+     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
+       "Не удалось получить права для TUN, поэтому он выключен.",
+@@ -2606,7 +2624,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("Пропустить"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("Туториал"),
+-    "tutorialStepOf": m112,
++    "tutorialStepOf": m113,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("Сеть порталов"),
+     "tutorialTitle10": MessageLookupByLibrary.simpleMessage(
+       "Добавление исключений",
+@@ -2691,7 +2709,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "updateExiting": MessageLookupByLibrary.simpleMessage(
+       "Закрываемся, чтобы завершить обновление…",
+     ),
+-    "updateFailedOffline": m113,
++    "updateFailedOffline": m114,
+     "updateHandedOff": MessageLookupByLibrary.simpleMessage(
+       "Завершите обновление в открывшемся установщике.",
+     ),
+@@ -2721,7 +2739,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "upload": MessageLookupByLibrary.simpleMessage("Отдача"),
+     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("Скорость отдачи"),
+     "url": MessageLookupByLibrary.simpleMessage("URL"),
+-    "urlTip": m114,
++    "urlTip": m115,
+     "useHosts": MessageLookupByLibrary.simpleMessage("Использовать hosts"),
+     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
+       "Использовать системный hosts",
+@@ -2750,7 +2768,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
+       "VPN автоматически направляет весь системный трафик через VpnService.",
+     ),
+-    "vpnPermissionNotGranted": m115,
++    "vpnPermissionNotGranted": m116,
+     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
+       "VPN на этом устройстве ограничен администратором",
+     ),
+@@ -2767,8 +2785,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
+       "«Записывать в систему» также устанавливает системные часы; Android это игнорирует.",
+     ),
+-    "yearsAgo": m116,
+-    "yearsAgoShort": m117,
++    "yearsAgo": m117,
++    "yearsAgoShort": m118,
+     "yes": MessageLookupByLibrary.simpleMessage("Да"),
+     "zhCN": MessageLookupByLibrary.simpleMessage("Упрощённый китайский"),
+   };
+diff --git a/lib/l10n/intl/messages_zh_CN.dart b/lib/l10n/intl/messages_zh_CN.dart
+index 0eb53eac..974f7a55 100644
+--- a/lib/l10n/intl/messages_zh_CN.dart
++++ b/lib/l10n/intl/messages_zh_CN.dart
+@@ -231,44 +231,46 @@ class MessageLookup extends MessageLookupByLibrary {
+ 
+   static String m98(link) => "无法从 ${link} 中读取代理";
+ 
+-  static String m99(label) => "${label}只能是一项";
++  static String m99(adapter) => "接口 ${adapter} 已开启网络共享。如何启动隧道？";
+ 
+-  static String m100(value) => "排序：${value}";
++  static String m100(label) => "${label}只能是一项";
+ 
+-  static String m101(value) => "${value} KB/s";
++  static String m101(value) => "排序：${value}";
+ 
+-  static String m102(days) => "您的订阅将在 ${days} 天后到期";
++  static String m102(value) => "${value} KB/s";
+ 
+-  static String m103(hours) => "您的订阅将在 ${hours} 小时后到期";
++  static String m103(days) => "您的订阅将在 ${days} 天后到期";
+ 
+-  static String m104(minutes) => "您的订阅将在 ${minutes} 分钟后到期";
++  static String m104(hours) => "您的订阅将在 ${hours} 小时后到期";
+ 
+-  static String m105(count) => "已保存文件中的服务器：${count}";
++  static String m105(minutes) => "您的订阅将在 ${minutes} 分钟后到期";
+ 
+-  static String m106(format) => "此订阅没有 ${format} 配置。";
++  static String m106(count) => "已保存文件中的服务器：${count}";
+ 
+-  static String m107(count) => "${count} 个节点";
++  static String m107(format) => "此订阅没有 ${format} 配置。";
+ 
+-  static String m108(value) => "流量：${value}";
++  static String m108(count) => "${count} 个节点";
+ 
+-  static String m109(value) => "峰值 ${value}";
++  static String m109(value) => "流量：${value}";
+ 
+-  static String m110(value) => "累计 ${value}";
++  static String m110(value) => "峰值 ${value}";
+ 
+-  static String m111(transport) => "${transport} 请求头";
++  static String m111(value) => "累计 ${value}";
+ 
+-  static String m112(index, total) => "第 ${index} 步，共 ${total} 步";
++  static String m112(transport) => "${transport} 请求头";
+ 
+-  static String m113(time) => "更新失败。订阅将继续离线工作，下次尝试时间 ${time}。";
++  static String m113(index, total) => "第 ${index} 步，共 ${total} 步";
+ 
+-  static String m114(label) => "${label}必须为URL";
++  static String m114(time) => "更新失败。订阅将继续离线工作，下次尝试时间 ${time}。";
+ 
+-  static String m115(appName) => "你没有允许 ${appName} 建立 VPN 连接";
++  static String m115(label) => "${label}必须为URL";
+ 
+-  static String m116(count) => "${count} 年前";
++  static String m116(appName) => "你没有允许 ${appName} 建立 VPN 连接";
+ 
+   static String m117(count) => "${count} 年前";
+ 
++  static String m118(count) => "${count} 年前";
++
+   final messages = _notInlinedMessages(_notInlinedMessages);
+   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
+     "about": MessageLookupByLibrary.simpleMessage("关于"),
+@@ -1665,6 +1667,17 @@ class MessageLookup extends MessageLookupByLibrary {
+     "shareQrcodeTip": MessageLookupByLibrary.simpleMessage(
+       "在另一台设备上用 Portal 扫码即可导入此配置。",
+     ),
++    "sharingDisable": MessageLookupByLibrary.simpleMessage("关闭共享"),
++    "sharingDisableInfo": MessageLookupByLibrary.simpleMessage(
++      "关闭共享将导致其他设备无法通过此接口上网。Portal 不会自动恢复共享。",
++    ),
++    "sharingPrompt": m99,
++    "sharingRemember": MessageLookupByLibrary.simpleMessage("不再询问"),
++    "sharingRoutes": MessageLookupByLibrary.simpleMessage("临时路由"),
++    "sharingRoutesInfo": MessageLookupByLibrary.simpleMessage(
++      "Portal 将添加通往门户和 DNS 服务器的临时路由，影响所有应用。隧道停止后会移除这些路由。",
++    ),
++    "sharingTitle": MessageLookupByLibrary.simpleMessage("网络共享"),
+     "show": MessageLookupByLibrary.simpleMessage("显示"),
+     "showLess": MessageLookupByLibrary.simpleMessage("收起"),
+     "showMore": MessageLookupByLibrary.simpleMessage("展开"),
+@@ -1682,7 +1695,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "singleShareLinkOnly": MessageLookupByLibrary.simpleMessage(
+       "这里只能填写一条链接，多条请在列表的快速编辑中填写",
+     ),
+-    "singleValueTip": m99,
++    "singleValueTip": m100,
+     "site": MessageLookupByLibrary.simpleMessage("网站"),
+     "size": MessageLookupByLibrary.simpleMessage("尺寸"),
+     "skipCertVerify": MessageLookupByLibrary.simpleMessage("跳过证书验证"),
+@@ -1703,12 +1716,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "sortAsSubscription": MessageLookupByLibrary.simpleMessage("按订阅顺序"),
+     "sortByName": MessageLookupByLibrary.simpleMessage("按名称"),
+     "sortByPing": MessageLookupByLibrary.simpleMessage("按延迟"),
+-    "sortTooltip": m100,
++    "sortTooltip": m101,
+     "source": MessageLookupByLibrary.simpleMessage("来源"),
+     "specialProxy": MessageLookupByLibrary.simpleMessage("特殊代理"),
+     "specialRules": MessageLookupByLibrary.simpleMessage("特殊规则"),
+     "spectrum": MessageLookupByLibrary.simpleMessage("光谱"),
+-    "speedKilobytes": m101,
++    "speedKilobytes": m102,
+     "speedStatistics": MessageLookupByLibrary.simpleMessage("网速统计"),
+     "splitStrategy": MessageLookupByLibrary.simpleMessage("分流策略"),
+     "splitStrategyNotEmpty": MessageLookupByLibrary.simpleMessage("分流策略不能为空"),
+@@ -1746,9 +1759,9 @@ class MessageLookup extends MessageLookupByLibrary {
+       "连接成功",
+     ),
+     "subscriptionExpired": MessageLookupByLibrary.simpleMessage("您的订阅已到期"),
+-    "subscriptionExpiresInDays": m102,
+-    "subscriptionExpiresInHours": m103,
+-    "subscriptionExpiresInMinutes": m104,
++    "subscriptionExpiresInDays": m103,
++    "subscriptionExpiresInHours": m104,
++    "subscriptionExpiresInMinutes": m105,
+     "subscriptionExpiresSoon": MessageLookupByLibrary.simpleMessage("订阅即将到期"),
+     "subscriptionExpiresToday": MessageLookupByLibrary.simpleMessage(
+       "您的订阅今天到期",
+@@ -1759,7 +1772,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionFormatCached": MessageLookupByLibrary.simpleMessage(
+       "尚未确认此版本能成功启动核心。",
+     ),
+-    "subscriptionFormatCount": m105,
++    "subscriptionFormatCount": m106,
+     "subscriptionFormatInvalid": MessageLookupByLibrary.simpleMessage(
+       "已保存文件包含不完整或不支持的节点配置。",
+     ),
+@@ -1781,7 +1794,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "subscriptionFormatStartFailed": MessageLookupByLibrary.simpleMessage(
+       "核心无法使用此版本启动。请查看日志。",
+     ),
+-    "subscriptionFormatUnavailable": m106,
++    "subscriptionFormatUnavailable": m107,
+     "subscriptionFormatUnsupported": MessageLookupByLibrary.simpleMessage(
+       "文件包含节点分享链接，但不是当前客户端可运行的 X-Ray 配置。",
+     ),
+@@ -1809,7 +1822,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "没有可恢复的上一个可用订阅。",
+     ),
+     "subscriptionRollback": MessageLookupByLibrary.simpleMessage("回退"),
+-    "subscriptionTicketNodes": m107,
++    "subscriptionTicketNodes": m108,
+     "subscriptionUpdateFailed": MessageLookupByLibrary.simpleMessage(
+       "订阅更新失败。已保留上次有效的配置。",
+     ),
+@@ -1864,9 +1877,9 @@ class MessageLookup extends MessageLookupByLibrary {
+     "ticketLastReset": MessageLookupByLibrary.simpleMessage("上次流量重置"),
+     "ticketLifetimeTraffic": MessageLookupByLibrary.simpleMessage("累计流量"),
+     "ticketNoBackup": MessageLookupByLibrary.simpleMessage("暂无可用备份"),
+-    "ticketUpdated": MessageLookupByLibrary.simpleMessage("已更新"),
+     "ticketPlan": MessageLookupByLibrary.simpleMessage("套餐"),
+     "ticketProvider": MessageLookupByLibrary.simpleMessage("服务商"),
++    "ticketUpdated": MessageLookupByLibrary.simpleMessage("已更新"),
+     "tight": MessageLookupByLibrary.simpleMessage("紧凑"),
+     "tilePortal": MessageLookupByLibrary.simpleMessage("门户"),
+     "time": MessageLookupByLibrary.simpleMessage("时间"),
+@@ -1884,12 +1897,12 @@ class MessageLookup extends MessageLookupByLibrary {
+     "totalUpload": MessageLookupByLibrary.simpleMessage("上传总量"),
+     "tproxyPort": MessageLookupByLibrary.simpleMessage("Tproxy端口"),
+     "traffic": MessageLookupByLibrary.simpleMessage("流量"),
+-    "trafficLine": m108,
+-    "trafficPeak": m109,
+-    "trafficTotal": m110,
++    "trafficLine": m109,
++    "trafficPeak": m110,
++    "trafficTotal": m111,
+     "trafficUsage": MessageLookupByLibrary.simpleMessage("流量统计"),
+     "transport": MessageLookupByLibrary.simpleMessage("传输协议"),
+-    "transportHeaders": m111,
++    "transportHeaders": m112,
+     "tun": MessageLookupByLibrary.simpleMessage("虚拟网卡"),
+     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
+       "虚拟网卡授权失败，已关闭。",
+@@ -1958,7 +1971,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     ),
+     "tutorialSkip": MessageLookupByLibrary.simpleMessage("跳过"),
+     "tutorialStart": MessageLookupByLibrary.simpleMessage("教程"),
+-    "tutorialStepOf": m112,
++    "tutorialStepOf": m113,
+     "tutorialTitle1": MessageLookupByLibrary.simpleMessage("门户网络"),
+     "tutorialTitle10": MessageLookupByLibrary.simpleMessage("添加例外"),
+     "tutorialTitle2": MessageLookupByLibrary.simpleMessage("筛选器显示设置"),
+@@ -2017,7 +2030,7 @@ class MessageLookup extends MessageLookupByLibrary {
+       "下载被重定向到 GitHub 以外的地址。",
+     ),
+     "updateExiting": MessageLookupByLibrary.simpleMessage("正在退出以完成更新…"),
+-    "updateFailedOffline": m113,
++    "updateFailedOffline": m114,
+     "updateHandedOff": MessageLookupByLibrary.simpleMessage("请在打开的安装程序中完成更新。"),
+     "updateHide": MessageLookupByLibrary.simpleMessage("隐藏"),
+     "updateInstall": MessageLookupByLibrary.simpleMessage("安装"),
+@@ -2037,7 +2050,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "upload": MessageLookupByLibrary.simpleMessage("上传"),
+     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("上行带宽"),
+     "url": MessageLookupByLibrary.simpleMessage("URL"),
+-    "urlTip": m114,
++    "urlTip": m115,
+     "useHosts": MessageLookupByLibrary.simpleMessage("使用Hosts"),
+     "useSystemHosts": MessageLookupByLibrary.simpleMessage("使用系统Hosts"),
+     "usedTraffic": MessageLookupByLibrary.simpleMessage("已用流量"),
+@@ -2060,7 +2073,7 @@ class MessageLookup extends MessageLookupByLibrary {
+     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
+       "VPN 通过 VpnService 自动路由系统所有流量。",
+     ),
+-    "vpnPermissionNotGranted": m115,
++    "vpnPermissionNotGranted": m116,
+     "vpnRestrictedByAdministrator": MessageLookupByLibrary.simpleMessage(
+       "此设备的管理员限制了 VPN",
+     ),
+@@ -2071,8 +2084,8 @@ class MessageLookup extends MessageLookupByLibrary {
+     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
+       "写入系统会同时设置系统时钟，Android 上不生效。",
+     ),
+-    "yearsAgo": m116,
+-    "yearsAgoShort": m117,
++    "yearsAgo": m117,
++    "yearsAgoShort": m118,
+     "yes": MessageLookupByLibrary.simpleMessage("是"),
+     "zhCN": MessageLookupByLibrary.simpleMessage("中文简体"),
+   };
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index de944f65..89012842 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -105,7 +105,10 @@ class AppLocalizations {
+     return Intl.message('Provider', name: 'ticketProvider', desc: '', args: []);
+   }
+ 
+-  String get ticketUpdated => Intl.message('Updated', name: 'ticketUpdated');
++  /// `Updated`
++  String get ticketUpdated {
++    return Intl.message('Updated', name: 'ticketUpdated', desc: '', args: []);
++  }
+ 
+   /// `Plan`
+   String get ticketPlan {
+@@ -5923,6 +5926,76 @@ class AppLocalizations {
+     );
+   }
+ 
++  /// `Internet sharing`
++  String get sharingTitle {
++    return Intl.message(
++      'Internet sharing',
++      name: 'sharingTitle',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Internet sharing is enabled on {adapter}. How should Portal start the tunnel?`
++  String sharingPrompt(Object adapter) {
++    return Intl.message(
++      'Internet sharing is enabled on $adapter. How should Portal start the tunnel?',
++      name: 'sharingPrompt',
++      desc: '',
++      args: [adapter],
++    );
++  }
++
++  /// `Temporary routes to portals and DNS servers affect all apps. Portal removes them when the tunnel stops.`
++  String get sharingRoutesInfo {
++    return Intl.message(
++      'Temporary routes to portals and DNS servers affect all apps. Portal removes them when the tunnel stops.',
++      name: 'sharingRoutesInfo',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Turning sharing off stops other devices from using this connection. Portal will not turn it back on.`
++  String get sharingDisableInfo {
++    return Intl.message(
++      'Turning sharing off stops other devices from using this connection. Portal will not turn it back on.',
++      name: 'sharingDisableInfo',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Temporary routes`
++  String get sharingRoutes {
++    return Intl.message(
++      'Temporary routes',
++      name: 'sharingRoutes',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Turn off sharing`
++  String get sharingDisable {
++    return Intl.message(
++      'Turn off sharing',
++      name: 'sharingDisable',
++      desc: '',
++      args: [],
++    );
++  }
++
++  /// `Don’t ask again`
++  String get sharingRemember {
++    return Intl.message(
++      'Don’t ask again',
++      name: 'sharingRemember',
++      desc: '',
++      args: [],
++    );
++  }
++
+   /// `TUN could not start, so it was turned off.`
+   String get tunStartFailed {
+     return Intl.message(
+diff --git a/lib/providers/action.dart b/lib/providers/action.dart
+index e3baa4f6..08eb57d0 100644
+--- a/lib/providers/action.dart
++++ b/lib/providers/action.dart
+@@ -40,6 +40,7 @@ import 'package:fl_clash/plugins/service.dart';
+ import 'package:fl_clash/plugins/xray.dart';
+ import 'package:fl_clash/providers/actions/system_exit.dart';
+ import 'package:fl_clash/providers/portal_window_visual.dart';
++import 'package:fl_clash/providers/forwarding_consent.dart';
+ import 'package:fl_clash/providers/providers.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/ui/ui.dart';
+diff --git a/lib/providers/actions/setup.dart b/lib/providers/actions/setup.dart
+index 9644db98..57b9b520 100644
+--- a/lib/providers/actions/setup.dart
++++ b/lib/providers/actions/setup.dart
+@@ -162,6 +162,7 @@ class SetupAction extends _$SetupAction {
+   var _pendingForceApply = false;
+   var _pushes = 0;
+   var _tunMissed = false;
++  final _windowsConsent = WindowsTunConsent();
+   var _configRequests = 0;
+ 
+   /// The last config push's own failure, empty when the last one was taken.
+@@ -533,6 +534,30 @@ class SetupAction extends _$SetupAction {
+     }
+ 
+     validate?.call();
++    if (running && system.isWindows) {
++      if (ref.read(safeModeProvider) || ref.read(suspendProvider)) return false;
++      final intent = _latestRunRequest;
++      bool current() => ref.mounted && identical(intent, _latestRunRequest) &&
++          ref.read(currentProfileIdProvider) == profile?.id &&
++          ref.read(patchClashConfigProvider).mode == mode;
++      if (!await requestAdmin(true)) {
++        if (!await _restartCoreAfterAuthorization()) return false;
++        if (!current()) return _isRunning;
++      }
++      if (!current() || ref.read(authorizedTunEnableProvider) !=
++          TunAuthorizationState.authorized) {
++        return false;
++      }
++      if (!await _windowsConsent.prepare(_core.prepareTun, current)) {
++        return false;
++      }
++      validate?.call();
++      // Do not let a previously disabled TUN turn a start into proxy-only.
++      if (!ref.read(patchClashConfigProvider).tun.enable) {
++        ref.read(patchClashConfigProvider.notifier)
++            .update((state) => state.copyWith.tun(enable: true));
++      }
++    }
+     try {
+       final opened = await _run(running, initialize: running && initialize);
+       if (running && (!opened || kind == FormatKind.xray || initialize)) {
+@@ -571,6 +596,7 @@ class SetupAction extends _$SetupAction {
+ 
+   // Turning off a live list also needs an apply to release the TUN.
+   bool get _needsDesktopBridge =>
++      system.isWindows ||
+       ref.read(simpleAccessRulesProvider).isNotEmpty ||
+       ref.read(desktopBridgeProvider) != null;
+ 
+@@ -580,6 +606,26 @@ class SetupAction extends _$SetupAction {
+     if (_isSimplePortal) {
+       return _startSimplePortal(request);
+     }
++    if (system.isWindows) {
++      // The /32 plan must come from this profile, never a warm predecessor.
++      // Serialize apply -> start -> status instead of concurrent preload.
++      var started = false;
++      try {
++        if (!await applyProfile(force: true) || !_isCurrent(request)) {
++          return false;
++        }
++        await _startCoreRunning(request);
++        if (!_isCurrent(request) || await _core.getTunFailed()) {
++          throw MessageException(currentAppLocalizations.tunStartFailed);
++        }
++        started = true;
++        return true;
++      } finally {
++        if (!started && _isCurrent(request)) {
++          await _run(false, initialize: false);
++        }
++      }
++    }
+     if (request.initialize) {
+       var applied = false;
+       try {
+@@ -990,6 +1036,13 @@ class SetupAction extends _$SetupAction {
+     if (!ref.read(isStartProvider)) {
+       return;
+     }
++    if (system.isWindows) {
++      // A stopped listener has released both the routes and its permission.
++      if (await setRunning(false) && ref.mounted && !_isRunning) {
++        await setRunning(true);
++      }
++      return;
++    }
+     final request = _RunRequest(
+       running: true,
+       initialize: false,
+@@ -1486,7 +1539,7 @@ class SetupAction extends _$SetupAction {
+       final tun = ref.read(patchClashConfigProvider).tun;
+       final profileId = ref.read(currentProfileIdProvider);
+       final requests = _configRequests;
+-      if (!tun.enable) return;
++      if (!tun.enable && !system.isWindows) return;
+       // A push still waiting may open the TUN, or skip the Core as unchanged
+       // and report nothing, so the Core is asked once it has gone.
+       if (_pushWaiting) {
+@@ -1502,6 +1555,12 @@ class SetupAction extends _$SetupAction {
+         break;
+       }
+     }
++    if (system.isWindows) {
++      if (_isRunning) await setRunning(false);
++      dialogs.showNotifier(currentAppLocalizations.tunStartFailed,
++          level: MessageLevel.error);
++      return;
++    }
+     _tunMissed = true;
+     _reopenAuthorization();
+     ref
+@@ -1790,7 +1849,7 @@ class SetupAction extends _$SetupAction {
+         patchConfig.findProcessMode != FindProcessMode.strict;
+     return patchConfig.copyWith(
+       tun: patchConfig.tun.copyWith(
+-        enable: patchConfig.tun.enable && authorized,
++        enable: (system.isWindows || patchConfig.tun.enable) && authorized,
+       ),
+       findProcessMode: processRules
+           ? FindProcessMode.strict
+@@ -1931,7 +1990,7 @@ class SetupAction extends _$SetupAction {
+       return _SetupTaskResult.completed;
+     }
+     final previous = ref.read(desktopBridgeProvider);
+-    if (ref.read(simpleAccessRulesProvider).isEmpty) {
++    if (!system.isWindows && ref.read(simpleAccessRulesProvider).isEmpty) {
+       if (previous != null) await _stopDesktopBridge();
+       return _SetupTaskResult.completed;
+     }
+@@ -1968,6 +2027,9 @@ class SetupAction extends _$SetupAction {
+       if (!current()) return _SetupTaskResult.failed;
+       // A running core updates its listeners as part of setupConfig.
+       if (previous == null) await _startCoreRunning(request);
++      if (system.isWindows && await _core.getTunFailed()) {
++        throw MessageException(currentAppLocalizations.tunStartFailed);
++      }
+       if (!ref.read(suspendProvider) &&
+           !await DesktopXrayChild.waitForPort(bridge.mixed)) {
+         throw _unanswered(CoreMethod.startListener);
+diff --git a/lib/providers/forwarding_consent.dart b/lib/providers/forwarding_consent.dart
+new file mode 100644
+index 00000000..7824c25e
+--- /dev/null
++++ b/lib/providers/forwarding_consent.dart
+@@ -0,0 +1,85 @@
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/ui/ui.dart';
++import 'package:flutter/foundation.dart'
++    show TargetPlatform, defaultTargetPlatform;
++import 'package:material_ui/material_ui.dart';
++
++class WindowsTunConsent {
++  bool _pending = false;
++
++  Future<bool> prepare(
++    Future<Map<String, dynamic>> Function(String, String) rpc,
++    bool Function() current,
++  ) async {
++    if (defaultTargetPlatform != TargetPlatform.windows) return true;
++    if (_pending) return false;
++    _pending = true;
++    try {
++      final probe = await rpc('probe', '');
++      if (!current()) return false;
++      if (probe['code'] == 'ready') return true;
++      if (probe['code'] != 'forwarding_consent') return false;
++      final adapter = probe['interface'] as String;
++      final scope = probe['scope'] as String;
++      final nonce = probe['nonce'] as String;
++      if (scope.isEmpty || nonce.isEmpty || adapter.isEmpty) return false;
++      var action = await preferences.sharingDecision(scope);
++      var remember = false;
++      if (!current()) return false;
++      if (action != 'routes' && action != 'disable') {
++        action = await dialogs.showCommonDialog<String>(
++          dismissible: false,
++          child: StatefulBuilder(
++            builder: (context, setState) {
++              final l = context.appLocalizations;
++              return CommonDialog(
++                title: l.sharingTitle,
++                stackActions: true,
++                actions: [
++                  TextButton(
++                    onPressed: () => Navigator.pop(context),
++                    child: Text(l.cancel),
++                  ),
++                  TextButton(
++                    onPressed: () => Navigator.pop(context, 'disable'),
++                    child: Text(l.sharingDisable),
++                  ),
++                  TextButton(
++                    onPressed: () => Navigator.pop(context, 'routes'),
++                    child: Text(l.sharingRoutes),
++                  ),
++                ],
++                child: Column(
++                  mainAxisSize: MainAxisSize.min,
++                  crossAxisAlignment: CrossAxisAlignment.start,
++                  children: [
++                    Text(l.sharingPrompt(adapter)),
++                    const SizedBox(height: 12),
++                    Text(l.sharingRoutesInfo),
++                    const SizedBox(height: 8),
++                    Text(l.sharingDisableInfo),
++                    CheckboxListTile(
++                      contentPadding: EdgeInsets.zero,
++                      controlAffinity: ListTileControlAffinity.leading,
++                      title: Text(l.sharingRemember),
++                      value: remember,
++                      onChanged: (value) =>
++                          setState(() => remember = value ?? false),
++                    ),
++                  ],
++                ),
++              );
++            },
++          ),
++        );
++      }
++      if (action == null || !current()) return false;
++      final reply = await rpc(action, nonce);
++      if (reply['code'] != 'ready' || !current()) return false;
++      if (remember) await preferences.saveSharingDecision(scope, action);
++      return current();
++    } finally {
++      _pending = false;
++    }
++  }
++}
+diff --git a/lib/providers/state/proxies.dart b/lib/providers/state/proxies.dart
+index cfc62150..c2ea5890 100644
+--- a/lib/providers/state/proxies.dart
++++ b/lib/providers/state/proxies.dart
+@@ -136,7 +136,7 @@ ProxyState proxyState(Ref ref) {
+   }
+   return ProxyState(
+     isStart: !suspend && isStart && (child ? port != null : coreAlive),
+-    systemProxy: simple || systemProxySelector.systemProxy,
++    systemProxy: !system.isWindows && (simple || systemProxySelector.systemProxy),
+     bassDomain: systemProxySelector.bypassDomain,
+     port: port ?? 0,
+   );
+diff --git a/test/providers/forwarding_consent_test.dart b/test/providers/forwarding_consent_test.dart
+new file mode 100644
+index 00000000..c105e1e8
+--- /dev/null
++++ b/test/providers/forwarding_consent_test.dart
+@@ -0,0 +1,92 @@
++import 'package:fl_clash/common/common.dart';
++import 'package:fl_clash/l10n/l10n.dart';
++import 'package:fl_clash/providers/forwarding_consent.dart';
++import 'package:fl_clash/state.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++import '../helpers/preferences.dart';
++import '../helpers/test_app.dart';
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  setUp(() async => mockPreferences());
++  for (final remember in [false, true]) {
++    for (final choice in {
++      'routes': 'Временные маршруты',
++      'disable': 'Отключить шаринг',
++      'cancel': 'Отмена',
++    }.entries) {
++      testWidgets('${choice.key} remember=$remember', (tester) async {
++        final container = ProviderContainer();
++        addTearDown(container.dispose);
++        globalState.container = container;
++        await tester.pumpWidget(
++          UncontrolledProviderScope(
++            container: container,
++            child: MaterialApp(
++              navigatorKey: globalState.navigatorKey,
++              locale: const Locale('ru'),
++              localizationsDelegates: const [
++                AppLocalizations.delegate,
++                AppUiLocalizations.delegate,
++                ...GlobalMaterialLocalizations.delegates,
++              ],
++              supportedLocales: AppLocalizations.delegate.supportedLocales,
++              builder: (context, child) => wrapAppScopes(context, child!),
++              home: const SizedBox(),
++            ),
++          ),
++        );
++        await tester.pumpAndSettle();
++        final calls = <String>[];
++        var probe = 0;
++        Future<Map<String, dynamic>> rpc(String action, String nonce) async {
++          if (action == 'probe') {
++            return {
++              'code': 'forwarding_consent',
++              'interface': 'WAN',
++              'scope': 'uplink-13',
++              'nonce': 'nonce-${++probe}',
++            };
++          }
++          if (nonce != 'nonce-$probe') throw StateError('stale challenge');
++          calls.add(action);
++          return {'code': 'ready'};
++        }
++
++        Future<bool> start() => WindowsTunConsent().prepare(rpc, () => true);
++        final first = start();
++        await tester.pumpAndSettle();
++        expect(find.textContaining('WAN'), findsOneWidget);
++        expect(find.textContaining('после остановки'), findsOneWidget);
++        expect(find.textContaining('раздача интернета'), findsOneWidget);
++        expect(find.text('Больше не спрашивать'), findsOneWidget);
++        expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
++        if (remember) {
++          await tester.tap(find.text('Больше не спрашивать'));
++          await tester.pumpAndSettle();
++        }
++        expect(calls, isEmpty);
++        await tester.tap(find.text(choice.value));
++        await tester.pumpAndSettle();
++        final cancel = choice.key == 'cancel';
++        expect(await first, !cancel);
++        expect(calls, cancel ? isEmpty : [choice.key]);
++        final again = start();
++        await tester.pumpAndSettle();
++        if (remember && !cancel) {
++          expect(find.byType(Checkbox), findsNothing);
++          expect(await again, isTrue);
++          expect(calls, [choice.key, choice.key]);
++        } else {
++          expect(find.text('Отмена'), findsOneWidget);
++          await tester.tap(find.text('Отмена'));
++          await tester.pumpAndSettle();
++          expect(await again, isFalse);
++        }
++      }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
++    }
++  }
++}
+diff --git a/test/xray_subscription_test.dart b/test/xray_subscription_test.dart
+index 235130d7..fa08caf1 100644
+--- a/test/xray_subscription_test.dart
++++ b/test/xray_subscription_test.dart
+@@ -7,6 +7,39 @@ import 'package:flutter_test/flutter_test.dart';
+ /// The rules here come from the Incy developer docs: an array of full xray configurations,
+ /// where each element is a separate server, named after its first proxy outbound.
+ void main() {
++  test('bridge passes all transport endpoints, not credentials or helpers', () {
++    final document = jsonEncode({
++      'outbounds': [
++        {
++          'protocol': 'vless',
++          'settings': {
++            'vnext': [
++              {'address': 'one.test', 'port': 443, 'users': ['secret']},
++              {'address': 'two.test', 'port': '8443'},
++            ],
++          },
++        },
++        {
++          'protocol': 'wireguard',
++          'settings': {
++            'peers': [
++              {'endpoint': 'vpn.test:51820', 'publicKey': 'not-an-address'},
++            ],
++          },
++        },
++        {
++          'protocol': 'dns',
++          'settings': {'address': 'ignore.test', 'port': 53},
++        },
++      ],
++    });
++    expect(bridgeEndpoints(document), [
++      'one.test:443',
++      'two.test:8443',
++      'vpn.test:51820',
++    ]);
++  });
++
+   test('base64 VLESS XHTTP links become a Simple Portal document', () {
+     const link =
+         'vless://11111111-2222-3333-4444-555555555555@node.example:443?'

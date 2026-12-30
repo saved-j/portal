@@ -1057,3 +1057,15 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Product commit: `aa827ba3`.
 - Verification: go test -race ./... in core PASS; Windows checks on savedesktop (B/E: DNS 6/6, HTTPS 6/6, ~320–390 KB/s, no leaks; A/C/D blocked by WAN forwarding — separate limitation).
 - Payload: 9 paths, 15099 bytes; SHA-256 `d28c840a19fce0b251324cb7aa3751f98957afda194f2de692d531c9e2d0fbfe`.
+
+## 218-tun-forwarding-route-leases.patch
+
+- Requirement: R-MAIN-207 — guard forwarding TUN egress with expiring route leases and Helper-bound egress.
+- Product commit: `7e4070f8`.
+- Payload: 18 paths, 52761 bytes; SHA-256 `654447c7998590e20503e49eff40c24367b51580d3a367f38b000459da6b0b44`.
+
+## 219-tun-forwarding-consent-dialog.patch
+
+- Requirement: R-MAIN-208 — Windows dialog for forwarding uplink — temporary routes, disable sharing or cancel.
+- Product commit: `d6e16c7a`.
+- Payload: 26 paths, 118658 bytes; SHA-256 `25e30310e1911745bfa5d40041fa54122b9ff7179533aa7aa55a576ea326c849`.

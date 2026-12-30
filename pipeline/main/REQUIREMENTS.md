@@ -1078,3 +1078,13 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 
 - Acceptance: with an inbound TCP block on the core EXE, Mixed selects gVisor (server.go); no firewall rules are modified. Verified on savedesktop (matrix B/E).
 - Status: patch 217.
+
+## R-MAIN-207: guard forwarding TUN egress with expiring route leases and Helper-bound egress
+
+- Acceptance: Windows TUN works with an ICS/forwarding uplink: expiring route leases pinned to uplink + Helper-bound egress, restored on stop; UI dialog with temporary routes / disable sharing / cancel and separate 'do not ask again' checkbox (localized, widget tests). Verified on savedesktop scenarios A (routes), A (ICS disabled) and E.
+- Status: patch 218.
+
+## R-MAIN-208: Windows dialog for forwarding uplink — temporary routes, disable sharing or cancel
+
+- Acceptance: Windows TUN works with an ICS/forwarding uplink: expiring route leases pinned to uplink + Helper-bound egress, restored on stop; UI dialog with temporary routes / disable sharing / cancel and separate 'do not ask again' checkbox (localized, widget tests). Verified on savedesktop scenarios A (routes), A (ICS disabled) and E.
+- Status: patch 219.
