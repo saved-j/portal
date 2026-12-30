@@ -1073,3 +1073,8 @@ Earlier release requirements remain in `pipeline/0.7.84/REQUIREMENTS.md`; this f
 
 - Acceptance: #17 reproduced in triage and fixed with regression tests; `./apply.sh main verify` replays without differing paths.
 - Status: patch 216. Note: managed files (pipeline/, docs/, root apply.sh) are committed directly and are not part of the product patch series.
+
+## R-MAIN-217: Windows TUN under an inbound TCP firewall block (gVisor Mixed fallback)
+
+- Acceptance: with an inbound TCP block on the core EXE, Mixed selects gVisor (server.go); no firewall rules are modified. Verified on savedesktop (matrix B/E).
+- Status: patch 217.

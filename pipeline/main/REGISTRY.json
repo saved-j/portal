@@ -1,6 +1,6 @@
 {
   "base_commit": "daca3a1e3600ff8bdebcef1550a2d7bbd076ffba",
-  "product_tree": "0288a7054c37426d95e66edcdcd867a5becd0046",
+  "product_tree": "ee8ce72d2c494ec42fe343bcbfd99fe8a3b50395",
   "patches": [
     {
       "file": "01-xray-packaging.patch",
@@ -4749,6 +4749,25 @@
       ],
       "sha256": "15642a6dfc6714d0842ef0a0e32ee2face06533e250aca51e15d02959a8a8d82",
       "bytes": 8044
+    },
+    {
+      "id": "tun-firewall-block-gvisor",
+      "file": "217-tun-firewall-block-gvisor.patch",
+      "title": "Windows TUN: use gVisor when an app-wide firewall block breaks Mixed TCP",
+      "requirement": "R-MAIN-217: reproduce TUN TCP hang under an upstream TCP block rule and keep sing-tun/winfw policy on the built core.",
+      "paths": [
+        "core/third_party/prizrak-core/listener/sing_tun/server.go",
+        "core/third_party/prizrak-core/listener/sing_tun/stack_policy_test.go",
+        "core/third_party/sing-tun/internal/winfw/block.go",
+        "core/third_party/sing-tun/internal/winfw/block_test.go",
+        "core/third_party/sing-tun/internal/winfw/block_windows.go",
+        "core/third_party/sing-tun/internal/winfw/block_windows_test.go",
+        "core/third_party/sing-tun/internal/winfw/winfw.go",
+        "core/third_party/sing-tun/stack_system_nonwindows.go",
+        "core/third_party/sing-tun/stack_system_windows.go"
+      ],
+      "sha256": "d28c840a19fce0b251324cb7aa3751f98957afda194f2de692d531c9e2d0fbfe",
+      "bytes": 15099
     }
   ],
   "scope": "Build-system corrections and designated active runtime corrections atop immutable 0.7.84; Windows runtime overlay applied only by explicit Windows build recipe."

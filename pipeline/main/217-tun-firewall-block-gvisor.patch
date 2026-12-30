@@ -1,0 +1,420 @@
+diff --git a/core/third_party/prizrak-core/listener/sing_tun/server.go b/core/third_party/prizrak-core/listener/sing_tun/server.go
+index 83f79d2b..852047c7 100644
+--- a/core/third_party/prizrak-core/listener/sing_tun/server.go
++++ b/core/third_party/prizrak-core/listener/sing_tun/server.go
+@@ -133,6 +133,23 @@ func checkTunName(tunName string) (ok bool) {
+ 	return true
+ }
+ 
++// Mixed forwards TUN TCP through a native inbound listener. A Windows
++// application block overrides its allow rule, leaving DNS up but TCP dead.
++// Keep outbound traffic in the userspace stack without changing any rules.
++func effectiveStack(options LC.Tun, blocked func() (bool, error)) C.TUNStack {
++	if !tun.WithGVisor || !options.AutoRoute || options.Stack != C.TunMixed {
++		return options.Stack
++	}
++	denied, err := blocked()
++	if err != nil {
++		log.Warnln("[TUN] Cannot check Mixed TCP firewall policy: %v", err)
++	} else if denied {
++		log.Warnln("[TUN] Windows Firewall blocks Mixed TCP listener; using gVisor")
++		return C.TunGvisor
++	}
++	return options.Stack
++}
++
+ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Listener, err error) {
+ 	if len(additions) == 0 {
+ 		additions = []inbound.Addition{
+@@ -488,6 +505,7 @@ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Lis
+ 		err = E.Cause(err, "build android rules")
+ 		return
+ 	}
++	stack := effectiveStack(options, tun.MixedTCPBlocked)
+ 	tunIf, err := tunNew(tunOptions)
+ 	if err != nil {
+ 		err = E.Cause(err, "configure tun interface")
+@@ -514,7 +532,7 @@ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Lis
+ 	}
+ 	l.tunIf = tunIf
+ 
+-	tunStack, err := tun.NewStack(strings.ToLower(options.Stack.String()), stackOptions)
++	tunStack, err := tun.NewStack(strings.ToLower(stack.String()), stackOptions)
+ 	if err != nil {
+ 		return
+ 	}
+@@ -556,7 +574,7 @@ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Lis
+ 		tunName = fmt.Sprintf("%s(fd=%d)", tunName, options.FileDescriptor)
+ 	}
+ 	l.addrStr = fmt.Sprintf("%s(%s,%s), mtu: %d, auto route: %v, auto redir: %v, ip stack: %s, dns mode: %s",
+-		tunName, tunOptions.Inet4Address, tunOptions.Inet6Address, tunMTU, options.AutoRoute, options.AutoRedirect, options.Stack, options.DNSMode)
++		tunName, tunOptions.Inet4Address, tunOptions.Inet6Address, tunMTU, options.AutoRoute, options.AutoRedirect, stack, options.DNSMode)
+ 	return
+ }
+ 
+diff --git a/core/third_party/prizrak-core/listener/sing_tun/stack_policy_test.go b/core/third_party/prizrak-core/listener/sing_tun/stack_policy_test.go
+new file mode 100644
+index 00000000..c05a084a
+--- /dev/null
++++ b/core/third_party/prizrak-core/listener/sing_tun/stack_policy_test.go
+@@ -0,0 +1,40 @@
++package sing_tun
++
++import (
++	"errors"
++	"testing"
++
++	C "github.com/metacubex/mihomo/constant"
++	LC "github.com/metacubex/mihomo/listener/config"
++	tun "github.com/metacubex/sing-tun"
++)
++
++func TestMixedTCPFallback(t *testing.T) {
++	for _, tc := range []struct {
++		name               string
++		stack              C.TUNStack
++		autoRoute, blocked bool
++		err                error
++		want               C.TUNStack
++	}{
++		{"blocked Mixed", C.TunMixed, true, true, nil, C.TunGvisor},
++		{"allowed Mixed", C.TunMixed, true, false, nil, C.TunMixed},
++		{"unavailable policy", C.TunMixed, true, false, errors.New("unavailable"), C.TunMixed},
++		{"manual routes", C.TunMixed, false, true, nil, C.TunMixed},
++		{"explicit System", C.TunSystem, true, true, nil, C.TunSystem},
++		{"explicit gVisor", C.TunGvisor, true, true, nil, C.TunGvisor},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			cfg := LC.Tun{Stack: tc.stack, AutoRoute: tc.autoRoute}
++			checked := false
++			got := effectiveStack(cfg, func() (bool, error) { checked = true; return tc.blocked, tc.err })
++			want := tc.want
++			if !tun.WithGVisor {
++				want = tc.stack
++			}
++			if got != want || checked != (tun.WithGVisor && tc.autoRoute && tc.stack == C.TunMixed) {
++				t.Fatalf("got %s, checked=%t, want %s", got, checked, want)
++			}
++		})
++	}
++}
+diff --git a/core/third_party/sing-tun/internal/winfw/block.go b/core/third_party/sing-tun/internal/winfw/block.go
+new file mode 100644
+index 00000000..90d8d2ee
+--- /dev/null
++++ b/core/third_party/sing-tun/internal/winfw/block.go
+@@ -0,0 +1,50 @@
++// Copyright (c) 2018 Samuel Melrose
++// SPDX-License-Identifier: MIT
++// Constants from github.com/iamacarpet/go-win64api/firewall.go.
++
++package winfw
++
++import "strings"
++
++// Firewall related API constants.
++const (
++	NET_FW_IP_PROTOCOL_TCP    = 6
++	NET_FW_IP_PROTOCOL_UDP    = 17
++	NET_FW_IP_PROTOCOL_ICMPv4 = 1
++	NET_FW_IP_PROTOCOL_ICMPv6 = 58
++	NET_FW_IP_PROTOCOL_ANY    = 256
++
++	NET_FW_RULE_DIR_IN  = 1
++	NET_FW_RULE_DIR_OUT = 2
++
++	NET_FW_ACTION_BLOCK = 0
++	NET_FW_ACTION_ALLOW = 1
++
++	// NET_FW_PROFILE2_CURRENT is not real API constant, just helper used in FW functions.
++	// It can mean one profile or multiple (even all) profiles. It depends on which profiles
++	// are currently in use. Every active interface can have it's own profile. F.e.: Public for Wifi,
++	// Domain for VPN, and Private for LAN. All at the same time.
++	NET_FW_PROFILE2_CURRENT = 0
++	NET_FW_PROFILE2_DOMAIN  = 1
++	NET_FW_PROFILE2_PRIVATE = 2
++	NET_FW_PROFILE2_PUBLIC  = 4
++	NET_FW_PROFILE2_ALL     = 2147483647
++)
++
++// Mixed uses a native TCP listener for packets reinjected via the TUN.
++// A Windows Firewall prompt denial takes precedence over sing-tun's allow
++// rule. Only recognize an enabled, application-wide inbound TCP block;
++// don't infer that a scoped policy for some other service or NIC applies.
++func blocksMixedTCP(get func(string) any, exe string, profiles int32) bool {
++	app, _ := get("ApplicationName").(string)
++	if app == "" || !strings.EqualFold(app, exe) {
++		return false
++	}
++	mask, _ := get("Profiles").(int32)
++	return mask&profiles != 0 && get("Enabled") == true &&
++		get("Action") == int32(NET_FW_ACTION_BLOCK) && get("Direction") == int32(NET_FW_RULE_DIR_IN) &&
++		get("Protocol") == int32(NET_FW_IP_PROTOCOL_TCP) && get("ServiceName") == "" &&
++		get("LocalPorts") == "*" && get("RemotePorts") == "*" &&
++		get("LocalAddresses") == "*" && get("RemoteAddresses") == "*" &&
++		get("InterfaceTypes") == "All" && get("Interfaces") == nil
++}
+diff --git a/core/third_party/sing-tun/internal/winfw/block_test.go b/core/third_party/sing-tun/internal/winfw/block_test.go
+new file mode 100644
+index 00000000..089c11cd
+--- /dev/null
++++ b/core/third_party/sing-tun/internal/winfw/block_test.go
+@@ -0,0 +1,34 @@
++package winfw
++
++import "testing"
++
++// A Windows prompt can leave both an allow rule and an overriding TCP
++// block. Match the executable, not the display name or a sibling install.
++func TestMixedTCPBlock(t *testing.T) {
++	const exe = `C:\Program Files\Portal-dev\FlClashCore.exe`
++	rule := map[string]any{
++		"ApplicationName": `C:\program files\portal-dev\flclashcore.exe`,
++		"Enabled":         true, "Action": int32(0), "Direction": int32(1),
++		"Protocol": int32(6), "Profiles": int32(6), "ServiceName": "",
++		"LocalPorts": "*", "RemotePorts": "*", "LocalAddresses": "*",
++		"RemoteAddresses": "*", "InterfaceTypes": "All", "Interfaces": nil,
++	}
++	get := func(k string) any { return rule[k] }
++	if !blocksMixedTCP(get, exe, 6) {
++		t.Fatal("an app-wide inbound TCP deny leaves Mixed with working DNS but no TCP")
++	}
++	for key, value := range map[string]any{
++		"ApplicationName": `C:\Program Files\Portal\FlClashCore.exe`,
++		"Enabled":         false, "Action": int32(1), "Direction": int32(2),
++		"Protocol": int32(17), "Profiles": int32(1), "ServiceName": "other",
++		"LocalPorts": "443", "RemotePorts": "53", "LocalAddresses": "10.0.0.1",
++		"RemoteAddresses": "LocalSubnet", "InterfaceTypes": "Wireless", "Interfaces": []string{"Wi-Fi"},
++	} {
++		old := rule[key]
++		rule[key] = value
++		if blocksMixedTCP(get, exe, 6) {
++			t.Errorf("unrelated rule matched: %s=%v", key, value)
++		}
++		rule[key] = old
++	}
++}
+diff --git a/core/third_party/sing-tun/internal/winfw/block_windows.go b/core/third_party/sing-tun/internal/winfw/block_windows.go
+new file mode 100644
+index 00000000..985deb92
+--- /dev/null
++++ b/core/third_party/sing-tun/internal/winfw/block_windows.go
+@@ -0,0 +1,75 @@
++package winfw
++
++import (
++	"errors"
++	"runtime"
++
++	"github.com/go-ole/go-ole"
++	"github.com/go-ole/go-ole/oleutil"
++)
++
++// MixedTCPBlocked checks the current application's inbound rules without
++// changing Windows Firewall. Run once per listener, never on a dial path.
++func MixedTCPBlocked(exe string) (bool, error) {
++	runtime.LockOSThread()
++	defer runtime.UnlockOSThread()
++	u, policy, err := firewallAPIInit()
++	if err != nil {
++		return false, err
++	}
++	defer firewallAPIRelease(u, policy)
++	current, err := policy.GetProperty("CurrentProfileTypes")
++	if err != nil {
++		return false, err
++	}
++	defer current.Clear()
++	profiles, _ := current.Value().(int32)
++	for _, profile := range []int32{NET_FW_PROFILE2_DOMAIN, NET_FW_PROFILE2_PRIVATE, NET_FW_PROFILE2_PUBLIC} {
++		if profiles&profile == 0 {
++			continue
++		}
++		enabled, err := policy.GetProperty("FirewallEnabled", profile)
++		if err != nil {
++			return false, err
++		}
++		if enabled.Value() != true {
++			profiles &^= profile
++		}
++		enabled.Clear()
++	}
++	if profiles == 0 {
++		return false, nil
++	}
++	rules, err := policy.GetProperty("Rules")
++	if err != nil {
++		return false, err
++	}
++	defer rules.Clear()
++	found := errors.New("matched TCP block")
++	err = oleutil.ForEach(rules.ToIDispatch(), func(v *ole.VARIANT) error {
++		defer v.Clear()
++		rule := v.ToIDispatch()
++		if rule == nil {
++			return nil
++		}
++		get := func(key string) any {
++			value, err := rule.GetProperty(key)
++			if err != nil {
++				return err
++			}
++			defer value.Clear()
++			if key == "Interfaces" && value.VT != ole.VT_EMPTY && value.VT != ole.VT_NULL {
++				return true // an interface-scoped rule, not a blanket denial
++			}
++			return value.Value()
++		}
++		if blocksMixedTCP(get, exe, profiles) {
++			return found
++		}
++		return nil
++	})
++	if err == found {
++		return true, nil
++	}
++	return false, err
++}
+diff --git a/core/third_party/sing-tun/internal/winfw/block_windows_test.go b/core/third_party/sing-tun/internal/winfw/block_windows_test.go
+new file mode 100644
+index 00000000..de222779
+--- /dev/null
++++ b/core/third_party/sing-tun/internal/winfw/block_windows_test.go
+@@ -0,0 +1,41 @@
++package winfw
++
++import (
++	"os"
++	"runtime"
++	"testing"
++)
++
++// The listener can start on a thread where COM is already initialized.
++// A second CoInitializeEx then returns S_FALSE, which is still success.
++func TestMixedTCPPolicyInitializedThread(t *testing.T) {
++	runtime.LockOSThread()
++	defer runtime.UnlockOSThread()
++	u, policy, err := firewallAPIInit()
++	if err != nil {
++		t.Skipf("no Windows Firewall COM API: %v", err)
++	}
++	defer firewallAPIRelease(u, policy)
++	exe, err := os.Executable()
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, err = MixedTCPBlocked(exe); err != nil {
++		t.Fatal(err)
++	}
++}
++
++// Read-only live check; run with two installed copies of the same program,
++// only one of which has a Windows Firewall prompt denial.
++func TestInstalledMixedTCPPolicy(t *testing.T) {
++	blocked, allowed := os.Getenv("PORTAL_TEST_BLOCKED_EXE"), os.Getenv("PORTAL_TEST_ALLOWED_EXE")
++	if blocked == "" || allowed == "" {
++		t.Skip("set PORTAL_TEST_BLOCKED_EXE and PORTAL_TEST_ALLOWED_EXE")
++	}
++	for path, want := range map[string]bool{blocked: true, allowed: false} {
++		got, err := MixedTCPBlocked(path)
++		if err != nil || got != want {
++			t.Errorf("%q block=%t error=%v; want %t", path, got, err, want)
++		}
++	}
++}
+diff --git a/core/third_party/sing-tun/internal/winfw/winfw.go b/core/third_party/sing-tun/internal/winfw/winfw.go
+index f8f17bb4..d9cf9bf4 100644
+--- a/core/third_party/sing-tun/internal/winfw/winfw.go
++++ b/core/third_party/sing-tun/internal/winfw/winfw.go
+@@ -14,31 +14,6 @@ import (
+ 	"github.com/go-ole/go-ole/oleutil"
+ )
+ 
+-// Firewall related API constants.
+-const (
+-	NET_FW_IP_PROTOCOL_TCP    = 6
+-	NET_FW_IP_PROTOCOL_UDP    = 17
+-	NET_FW_IP_PROTOCOL_ICMPv4 = 1
+-	NET_FW_IP_PROTOCOL_ICMPv6 = 58
+-	NET_FW_IP_PROTOCOL_ANY    = 256
+-
+-	NET_FW_RULE_DIR_IN  = 1
+-	NET_FW_RULE_DIR_OUT = 2
+-
+-	NET_FW_ACTION_BLOCK = 0
+-	NET_FW_ACTION_ALLOW = 1
+-
+-	// NET_FW_PROFILE2_CURRENT is not real API constant, just helper used in FW functions.
+-	// It can mean one profile or multiple (even all) profiles. It depends on which profiles
+-	// are currently in use. Every active interface can have it's own profile. F.e.: Public for Wifi,
+-	// Domain for VPN, and Private for LAN. All at the same time.
+-	NET_FW_PROFILE2_CURRENT = 0
+-	NET_FW_PROFILE2_DOMAIN  = 1
+-	NET_FW_PROFILE2_PRIVATE = 2
+-	NET_FW_PROFILE2_PUBLIC  = 4
+-	NET_FW_PROFILE2_ALL     = 2147483647
+-)
+-
+ // Firewall Rule Groups
+ // Use this magical strings instead of group names. It will work on all language Windows versions.
+ // You can find more string locations here:
+@@ -251,17 +226,24 @@ func FirewallRuleExistsByName(rules *ole.IDispatch, name string) (bool, error) {
+ func firewallAPIInit() (*ole.IUnknown, *ole.IDispatch, error) {
+ 	err := ole.CoInitializeEx(0, ole.COINIT_MULTITHREADED)
+ 	if err != nil {
+-		return nil, nil, fmt.Errorf("Failed to initialize COM: %s", err)
++		// go-ole reports every nonzero HRESULT as an error. S_FALSE
++		// is success on an already initialized MTA and needs balancing.
++		const sFalse = 1
++		if hr, ok := err.(*ole.OleError); !ok || hr.Code() != sFalse {
++			return nil, nil, fmt.Errorf("Failed to initialize COM: %s", err)
++		}
+ 	}
+ 
+ 	unknown, err := oleutil.CreateObject("HNetCfg.FwPolicy2")
+ 	if err != nil {
++		ole.CoUninitialize()
+ 		return nil, nil, fmt.Errorf("Failed to create FwPolicy Object: %s", err)
+ 	}
+ 
+ 	fwPolicy, err := unknown.QueryInterface(ole.IID_IDispatch)
+ 	if err != nil {
+ 		unknown.Release()
++		ole.CoUninitialize()
+ 		return nil, nil, fmt.Errorf("Failed to create FwPolicy Object (2): %s", err)
+ 	}
+ 
+diff --git a/core/third_party/sing-tun/stack_system_nonwindows.go b/core/third_party/sing-tun/stack_system_nonwindows.go
+index 822e5091..8c04deb8 100644
+--- a/core/third_party/sing-tun/stack_system_nonwindows.go
++++ b/core/third_party/sing-tun/stack_system_nonwindows.go
+@@ -8,6 +8,8 @@ import (
+ 	"golang.org/x/sys/unix"
+ )
+ 
++func MixedTCPBlocked() (bool, error) { return false, nil }
++
+ func fixWindowsFirewall() error {
+ 	return nil
+ }
+diff --git a/core/third_party/sing-tun/stack_system_windows.go b/core/third_party/sing-tun/stack_system_windows.go
+index 40f34c8e..d9016b3a 100644
+--- a/core/third_party/sing-tun/stack_system_windows.go
++++ b/core/third_party/sing-tun/stack_system_windows.go
+@@ -10,6 +10,16 @@ import (
+ 	"golang.org/x/sys/windows"
+ )
+ 
++// MixedTCPBlocked reports an explicit denial for the native TCP listener
++// used by Mixed. Inspect the running image, not a configurable argv[0].
++func MixedTCPBlocked() (bool, error) {
++	exe, err := os.Executable()
++	if err != nil {
++		return false, err
++	}
++	return winfw.MixedTCPBlocked(exe)
++}
++
+ func fixWindowsFirewall() error {
+ 	absPath, err := filepath.Abs(os.Args[0])
+ 	if err != nil {

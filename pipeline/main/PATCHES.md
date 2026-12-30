@@ -1050,3 +1050,10 @@ The authoritative ordered payload list and digests are in `REGISTRY.json`. Exist
 - Requirement: R-MAIN-205 — #17 (preserve subscription status and redact gateway diagnostics).
 - Product commit: `31e201da`.
 - Payload: 2 paths, 8044 bytes; SHA-256 `15642a6dfc6714d0842ef0a0e32ee2face06533e250aca51e15d02959a8a8d82`.
+
+## 217-tun-firewall-block-gvisor.patch
+
+- Requirement: R-MAIN-217 — TUN on multi-homed Windows: upstream inbound TCP block on the core executable hung HTTPS through Mixed; now winfw tracks per-path firewall block and Mixed picks the gVisor stack (listener/sing_tun).
+- Product commit: `aa827ba3`.
+- Verification: go test -race ./... in core PASS; Windows checks on savedesktop (B/E: DNS 6/6, HTTPS 6/6, ~320–390 KB/s, no leaks; A/C/D blocked by WAN forwarding — separate limitation).
+- Payload: 9 paths, 15099 bytes; SHA-256 `d28c840a19fce0b251324cb7aa3751f98957afda194f2de692d531c9e2d0fbfe`.
