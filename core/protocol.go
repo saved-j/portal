@@ -71,6 +71,7 @@ const (
 	watchRouteMethod               CoreMethod = "watchRoute"
 	checkRoutesMethod              CoreMethod = "checkRoutes"
 	getTunFailedMethod             CoreMethod = "getTunFailed"
+	prepareTunMethod               CoreMethod = "prepareTun"
 )
 
 type MessageType string
@@ -105,12 +106,13 @@ type DecryptConfigParams struct {
 }
 
 type SetupParams struct {
-	ProfileID      *int64            `json:"profile-id,omitempty"`
-	HistoryScope   string            `json:"history-scope,omitempty"`
-	SelectedMap    map[string]string `json:"selected-map"`
-	TestURL        string            `json:"test-url"`
-	SkipCertVerify bool              `json:"skip-cert-verify"`
-	Base           *SetupBase        `json:"base,omitempty"`
+	BridgeEndpoints []string          `json:"bridge-endpoints,omitempty"`
+	ProfileID       *int64            `json:"profile-id,omitempty"`
+	HistoryScope    string            `json:"history-scope,omitempty"`
+	SelectedMap     map[string]string `json:"selected-map"`
+	TestURL         string            `json:"test-url"`
+	SkipCertVerify  bool              `json:"skip-cert-verify"`
+	Base            *SetupBase        `json:"base,omitempty"`
 }
 
 type SetupBase struct {

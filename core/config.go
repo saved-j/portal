@@ -261,6 +261,15 @@ func applyConfig(params *SetupParams) error {
 	configMu.Lock()
 	defer configMu.Unlock()
 
+	// An auto-route listener can be reused across unrelated profiles. A lease
+	// cannot: close the old TUN and its exceptions before resolving replacements.
+	if approvedForwarding.Alias != "" && isRunning.Load() {
+		openTun(LC.Tun{}, trafficTunnel)
+		if err := releaseForwarding(); err != nil {
+			return err
+		}
+	}
+	bridgeEndpoints = params.BridgeEndpoints
 	setTestURL(params.TestURL)
 	skipCertVerify.Store(params.SkipCertVerify)
 	cfg, err := loadSetupConfig(params)

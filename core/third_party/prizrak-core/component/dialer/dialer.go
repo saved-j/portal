@@ -82,11 +82,30 @@ func DialContext(ctx context.Context, network, address string, options ...Option
 func ListenPacket(ctx context.Context, network, address string, rAddrPort netip.AddrPort, options ...Option) (net.PacketConn, error) {
 	opt := applyOptions(options...)
 
+	lease := Forwarding.Load()
+	if lease != nil && !rAddrPort.Addr().Unmap().IsLoopback() {
+		if err := lease.pin(&opt, rAddrPort.Addr()); err != nil {
+			return nil, err
+		}
+		_, port, err := net.SplitHostPort(address)
+		if address == "" {
+			port = "0"
+		} else if err != nil {
+			return nil, err
+		}
+		address = net.JoinHostPort(lease.Source.String(), port)
+		network = "udp4"
+	} else {
+		lease = nil
+	}
 	lc, address, err := listenConfig(network, address, rAddrPort, opt)
 	if err != nil {
 		return nil, err
 	}
 	pc, err := lc.ListenPacket(ctx, network, address)
+	if err == nil && lease != nil {
+		pc = &forwardingPacket{pc, lease}
+	}
 	if traceTun {
 		traceResult(traceCaller(ctx), network, rAddrPort.String(), "packet", pc, err)
 	}
@@ -154,6 +173,14 @@ func dialContext(ctx context.Context, network string, destination netip.Addr, po
 	if traceTun {
 		defer func() { traceResult(ctx, network, address, opt.interfaceName, conn, err) }()
 	}
+	lease := Forwarding.Load()
+	if lease != nil && !destination.Unmap().IsLoopback() {
+		if err := lease.pin(&opt, destination); err != nil {
+			return nil, err
+		}
+	} else {
+		lease = nil
+	}
 	netDialer := opt.netDialer
 	switch netDialer.(type) {
 	case nil:
@@ -162,10 +189,21 @@ func dialContext(ctx context.Context, network string, destination netip.Addr, po
 		_netDialer := *netDialer.(*net.Dialer)
 		netDialer = &_netDialer // make a copy
 	default:
+		if lease != nil {
+			return nil, errUnprotected
+		}
 		return netDialer.DialContext(ctx, network, address)
 	}
 
 	dialer := netDialer.(*net.Dialer)
+	if lease != nil {
+		ip := net.IP(lease.Source.AsSlice())
+		if strings.HasPrefix(network, "udp") {
+			dialer.LocalAddr = &net.UDPAddr{IP: ip}
+		} else {
+			dialer.LocalAddr = &net.TCPAddr{IP: ip}
+		}
+	}
 	keepalive.SetNetDialer(dialer)
 	mptcp.SetNetDialer(dialer, opt.mpTcp)
 

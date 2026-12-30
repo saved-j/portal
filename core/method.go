@@ -211,6 +211,7 @@ var methodHandlers = map[CoreMethod]methodHandler{
 	watchRouteMethod:          watchRouteHandler,
 	checkRoutesMethod:         withArguments(handleCheckRoutes),
 	getTunFailedMethod:        withoutArguments(handleGetTunFailed),
+	prepareTunMethod:          withFallible(prepareTun),
 
 	outboundIpMethod:               withArguments(handleOutboundIp),
 	serviceCheckMethod:             withArguments(handleServiceCheck),

@@ -23,6 +23,9 @@ var exitCleanupTimeout = 2 * time.Second
 var releaseHostNetwork = func() {
 	tproxy.CleanupTProxyIPTables()
 	listener.ReCreateTun(LC.Tun{}, trafficTunnel)
+	if err := releaseForwarding(); err != nil {
+		logError("restore forwarding routes at exit: %v", err)
+	}
 }
 
 func releaseOnExit() {

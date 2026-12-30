@@ -49,9 +49,16 @@ func bindControl(ifaceName string, ifaceIdx int, rAddrPort netip.AddrPort) contr
 			handle := syscall.Handle(fd)
 			bind6err := bind6(handle, ifaceIdx)
 			bind4err := bind4(handle, ifaceIdx)
-			if traceTun {
+			lease := Forwarding.Load()
+			if traceTun || lease != nil {
 				idx, getErr := syscall.GetsockoptInt(handle, syscall.IPPROTO_IP, IP_UNICAST_IF)
-				log.Infoln("[tun-dial] control=%s address=%s dst=%s iface=%q index=%d bind4=%v bind6=%v get4=%d err=%v", network, address, rAddrPort, ifaceName, ifaceIdx, bind4err, bind6err, uint32(idx), getErr)
+				if lease != nil && (getErr != nil || idx != lease.Index || ifaceIdx != lease.Index) {
+					innerErr = errUnprotected
+					return
+				}
+				if traceTun {
+					log.Infoln("[tun-dial] control=%s address=%s dst=%s iface=%q index=%d bind4=%v bind6=%v get4=%d err=%v", network, address, rAddrPort, ifaceName, ifaceIdx, bind4err, bind6err, uint32(idx), getErr)
+				}
 			}
 			innerErr = windowsBindError(network, addrPort.Addr(), rAddrPort.Addr(), bind4err, bind6err)
 		})

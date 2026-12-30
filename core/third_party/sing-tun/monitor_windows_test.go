@@ -1,6 +1,7 @@
 package tun
 
 import (
+	"net/netip"
 	"os"
 	"testing"
 
@@ -109,5 +110,23 @@ func TestWindowsTunEgress(t *testing.T) {
 	t.Logf("selected %s index=%d", got.Name, got.Index)
 	if got.Name != want {
 		t.Fatalf("got %s; want %s", got.Name, want)
+	}
+}
+
+func TestForwardingFallback(t *testing.T) {
+	for _, tc := range []struct {
+		wifi, weak, forward bool
+		want                int
+	}{{false, false, true, 13}, {true, false, true, 5}, {false, true, true, 0}, {false, true, false, 0}} {
+		c := uplinkChoice{requireStrongHost: true}
+		c.considerDefault("WAN", 13, 0, &winipcfg.MibIPInterfaceRow{Metric: 25, Connected: true, ForwardingEnabled: tc.forward, WeakHostSend: tc.weak}, false, netip.MustParseAddr("192.168.2.1"), 1)
+		c.considerRoute("Wi-Fi", 5, 0, &winipcfg.MibIPInterfaceRow{Metric: 35, Connected: tc.wifi}, false)
+		if !tc.wifi && c.index != 0 {
+			t.Fatal("unprotected forwarding selected")
+		}
+		c.useFallback()
+		if c.index != tc.want {
+			t.Errorf("%+v: got %+v", tc, c)
+		}
 	}
 }

@@ -74,6 +74,7 @@ type uplinkChoice struct {
 	index             int
 	metric            uint64
 	virtualOnLink     bool
+	fallback          *forwardingDefault
 }
 
 func (c *uplinkChoice) considerRoute(alias string, index int, routeMetric uint32, iface *winipcfg.MibIPInterfaceRow, virtualOnLink bool) {
@@ -147,7 +148,7 @@ func chooseUplink(requireStrongHost bool) (uplinkChoice, error) {
 
 		virtualOnLink := ifrow.Type == winipcfg.IfTypeEthernetCSMACD &&
 			ifrow.InterfaceAndOperStatusFlags&winipcfg.IAOSFHardwareInterface == 0 && row.NextHop.Addr().IsUnspecified()
-		choice.considerRoute(ifrow.Alias(), int(ifrow.InterfaceIndex), row.Metric, iface, virtualOnLink)
+		choice.considerDefault(ifrow.Alias(), int(ifrow.InterfaceIndex), row.Metric, iface, virtualOnLink, row.NextHop.Addr(), row.InterfaceLUID)
 	}
 
 	return choice, choice.err()
@@ -155,6 +156,11 @@ func chooseUplink(requireStrongHost bool) (uplinkChoice, error) {
 
 func (m *defaultInterfaceMonitor) checkUpdate() error {
 	choice, err := chooseUplink(m.requireStrongHost)
+	// The exception is scoped to the exact default already protected by /32s.
+	if m.requireStrongHost && choice.fallback != nil && protectedUplink.Load() == uint64(choice.fallback.luid) {
+		choice.useFallback()
+		err = choice.err()
+	}
 	alias, skipped := choice.alias, choice.skipped
 	if err != nil {
 		if skipped != "" && !m.noRoute.Load() {
@@ -171,7 +177,9 @@ func (m *defaultInterfaceMonitor) checkUpdate() error {
 	if oldInterface != nil && oldInterface.Equals(*newInterface) {
 		return nil
 	}
-	if skipped != "" {
+	if skipped == alias {
+		m.logger.Info("[TUN] using protected forwarding uplink ", alias)
+	} else if skipped != "" {
 		m.logger.Info("[TUN] skipping IPv4 forwarding/weak host interface ", skipped, "; using ", alias)
 	}
 	m.emit(newInterface, 0)

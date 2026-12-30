@@ -269,6 +269,10 @@ impl VerifiedCore {
             .current_dir(&self.directory)
             .stderr(Stdio::piped())
             .arg(address);
+        // Bind the sharing capability to this verified child's local IPC
+        // session, not a second unauthenticated HTTP administrative command.
+        #[cfg(windows)]
+        command.env("PORTAL_HELPER_PIPE", address);
         #[cfg(target_os = "linux")]
         adopt_core_owner(&mut command)?;
         command.spawn()

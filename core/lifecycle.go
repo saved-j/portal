@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"runtime"
 	"runtime/debug"
 	"sync"
@@ -29,6 +30,10 @@ var (
 func handleInitClash(params *InitParams) bool {
 	configMu.Lock()
 	defer configMu.Unlock()
+	if err := initializeForwarding(); err != nil {
+		logError("recover forwarding routes: %v", err)
+		return false
+	}
 	sdkVersion.Store(int32(params.Version))
 	constant.SetHomeDir(params.HomeDir)
 	installPendingGeoFiles()
@@ -114,13 +119,44 @@ func updateListeners(cfg *config.Config) {
 	listener.ReCreateTuic(general.TuicServer, trafficTunnel)
 	patchForwardTunnels(cfg.Tunnels)
 	if !isAndroid {
-		openTun(general.Tun, trafficTunnel)
-		if general.Tun.Enable && !tunListening() {
+		if err := openProtectedTun(cfg); err != nil {
+			logError("TUN forwarding setup: %v", err)
+			sendMessage(TunFailedMessage, nil)
+		} else if general.Tun.Enable && !tunListening() {
 			sendMessage(TunFailedMessage, nil)
 		}
 	}
 	openedShadowSocks, openedVmess = general.ShadowSocksConfig, general.VmessConfig
 	updateIPTables(cfg)
+}
+
+func openProtectedTun(cfg *config.Config) (err error) {
+	conf := cfg.General.Tun
+	if requirePreparedTun && (!conf.Enable || !conf.AutoRoute) {
+		openTun(LC.Tun{}, trafficTunnel)
+		return errors.Join(errors.New("Windows requires an auto-route TUN"), releaseForwarding())
+	}
+	if !conf.Enable {
+		openTun(conf, trafficTunnel)
+		return releaseForwarding()
+	}
+	// Always tear down the capturing routes before taking out the bypasses.
+	complete := false
+	defer func() {
+		if !complete {
+			openTun(LC.Tun{}, trafficTunnel)
+			err = errors.Join(err, releaseForwarding())
+		}
+	}()
+	if err = beforeTun(cfg); err != nil {
+		return err
+	}
+	openTun(conf, trafficTunnel)
+	if err = afterTun(); err != nil {
+		return err
+	}
+	complete = true
+	return nil
 }
 
 // mihomo only logs a TUN it could not open, and goes on without one.
@@ -134,6 +170,9 @@ var (
 func handleGetTunFailed() bool {
 	configMu.Lock()
 	defer configMu.Unlock()
+	if requirePreparedTun {
+		return !isRunning.Load() || currentConfig == nil || !currentConfig.General.Tun.Enable || !tunListening()
+	}
 	return !isAndroid && isRunning.Load() && currentConfig != nil &&
 		currentConfig.General.Tun.Enable && !tunListening()
 }
@@ -156,6 +195,12 @@ func stopListeners() {
 	listener.ReCreateTuic(LC.TuicServer{}, trafficTunnel)
 	if !isAndroid {
 		listener.ReCreateTun(LC.Tun{}, trafficTunnel)
+		if err := releaseForwarding(); err != nil {
+			logError("restore forwarding routes: %v", err)
+		}
+		requirePreparedTun = false
+		approvedForwarding = forwardingLink{}
+		pendingForwarding = forwardingGate{}
 	}
 }
 
